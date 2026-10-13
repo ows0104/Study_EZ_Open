@@ -11,6 +11,7 @@ quizgen 도 quizbank 도 import 하지 않는다 — 둘 다 하위 프로세스
 from __future__ import annotations
 
 import json
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -111,6 +112,37 @@ def _read(path: Path):
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
+def _resume(runs_dir: Path, run_id: str, got: dict, pdf: Path) -> dict | None:
+    record = _read(runs_dir / run_id / "bank" / "resume.json")
+    if not record or got.get("existingBank") is None:
+        return None
+    expected = hashlib.sha256(json.dumps(got["existingBank"], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    if (record.get("expectedBankHash") != expected or record.get("baseBuildId") != got.get("baseBuildId")
+            or record.get("sourceSha256") != hashlib.sha256(pdf.read_bytes()).hexdigest()):
+        return None
+    if not all(Path(record.get(key, "")).is_file() for key in ("bankPath", "pointPlanPath")):
+        return None
+    return record
+
+
+def _record_additions(out: Path, original: dict) -> None:
+    validation = _read(out / "validation.json")
+    if not isinstance((validation or {}).get("coverage"), dict):
+        return
+    current = _read(out / "bank.json")
+    def mcqs(bank):
+        return sum(q.get("format") in ("mcq", "multi_select") for q in bank["questions"])
+    counts = {"addedQuestions": len(current["questions"]) - len(original["questions"]), "addedMcq": mcqs(current) - mcqs(original)}
+    validation["coverage"].update(counts)
+    (out / "validation.json").write_text(json.dumps(validation, ensure_ascii=False, indent=2), encoding="utf-8")
+    if (out / "coverage.json").is_file():
+        (out / "coverage.json").write_text(json.dumps(validation["coverage"], ensure_ascii=False, indent=2), encoding="utf-8")
+    result = _read(out / "result.json")
+    if result and result.get("coverage"):
+        result["coverage"].update(counts)
+        (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def run(client: publish.Client, root: Path, subject: str, run_id: str, this_year: str, prev_year: str,
         runs_dir: Path, *, model: str = "") -> int:
     base = publish.lecture_path(subject, run_id)
@@ -141,6 +173,11 @@ def run(client: publish.Client, root: Path, subject: str, run_id: str, this_year
     existing = out / "existing-bank.json"
     if maintenance:
         existing.write_text(json.dumps(got["existingBank"], ensure_ascii=False), encoding="utf-8")
+    resume = _resume(runs_dir, run_id, got, pdf) if maintenance else None
+    if resume:
+        _stage("저장된 보강본·출제 포인트로 재검증")
+        (out / "maintenance-base.json").write_text(json.dumps(got["existingBank"], ensure_ascii=False), encoding="utf-8")
+        existing.write_text(Path(resume["bankPath"]).read_text(encoding="utf-8"), encoding="utf-8")
     generation_usage = []
     if not got.get("raw") and not maintenance:
         # 동기화 중인 PDF로 출제하지 않는다. 부모 러너가 대기 중에도 취소를 받는다.
@@ -179,6 +216,8 @@ def run(client: publish.Client, root: Path, subject: str, run_id: str, this_year
         argv += ["--prompt-version", got["promptVersion"]]
     if maintenance:
         argv += ["--existing-bank", str(existing)]
+    if resume:
+        argv += ["--point-plan", resume["pointPlanPath"]]
     if any(s["kind"] == "jokbo" for s in got.get("sources", [])):
         slices = jokbo_slices(runs_dir, subject, {run_id: pdf})
         if run_id not in slices:
@@ -193,6 +232,8 @@ def run(client: publish.Client, root: Path, subject: str, run_id: str, this_year
     result = _read(out / "result.json")
     if code != 0 or result is None:
         return fail(f"quizbank 가 {code} 로 끝났다 (로그: {out})")
+    if maintenance:
+        _record_additions(out, got["existingBank"])
 
     _stage("업로드")
     slides = sorted((out / "slides").glob("*.png")) if (out / "slides").is_dir() else []

@@ -54,7 +54,7 @@ def parse_source(text: str) -> dict:
 def run(raw_path: Path, pdf: Path | None, title: str, run_id: str, sources: list[dict], out: Path,
         *, pdf_source: str = "S1", do_review: bool = True, model: str | None = None,
         prompt_version: str = "", existing_bank: Path | None = None,
-        do_coverage: bool = True, jokbo: Path | None = None) -> dict:
+        do_coverage: bool = True, jokbo: Path | None = None, point_plan: Path | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     # 지난 실행이 남긴 것을 이번 것으로 읽지 않는다 (루트 CLAUDE.md 함정 ②).
     for name in OUTPUTS:
@@ -90,7 +90,7 @@ def run(raw_path: Path, pdf: Path | None, title: str, run_id: str, sources: list
         if pdf is not None and do_coverage:
             _stage("원본 누락 검증·객관식 보강")
             bank, checked, usage = coverage.audit_and_supplement(
-                bank, pdf, title, sources, out, model=model, pdf_source=pdf_source, jokbo=jokbo)
+                bank, pdf, title, sources, out, model=model, pdf_source=pdf_source, jokbo=jokbo, point_plan=point_plan)
             # 보강은 validate_bank를 통과한 추가분만 합친다. 원본 대조 결과는 형식 통과와 별도다.
             validation["coverage"] = checked
             _write(out / "bank.json", bank)
@@ -130,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-coverage", action="store_true", help="원본 대조·보강 생략 (검증 완료로 표시하지 않음)")
     ap.add_argument("--existing-bank", type=Path, help="기존 문항을 재정리하지 않고 원본 대조·추가만 수행")
     ap.add_argument("--jokbo", type=Path, help="범위에 해당하는 족보 조각")
+    ap.add_argument("--point-plan", type=Path, help="자료·범위가 같은 기존 고정 포인트 계획을 재사용")
     ap.add_argument("--model")
     ap.add_argument("--prompt-version", default="")
     args = ap.parse_args(argv)
@@ -138,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         result = run(args.raw, args.pdf, args.title, args.run_id, sources, args.out,
                      pdf_source=args.pdf_source, do_review=not args.no_review, model=args.model,
                      prompt_version=args.prompt_version, existing_bank=args.existing_bank,
-                     do_coverage=not args.no_coverage, jokbo=args.jokbo)
+                     do_coverage=not args.no_coverage, jokbo=args.jokbo, point_plan=args.point_plan)
     except SessionError as e:
         print(f"멈췄다 — {e}", flush=True)
         return 1

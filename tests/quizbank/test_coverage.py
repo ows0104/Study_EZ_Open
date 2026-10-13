@@ -123,6 +123,55 @@ def test_file_supplement_requires_a_fresh_complete_bank(bank, tmp_path, monkeypa
         coverage._supplement(tmp_path, None)
 
 
+def test_repair_is_limited_to_new_drafts_and_still_requires_validation(bank, tmp_path, monkeypatch):
+    patch = patch_for(bank)
+    original = copy.deepcopy(bank)
+    patch["questions"][0]["retrieval_direction"] = "integration"
+    patch["retrieval_plan"][0]["directions"] = list(dict.fromkeys(patch["retrieval_plan"][0]["directions"] + ["integration"]))
+    patch["questions"][0]["prerequisites"] = []
+    with pytest.raises(SessionError, match="기초 문항"):
+        coverage.merge_additions(bank, patch, ["S1", "S2"])
+    fixed = {**patch["questions"][0], "prerequisites": [bank["questions"][0]["question_id"]]}
+    monkeypatch.setattr(coverage, "_call", lambda *a: ({"replacements": [{"question_index": 0, "question": fixed}]}, {}))
+    corrected, _ = coverage.repair_additions(bank, patch, "기초 문항 필요", tmp_path, None)
+    assert bank == original and patch["questions"][0]["prerequisites"] == []
+    assert coverage.merge_additions(bank, corrected, ["S1", "S2"])["questions"][:-1] == original["questions"]
+    monkeypatch.setattr(coverage, "_call", lambda *a: ({"replacements": [{"question_index": -1, "question": fixed}]}, {}))
+    with pytest.raises(SessionError, match="인덱스"):
+        coverage.repair_additions(bank, patch, "오류", tmp_path, None)
+
+
+def test_resume_reuses_fixed_points_and_rejects_a_changed_scope(bank, tmp_path, monkeypatch):
+    pdf = tmp_path / "a.pdf"
+    with fitz.open() as doc:
+        doc.new_page().insert_text((40, 40), "Source fact")
+        doc.save(pdf)
+    sources = [{"id": "S1", "kind": "notes_current", "filename": pdf.name}, {"id": "S2", "kind": "jokbo", "filename": "j.md"}]
+    previous = tmp_path / "previous"
+    previous.mkdir()
+    context = {"title": "강의", "sources": sources, "pdf_source": "S1", "page_count": 1,
+               "scope": coverage.lecture_scope("강의", sources), "has_jokbo": False}
+    (previous / "context.json").write_text(json.dumps(context), encoding="utf-8")
+    plan = {"summary": "", "objectives": [{"objective_id": "O1", "objective": "회수", "slides": [1],
+        "retrieval_targets": [{"point_id": "P1", "target": "사실", "slides": [1]}]}],
+        "rejected_candidates": [], "unreadable_pages": [], "extracted_at": "2026-10-12T00:00:00+00:00"}
+    plan_path = previous / "point-plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    calls = []
+    def fake(prompt, schema, work, model, label):
+        calls.append(label)
+        if label == "객관식 유형 분류":
+            qs = json.loads((work / "questions.json").read_text(encoding="utf-8"))
+            return {"classifications": [{"question_id": q["question_id"], "mcq_mode": "comparison", "reason": "보기 판단"} for q in qs]}, {}
+        assert "포인트 추출" not in label
+        return {"summary": "", "checks": [{"point_id": "P1", "status": "covered", "question_ids": [bank["questions"][0]["question_id"]], "note": "직접 질문"}], "mcq_opportunities": []}, {}
+    monkeypatch.setattr(coverage, "_call", fake)
+    _, checked, _ = coverage.audit_and_supplement(bank, pdf, "강의", sources, tmp_path / "out", point_plan=plan_path)
+    assert checked["pointCount"] == 1 and checked["extractedAt"] == plan["extracted_at"]
+    with pytest.raises(SessionError, match="범위가 달라"):
+        coverage.audit_and_supplement(bank, pdf, "다른 강의", sources, tmp_path / "other", point_plan=plan_path)
+
+
 def test_fixed_point_plan_cannot_be_shrunk_by_missing_matches(bank):
     plan = shape_plan({"summary": "", "objectives": [{"objective_id": "O1", "objective": "식별한다", "slides": [1],
         "retrieval_targets": [{"point_id": "P1", "target": "첫 사실"}, {"point_id": "P2", "target": "둘째 사실"}]}],

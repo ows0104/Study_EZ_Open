@@ -190,6 +190,41 @@ def test_md_는_text_markdown_으로_올라간다():
     assert "jokbo" in publish.NOTES_KINDS
 
 
+def test_resume_requires_the_same_original_bank_build_and_pdf(tmp_path):
+    import hashlib
+    pdf = tmp_path / "a.pdf"
+    pdf.write_bytes(b"old-source")
+    bank_path = tmp_path / "checkpoint.json"
+    plan_path = tmp_path / "point-plan.json"
+    bank_path.write_text("{}")
+    plan_path.write_text("{}")
+    got = {"existingBank": {"questions": []}, "baseBuildId": "old-build"}
+    record = {"expectedBankHash": hashlib.sha256(json.dumps(got["existingBank"], ensure_ascii=False, sort_keys=True).encode()).hexdigest(),
+              "sourceSha256": hashlib.sha256(pdf.read_bytes()).hexdigest(), "baseBuildId": "old-build",
+              "bankPath": str(bank_path), "pointPlanPath": str(plan_path)}
+    path = tmp_path / "demo/bank/resume.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(record))
+    assert bank._resume(tmp_path, "demo", got, pdf) == record
+    assert bank._resume(tmp_path, "demo", {**got, "baseBuildId": "new-build"}, pdf) is None
+    assert bank._resume(tmp_path, "demo", {**got, "existingBank": {"questions": [{"question_id": "new"}]}}, pdf) is None
+    pdf.write_bytes(b"changed-source")
+    assert bank._resume(tmp_path, "demo", got, pdf) is None
+
+
+def test_resumed_supplement_counts_include_the_saved_checkpoint(tmp_path):
+    original = {"questions": [{"format": "basic"}]}
+    current = {"questions": [{"format": "basic"}, {"format": "mcq"}, {"format": "basic"}]}
+    coverage = {"bankHash": "unchanged", "addedQuestions": 0, "addedMcq": 0}
+    for name, data in (("bank.json", current), ("validation.json", {"coverage": coverage}),
+                       ("coverage.json", coverage), ("result.json", {"coverage": coverage})):
+        (tmp_path / name).write_text(json.dumps(data))
+    bank._record_additions(tmp_path, original)
+    for name in ("validation.json", "result.json"):
+        report = json.loads((tmp_path / name).read_text())["coverage"]
+        assert report == {"bankHash": "unchanged", "addedQuestions": 2, "addedMcq": 1}
+
+
 def test_응답이_없으면_자동_출제_후_기존_정리와_업로드(tmp_path, monkeypatch):
     pdf = tmp_path / "a.pdf"
     pdf.write_bytes(b"%PDF")

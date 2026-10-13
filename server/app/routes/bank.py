@@ -273,8 +273,8 @@ def put_bank(subject: str, run_id: str, payload: BankIn, user: CurrentUser = Dep
         raise HTTPException(409, "보강 대상이 바뀌었습니다. 현재 은행으로 다시 요청하세요.")
     if payload.bank is None or payload.validation is None:
         row.status = BANK_READY if maintenance else BANK_FAILED
-        if maintenance:
-            row.validation = {k: v for k, v in (row.validation or {}).items() if k != "maintenance"}
+        # 실패 뒤 러너가 같은 일감을 재시도해도 보강 의도를 유지한다.
+        # 새 ChatGPT 원문을 저장하는 명시적인 재생성 경로에서만 이 표시를 지운다.
         row.message = payload.message or "정리에 실패했다"
         db.commit()
         return {"status": row.status}
