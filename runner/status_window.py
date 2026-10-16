@@ -41,7 +41,7 @@ class StatusWindow:
         header.pack(fill="x", padx=30, pady=(24, 16))
         tk.Label(header, text="STUDY EZ  /  LOCAL RUNNER", fg=GREEN, bg=BG,
                  font=(FONT, 10, "bold")).pack(anchor="w")
-        tk.Label(header, text="공부할 문제를 만드는 중", fg=TEXT, bg=BG,
+        tk.Label(header, text="문제은행 작업실", fg=TEXT, bg=BG,
                  font=(FONT, 24, "bold")).pack(anchor="w", pady=(7, 4))
         tk.Label(header, text="현재 강의와 처리 단계를 이곳에서 확인하세요.", fg=MUTED,
                  bg=BG, font=(FONT, 11)).pack(anchor="w")
@@ -76,7 +76,7 @@ class StatusWindow:
         self.log.configure(yscrollcommand=scrollbar.set)
         tk.Label(root, text="로컬 기록만 5초마다 확인 · 서버 조회 없음 · 이 창을 닫아도 작업은 계속됩니다"
                  .replace("5초", f"{interval}초"), fg=MUTED, bg=BG, font=(FONT, 10),
-                 anchor="w").pack(fill="x", padx=32, pady=(13, 20))
+                 anchor="w").pack(side="bottom", before=header, fill="x", padx=32, pady=(13, 20))
         style = ttk.Style(root)
         style.theme_use("clam")
         style.configure("Runner.Horizontal.TProgressbar", troughcolor=LINE, background=GREEN,
