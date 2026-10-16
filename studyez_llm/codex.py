@@ -153,7 +153,8 @@ def run(prompt: str, *, blind: bool, cwd: Path | None = None, model: str | None 
         argv += ["-"]
         try:
             proc = subprocess.run(argv, input=prompt, cwd=work, timeout=timeout,
-                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except subprocess.TimeoutExpired as cause:
             raise SessionError(f"{label or '세션'}: {timeout}초 안에 끝나지 않았다") from cause
         except OSError as cause:

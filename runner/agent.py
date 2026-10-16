@@ -347,7 +347,8 @@ class Agent:
             # 막아 두면 `sys.stdin.isatty()`가 거짓이라 자식이 스스로 갈래를 정한다.
             proc = subprocess.Popen(argv, stdout=sink, stderr=subprocess.STDOUT,
                                     stdin=subprocess.DEVNULL,
-                                    cwd=str(self.repo_root), env=env)
+                                    cwd=str(self.repo_root), env=env,
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             try:
                 while proc.poll() is None:
                     time.sleep(STAGE_SECONDS)
@@ -933,7 +934,8 @@ def kill_tree(proc: subprocess.Popen) -> None:
     """
     if os.name == "nt":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
-                       capture_output=True, check=False)
+                       capture_output=True, check=False,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     else:
         proc.kill()
     try:

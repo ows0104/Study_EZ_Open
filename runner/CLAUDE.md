@@ -2,8 +2,17 @@
 
 자료를 찾고 생성기를 실행한 뒤 결과를 서버에 올린다.
 명령은 [명령 안내](../docs/commands.md), 검사는 `python -m pytest tests/runner`다.
-숨김 실행 중인 러너의 콘솔 상태는 `powershell -File scripts/runner-status.ps1`로 본다.
-생존 표시와 강의별 단계를 5초마다 표시하며, 이 창을 닫아도 기존 러너는 계속 실행된다.
+숨김 실행 중인 러너는 `powershell -File scripts/runner-status.ps1`로 상태 창을 연다.
+로컬 로그·프로세스만 5초마다 읽어 현재 강의·단계·생존 신호를 표시하며 서버를 조회하지 않는다.
+창을 닫아도 기존 러너는 계속 실행된다. 텍스트 표시는 `-Console`, 한 번만 확인은 `-Once`다.
+상태 창은 기본 설치의 `pythonw.exe`로 직접 연다. uv 가상환경의 프록시는 검은 콘솔을
+추가로 띄울 수 있으므로 `pyvenv.cfg`의 `home` 아래 실행 파일을 사용한다.
+다른 세션의 검수는 `runs/status-jobs/*.json`에 `id`, `label`, `owner`, 프로젝트 상대 경로
+`script`·`log`·`outputs`, 강의 ID별 제목 `targets`를 등록하면 같은 창에서 표시된다.
+고정 강의 작업은 `run_id`도 지정한다. 실행 중인 프로세스로 활성 여부를 판단하며,
+로그가 조용하다는 이유로 중단·실패를 표시하지 않는다. 시작 기록만 남은 작업은 실행 중으로 세지 않는다.
+창 없는 새 작업은 `python -m runner.background --cwd <작업 폴더> --log <로그> -- <명령> <인수>`로 연다.
+러너와 CLI의 하위 프로세스도 Windows `CREATE_NO_WINDOW`로 실행하며 검수 규칙은 바꾸지 않는다.
 
 ## 수정 위치
 
