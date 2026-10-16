@@ -20,6 +20,7 @@ import unicodedata
 from pathlib import Path
 
 from . import deck, publish, watch
+from .subprocesses import run_forwarded
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SLICE_CACHE = "jokbo.json"
@@ -62,7 +63,7 @@ def jokbo_slices(runs_dir: Path, subject: str, sources: dict[str, Path]) -> dict
         proc = subprocess.run([sys.executable, "-m", "quizgen.slicefor", "--jokbo-dir", str(cut), "--out", str(out),
                                *map(str, pending.values())], cwd=REPO_ROOT, capture_output=True, text=True,
                               encoding="utf-8", errors="replace",
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), stdin=subprocess.DEVNULL)
         if proc.returncode != 0 or not out.is_file():
             print(f"  ⚠ {subject}: 족보 조각을 못 쟀다 — {(proc.stderr or proc.stdout).strip()[-200:]}", flush=True)
             return found
@@ -274,7 +275,7 @@ def prepare_points(client: publish.Client, root: Path, subject: str, run_id: str
         argv += ["--jokbo", str(slices[run_id])]
     if model:
         argv += ["--model", model]
-    code = subprocess.run(argv, cwd=REPO_ROOT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
+    code = run_forwarded(argv, cwd=REPO_ROOT).returncode
     result = _read(out / "points-result.json")
     point_file = out / "authored-points.json"
     points = _read(point_file)
@@ -345,7 +346,7 @@ def run(client: publish.Client, root: Path, subject: str, run_id: str, this_year
             argv += ["--jokbo", str(slices[run_id])]
         if model:
             argv += ["--model", model]
-        code = subprocess.run(argv, cwd=REPO_ROOT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
+        code = run_forwarded(argv, cwd=REPO_ROOT).returncode
         generated = _read(out / "generation.json")
         if code != 0 or generated is None or not raw.is_file():
             return fail(f"자동 출제가 {code} 로 끝났다 (로그: {out})")
@@ -382,7 +383,7 @@ def run(client: publish.Client, root: Path, subject: str, run_id: str, this_year
             argv += ["--max-repair-rounds", str(response_resume["remainingRepairRounds"])]
     response_identity = _response_identity(got, pdf, jokbo_path) if not maintenance else None
     # 표준 출력을 물려준다 — `── 정리` 같은 단계 줄이 러너 로그로 바로 간다.
-    code = subprocess.run(argv, cwd=REPO_ROOT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
+    code = run_forwarded(argv, cwd=REPO_ROOT).returncode
     result = _read(out / "result.json")
     if not maintenance:
         allowed = response_resume.get("remainingRepairRounds", 2) if response_resume else 3

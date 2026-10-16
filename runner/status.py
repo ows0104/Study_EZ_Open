@@ -110,9 +110,16 @@ def collect(runs: Path, processes: list[dict] | None = None, now: float | None =
             log = runs / f"agent.{run_id}.log"
             lines = tail(log, 400)
             stages = tuple(line.removeprefix("── ").strip() for line in lines if line.startswith("── "))
+            from .status_artifacts import observe
+            artifact = observe(runs, run_id, children, log, now)
+            recent, log_age = lines[-5:], _age(log, now)
+            if artifact:
+                stage, details, log_age = artifact
+                stages += (stage,)
+                recent += details
             jobs.append(JobStatus(run_id, title, process["ProcessId"],
                                   "출제 포인트 준비" if "--points-only" in command else "퀴즈 생성 · 검수",
-                                  stages[-5:], lines[-5:], _age(log, now)))
+                                  stages[-5:], recent, log_age))
     # Other sessions opt in by registering their local script and output paths.
     from .status_external import collect_external
     external, external_events = collect_external(runs, processes, now)
