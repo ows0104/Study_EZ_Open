@@ -10,6 +10,7 @@
 다른 세션의 검수는 `runs/status-jobs/*.json`에 `id`, `label`, `owner`, 프로젝트 상대 경로
 `script`·`log`·`outputs`, 강의 ID별 제목 `targets`를 등록하면 같은 창에서 표시된다.
 고정 강의 작업은 `run_id`도 지정한다. 실행 중인 프로세스로 활성 여부를 판단하며,
+복원·메타데이터 작업은 `activity: metadata`, `state_file`, 상태별 표시 문구 `stages`로 구분한다.
 로그가 조용하다는 이유로 중단·실패를 표시하지 않는다. 시작 기록만 남은 작업은 실행 중으로 세지 않는다.
 창 없는 새 작업은 `python -m runner.background --cwd <작업 폴더> --log <로그> -- <명령> <인수>`로 연다.
 러너와 CLI의 하위 프로세스도 Windows `CREATE_NO_WINDOW`로 실행하며 검수 규칙은 바꾸지 않는다.

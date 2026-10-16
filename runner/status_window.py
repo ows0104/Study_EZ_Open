@@ -43,7 +43,7 @@ class StatusWindow:
                  font=(FONT, 10, "bold")).pack(anchor="w")
         tk.Label(header, text="문제은행 작업실", fg=TEXT, bg=BG,
                  font=(FONT, 24, "bold")).pack(anchor="w", pady=(7, 4))
-        tk.Label(header, text="생성 러너와 다른 세션의 검수를 한곳에서 확인하세요.", fg=MUTED,
+        tk.Label(header, text="생성 러너와 다른 세션의 작업을 한곳에서 확인하세요.", fg=MUTED,
                  bg=BG, font=(FONT, 11)).pack(anchor="w")
         metrics = tk.Frame(root, bg=PANEL, padx=20, pady=14)
         metrics.pack(fill="x", padx=30)
@@ -127,7 +127,7 @@ class StatusWindow:
         alive = bool(snapshot.agent_pid)
         stale = snapshot.heartbeat_age is None or snapshot.heartbeat_age > 90
         external = sum(job.owner != "로컬 러너" for job in snapshot.jobs)
-        status = snapshot.error or (f"●  실행 중 {len(snapshot.jobs)}개 · 별도 검수 {external}개 포함" if snapshot.jobs else
+        status = snapshot.error or (f"●  실행 중 {len(snapshot.jobs)}개 · 다른 세션 {external}개 포함" if snapshot.jobs else
                                    "●  대기 · 새 작업 또는 자료 확인 중" if alive else
                                    "○  실행 중인 러너를 찾지 못했습니다")
         self.state.configure(text=status, fg=GREEN if snapshot.jobs or (alive and not stale) else AMBER)

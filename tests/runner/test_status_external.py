@@ -65,3 +65,22 @@ def test_invalid_registration_and_unrelated_script_are_ignored(tmp_path):
     assert not collect(runs, [{"ProcessId": 5, "ParentProcessId": 1, "CommandLine": "python work/qa/audit.py"}]).jobs
     (runs / "status-jobs/audit.json").write_text("{partial", encoding="utf-8")
     assert not collect(runs, []).jobs
+
+
+def test_metadata_restoration_does_not_claim_an_extra_content_review(tmp_path):
+    runs = register(tmp_path, activity="metadata", state_file="work/qa/worker.json",
+                    label="이전 검수본 복원 · 학습 구조/근거 연결",
+                    stages={"waiting_for_worker": "대기 · 생성 작업 자리 기다리는 중",
+                            "metadata_only": "이전 검수본 복원 · 학습 구조/근거 연결"})
+    marker = tmp_path / "work/qa/worker.json"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text('{"pid":50,"state":"waiting_for_worker"}', encoding="utf-8")
+    rows = [{"ProcessId": 50, "ParentProcessId": 1, "CommandLine": "python work/qa/audit.py"},
+            {"ProcessId": 51, "ParentProcessId": 50, "Name": "codex.exe", "CommandLine": "codex.exe exec"}]
+    assert "기다리는 중" in collect(runs, rows).jobs[0].stages[-1]
+    marker.write_text('{"pid":50,"state":"metadata_only","run_id":"261012_02"}', encoding="utf-8")
+    job = collect(runs, rows).jobs[0]
+    assert job.title == "항생제 원리"
+    assert job.stages[-1] == "이전 검수본 복원 · 학습 구조/근거 연결"
+    marker.write_text('{"pid":99,"state":"waiting_for_worker"}', encoding="utf-8")
+    assert "기다리는 중" not in collect(runs, rows).jobs[0].stages[-1]

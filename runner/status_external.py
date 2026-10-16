@@ -47,7 +47,7 @@ def _descendants(pid: int, processes: list[dict]) -> set[int]:
     return found
 
 
-def _event(line: str) -> str:
+def _event(line: str, config: dict | None = None) -> str:
     try:
         event = json.loads(line)
     except ValueError:
@@ -55,6 +55,13 @@ def _event(line: str) -> str:
     if not isinstance(event, dict):
         return line
     run_id = event.get("run_id", "")
+    if config and config.get("activity") == "metadata":
+        states = config.get("stages", {})
+        label = states.get(event.get("state")) or states.get(event.get("phase"))
+        if not label:
+            label = ("이전 검수본 게시 기록 확인" if event.get("published") is True else
+                     "복원 결과 확인 필요" if event.get("published") is False else config["label"])
+        return f"{run_id} · {label}".lstrip(" ·")
     if event.get("applied") is True:
         return f"{run_id} · 대조 반영 완료 · 원본 문항·학습 기록 보존"
     if event.get("error"):
@@ -76,20 +83,24 @@ def collect_external(runs: Path, processes: list[dict], now: float) -> tuple[tup
             key, label = config["id"], config["label"]
             owner = config.get("owner", "다른 세션")
             targets = config.get("targets", {})
-            if not isinstance(targets, dict):
+            state_file = _local(root, config["state_file"]) if config.get("state_file") else None
+            if not isinstance(targets, dict) or not isinstance(config.get("stages", {}), dict):
                 continue
         except (KeyError, TypeError, ValueError):
             continue
         log_lines = tail(log, 15)
         if log_lines:
-            events += [f"\n[{label} · {owner}]", *(_event(line) for line in log_lines[-4:])]
+            events += [f"\n[{label} · {owner}]", *(_event(line, config) for line in log_lines[-4:])]
         matches = [p for p in processes if _script_arg(p.get("CommandLine") or "", script)[0]]
         # uv launches a shim with the same command. Show the actual work once.
         parents = {p["ParentProcessId"] for p in matches}
         leaves = [p for p in matches if p["ProcessId"] not in parents]
         for process in leaves:
+            status = _read(state_file) if state_file else {}
+            if status.get("pid") != process["ProcessId"]:
+                status = {}  # A stale status file must not describe a new process.
             _, argument = _script_arg(process.get("CommandLine") or "", script)
-            run_id = config.get("run_id", "")
+            run_id = status.get("run_id") or config.get("run_id", "")
             if not run_id:
                 candidate = Path(argument).name
                 if re.fullmatch(r"\d{6}_\d{2}", candidate):
@@ -106,13 +117,16 @@ def collect_external(runs: Path, processes: list[dict], now: float) -> tuple[tup
             if not re.fullmatch(r"\d{6}_\d{2}", run_id):
                 run_id = ""
             output = outputs / run_id if run_id else outputs
-            context = _read(output / "web-audit/context.json") if run_id else {}
+            metadata = config.get("activity") == "metadata"
+            context = _read(output / "web-audit/context.json") if run_id and not metadata else {}
             title = context.get("title") or targets.get(run_id) or label
             descendants = _descendants(process["ProcessId"], processes)
             cli = any(p["ProcessId"] in descendants and (p.get("Name", "").casefold() == "codex.exe" or
                       re.search(r'\bcodex(?:\.exe)?["\s]+exec\b', p.get("CommandLine") or "", re.I))
                       for p in processes)
-            if cli:
+            if metadata:
+                stage = config.get("stages", {}).get(status.get("state"), label)
+            elif cli:
                 stage = "CLI 원본·출제 포인트 대조 중"
             elif _read(output / "ready.json"):
                 stage = "대조 결과 반영·확인 중"
@@ -124,10 +138,12 @@ def collect_external(runs: Path, processes: list[dict], now: float) -> tuple[tup
             observed = [log, output / "runtime.json", output / "attempt.json",
                         output / "web-audit/context.json", output / "web-audit.raw.json",
                         output / "ready.json", output / "applied.json"]
+            if state_file:
+                observed.append(state_file)
             ages = [value for path in observed if (value := _age(path, now)) is not None]
             details = tail(output / "prepare.log", 3)
             if not details:
-                details = tuple(_event(line) for line in log_lines[-3:])
+                details = tuple(_event(line, config) for line in log_lines[-3:])
             jobs.append(JobStatus(f"{key}/{run_id}" if run_id else key, title,
                                   process["ProcessId"], label, (stage,), details,
                                   min(ages) if ages else None, owner))
