@@ -95,13 +95,65 @@
         "uv.lock"
       ],
       "log": "runs/_development/2026-11-06-root-authoring-recovery/1793902667806744500-pipeline-regression.log"
+    },
+    {
+      "name": "live-recovery",
+      "at": "2026-11-05T19:18:30.692319+00:00",
+      "command": [
+        "C:/Users/ows01/Documents/Python Scripts/Study_EZ_Open/.venv/Scripts/python.exe",
+        "docs/changes/2026-11-06-root-authoring-recovery/live.py",
+        "verify"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "fb57407a0fe4641295e44e18c560a0dfc93d954c0ca74ae5ae0e4ac431900e7a",
+      "plan_hash": "b963424c1f16f3c73cd63ad4e884877cbde3b313fb32c76e71b86982df8c9902",
+      "inputs": [
+        ".github",
+        "content",
+        "pyproject.toml",
+        "quizbank",
+        "quizgen",
+        "requirements.txt",
+        "scripts",
+        "studyez_contracts",
+        "studyez_llm",
+        "tests/contracts",
+        "tests/development",
+        "tests/quizbank",
+        "tests/quizgen",
+        "uv.lock"
+      ],
+      "log": "runs/_development/2026-11-06-root-authoring-recovery/1793906293809761700-live-recovery.log"
     }
   ],
-  "review": null,
+  "review": {
+    "at": "2026-11-05T19:20:04.168098+00:00",
+    "summary": "Reviewed completed-provider-only recovery, immutable original failures and 740 files, structural-only first repair and unchanged scope boundaries; 13 dedicated +239 regression +3 server tests and actual evidence pass. CNS ready49/40; Endocarditis final reviews completed via separate compatibility candidate but duplicate-bank hold remains, not content approval.",
+    "evidence_version": 2,
+    "source_hash": "fb57407a0fe4641295e44e18c560a0dfc93d954c0ca74ae5ae0e4ac431900e7a",
+    "plan_hash": "b963424c1f16f3c73cd63ad4e884877cbde3b313fb32c76e71b86982df8c9902",
+    "inputs": [
+      ".github",
+      "content",
+      "pyproject.toml",
+      "quizbank",
+      "quizgen",
+      "requirements.txt",
+      "scripts",
+      "studyez_contracts",
+      "studyez_llm",
+      "tests/contracts",
+      "tests/development",
+      "tests/quizbank",
+      "tests/quizgen",
+      "uv.lock"
+    ]
+  },
   "lifecycle": {
     "status": "planning",
     "events": [],
     "links": []
   },
-  "updated_at": "2026-11-05T18:18:21.153917+00:00"
+  "updated_at": "2026-11-05T19:20:04.261158+00:00"
 }
