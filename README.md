@@ -25,23 +25,25 @@
 ## 현재 흐름
 
 ```text
-작년 필기 PDF + 예습 대화 ───→ quizgen ──→ Pre-Quiz · Anki 덱
-필기 PDF + 족보 → ChatGPT 답 ─→ quizbank ─→ Quiz Bank · 근거 슬라이드
+작년 필기 PDF + 예습 대화 ──────→ quizgen ──────────→ Pre-Quiz · Anki 덱
+올해 필기 PDF + 족보 (등록 원본) ─→ 앞 단계 + root 생성 ─→ Main Quiz · 근거 지면 · 선지
                                   ↑
-                         runner가 작업을 실행
+                         runner가 작업을 실행 (Codex CLI)
                                   ↓
                   server: 작업 상태 · DB · R2 파일
                                   ↓
                        web: 캘린더 · 문제 풀이
 ```
 
-기존 Main 덱과 학습 기록은 계속 읽습니다. 현행 Main 생성은 저장된 완성 웹 응답의 Quizbank 후처리입니다.
+Main Quiz는 관리자가 「Main Quiz 만들기」를 누르면 러너가 강의 원본에서 바로 출제합니다.
+경로는 `map-tree/3` 앞 단계 → `root-generation/4`이고, ChatGPT 웹 답은 거치지 않습니다.
+옛 Quiz Bank(웹 답 후처리)와 기존 Main 덱, 학습 기록은 계속 읽습니다. 단계별 도식은 [현재 파이프라인](docs/pipeline.md)에 있습니다.
 공유 구조 검증은 `studyez_contracts/`, 출제 프롬프트 정본은 `content/prompts/`에 있습니다.
 
 관리자는 웹에서 자료·예습 링크를 연결하고 생성 작업을 요청합니다.
 `runner agent`가 서버의 작업을 받아 로컬에서 실행한 뒤 결과를 업로드합니다.
-Quiz Bank는 업로드 결과가 검증을 통과하면 학생에게 자동 공개됩니다. 로컬 PC가 자거나 러너가
-꺼져 있으면 생성 작업은 진행되지 않습니다.
+Main Quiz는 서버가 결과를 다시 검증한 뒤 게시하며, 「내 계정에만 공개」를 고르지 않았으면 학생에게 공개됩니다.
+로컬 PC가 자거나 러너가 꺼져 있으면 생성 작업은 진행되지 않습니다.
 
 ## 폴더
 
