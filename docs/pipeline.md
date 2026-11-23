@@ -117,10 +117,10 @@ flowchart TD
     subgraph JUDGE["판정 — 동시"]
         J1["커버 확인<br/>목표별 문항 유무"]
         J2["지도 확인"]
-        J3["전제 판정 presuppose/1<br/>발문이 준 연결"]
+        J3["전제 판정 presuppose/1<br/>발문이 깐 연결 중 빠진 존재 목표"]
         J4["역방향 판정 discriminate/1<br/>헷갈릴 후보 있는 목표만"]
     end
-    I["접수: 독립 문제은행 · 문항별 근거"] --> N["normalize<br/>지도 · 포인트 → 학습 목표 brief<br/>구조 오류는 brief-fix 1회<br/>지도 관계 결함 10% 초과면 정지"]
+    I["접수: 독립 문제은행 · 문항별 근거"] --> N["normalize<br/>지도 · 포인트 → 학습 목표 brief<br/>지도 트리로 구조 목표 · 존재 목표<br/>구조 오류는 brief-fix 1회<br/>지도 관계 결함 10% 초과면 정지"]
     N --> J1 & J2 & J3 & J4
     J1 & J2 & J3 & J4 --> SUP["목표 밖 문항 → 포인트 보충<br/>전제 → 존재 목표 · 역방향 → 역방향 목표"]
     SUP --> ADD["빈 목표에만 추가 출제 ≤2회<br/>같은 답 중복은 쓰지 않음"]
@@ -135,6 +135,11 @@ flowchart TD
 
 - **정본**: 단계 순서는 [connection_generate_v4.py](../quizbank/connection_generate_v4.py) `run`, 단계 계약은 [generation_v4.py](../studyez_contracts/roots/generation_v4.py), 지시문은 [learning-links/v4](../content/prompts/learning-links/v4)다.
   - 규칙 전문과 각 결정의 날짜·근거는 [quizbank 안내](../quizbank/CLAUDE.md)에 있다.
+- **지도를 보는 곳**: 처음 문제은행과 전제 판정은 개념 지도를 보지 않는다. 지도는 normalize가 읽어 학습 목표로 바꾼다.
+  - 존재 목표(A에서 B를 떠올리기)는 두 길로 생긴다.
+    - normalize가 지도 트리와 의존 관계로 만든다([v4/normalize.md](../content/prompts/learning-links/v4/normalize.md)).
+    - 전제 판정이 문항 발문이 깐 연결 중 아무도 묻지 않는 것을 보충한다.
+  - 문항을 쓰는 추가 출제는 자기 목표의 cue·원소·관계 문장만 받고, 지도 트리 전체는 받지 않는다.
 - **배치**: 문항은 검토가 적은 지도 관계(whole 우선)로 목표에 붙는다. 커버 판정은 누락 점검·추가 출제·`readiness`에만 쓴다.
 - **판정의 범위**: 판정은 그 목표·문항·충돌 기록에만 미친다. 강의 전체를 멈추는 것은 단계 실패와 「과제 0개」뿐이다.
 - **재시도**: 중단·실패한 호출은 자동 반복하지 않는다. 예외는 두 가지다.
