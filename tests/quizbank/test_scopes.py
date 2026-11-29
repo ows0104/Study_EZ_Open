@@ -8,6 +8,7 @@ import copy
 from studyez_contracts.roots import generation_v4 as v4
 from studyez_contracts.roots import presuppose as pre
 from studyez_contracts.roots.automation import validate_result as consume
+from tests.quizbank.test_presuppose import Presupposing
 from tests.quizbank.test_root_generation_v4 import Model, basis, run
 
 REF = [{'source_id': 'S1', 'pages': [], 'locator': 'synthetic paragraph'}]
@@ -35,6 +36,17 @@ def test_the_link_an_optional_question_presupposes_gets_no_existence_goal(tmp_pa
     assert meta['goalScope'] == {'policy': v4.GOAL_SCOPE}
     assert 'v4-supplement-normalize-presuppose' not in model.calls
     assert [(r['question_id'], r['point_id']) for r in meta['presuppositions']] == [('Q2', None)]
+
+
+def test_the_link_a_raised_trunk_presupposes_gets_an_existence_goal(tmp_path):
+    # Q2 has no basis of its own, but Q1 (Essential) gives as known the link Q2 asks: Q2 is raised to Q1's tier, and
+    # the link Q2's own stem gives as known is one the same learners need.
+    stands = {'a': 'A', 'b': 'B', 'link': 'A는 B다', 'recalled_by': ['Q2'], 'point': None, 'reason': 'Q2가 답으로 묻는다'}
+    p, model, result = run(tmp_path, Presupposing(links={'Q1': [stands], 'Q2': [copy.deepcopy(LINK)]}))
+    assert consume(result, p) == result['document']
+    meta = result['manifest']
+    assert 'v4-supplement-normalize-presuppose' in model.calls
+    assert [(r['question_id'], bool(r['point_id'])) for r in meta['presuppositions']] == [('Q1', False), ('Q2', True)]
 
 
 def test_what_an_add_stage_keeps():

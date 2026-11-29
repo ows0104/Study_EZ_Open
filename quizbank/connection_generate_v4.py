@@ -471,8 +471,13 @@ def run(packet, out, model, invoke, resume=None):
     presuppositions, made_points, pre_turn = None, [], None
     wanted = wanted_any = None
     if goal_scope and (presuppose_on or discriminate_on):
-        # goal-scope/1: the tier of each question as it stands now (its basis, a marked page)
-        tier0 = v4.provisional_tiers(brief, bank, list(rows.values()), basis, profile, None, packet['examDate'], False)
+        # goal-scope/1: the tier of each question as it stands now (its basis, a marked page). A question the
+        # judgment found others standing on takes their tier first, as the assembly will (answer-level/1): a trunk
+        # raised to Important gives the links of its own stem as known to the same learners (2026-11-30 RA 재생:
+        # four such trunks left seven links without a goal).
+        stood = ([{**r, 'point_id': None} for r in pre.records(presupposed, bank, points_doc)[1]]
+                 if presuppose_on and level_on else None)
+        tier0 = v4.provisional_tiers(brief, bank, list(rows.values()), basis, profile, stood, packet['examDate'], bool(stood))
         wanted = lambda qid: tier0.get(qid, 'Optional') != 'Optional'   # noqa: E731
         wanted_any = lambda qids: any(wanted(q) for q in qids)          # noqa: E731
     if presuppose_on:
