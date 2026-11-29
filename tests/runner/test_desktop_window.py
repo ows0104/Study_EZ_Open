@@ -426,7 +426,7 @@ def test_request_rows_list_everyone_in_running_then_claim_order(window):
     rows = view.requests
     assert [row['id'] for row in rows] == [1, 2, 3, 4, 5]
     by_id = {row['id']: row['values'] for row in rows}
-    assert by_id[1][1] == 'kim' and by_id[1][4] == 'Main-Quiz' and '추가 출제 중' in by_id[1][7] and '25분 남음' in by_id[1][7]
+    assert by_id[1][1] == 'kim' and by_id[1][4] == 'Main-Quiz' and '추가 출제' in by_id[1][7] and '25분 남음' in by_id[1][7]
     assert by_id[2][1] == '자동' and '10분 남음' in by_id[2][7]
     assert by_id[3][7] == '차례 1번째' and by_id[4][7] == '차례 2번째'
     assert '1시간 10분 걸림' in by_id[5][7]
@@ -501,3 +501,14 @@ def test_the_icon_file_ships_with_every_taskbar_size():
 def test_taskbar_gets_the_icon_at_this_screens_own_sizes(window):
     view, _, _ = window
     assert len(desktop.set_window_icons(view.root, desktop.ICON)) == 2  # big and small, both loaded from the .ico
+
+
+def test_running_card_names_the_time_sized_step_and_its_number():
+    now = time.time()
+    value = board(now)
+    step = Progress(3, 300, 1500, False, '검토·수정 묶음 2/5', 5, 11, 780)
+    card, _ = desktop.running_cards(value, value.queue, {'261130_01': (step, 1800)}, {})
+    assert card['note'].startswith('검토·수정 묶음 2/5 (5/11단계) · 약 25분 남음')
+    late = Progress(3, 1200, 900, True, '검토·수정 묶음 2/5', 5, 11, 780)
+    card, _ = desktop.running_cards(value, value.queue, {'261130_01': (late, 1800)}, {})
+    assert '평소보다 길어지는 중' in card['note'] and '평소 13분' in card['note']

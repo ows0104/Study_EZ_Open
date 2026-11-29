@@ -281,21 +281,25 @@ def running_cards(snapshot: Snapshot, value: dict, phase_info: dict, typical: di
         elif info:
             result, _ = info
             card['phase'] = result.phase
-            name = phases.PHASES[result.phase]
+            # The step in time-sized pieces (검토·수정 one batch at a time), the same words the site shows.
+            name = (f'{result.label} ({result.index}/{result.total}단계)' if result.total else
+                    result.label or phases.PHASES[result.phase])
+            card['step'] = name
             if result.remaining is None:
-                card['note'] = f'{name} 중 · 예상 시간은 지난 기록이 더 쌓이면 표시'
+                card['note'] = f'{name} · 예상 시간은 지난 기록이 더 쌓이면 표시'
             else:
                 card.update(remaining=result.remaining, late=result.overrun)
                 if result.overrun:
-                    card['note'] = (f'{name} 평소보다 길어지는 중 · 이 단계 {minutes(result.in_phase)}째 '
-                                    f'(평소 {minutes(typical.get(result.phase, 0))})')
+                    card['note'] = (f'{name} · 평소보다 길어지는 중 · 이 단계 {minutes(result.in_phase)}째 '
+                                    f'(평소 {minutes(result.usual)})')
         elif row and row.get('etaSeconds'):
             card['remaining'] = max(0, row['etaSeconds'] - lag)
         if card['remaining'] is not None:
             card['finish'] = now + card['remaining']
             card['fraction'] = phases.fraction(elapsed or 0, card['remaining'], card['late'])
             if not card['note']:
-                card['note'] = f"약 {minutes(card['remaining'])} 남음 · {clock(card['finish'], now)} 완료 예상"
+                card['note'] = ' · '.join(x for x in (card.get('step', ''), f"약 {minutes(card['remaining'])} 남음",
+                                                      f"{clock(card['finish'], now)} 완료 예상") if x)
         cards.append(card)
     for row in rows:
         if row['id'] in used:
@@ -337,7 +341,9 @@ def request_rows(value: dict, cards: list[dict], now: float) -> list[dict]:
         state, card = row['state'], by_id.get(row['id'])
         if state == 'running':
             end = card['note'] if card and card['remaining'] is not None else '예상 없음'
-            if card and card['phase'] is not None and card['phase'] < len(phases.PHASES):
+            if card and card.get('step') and card['remaining'] is None:
+                end = f"{card['step']} · 예상 없음"
+            elif card and not card.get('step') and card['phase'] is not None and card['phase'] < len(phases.PHASES):
                 end = f"{phases.PHASES[card['phase']]} 중 · {end}"
         elif state == 'queued':
             end = f"차례 {order[row['id']]}번째" if row['id'] in order else '차례 대기'

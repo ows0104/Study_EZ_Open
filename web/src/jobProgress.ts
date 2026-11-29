@@ -131,3 +131,36 @@ export function watchLine(job: DeckWatch, runner: { lastSeen: string } | null): 
   if (job.state === "queued" && alive) return job.force ? "곧 다시 만듭니다" : "곧 만듭니다";
   return "";
 }
+
+/**
+ * 언제쯤 끝나는가, 시각으로. **읽은 순간에 한 번 정한다**(읽은 시각 + 남은 초).
+ *
+ * 2026-11-29 사용자 — 「현재 진행단계와 예상 종료시간을 보여주면 될듯. 이렇게 하면 너무 자주 리로드 안해도
+ * 될듯」·「범위보다는 그냥 숫자」. 「남은 약 25분」은 다시 읽기 전까지 틀려 가지만 「17:47쯤」은 그대로 맞다.
+ * 남은 시간을 모르면(0) 빈 문자열이다 — 지어낸 시각은 안 적는다.
+ */
+export function finishClock(job: DeckWatch, readAt: number): string {
+  if (job.state !== "running" || !(job.etaSeconds > 0)) return "";
+  const end = new Date(readAt + job.etaSeconds * 1000);
+  const time = end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  return end.toDateString() === new Date(readAt).toDateString() ? time : `내일 ${time}`;
+}
+
+/**
+ * 학생의 Main-Quiz 칸에 서는 한 줄: 지금 단계와 끝날 시각. 「만드는 중 · 검토·수정 묶음 2/5 (5/10단계) · 17:47쯤 끝」.
+ *
+ * 단계는 러너가 시간에 대강 비례하게 나눠 올린다(`runner/status_phases.progress` — 검토·수정은 묶음마다 한 단계).
+ * 그 밖의 말은 `watchLine`과 같다: 멈춘 편은 「멈춰 있습니다」, 기다려도 안 오는 줄은 빈 문자열.
+ */
+export function mainQuizLine(job: DeckWatch, runner: { lastSeen: string } | null, readAt: number): string {
+  const alive = runnerAlive(runner);
+  if (job.state === "running") {
+    if (!alive) return `${stageLabel(job)}에서 멈춰 있습니다`;
+    const end = finishClock(job, readAt);
+    return `${job.force ? "다시 " : ""}만드는 중 · ${stageLabel(job)}${end ? ` · ${end}쯤 끝` : ""}`;
+  }
+  const until = waitingUntil(job);
+  if (until) return `${until}에 이어서 만듭니다`;
+  if (job.state === "queued" && alive) return "차례를 기다리는 중";
+  return "";
+}
