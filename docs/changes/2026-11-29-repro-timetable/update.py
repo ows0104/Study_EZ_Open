@@ -22,6 +22,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
+# 이 도구 뒤에 시간표 원본을 바꾼 검토 기록. 이 20칸은 바꾸지 않았다.
+LATER = [ROOT / "docs/changes/2026-11-29-research1-timetable/source.json"]
 COLUMNS = ("date", "start_time", "end_time", "title", "details", "professor", "category",
            "course", "course_key", "slot")
 
@@ -36,8 +38,9 @@ def fingerprint(value):
 
 def inputs():
     rows, patch = read(SOURCE), read(HERE / "timetable-patch.json")
-    assert read(HERE / "source.json")["after_sha256"] == hashlib.sha256(SOURCE.read_bytes()).hexdigest(), \
-        "시간표 원본이 검토한 판과 다르다"
+    # 이 칸들을 건드리지 않은 뒤의 검토된 판도 받는다(아래 패치 대조가 이 20칸을 계속 확인한다).
+    reviewed = {read(HERE / "source.json")["after_sha256"]} | {read(p)["after_sha256"] for p in LATER}
+    assert hashlib.sha256(SOURCE.read_bytes()).hexdigest() in reviewed, "시간표 원본이 검토한 판과 다르다"
     by_id = {r["id"]: r for r in rows}
     assert len(patch) == len({p["after"]["id"] for p in patch}) == 20
     for pair in patch:
