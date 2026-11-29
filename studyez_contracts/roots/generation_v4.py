@@ -286,6 +286,46 @@ FIX_SCOPE = 'fix-scope/1'
 SCOPED_FIX_LIMIT = 1
 
 
+# goal-scope/1 + add-scope/1 (R3, R4): an existence or a reverse goal is made only where a question that is Important or
+# higher stands on it, and the add stage runs once and keeps only what has a reason to be asked: a question whose own
+# basis makes it Important or higher, or one written for an existence goal, a reverse goal or a marked page.
+GOAL_SCOPE = 'goal-scope/1'
+ADD_SCOPE = 'add-scope/1'
+SCOPED_ADD_LIMIT = 1
+
+
+def added_to_keep(value, profile, special_points=()):
+    """(ids kept, [{question_id, point_ids, question, reason}] left out) of an add output."""
+    special = set(special_points)
+    basis = collect_basis(value['question_importance'], [q['question_id'] for q in value['questions']])
+    keep, left = [], []
+    for q in value['questions']:
+        qid = q['question_id']
+        if imp.score(basis[qid], profile['emphasis_style'])['tier'] != 'Optional' or special & set(q.get('point_ids') or []):
+            keep.append(qid)
+        else:
+            left.append({'question_id': qid, 'point_ids': list(q.get('point_ids') or []), 'question': q.get('question', ''),
+                         'reason': '중요도 근거가 없거나 약해 Optional'})
+    return keep, left
+
+
+def added_part(value, question_ids):
+    """The part of an add output that belongs to `question_ids`: their questions, basis and images, the new concepts
+    they use with their retrieval plans, and the conflicts they cite."""
+    keep = set(question_ids)
+    out = copy.deepcopy(value)
+    out['questions'] = [q for q in out['questions'] if q['question_id'] in keep]
+    out['question_importance'] = [r for r in out['question_importance'] if r['question_id'] in keep]
+    out['visual_stimuli'] = [s for s in out['visual_stimuli'] if s['question_id'] in keep]
+    concepts = {q['concept_id'] for q in out['questions']}
+    out['concepts'] = [c for c in out['concepts'] if c['concept_id'] in concepts]
+    out['retrieval_plan'] = [p for p in out['retrieval_plan'] if p['concept_id'] in concepts]
+    cited = {q['conflict_id'] for q in out['questions'] if q.get('conflict_id')}
+    out['source_conflicts'] = [c for c in out['source_conflicts'] if c['conflict_id'] in cited]
+    out['clinical_conflicts'] = [c for c in out['clinical_conflicts'] if c['conflict_id'] in cited]
+    return out
+
+
 def provisional_tiers(brief, bank, coverage_rows, basis, profile, presuppositions=None, exam_date=None, answer_level=False):
     """{question_id: tier} as the assembly would compute it now: the question's basis, a marked page (from the goals
     it answers; the review's evidence pages are not there yet) and, for answer-level runs, the trunk raised to the

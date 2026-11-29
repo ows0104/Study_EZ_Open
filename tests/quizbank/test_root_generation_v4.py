@@ -142,10 +142,9 @@ def run(tmp_path, model=None, placement='review', policy=None):
     model = model or Model()
     if policy is not None:
         from quizbank import connection_generate_v4 as gen
-        from quizbank.connection_generate_v3 import Stages
         current = gen.Stages
 
-        class Earlier(Stages):
+        class Earlier(current):
             def __init__(self, *a, fresh=None, **kw):
                 super().__init__(*a, fresh={**(fresh or {}), 'placement': {'policy': policy}}, **kw)
         gen.Stages = Earlier

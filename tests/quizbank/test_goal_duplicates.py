@@ -10,13 +10,15 @@ import pytest
 
 from quizbank import connection_generate as g
 from quizbank import connection_generate_v4 as gen
-from quizbank.connection_generate_v3 import Stages
 from studyez_contracts.roots import generation_v4 as v4
 from studyez_contracts.roots.automation import validate_result as consume
 from tests.quizbank.test_root_generation_v4 import Model, authored, basis, packet, tasks
 import generation_v2_fixture as f
 
 RELATIONS = {'Q1': [('R1', 'whole')], 'Q2': [('R1', 'whole')], 'Q003': [('R2', 'whole')], 'Q004': [('R2', 'whole')]}
+
+# These are the rules of a ledger made before goal-scope/1 and add-scope/1 (tests/quizbank/test_scopes.py has the new ones).
+pytestmark = pytest.mark.usefixtures('before_scopes')
 
 
 class Caveat(Model):
@@ -72,10 +74,12 @@ def run(tmp_path, model, legacy=False):
     if not legacy:
         return p, g.run(p, tmp_path / 'out', invoke=model)
 
-    class Legacy(Stages):
+    current = gen.Stages   # the generator's Stages as other fixtures left it (before_scopes), so the wrappers compose
+
+    class Legacy(current):
         def __init__(self, *a, fresh=None, **kw):
             super().__init__(*a, fresh={k: v for k, v in (fresh or {}).items() if k != 'goalDuplicates'}, **kw)
-    current, gen.Stages = gen.Stages, Legacy
+    gen.Stages = Legacy
     try:
         return p, g.run(p, tmp_path / 'out', invoke=model)
     finally:

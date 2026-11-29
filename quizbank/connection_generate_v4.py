@@ -282,7 +282,11 @@ def run(packet, out, model, invoke, resume=None):
              # provisional-tier/1, fix-scope/1 (R1, R6): the tier is computed before the review, and the fix stage takes
              # one round, questions that are Important or higher, and remarks it can act on; a fix that changes what
              # its kind may not touch is not kept.
-             'provisionalTier': {'policy': v4.PROVISIONAL_TIER}, 'fixScope': {'policy': v4.FIX_SCOPE}}
+             'provisionalTier': {'policy': v4.PROVISIONAL_TIER}, 'fixScope': {'policy': v4.FIX_SCOPE},
+             # goal-scope/1, add-scope/1 (R3, R4): existence and reverse goals only where a question that is Important or
+             # higher stands; one add round, which keeps a new question only when its own basis makes it Important or
+             # higher or it was written for an existence goal, a reverse goal or a marked page.
+             'goalScope': {'policy': v4.GOAL_SCOPE}, 'addScope': {'policy': v4.ADD_SCOPE}}
     if evidence_notes:
         fresh['reviewEvidence'] = {'policy': v4.REVIEW_EVIDENCE, 'sourceId': evidence_notes['source_id']}
     st = Stages(packet, out, model, invoke, resume, policy=POLICY, prompts=('v3', 'v4'), fresh=fresh)
@@ -303,6 +307,8 @@ def run(packet, out, model, invoke, resume=None):
     tiers_on = ledger.get('provisionalTier') == {'policy': v4.PROVISIONAL_TIER}
     scope_on = kinds_on and tiers_on and ledger.get('fixScope') == {'policy': v4.FIX_SCOPE}
     fix_limit = v4.SCOPED_FIX_LIMIT if scope_on else v3.FIX_LIMIT
+    goal_scope = tiers_on and ledger.get('goalScope') == {'policy': v4.GOAL_SCOPE}
+    add_scope = tiers_on and ledger.get('addScope') == {'policy': v4.ADD_SCOPE}
 
     def merge_row(old, new, goal, replaced=()):
         return _merge_row(old, new, goal, replaced, by_evidence=goal_dups)
@@ -460,9 +466,15 @@ def run(packet, out, model, invoke, resume=None):
     # existence goals are in the map, their coverage judgment, their map check and the reverse goals' normalize all
     # read that same map. So the last two start as soon as their input is final and are taken in the old order.
     presuppositions, made_points, pre_turn = None, [], None
+    wanted = wanted_any = None
+    if goal_scope and (presuppose_on or discriminate_on):
+        # goal-scope/1: the tier of each question as it stands now (its basis, a marked page)
+        tier0 = v4.provisional_tiers(brief, bank, list(rows.values()), basis, profile, None, packet['examDate'], False)
+        wanted = lambda qid: tier0.get(qid, 'Optional') != 'Optional'   # noqa: E731
+        wanted_any = lambda qids: any(wanted(q) for q in qids)          # noqa: E731
     if presuppose_on:
         points_doc, presuppositions, made_points = pre.records(presupposed, bank, points_doc,
-                                                               [p['point_id'] for p in brief['points']])
+                                                               [p['point_id'] for p in brief['points']], wanted=wanted)
         print(f"── 전제 판정: 발문이 전제로 준 연결 {len(presuppositions)}개 · 답으로 묻는 문항 없음 {len(made_points)}개 → 존재 목표", flush=True)
         if made_points:
             allowed = pre.new_goal_ids(brief, made_points)
@@ -481,7 +493,7 @@ def run(packet, out, model, invoke, resume=None):
     discriminations, made_reverse, dis_turn = None, [], None
     if discriminate_on:
         points_doc, discriminations, made_reverse = dis.records(discriminated, bank, points_doc, brief,
-                                                                [p['point_id'] for p in brief['points']])
+                                                                [p['point_id'] for p in brief['points']], wanted=wanted_any)
         print(f"── 역방향 판정: 거꾸로 물을 목표 {len(discriminations)}개 · 그렇게 묻는 문항 없음 {len(made_reverse)}개 → 역방향 목표", flush=True)
         if made_reverse:
             allowed = v3.supplement_ids(brief, len(made_reverse))
@@ -545,7 +557,12 @@ def run(packet, out, model, invoke, resume=None):
 
     # 3: add only the unasked components (≤2 rounds) -------------------------
     restated = []
-    for n in range(v3.ADD_LIMIT):
+    special_points = set()
+    if add_scope:
+        pages = v4.marked_pages(profile, packet['examDate'])
+        special_points = ({p['point_id'] for p in [*made_points, *made_reverse]}
+                          | set(v4.marked_points(brief, pages) if pages else ()))
+    for n in range(v4.SCOPED_ADD_LIMIT if add_scope else v3.ADD_LIMIT):
         goals = _goals(brief)
         gaps = {did: v4.missing_components(rows[did], goals[did]) for did in goals if rows[did]['status'] != 'covered'}
         if presuppositions:
@@ -573,6 +590,16 @@ def run(packet, out, model, invoke, resume=None):
             # round would be handed the same gaps.
             print(f'── 추가 출제 {n + 1}회차: 새로 쓸 문항 없음 (남은 빈 목표 {len(gaps)}개)', flush=True)
             break
+        if add_scope:
+            keep, left = v4.added_to_keep(value, profile, special_points)
+            if left:
+                ledger.setdefault('skippedAdditions', []).extend({'stage': f'{X}add-{n}', **r} for r in left)
+                st.save()
+            print(f"── 추가 출제 {n + 1}회차: 쓴 문항 {len(value['questions'])}개 중 {len(keep)}개를 은행에 넣음 "
+                  f"(근거가 약해 넣지 않음 {len(left)}개)", flush=True)
+            if not keep:
+                break
+            value = v4.added_part(value, keep)
         plain = v4.without_basis(value)
         restated.extend({'stage': f'{X}add-{n}', **r} for r in v3.restated(visual.authored(bank), conflicts, plain))
         bank, conflicts = v3.merge_added(visual.authored(bank), conflicts, plain, allowed)
@@ -976,6 +1003,8 @@ def run(packet, out, model, invoke, resume=None):
                   **({'answerLevel': ledger['answerLevel']} if level_on else {}),
                   **({'fixKind': ledger['fixKind']} if kinds_on else {}),
                   **({'provisionalTier': ledger['provisionalTier']} if tiers_on else {}),
+                  **({'goalScope': ledger['goalScope']} if goal_scope else {}),
+                  **({'addScope': ledger['addScope'], 'skippedAdditions': ledger.get('skippedAdditions', [])} if add_scope else {}),
                   **({'fixScope': ledger['fixScope'], 'fixRefusals': ledger.get('fixRefusals', [])} if scope_on else {}),
                   **({'split': ledger['split'], 'splits': ledger.get('splits', [])} if split_on else {}),
                   **({'derivedPacket': map_tree.public(packet), 'auditOpen': packet['frontStages']['openPoints']}

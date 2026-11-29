@@ -245,7 +245,7 @@ def _waits_for(first, then):
     return watch, seen
 
 
-def test_the_existence_goals_map_check_runs_beside_their_coverage_judgment(tmp_path, monkeypatch):
+def test_the_existence_goals_map_check_runs_beside_their_coverage_judgment(tmp_path, monkeypatch, before_scopes):
     import test_presuppose as tp
     watch, seen = _waits_for('v4-map-check-presuppose', 'v4-coverage-presuppose')
 
