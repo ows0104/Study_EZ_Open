@@ -145,6 +145,24 @@ def main():
         assert any(r['origin'] == 'auto' and r['by'] == '' for r in listed)
         assert service.who('runner: explicit import') == '러너' and service.requests(db, []) == []
         assert [(j.id, j.state, j.message) for j in db.scalars(select(PrequizJob))] == before
+        # Move: any waiting line, block or not, first or last — the web board's queue_rank rule.
+        waiting = [PrequizJob(subject='다른 과목', run_id=f'261103_0{n}', kind='pre', state='queued') for n in (1, 2)]
+        db.add_all(waiting)
+        db.commit()
+        with control.locked(RUNS):
+            operate(db, user, RUNS, SUBJECTS, dict(action='move', jobId=waiting[1].id, to='front'), WINDOW)
+        assert waiting[1].queue_rank < min(j.queue_rank for j in db.scalars(select(PrequizJob).where(
+            PrequizJob.state == 'queued', PrequizJob.id != waiting[1].id)))
+        with control.locked(RUNS):
+            operate(db, user, RUNS, SUBJECTS, dict(action='move', jobId=waiting[1].id, to='back'), WINDOW)
+        assert waiting[1].queue_rank > 0
+        try:
+            with control.locked(RUNS):
+                operate(db, user, RUNS, SUBJECTS, dict(action='move', jobId=older[0].id, to='front'), WINDOW)
+        except ValueError as error:
+            assert '기다리는' in str(error)
+        else:
+            raise AssertionError('a finished job must not move')
     print('Desktop queue checks passed: scope, material readiness, kind isolation, duplicate requests, stop/resume, cancellation, auto cap and preservation.')
 
 

@@ -29,6 +29,9 @@ from .status_window import StatusWindow, clock, minutes, step_text
 
 ROOT = Path(__file__).resolve().parents[1]
 TITLE = 'Study EZ 러너'
+ICON = Path(__file__).with_name('studyez.ico')  # drawn by scripts/make_runner_icon.py
+# Its own taskbar identity: without it Windows files the window under pythonw and shows Python's icon.
+APP_ID = 'StudyEZ.Runner'
 
 
 class JobClient:
@@ -49,7 +52,8 @@ class JobClient:
             env.pop(key, None)
         result = subprocess.run(
             [str(self.python), str(self.root / 'scripts/runner_desktop_jobs.py')],
-            input=json.dumps({'action': action, **({k: row[k] for k in ('subject', 'runId', 'kind')} if row else {})}),
+            input=json.dumps({'action': action, **({k: row[k] for k in ('subject', 'runId', 'kind', 'jobId', 'to')
+                                                    if k in row} if row else {})}),
             cwd=self.root, env=env, encoding='utf-8', errors='replace', capture_output=True, timeout=45,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True)
         value = json.loads(result.stdout)
@@ -400,8 +404,11 @@ class DesktopWindow:
         root.minsize(min(ui.px(980), width), min(ui.px(620), height))
         root.configure(bg=ui.BG)
         try:
-            self.icon = ui.icon(root)
-            root.iconphoto(True, self.icon)
+            if ICON.is_file() and os.name == 'nt':
+                root.iconbitmap(default=str(ICON))  # every size in the .ico: sharp in the taskbar at any scale
+            else:
+                self.icon = ui.icon(root)
+                root.iconphoto(True, self.icon)
         except tk.TclError:
             pass
         self.build()
@@ -700,7 +707,11 @@ class DesktopWindow:
         for action, button in self.lecture_buttons.items():
             button.able(self.allowed(action, row, off, fresh))
         for button, action, key in self.row_buttons:
-            button.able(self.allowed(action, self.task(key), off, fresh))
+            if action == 'move':
+                # key is whether the line can go that way at all (first line has no front, last no back).
+                button.able(bool(key) and fresh and not self.busy)
+            else:
+                button.able(self.allowed(action, self.task(key), off, fresh))
 
     def cancel_countdown(self):
         self.auto.cancel()
@@ -710,6 +721,10 @@ class DesktopWindow:
         row = self.selected()
         if row:
             self.perform(action, row)
+
+    def move(self, job_id, to):
+        """Put a waiting line first or last. The runner reads the same order the next time it asks for work."""
+        self.perform('move', {'jobId': job_id, 'to': to})
 
     def row_action(self, action, key):
         row = self.task(key)
@@ -824,7 +839,8 @@ class DesktopWindow:
                             'cancel': '선택한 작업을 취소했습니다.', 'auto': '준비된 신규 작업을 대기열에 올리고 러너를 켰습니다.',
                             'on': '러너를 켰습니다.', 'keep': '끄기를 취소했습니다. 러너가 계속 일감을 받습니다.',
                             'off': '러너를 끕니다.', 'off-finish': '도는 작업이 끝나면 러너가 꺼집니다.',
-                            'off-now': '도는 작업을 멈추고 러너를 끕니다 · 멈추는 것을 확인 중입니다.'}
+                            'off-now': '도는 작업을 멈추고 러너를 끕니다 · 멈추는 것을 확인 중입니다.',
+                            'move': '대기 순서를 바꿨습니다.'}
                 self.actions.put((messages[action], action))
             except (ValueError, TimeoutError) as error:
                 self.actions.put((str(error), ''))
@@ -1086,6 +1102,10 @@ class DesktopWindow:
                 key = row['key']
                 buttons = [('취소', lambda k=key: self.row_action('cancel', k), 'danger', 'cancel', key),
                            ('중지', lambda k=key: self.row_action('stop', k), 'ghost', 'stop', key)] if key else []
+                # Any waiting line can move, in the block or not: the same rule as the web board's buttons.
+                if row['id'] is not None and len(waiting) > 1:
+                    buttons += [('맨 뒤', lambda i=row['id']: self.move(i, 'back'), 'ghost', 'move', place < len(waiting)),
+                                ('맨 앞', lambda i=row['id']: self.move(i, 'front'), 'ghost', 'move', place > 1)]
                 self.line(self.queue_frame, str(place), row['title'], row['tags'], row['meta'], buttons)
             if not waiting:
                 self.empty(self.queue_frame, '기다리는 작업이 없습니다.')
@@ -1298,6 +1318,7 @@ def main():
         try:
             import ctypes
             ctypes.windll.shcore.SetProcessDpiAwareness(1)  # crisp text on a scaled display
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         except (AttributeError, OSError):
             pass
     root = tk.Tk()
