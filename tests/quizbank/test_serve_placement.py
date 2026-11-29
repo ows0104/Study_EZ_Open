@@ -60,3 +60,26 @@ def test_a_clean_duplicate_is_kept_before_one_served_with_a_remark():
     served = {'A': 'ok', 'B': 'ok'}
     assert [m['question_id'] for m in v4.merged_duplicates(rows, bank, served)] == ['B']
     assert [m['question_id'] for m in v4.merged_duplicates(rows, bank, served, clean={'B'})] == ['A']
+
+
+class DoubtedMap(Model):
+    """The map check does not support R1, the only relation of D1 (the goal Q1 and Q2 ask)."""
+
+    def __call__(self, stage, ctx, material, model):
+        value, info = super().__call__(stage, ctx, material, model)
+        if stage.startswith('v4-map-check'):
+            for r in value['relation_checks']:
+                if r['relation_id'] == 'R1':
+                    r.update(status='conflict', reason='The endpoints are right, the condition is not')
+        return value, info
+
+
+def test_a_question_stands_on_a_relation_the_map_check_doubted_and_that_is_recorded(tmp_path):
+    # the review is offered supported relations only, so it names none for Q1 and Q2
+    p, model, result = run(tmp_path, DoubtedMap(relations={'Q1': [], 'Q2': [], 'Q003': [('R2', 'whole')]}))
+    assert consume(result, p) == result['document']
+    meta = result['manifest']
+    assert dict(tasks(result)) == {'Q1': 'D1', 'Q2': 'D1', 'Q003': 'D2'} and meta['unplacedQuestions'] == []
+    assert meta['uncheckedPlacements'] == [
+        {'question_id': q, 'direction_id': 'D1', 'relations': [{'relation_id': 'R1', 'map_check': 'conflict'}]} for q in ('Q1', 'Q2')]
+

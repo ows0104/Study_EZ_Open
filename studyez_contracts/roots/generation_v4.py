@@ -165,7 +165,10 @@ REVIEW_PLACEMENT2 = 'review-relations/2'
 # - a question is a task whatever its item review said of its answer or design (the remarks are recorded as `flagged`);
 # - a question neither its review nor B ties to a goal takes one goal its coverage judgment looked at it for: where it
 #   answers the most components, else where it is only a candidate. It claims that goal's supported relations.
-# What is still unplaced has no judged goal with a supported relation; it is reported as before.
+# - a question still untied stands on a relation the map check did not support: the relations its review names, else
+#   the judged goal's own. The map check's doubt is about the map, not the question; the relation is marked
+#   (`UNCHECKED`) and recorded (`uncheckedPlacements`), and no prerequisite order is taken from it.
+# What is still unplaced was judged for no goal at all; it is reported as before.
 REVIEW_PLACEMENT3 = 'review-relations/3'
 PLACEMENT_RULE = {REVIEW_PLACEMENT: 'review', REVIEW_PLACEMENT2: 'review-coverage', REVIEW_PLACEMENT3: 'serve'}
 RELATION_CLAIM = obj(relation_id=TEXT, part={'type': 'string', 'enum': ['whole', 'partial']}, reason=TEXT)
@@ -743,8 +746,10 @@ COVERAGE_RULES = ('review-coverage', 'serve')      # B: the coverage judgment pl
 COVERAGE_FALLBACK = 'v4 coverage judgment (fallback)'
 COVERAGE_GOAL = 'v4 coverage judgment (goal)'            # serve: the goal it answers most components of
 COVERAGE_CANDIDATE = 'v4 coverage judgment (candidate)'  # serve: a goal it was judged for and answers nothing of
+UNCHECKED = '; map check not supported'                # serve: the claim stands on a relation the map check doubted
 _FALLBACK_REASON = {'coverage': COVERAGE_FALLBACK, 'goal': COVERAGE_GOAL, 'candidate': COVERAGE_CANDIDATE}
-FALLBACK_BY = {COVERAGE_FALLBACK: 'relation', COVERAGE_GOAL: 'goal', COVERAGE_CANDIDATE: 'candidate'}
+FALLBACK_BY = {COVERAGE_FALLBACK: 'relation', COVERAGE_GOAL: 'goal', COVERAGE_CANDIDATE: 'candidate',
+               COVERAGE_GOAL + UNCHECKED: 'goal', COVERAGE_CANDIDATE + UNCHECKED: 'candidate'}
 RELATION_SHARED = 4       # A: goals sharing one content-relation set (0 in the 33 other v4 runs of 2026-11-14)
 RELATION_DEFECT_LIMIT = 0.10   # A: stop when more goals than this stay defective after the brief fix (261105_03: 0.54)
 # 'review' (review-relations/1): a question claims the relations its item review names, for every goal that has them.
@@ -769,7 +774,7 @@ def assessment_raw(brief, bank, coverage_rows, map_check, reviews, context, summ
     v3.check_map(map_check, brief)
     v2.validate_context(context)
     scope = {r['direction_id']: r for r in map_check['direction_checks']}
-    claims, evidence = {}, []
+    claims, evidence, unchecked = {}, [], set()
     for did, row in rows.items():
         if row['status'] == 'unknown':
             continue
@@ -824,12 +829,38 @@ def assessment_raw(brief, bank, coverage_rows, map_check, reviews, context, summ
             for rid in usable:
                 claims[(qid, rid)] = {did}
                 parts[(qid, rid)] = 'goal' if key[0] else 'candidate'
+        # Still untied: the relations its review names stand although the map check did not support them; else the
+        # judged goal's own relations do. A reviewed relation needs evidence (learning_links), so one without is left.
+        evidenced = {r['relation_id'] for r in brief['relations'] if r['evidence']}
+        tied |= set(best)
+        named = {qid for (qid, rid), ds in claims.items() if ds and rid in evidenced} - tied
+        for (qid, rid), ds in claims.items():
+            if qid in named and ds and rid in evidenced:
+                unchecked.add((qid, rid))
+        best = {}
+        for did, row in rows.items():
+            usable = [rid for rid in dirs[did][1]['relation_ids'] if rid in evidenced]
+            if row['status'] == 'unknown' or not usable:
+                continue
+            for e in row['evidence']:
+                qid = e['question_id']
+                if qid in tied or qid in named:
+                    continue
+                key = (-len(answered(e)), order[did])
+                if qid not in best or key < best[qid][0]:
+                    best[qid] = (key, did, usable)
+        for qid, (key, did, usable) in best.items():
+            for rid in usable:
+                claims[(qid, rid)] = {did}
+                parts[(qid, rid)] = 'goal' if key[0] else 'candidate'
+                unchecked.add((qid, rid))
     question_reviews = []
     for q in bank['questions']:
         qid = q['question_id']
         r = reviews[qid]
         relations = [{'relation_id': rid, 'role': 'tested', 'direction_ids': sorted(ds),
-                      'reason': _FALLBACK_REASON.get(parts[(cq, rid)]) or f'v4 item review ({parts[(cq, rid)]})'
+                      'reason': (_FALLBACK_REASON.get(parts[(cq, rid)]) or f'v4 item review ({parts[(cq, rid)]})')
+                      + (UNCHECKED if (cq, rid) in unchecked else '')
                       if placement in REVIEW_RULES else 'v4 coverage judgment'}
                      for (cq, rid), ds in sorted(claims.items()) if cq == qid]
         question_reviews.append({'question_id': qid, 'verdict': r['verdict'], 'note': r['note'] or 'v4 문항 검토: 지적 없음',
@@ -959,8 +990,12 @@ def _compile(brief, bank, raw, placement):
                     'assessment4: required gaps must reference required directions; unmapped goals need map_fix')
     index_by(a['issues'], 'issue_id')
     projected = v2.legacy_brief(brief)
+    # serve: a relation some question stands on although the map check did not support it (see REVIEW_PLACEMENT3)
+    stood_on = {claim['relation_id'] for row in a['question_reviews'] for claim in row['relations']
+                if placement == 'serve' and claim['reason'].endswith(UNCHECKED)}
     for r in projected['relations']:
-        r['review_status'] = 'reviewed' if rels[r['relation_id']]['status'] == 'supported' else 'unreviewed'
+        r['review_status'] = ('reviewed' if rels[r['relation_id']]['status'] == 'supported' or r['relation_id'] in stood_on
+                              else 'unreviewed')
     # A prerequisite edge stands only on a relation the map check supported, as the task order keeps it (assemble).
     # normalize may propose one on an unreviewed relation; one left unconfirmed is not an order the review adopted
     # (docs/changes/2026-11-19-v4-unreviewed-prereq: 261109_02 stopped here after every stage had completed).
@@ -970,7 +1005,8 @@ def _compile(brief, bank, raw, placement):
         qid, kept = row['question_id'], []
         for claim in row['relations']:
             if claim['role'] == 'tested':
-                if rels[claim['relation_id']]['status'] != 'supported':
+                if rels[claim['relation_id']]['status'] != 'supported' and not (
+                        placement == 'serve' and claim['reason'].endswith(UNCHECKED)):
                     continue                     # learning_links: an unreviewed relation cannot be tested
                 # serve: a remark on the answer or the design does not take the question off its goal
                 claim['direction_ids'] = [d for d in claim['direction_ids']
@@ -1138,6 +1174,10 @@ def make_document(brief, bank, audit, coverage_rows, *, revision, title, exam_da
     qs = {q['question_id']: q for q in bank['questions']}
     owners = {d['direction_id']: t['target_id'] for t in brief['targets'] for d in t['directions']}
     reviewed_relations = {r['relation_id'] for r in review['relations'] if r['review_status'] == 'reviewed'}
+    if placement == 'serve':
+        # no study order is taken from a relation the map check did not support
+        checks = audit['assessment']['assessment']['relation_checks']
+        reviewed_relations -= {r['relation_id'] for r in checks if r['status'] != 'supported'}
     while True:
         prepared = {t['question_id'] for t in candidates}
         kept = [t for t in candidates if set(qs[t['question_id']].get('prerequisites', [])) <= prepared]
@@ -1200,6 +1240,13 @@ def make_document(brief, bank, audit, coverage_rows, *, revision, title, exam_da
                                       for t in doc['tasks']
                                       if claims[t['question_id']] and all(c['reason'] in wanted for c in claims[t['question_id']])]
     if placement == 'serve':
+        judged = audit['assessment']['assessment']
+        doubted = {r['relation_id']: r['status'] for r in judged['relation_checks'] if r['status'] != 'supported'}
+        stood = {r['question_id']: sorted(c['relation_id'] for c in r['relations'] if c['reason'].endswith(UNCHECKED))
+                 for r in judged['question_reviews']}
+        placed['uncheckedPlacements'] = [{'question_id': t['question_id'], 'direction_id': t['direction_id'],
+                                          'relations': [{'relation_id': rid, 'map_check': doubted[rid]} for rid in stood[t['question_id']]]}
+                                         for t in doc['tasks'] if stood[t['question_id']]]
         # Tasks the item review left a remark on: served with it (answer: shown to the learner; design: admin only).
         judged = audit['assessment']['assessment']
         answer = {r['question_id']: r['verdict'] for r in judged['question_reviews']}

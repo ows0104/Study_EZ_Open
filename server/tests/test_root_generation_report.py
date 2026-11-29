@@ -24,3 +24,28 @@ print('PASS review-relations/2 report lists the questions left off the map with 
 old = build_report(result({}))
 assert 'coverageFallback' not in old and 'unplacedList' not in old and old['unplacedQuestions'] == 1
 print('PASS a review-relations/1 report keeps its old fields')
+
+# review-relations/3 (docs/changes/2026-11-29-points-never-dropped): questions served with a review remark are listed,
+# and only the remark on the answer reaches the learner.
+reviews = [{'question_id': 'Q2', 'verdict': 'ok', 'design': 'doubt', 'note': '두 연결을 한 발문에 묶었다', 'suggested_answer': ''},
+           {'question_id': 'Q3', 'verdict': 'doubt', 'design': 'ok', 'note': '슬라이드 수치와 다르다', 'suggested_answer': '5–10%'}]
+served = result({'coverageFallback': [], 'placement': {'policy': 'review-relations/3'}, 'itemReviews': reviews, 'medicalFinal': True,
+                 'flagged': [{'question_id': 'Q2', 'answer': 'ok', 'design': 'doubt'}, {'question_id': 'Q3', 'answer': 'doubt', 'design': 'ok'}],
+                 'uncheckedPlacements': [{'question_id': 'Q2', 'direction_id': 'D1', 'relations': []}]})
+served['document']['bank_snapshot']['questions'][0]['tier'] = 'Core'
+report = build_report(served)
+assert [(f['question_id'], f['kind'], f['tier']) for f in report['flaggedList']] == [('Q2', '모양', 'Core'), ('Q3', '정답', '')]
+assert report['flaggedList'][0]['note'] == '두 연결을 한 발문에 묶었다' and report['uncheckedPlacements'] == 1
+print('PASS a review-relations/3 report lists the questions served with a remark')
+
+from app.root_learning.review_notes import extract
+served['sourceAudit'].update(input_issues=[], question_checks={'reviews': [
+    {'question_id': 'Q2', 'verdict': 'doubt', 'note': '; 문항 설계: 두 연결', 'suggested_answer': ''},
+    {'question_id': 'Q3', 'verdict': 'doubt', 'note': '슬라이드 수치와 다르다', 'suggested_answer': '5–10%'}]})
+notes = extract(served)['notes']
+assert notes == [{'source': '원본 대조', 'question_id': 'Q3', 'verdict': 'doubt', 'note': '슬라이드 수치와 다르다',
+                  'suggested_answer': '5–10%', 'opinion': True}]
+print('PASS only the remark on the answer reaches the learner, as an opinion; a design remark does not')
+served['manifest']['placement'] = {'policy': 'review-relations/2'}
+assert [n['question_id'] for n in extract(served)['notes']] == ['Q2', 'Q3'] and 'opinion' not in extract(served)['notes'][0]
+print('PASS an earlier revision keeps its notes as they were')

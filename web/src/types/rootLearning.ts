@@ -55,7 +55,9 @@ export type RootView = {sessionId:string; revision:string; version:number; day:s
   task:{id:string; question:BankQuestion; answer:RootAnswer|null; response:string|null; attempted:boolean|null; helped:boolean;
     /** 뒤 과제의 문항 선행이라 오늘 목록에 들어왔다(2026-11-16). 옛 서버는 보내지 않는다. */
     prerequisite?:boolean}|null};
-export type RootAnswer = BankAnswer&{reviewNotes?:{source:string;verdict:string;note:string;suggested_answer:string}[];
+export type RootAnswer = BankAnswer&{reviewNotes?:{source:string;verdict:string;note:string;suggested_answer:string;
+    /** 문항 검토가 정답에 남긴 지적(흠 표시 후 서비스, 2026-11-30). 접힌 기록이 아니라 「검토 의견」으로 바로 보인다. */
+    opinion?:boolean}[];
   reviewIssues?:string[];sourceLinks?:{label:string;url:string}[];pdfSlides?:RootPdfSlide[];
   /** 족보(exam) 원본의 지면. 강의록 슬라이드와 따로 그린다. */
   jokboPdfSlides?:RootPdfSlide[];

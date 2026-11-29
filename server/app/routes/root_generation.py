@@ -207,6 +207,14 @@ def build_report(result):
                 text = {q['question_id']: q.get('question', '') for q in result['document']['bank_snapshot']['questions']}
                 extra['unplacedList'] = [{'question_id': u['question_id'], 'reason': u['reason'],
                                           'question': str(text.get(u['question_id'], ''))[:160]} for u in meta['unplacedQuestions']]
+            if 'flagged' in meta:   # review-relations/3 (docs/changes/2026-11-29-points-never-dropped): served with a remark
+                tier = {q['question_id']: q.get('tier', '') for q in result['document']['bank_snapshot']['questions']}
+                remark = {r['question_id']: r for r in meta['itemReviews']}
+                extra['flaggedList'] = [{'question_id': f['question_id'], 'tier': tier.get(f['question_id'], ''),
+                                         'kind': '정답' if f['answer'] != 'ok' else '모양',
+                                         'note': str(remark[f['question_id']]['note'])[:300],
+                                         'question': str(text.get(f['question_id'], ''))[:160]} for f in meta['flagged']]
+                extra['uncheckedPlacements'] = len(meta.get('uncheckedPlacements', []))
         return {'repairRounds': 0, **extra, 'taskCount': len(result['document']['tasks']), 'targetCount': len(result['brief']['targets']),
                 'issues': result['validation']['errors'] + result['validation']['warnings'],
                 'questionNotes': [{'source': label, **r} for label, checks in [('원본 대조', result['sourceAudit']['question_checks']), ('의학 검토', result['medical'])]

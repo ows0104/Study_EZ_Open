@@ -329,10 +329,12 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
  */
 function AnswerRecords({task}:{task:NonNullable<RootView['task']>}) {
   const a=task.answer!;
-  const notes=a.reviewNotes??[];
+  const opinions=(a.reviewNotes??[]).filter(r=>r.opinion);
+  const notes=(a.reviewNotes??[]).filter(r=>!r.opinion);
   const links=a.pdfSlides?.length||a.jokboPdfSlides?.length?[]:a.sourceLinks??[];
   const records=hasAnswerReview(a)||notes.length>0||links.length>0;
   return <>
+    {opinions.map((r,i)=><p key={i} className="bank-note mq-opinion"><b>검토 의견</b> {r.note}{r.suggested_answer&&` · 검토가 낸 정답: ${r.suggested_answer}`}</p>)}
     {records&&<details className="mq-records"><summary>이 문항 검토 기록</summary>
       <AnswerReviewItems answer={a}/>
       {notes.map((r,i)=><p key={i}><b>{r.source} · {r.verdict==='wrong'?'오류 지적':'판단 유보'}</b> {r.note}{r.suggested_answer&&` · 검토 제안: ${r.suggested_answer}`}</p>)}
