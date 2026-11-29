@@ -83,3 +83,18 @@ def test_a_question_stands_on_a_relation_the_map_check_doubted_and_that_is_recor
     assert meta['uncheckedPlacements'] == [
         {'question_id': q, 'direction_id': 'D1', 'relations': [{'relation_id': 'R1', 'map_check': 'conflict'}]} for q in ('Q1', 'Q2')]
 
+
+
+def test_a_question_judged_for_no_goal_takes_the_goal_of_the_question_before_it():
+    """The last resort: nothing ties Q2 to the map, so it follows Q1 (the bank follows the slides). Q1's goal is asked
+    whole, so the added mapping changes no goal's coverage."""
+    brief = {'targets': [{'target_id': 'T1', 'directions': [{'direction_id': 'D1', 'relation_ids': ['R1']}]}], 'points': []}
+    bank = {'questions': [{'question_id': q, 'question': q + '?', 'answer': 'a', 'point_ids': []} for q in ('Q1', 'Q2', 'Q3')]}
+    review = {'coverage': [{'confirmed_direction_ids': ['D1'], 'partial_direction_ids': []}],
+              'mappings': [{'question_id': 'Q1', 'direction_id': 'D1', 'tested_relation_ids': ['R1']}]}
+    audit = {'assessment': {'assessment': {'question_reviews': [{'question_id': q, 'relations': []} for q in ('Q1', 'Q2', 'Q3')]}}}
+    new, where, record = v4.last_resort(brief, bank, review, audit, [], {}, {'Q1': 'D1'}, gone={'Q3'})
+    assert where == {'Q1': 'D1', 'Q2': 'D1'} and record == [{'question_id': 'Q2', 'direction_id': 'D1', 'by': 'neighbor'}]
+    added = new['mappings'][-1]
+    assert (added['question_id'], added['tested_relation_ids']) == ('Q2', ['R1']) and 'last resort (neighbor)' in added['reason']
+    assert len(review['mappings']) == 1   # the compiled review is not changed in place

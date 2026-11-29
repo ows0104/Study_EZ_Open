@@ -1114,6 +1114,72 @@ def place(brief, review, raw, parents=None, placement='evidence', prefer=frozens
     return {q: did for q, (_, did) in best.items()}
 
 
+def last_resort(brief, bank, review, audit, coverage_rows, parents, where, gone):
+    """serve: a place for every question the compile left without one, so that none is off the learner's screen for a
+    reason of the map (a claim lost when its goal was split into recall units, a question judged for no goal).
+
+    In order: a unit of a goal its claims name, of a goal the coverage judgment looked at it for, a goal of the
+    targets of its own exam points; else the goal of the nearest placed question before it in the bank (the bank
+    follows the slides), else of the first placed one. The mapping is added to the review as recorded
+    (`reason`) and leaves every goal's coverage as compiled: on a goal already asked whole it tests that goal's
+    relations, on one asked in part the relations already tested there, and a goal not asked at all is not taken.
+    Returns (review, where, [{question_id, direction_id, by}]); `brief` is the projected one (recall units)."""
+    left = [q['question_id'] for q in bank['questions'] if q['question_id'] not in where and q['question_id'] not in gone]
+    if not left or not where:
+        return review, where, []
+    from studyez_contracts.learning_links.validate import question_hash
+    review, where = copy.deepcopy(review), dict(where)
+    dirs = {d['direction_id']: (t['target_id'], d) for t in brief['targets'] for d in t['directions']}
+    units, of_target = {}, {}
+    for did, (tid, _) in dirs.items():
+        units.setdefault(parents.get(did, did), []).append(did)
+        of_target.setdefault(tid, []).append(did)
+
+    whole = {did for c in review['coverage'] for did in c['confirmed_direction_ids']}
+    part = {did for c in review['coverage'] for did in c['partial_direction_ids']}
+    asked = {}
+    for m in review['mappings']:
+        asked.setdefault(m['direction_id'], []).extend(r for r in m['tested_relation_ids'] if r not in asked.get(m['direction_id'], []))
+
+    def usable(did):
+        if did in whole:
+            return list(dirs[did][1]['relation_ids'])
+        return [rid for rid in dirs[did][1]['relation_ids'] if rid in asked.get(did, [])] if did in part else []
+    claimed = {r['question_id']: [d for c in r['relations'] for d in c['direction_ids']]
+               for r in audit['assessment']['assessment']['question_reviews']}
+    judged = {}
+    for row in coverage_rows:
+        if row['status'] != 'unknown':
+            for e in row['evidence']:
+                judged.setdefault(e['question_id'], []).append(row['direction_id'])
+    by_point = {pt['point_id']: pt['target_ids'] for pt in brief['points']}
+    tested = {(m['question_id'], m['direction_id']): m['tested_relation_ids'] for m in review['mappings']}
+    first = next(q['question_id'] for q in bank['questions'] if q['question_id'] in where)
+    out, previous = [], None
+    for q in bank['questions']:
+        qid = q['question_id']
+        if qid in where:
+            previous = qid
+        if qid not in left:
+            continue
+        options = ([('claim', u) for g in claimed.get(qid, []) for u in units.get(g, [])]
+                   + [('coverage', u) for g in judged.get(qid, []) for u in units.get(g, [])]
+                   + [('point', d) for pid in q.get('point_ids', []) for t in by_point.get(pid, []) for d in of_target.get(t, [])])
+        pick = next(((by, did, usable(did)) for by, did in options if usable(did)), None)
+        if pick is None:
+            near = previous or first
+            pick = ('neighbor', where[near], list(tested[(near, where[near])]))
+        by, did, rids = pick
+        review['mappings'].append({'question_id': qid, 'question_sha256': question_hash(q, bank), 'target_id': dirs[did][0],
+                                   'direction_id': did, 'tested_relation_ids': rids, 'provided_relation_ids': [],
+                                   'explanation_relation_ids': [], 'reason': f'{REVIEW_PLACEMENT3}: last resort ({by})'})
+        tested[(qid, did)] = rids
+        where[qid] = did
+        previous = qid
+        out.append({'question_id': qid, 'direction_id': did, 'by': by})
+    return review, where, out
+
+
 def keep_published(where, settled_places):
     """The placement with every published question back on the goal it was published on.
 
@@ -1158,8 +1224,15 @@ def make_document(brief, bank, audit, coverage_rows, *, revision, title, exam_da
                            settled_places)
     weighed = snapshot if snapshot is not None else bank
     # A published task is not merged away either: the same pin, for the duplicate judgments of the new goals.
-    merged = merged_duplicates(coverage_rows, weighed, verdict, set(where), held=frozenset(settled_places or ()), clean=clean)
+    held = frozenset(settled_places or ())
+    if placement == 'serve':
+        # a question another one names as its prerequisite is not merged away (its dependant would lose its task)
+        held |= {p for q in bank['questions'] for p in q.get('prerequisites', [])}
+    merged = merged_duplicates(coverage_rows, weighed, verdict, set(where), held=held, clean=clean)
     gone = {m['question_id'] for m in merged}
+    resorted = []
+    if placement == 'serve':
+        review, where, resorted = last_resort(brief, bank, review, audit, coverage_rows, parents, where, gone)
     candidates, unplaced = [], []
     for q in bank['questions']:
         qid = q['question_id']
@@ -1240,6 +1313,7 @@ def make_document(brief, bank, audit, coverage_rows, *, revision, title, exam_da
                                       for t in doc['tasks']
                                       if claims[t['question_id']] and all(c['reason'] in wanted for c in claims[t['question_id']])]
     if placement == 'serve':
+        placed['lastResortPlacements'] = [r for r in resorted if r['question_id'] in {t['question_id'] for t in doc['tasks']}]
         judged = audit['assessment']['assessment']
         doubted = {r['relation_id']: r['status'] for r in judged['relation_checks'] if r['status'] != 'supported'}
         stood = {r['question_id']: sorted(c['relation_id'] for c in r['relations'] if c['reason'].endswith(UNCHECKED))
