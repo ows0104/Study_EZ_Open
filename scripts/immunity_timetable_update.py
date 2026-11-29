@@ -18,6 +18,8 @@ CHANGE = ROOT / "docs/changes/2026-11-05-immunity-timetable"
 SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
 # The 11-05 stable IDs, kept here after 2026-11-11-immunity-renumber emptied the live alias files.
 IDENTITIES = CHANGE / "identities/2026-2.json"
+# 이 도구 뒤에 시간표 원본을 바꾼 검토 기록. 감염과 면역 칸은 바꾸지 않았다.
+LATER = [ROOT / "docs/changes/2026-11-29-repro-timetable/source.json"]
 FIELDS = {"date": "date", "start_time": "startTime", "end_time": "endTime",
           "title": "title", "details": "details", "professor": "professor", "category": "category"}
 
@@ -45,7 +47,9 @@ def inputs():
     for event_id, pair in moved.items():
         r = pair["before"]
         assert identities[event_id] == r["date"].replace("-", "")[2:] + f"_{int(r['startTime'][:2])-8:02d}"
-    assert read(CHANGE / "source.json")["after_sha256"] == hashlib.sha256(SOURCE.read_bytes()).hexdigest()
+    # 감염과 면역 칸을 건드리지 않은 뒤의 검토된 판도 받는다(위 패치 대조가 감염 칸을 계속 확인한다).
+    reviewed = {read(CHANGE / "source.json")["after_sha256"]} | {read(p)["after_sha256"] for p in LATER}
+    assert hashlib.sha256(SOURCE.read_bytes()).hexdigest() in reviewed
     return rows, patch, identities
 
 
@@ -53,7 +57,7 @@ def values(raw):
     from app.naming import course_from_title, normalize_stem, slot_from_time
     result = {k: raw[v] for k, v in FIELDS.items()}
     result["date"] = date.fromisoformat(raw["date"])
-    result["course"] = course_from_title(raw["title"])
+    result["course"] = raw.get("course") or course_from_title(raw["title"])
     result["course_key"] = normalize_stem(result["course"])
     result["slot"] = slot_from_time(raw["startTime"])
     return result

@@ -250,7 +250,9 @@ def seed_timetable(path: Path) -> None:
             if event.professor != given:
                 mended.append(f"{date_text} {start_time} {event.title}: {given} → {event.professor}")
             event.category = str(raw.get("category", "lecture")).strip() or "lecture"
-            event.course = course_from_title(event.title)
+            # 칸 제목이 강의 이름뿐인 블럭(생식·성장·발달 1, 2026-11-29)은 원본에 과목을
+            # 직접 적는다. 안 적은 칸은 예전처럼 제목에서 회차를 뗀 것이다.
+            event.course = nfc(str(raw.get("course", "")).strip()) or course_from_title(event.title)
             event.course_key = normalize_stem(event.course)
             event.slot = slot_from_time(start_time)
 
