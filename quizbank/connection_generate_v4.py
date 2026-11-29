@@ -154,6 +154,10 @@ def check_stage(kind, value, ctx, state, scratch):
         return v4.check_supplement(value, ctx, state)
     scratch = Path(scratch)
     scratch.mkdir(parents=True, exist_ok=True)
+    if kind == 'split':
+        merged, _, _ = v4.apply_split(state['bank'], state['clinical_conflicts'], value, ctx)
+        visual.render(merged, state['stimuli'], {'sources': state['sources']}, scratch)
+        return value
     if kind == 'add':
         v4.check_added(value, ctx)
         if v4.empty_added(value):
@@ -270,7 +274,11 @@ def run(packet, out, model, invoke, resume=None):
     # still stayed off the map (53 of 53 Important-or-higher ones in the 21 runs of 261123~261126).
     fresh = {'placement': {'policy': v4.REVIEW_PLACEMENT3}, 'goalDuplicates': {'policy': v4.GOAL_DUPLICATES},
              'presuppositions': {'policy': pre.PRESUPPOSE}, 'discriminations': {'policy': dis.DISCRIMINATE},
-             'answerLevel': {'policy': v4.ANSWER_LEVEL}}
+             'answerLevel': {'policy': v4.ANSWER_LEVEL},
+             # fix-kind/1, split/1 (docs/changes/2026-11-29-points-never-dropped R5, R6-2): a new run's item review
+             # names the kind of change a design remark asks for, and a question asked to be split is split by its
+             # own stage after the review batches instead of going to the fix stage (which cannot split).
+             'fixKind': {'policy': v4.FIX_KIND}, 'split': {'policy': v4.SPLIT}}
     if evidence_notes:
         fresh['reviewEvidence'] = {'policy': v4.REVIEW_EVIDENCE, 'sourceId': evidence_notes['source_id']}
     st = Stages(packet, out, model, invoke, resume, policy=POLICY, prompts=('v3', 'v4'), fresh=fresh)
@@ -286,6 +294,8 @@ def run(packet, out, model, invoke, resume=None):
     presuppose_on = ledger.get('presuppositions') == {'policy': pre.PRESUPPOSE}
     discriminate_on = ledger.get('discriminations') == {'policy': dis.DISCRIMINATE}
     level_on = ledger.get('answerLevel') == {'policy': v4.ANSWER_LEVEL}
+    kinds_on = ledger.get('fixKind') == {'policy': v4.FIX_KIND}
+    split_on = kinds_on and ledger.get('split') == {'policy': v4.SPLIT}
 
     def merge_row(old, new, goal, replaced=()):
         return _merge_row(old, new, goal, replaced, by_evidence=goal_dups)
@@ -495,6 +505,8 @@ def run(packet, out, model, invoke, resume=None):
             ctx['map_relations'] = v4.map_relations(brief, map_checks)
         if level_on:
             ctx['exam_level'] = True
+        if kinds_on:
+            ctx['fix_kinds'] = True
         if presuppositions:
             # existence questions are judged as such (2026-11-16); the intake bank is not written for them (2026-11-17)
             pre.mark_review(ctx, brief, presuppositions, bank_, exclude=intake_ids)
@@ -670,6 +682,9 @@ def run(packet, out, model, invoke, resume=None):
         for k in range(v3.FIX_LIMIT):
             code = _bank_findings(S.bank, source_ids, S.attempts)
             targets = [q for q in batch if (v3.needs_fix(S.reviews[q]) or q in code) and S.attempts.get(q, 0) < v3.FIX_LIMIT]
+            if split_on:
+                # a remark that asks for a split is not something the fix stage can do: it waits for the split stage
+                targets = [q for q in targets if q in code or not to_split(S.reviews[q])]
             if excluded and (ledger['stages'].get(f'{X}fix-{b}-{k}') or {}).get('status') != 'completed':
                 targets = [q for q in targets if q not in excluded]
                 if not targets and f'{X}fix-{b}-{k}' in ledger['stages']:
@@ -684,6 +699,46 @@ def run(packet, out, model, invoke, resume=None):
             count_attempts(S, targets)
             findings = [{**S.reviews[q], 'code_findings': code.get(q, [])} for q in targets]
             fix_round(S, stages, f'{X}fix-{b}-{k}', f'{X}review-{b}-{k + 1}', f'{X}coverage-fix-{b}-{k}', targets, findings)
+
+    def to_split(review):
+        return review['verdict'] == 'ok' and review['design'] != 'ok' and review.get('fix_kind') == 'split'
+
+    def split_round(S, stages):
+        """R6-2: the questions whose design remark asks for a split become questions that each ask one of their
+        links. The parts are reviewed once and judged for the goals the original was judged for; a remark left on a
+        part is recorded like any other (review-relations/3 serves it)."""
+        pictured = {s['question_id'] for s in S.stimuli}
+        targets = [q['question_id'] for q in S.bank['questions']
+                   if to_split(S.reviews[q['question_id']]) and not S.attempts.get(q['question_id'], 0)
+                   and q['question_id'] not in pictured and q['question_id'] not in excluded]
+        if not targets:
+            return
+        name = X + 'split-0'
+        findings = [{**S.reviews[q], 'code_findings': []} for q in targets]
+        ctx = v4.with_importance(v3.fix_input(S.bank, findings, targets, S.conflicts, covered_by(S)), S.basis)
+        ctx['allowed_question_ids'] = v3.next_question_ids(S.bank, v4.SPLIT_PARTS * len(targets))
+        state = _state(S.bank, S.conflicts, S.stimuli, packet)
+        value = stages.run(name, ctx, lambda raw: check_stage('split', raw, ctx, state, out / '.check-render' / name), state)
+        merged, S.conflicts, bundles = v4.apply_split(visual.authored(S.bank), S.conflicts, value, ctx)
+        print(f"── 나누기: 대상 {len(targets)}문항 중 {len(bundles)}문항을 {sum(len(v) for v in bundles.values())}문항으로", flush=True)
+        if not bundles:
+            return
+        count_attempts(S, list(bundles))
+        for original, parts in bundles.items():
+            for part in parts[1:]:
+                S.basis[part] = copy.deepcopy(S.basis[original])
+            S.fixes.append({'question_id': original, 'attempt': S.attempts[original], 'stage': name, 'reverted': False})
+        S.bank = visual.render(merged, S.stimuli, packet, S.material)
+        changed = {q for parts in bundles.values() for q in parts}
+        S.reviews.update(review_batch(S, stages, X + 'review-split-1', changed))
+        goal_ids = sorted(did for did, r in S.rows.items() if any(e['question_id'] in bundles for e in r['evidence']))
+        if goal_ids:
+            judged_ids = [q['question_id'] for q in S.bank['questions'] if q['question_id'] in changed]
+            got = judge(X + 'coverage-fix-split-0', v3.coverage_input(brief, S.bank, goal_ids, judged_ids), stages)
+            for r in got['rows']:
+                S.rows[r['direction_id']] = merge_row(S.rows[r['direction_id']], r, _goals(brief)[r['direction_id']], judged_ids)
+        ledger['splits'] = [{'question_id': original, 'parts': parts} for original, parts in bundles.items()]
+        st.save()
 
     def apply_coverage(rows_, got_rows, judged_ids):
         for r in got_rows:
@@ -706,6 +761,9 @@ def run(packet, out, model, invoke, resume=None):
             st.start_early(X + 'context-0', v3.context_input(ahead_bank, ahead_conflicts, None, None))
             got = judge(X + 'coverage-merge-0', v3.coverage_input(brief, S.bank, goal_ids, judged_ids))
             apply_coverage(S.rows, got['rows'], judged_ids)
+    if split_on:
+        S.material = out / 'material'
+        split_round(S, batches.BatchStages(st, S))
     bank, conflicts, stimuli, basis, rows = S.bank, S.conflicts, S.stimuli, S.basis, S.rows
     reviews, fixes, attempts, restated = S.reviews, S.fixes, S.attempts, S.restated
     if excluded:
@@ -877,6 +935,8 @@ def run(packet, out, model, invoke, resume=None):
                   **({'reviewEvidence': ledger['reviewEvidence'], 'citationAlignments': alignments} if evidence_on else {}),
                   **({'placement': ledger['placement']} if placement in v4.REVIEW_RULES else {}),
                   **({'answerLevel': ledger['answerLevel']} if level_on else {}),
+                  **({'fixKind': ledger['fixKind']} if kinds_on else {}),
+                  **({'split': ledger['split'], 'splits': ledger.get('splits', [])} if split_on else {}),
                   **({'derivedPacket': map_tree.public(packet), 'auditOpen': packet['frontStages']['openPoints']}
                      if 'derivedFrom' in packet else {})}}
     v4.validate_result(result, packet)

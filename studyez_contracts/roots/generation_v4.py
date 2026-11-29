@@ -12,6 +12,8 @@ The /3 stages, their inputs and their proof chain are reused. What changes (spec
 Pure functions only: no model, DB or server.
 """
 import copy
+import json
+import re
 
 from studyez_contracts.learning_links.schema import obj, arr, TEXT
 from studyez_contracts.learning_links.validate import require, validate_shape, index_by
@@ -181,12 +183,107 @@ ANSWER_LEVEL = 'answer-level/1'
 OFF_LEVEL = 'off_level_exam_years'
 
 
+# fix-kind/1 + split/1 (docs/changes/2026-11-29-points-never-dropped R5, R6-2): a new run's item review also names what
+# kind of change its design remark asks for; a question whose remark asks for a split is split by its own stage into
+# questions that each ask one of its links (the fix stage can only replace a question under its own id).
+FIX_KIND = 'fix-kind/1'
+FIX_KINDS = ('none', 'stem', 'layout', 'split')
+SPLIT = 'split/1'
+SPLIT_PARTS = 3          # new ids offered per split question
+SPLIT_OUTPUT = obj(splits=arr(obj(question_id=TEXT, questions=arr(v3.AUTHORED_QUESTION), reason=_STRING)))
+OUTPUTS['split'] = SPLIT_OUTPUT
+_PICK = ('mcq', 'ox', 'multi_select')
+_INHERITED = ('concept_id', 'point_ids', 'source_refs', 'conflict_id', 'importance')
+
+
+def _units(question):
+    return sorted(re.sub(r'\s+', ' ', u if type(u) is str else json.dumps(u, ensure_ascii=False, sort_keys=True)).strip()
+                  for u in v3.normalize_cloze(question).get('answer_units') or [])
+
+
+def split_problem(original, parts):
+    """Why these questions are not a split of `original` (None when they are): together they ask exactly its answer
+    units, and a recall question does not become a choice."""
+    if _units(original) != sorted(u for part in parts for u in _units(part)):
+        return '나눈 문항들의 답 단위를 합친 것이 원래 문항의 답 단위와 같지 않다(빠지거나 더해졌다)'
+    if original.get('format') not in _PICK and any(part.get('format') in _PICK for part in parts):
+        return '주관식 문항을 고르기(mcq·ox·multi_select)로 바꿨다'
+    return None
+
+
+def check_split(value, ctx):
+    """One row per target. `questions` is [] (not split; say why) or the split: the first keeps the id, the others
+    take allowed new ids."""
+    require(type(value) is dict and set(value) == {'splits'} and type(value['splits']) is list
+            and all(type(r) is dict and set(r) == {'question_id', 'questions', 'reason'} and type(r['questions']) is list
+                    and type(r['reason']) is str for r in value['splits']), 'v4 split output: {"splits": [{question_id, questions, reason}]}')
+    for r in value['splits']:
+        if r['questions']:
+            # the questions are authored ones, read as a fix stage's are (the same projection, then the shape)
+            validate_shape(v3._authored({'questions': r['questions'], 'source_conflicts': [], 'visual_stimuli': [],
+                                         'clinical_conflicts': []}), v3.FIX_OUTPUT, f"v4 split output: {r['question_id']}")
+    targets = index_by(ctx['questions'], 'question_id')
+    rows = index_by(value['splits'], 'question_id')
+    require(set(rows) == set(targets), 'v4 split: exactly one row per target question')
+    free = set(ctx['allowed_question_ids'])
+    for qid, row in rows.items():
+        parts = row['questions']
+        if not parts:
+            require(row['reason'].strip(), f'v4 split: {qid} is not split and gives no reason')
+            continue
+        require(len(parts) >= 2 and parts[0]['question_id'] == qid,
+                f'v4 split: {qid} needs at least two questions, the first under the original id')
+        new = [part['question_id'] for part in parts[1:]]
+        require(len(new) == len(set(new)) and set(new) <= free, f'v4 split: {qid} uses a new id that is not allowed or twice')
+        free -= set(new)
+        problem = split_problem(targets[qid], parts)
+        require(problem is None, f'v4 split: {qid} {problem}')
+    return value
+
+
+def apply_split(bank, clinical_conflicts, value, ctx):
+    """The bank with every split applied: the original id keeps the first question, the others follow it in the
+    bank. Each part takes the original's concept, points, citations and conflict; a later part names the original as
+    its prerequisite. Returns (bank, clinical_conflicts, {original id: [ids of its parts]})."""
+    check_split(value, ctx)
+    targets = index_by(ctx['questions'], 'question_id')
+    firsts, rest, bundles = [], [], {}
+    for row in value['splits']:
+        qid, parts = row['question_id'], copy.deepcopy(row['questions'])
+        if not parts:
+            continue
+        for i, part in enumerate(parts):
+            part.update({k: copy.deepcopy(targets[qid][k]) for k in _INHERITED if k in targets[qid]})
+            part['prerequisites'] = list(targets[qid].get('prerequisites', [])) if i == 0 else [qid]
+        firsts.append(parts[0])
+        rest.extend(parts[1:])
+        bundles[qid] = [part['question_id'] for part in parts]
+    if not bundles:
+        return bank, clinical_conflicts, {}
+    merged, clinical_conflicts, _ = v3.merge_fixes(bank, clinical_conflicts, {
+        'questions': firsts, 'source_conflicts': [], 'visual_stimuli': [], 'clinical_conflicts': []}, list(bundles))
+    merged, clinical_conflicts = v3.merge_added(merged, clinical_conflicts, {
+        'questions': rest, 'concepts': [], 'retrieval_plan': [], 'source_conflicts': [], 'visual_stimuli': [],
+        'clinical_conflicts': []}, ctx['allowed_question_ids'])
+    by_id = index_by(merged['questions'], 'question_id')
+    moved = {q for ids in bundles.values() for q in ids[1:]}
+    order = []
+    for q in merged['questions']:
+        if q['question_id'] in moved:
+            continue
+        order.append(q)
+        order.extend(by_id[i] for i in bundles.get(q['question_id'], [])[1:])
+    merged['questions'] = order
+    return merged, clinical_conflicts, bundles
+
+
 def review_schema(ctx):
     """The item-review output schema of this review input: with evidence pages when the input names a notes source,
     with the recalled map relations when it lists the map relations, with the off-level exam years when it asks for
     the exam level (exam_level)."""
     evidence, relations, level = bool(ctx.get('evidence_source')), 'map_relations' in ctx, bool(ctx.get('exam_level'))
-    if not relations and not level:
+    kinds = bool(ctx.get('fix_kinds'))
+    if not relations and not level and not kinds:
         return ITEM_REVIEW_EVIDENCE_OUTPUT if evidence else ITEM_REVIEW_OUTPUT
     schema = copy.deepcopy(ITEM_REVIEW_EVIDENCE_OUTPUT if evidence else ITEM_REVIEW_OUTPUT)
     item = schema['properties']['reviews']['items']
@@ -196,6 +293,9 @@ def review_schema(ctx):
     if level:
         item['properties'][OFF_LEVEL] = arr({'type': 'integer'})
         item['required'].append(OFF_LEVEL)
+    if kinds:
+        item['properties']['fix_kind'] = {'type': 'string', 'enum': list(FIX_KINDS)}
+        item['required'].append('fix_kind')
     return schema
 
 
@@ -277,7 +377,7 @@ def check_review_input(value, ctx):
             years = r[OFF_LEVEL]
             require(len(years) == len(set(years)) and set(years) <= cited.get(r['question_id'], set()),
                     f"v4 review: {r['question_id']} names an off-level exam year its basis does not cite, or one twice")
-    v3.check_review_input({'reviews': [{k: v for k, v in r.items() if k not in ('importance_note', 'evidence', 'relations', OFF_LEVEL)}
+    v3.check_review_input({'reviews': [{k: v for k, v in r.items() if k not in ('importance_note', 'evidence', 'relations', OFF_LEVEL, 'fix_kind')}
                                        for r in value['reviews']]}, ctx)
     return value
 
