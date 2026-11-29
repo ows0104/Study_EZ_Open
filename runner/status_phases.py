@@ -6,6 +6,7 @@ for a phase we return no number rather than invent one.
 """
 from __future__ import annotations
 
+import json
 import re
 import statistics
 from dataclasses import dataclass
@@ -72,54 +73,154 @@ def starts(folder: Path, since: float = 0.0) -> dict[int, float]:
     return ordered
 
 
-def durations(root: Path, exclude: set[str] = frozenset()) -> dict[int, float]:
-    """Median seconds per phase over recent runs where the next phase also began."""
+LATE = 'generation/v4-supplement-late.input.json'  # the closing supplement after every review batch
+LEDGER = 'generation/ledger.json'                   # `batchPhases`: how many review batches, side by side or not
+OUTLIER = 3 * 3600  # a step this long was a stop, a sleeping laptop or a usage-limit wait, not a run
+
+
+def review_plan(folder: Path) -> tuple[str, int] | None:
+    """(`parallel`|`sequential`|`single`, batch count) once the review phase has started, else None.
+
+    The generator writes it when review starts (`quizbank/connection_batches.review_phase`)."""
+    try:
+        ledger = json.loads((folder / LEDGER).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    for row in ledger.get('batchPhases') or []:
+        if row.get('phase') == 'item-review' and int(row.get('batches') or 0) > 0:
+            return str(row.get('mode') or 'sequential'), int(row['batches'])
+    return None
+
+
+def _mtime(path: Path, since: float = 0.0) -> float | None:
+    try:
+        stamp = path.stat().st_mtime
+    except OSError:
+        return None
+    return stamp if stamp >= since else None
+
+
+def _batch_starts(folder: Path, count: int, since: float = 0.0) -> list[float]:
+    """When each review batch began (its first review input), for the batches that have begun so far."""
+    found = []
+    for b in range(count):
+        stamp = _mtime(folder / f'generation/v4-review-{b}-0.input.json', since)
+        if stamp is None:
+            break
+        found.append(stamp)
+    return found
+
+
+def _full_run(folder: Path) -> dict | None:
+    """Step lengths of one run that went from the map to publishing with nothing skipped or resumed.
+
+    Backfills skip the front phases and resumed runs keep older files. Both made the old sample say a phase
+    takes 0 minutes, so estimates ran early (2026-11-29: review measured ~58 min, estimated ~20)."""
+    if any(folder.glob('**/.resume-*')):
+        return None
+    begun = starts(folder)
+    published = _mtime(folder / 'published.json')
+    if set(begun) != set(range(len(PHASES))) or published is None or begun[1] - begun[0] < 180:
+        return None
+    late = _mtime(folder / LATE)
+    review_end = late if late is not None and begun[3] <= late <= begun[4] else begun[4]
+    row = {0: begun[1] - begun[0], 1: begun[2] - begun[1], 2: begun[3] - begun[2],
+           'review': review_end - begun[3], 'late': begun[4] - review_end,
+           4: begun[5] - begun[4], 5: published - begun[5]}
+    if any(value < 0 or value > OUTLIER for value in row.values()):
+        return None
+    plan = review_plan(folder)
+    if plan:
+        mode, count = plan
+        row['batches'] = count
+        if mode == 'parallel':
+            row['parallel'] = row['review']
+        else:
+            row['batch'] = row['review'] / count
+    return row
+
+
+def durations(root: Path, exclude: set[str] = frozenset()) -> dict:
+    """Typical seconds per step, from the last `SAMPLE_RUNS` complete runs.
+
+    Keys: 0·1·2 (map/points, coverage check, added questions); `batch` (one review batch when batches run one
+    after another); `parallel` (the whole review when they run side by side); `review` (the review phase before
+    its shape is known); `batches` (usual batch count); `late` (closing supplement); 4 (medical); 5 (publish)."""
     try:
         folders = sorted((p for p in root.iterdir() if p.is_dir() and p.name not in exclude),
-                         key=lambda p: p.stat().st_mtime, reverse=True)[:SAMPLE_RUNS]
+                         key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError:
         return {}
-    samples: dict[int, list[float]] = {}
+    rows = []
     for folder in folders:
-        begun = starts(folder)
-        for index, start in begun.items():
-            if index == 5:
-                published, result = folder / 'published.json', folder / 'generation/result.json'
-                if published.is_file() and result.is_file():
-                    end = published.stat().st_mtime
-                else:
-                    continue
-            elif index + 1 in begun:
-                end = begun[index + 1]
-            else:
-                continue
-            # A phase that took more than three hours was a resume after a stop, not a run.
-            if 0 <= end - start <= 3 * 3600:
-                samples.setdefault(index, []).append(end - start)
-    return {index: statistics.median(values) for index, values in samples.items()}
+        row = _full_run(folder)
+        if row:
+            rows.append(row)
+            if len(rows) >= SAMPLE_RUNS:
+                break
+    typical = {}
+    for key in (0, 1, 2, 'review', 'batch', 'parallel', 'batches', 'late', 4, 5):
+        values = [row[key] for row in rows if key in row]
+        if values:
+            typical[key] = statistics.median(values)
+    return typical
 
 
 @dataclass(frozen=True)
 class Progress:
-    phase: int                 # current phase index
-    in_phase: float            # seconds spent in the current phase
-    remaining: float | None    # seconds left, None when any phase lacks a sample
-    overrun: bool              # current phase is past its usual length
+    phase: int                 # coarse phase index: the six chips
+    in_phase: float            # seconds spent in the current step
+    remaining: float | None    # seconds left, None when a step lacks a sample
+    overrun: bool              # the current step is past its usual length
+    label: str = ''            # the current step in plain words: 「검토·수정 묶음 2/5」
+    index: int = 0             # 1-based step number …
+    total: int = 0             # … out of this many steps
+    usual: float = 0.0         # usual length of the current step
 
 
-def progress(folder: Path, started_at: float, now: float, typical: dict[int, float]) -> Progress | None:
-    begun = starts(folder, since=started_at - 60)
+def progress(folder: Path, started_at: float, now: float, typical: dict) -> Progress | None:
+    """Where one running Main-Quiz is, in steps of roughly even length, and how long it should still take.
+
+    Steps (2026-11-29 사용자 「검토, 수정 단계를 좀 더 쪼개자. 그래서 단계가 시간과 어느정도는 비례하게」):
+    map/points · coverage check · added questions · review — one step per batch when batches run one after
+    another (~13 min each), one step when they run side by side — · closing supplement · medical · publish.
+    Before review starts the batch count is unknown; the usual count stands in for the step total."""
+    since = started_at - 60
+    begun = starts(folder, since=since)
     if not begun:
-        # Nothing written yet in this job: still at the start of the first phase.
-        begun = {0: started_at}
+        begun = {0: started_at}  # nothing written yet: at the start of the first phase
     phase = max(begun)
-    phase_start = max(begun[phase], started_at)
-    in_phase = max(0.0, now - phase_start)
-    if any(index not in typical for index in range(phase, len(PHASES))):
-        return Progress(phase, in_phase, None, False)
-    usual = typical[phase]
-    later = sum(typical[index] for index in range(phase + 1, len(PHASES)))
-    return Progress(phase, in_phase, max(0.0, usual - in_phase) + later, in_phase > usual)
+    plan = review_plan(folder) if phase >= 3 else None
+    count = plan[1] if plan else max(1, round(typical.get('batches', 1)))
+    serial = plan is None or plan[0] != 'parallel'
+    review_steps = count if serial else 1
+    total = 3 + review_steps + 3
+    tail = [typical.get('late'), typical.get(4), typical.get(5)]
+    if phase < 3:
+        label, index, step_start, usual = PHASES[phase], phase + 1, begun[phase], typical.get(phase)
+        later = [typical.get(i) for i in range(phase + 1, 3)] + [typical.get('review')] + tail
+    elif phase == 3 and _mtime(folder / LATE, since) is not None:
+        label, index, step_start, usual = '마무리 보충', 3 + review_steps + 1, _mtime(folder / LATE), typical.get('late')
+        later = tail[1:]
+    elif phase == 3 and serial:
+        batch_starts = _batch_starts(folder, count, since) or [begun[3]]
+        current = len(batch_starts) - 1
+        label = f'검토·수정 묶음 {current + 1}/{count}' if count > 1 else PHASES[3]
+        index, step_start = 3 + current + 1, max(batch_starts[-1], begun[3])
+        per = typical.get('batch') if plan else typical.get('review')
+        usual = per
+        later = ([per] * (count - current - 1) if plan else []) + tail
+    elif phase == 3:
+        label, index, step_start, usual = f'검토·수정 (묶음 {count}개 동시)', 4, begun[3], typical.get('parallel')
+        later = tail
+    else:
+        label, index, step_start, usual = PHASES[phase], 3 + review_steps + 1 + (phase - 3), begun[phase], typical.get(phase)
+        later = [typical.get(i) for i in range(phase + 1, len(PHASES))]
+    in_step = max(0.0, now - max(step_start, started_at))
+    if usual is None or any(value is None for value in later):
+        return Progress(phase, in_step, None, False, label, index, total, usual or 0.0)
+    remaining = max(0.0, usual - in_step) + sum(later)
+    return Progress(phase, in_step, remaining, in_step > usual, label, index, total, usual)
 
 
 def fraction(elapsed: float, remaining: float | None, overrun: bool) -> float | None:

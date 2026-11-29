@@ -121,6 +121,7 @@ from pathlib import Path
 
 from . import ahead, blocks, deck, eta, gate, prequeue, publish, watch
 from . import desktop_control
+from . import status_phases
 from . import model_overrides
 
 # Quiz Bank(2026-10-04). 만드는 것은 ChatGPT 이고 러너는 받은 응답을 정리·검토해 올린다 —
@@ -233,6 +234,9 @@ class Agent:
         # 일감을 묻거나 만들거나 쓸고 있는 실의 수. 「러너 끄기」는 이것이 0일 때만 러너를 내린다 —
         # 일감을 받아 오는 사이를 「한가함」으로 읽으면 받아 온 편이 주인 없이 running으로 남는다.
         self.active = 0
+        # Main-Quiz 진행 보고(`root_report`): 평소 단계 길이와 일감마다 마지막으로 올린 단계.
+        self._root_typical: tuple[dict, float] = ({}, 0.0)
+        self._root_posted: dict[int, str] = {}
         # **올리는 것은 한 번에 하나다.** 무엇을 올렸는지 적는 표가 파일 하나이고
         # (`publish.LEDGER_NAME`) 통째로 읽어 통째로 다시 쓴다. 두 `publish`가
         # 겹치면 나중에 끝난 쪽이 앞의 기록을 지우고, 다음 회차가 수백 MB를 다시
@@ -257,6 +261,7 @@ class Agent:
     def release(self, job: Job) -> None:
         with self._guard:
             self.building.pop(job.run_id, None)
+            self._root_posted.pop(job.id, None)
 
     # ── 서버와 주고받기 ───────────────────────────────────────────────
     def claim(self, slot: str = "w1") -> Job | None:
@@ -290,6 +295,41 @@ class Agent:
         except publish.PublishError as cause:
             self.say(f"    (진행을 못 적었다 — {cause})")
             return {}
+
+    def root_typical(self, gid: str) -> dict:
+        """평소 단계 길이(완주한 Main-Quiz 최근 12편). 폴더를 훑으므로 10분에 한 번만 다시 센다."""
+        typical, at = self._root_typical
+        if time.monotonic() >= at:
+            typical = status_phases.durations(self.runs_dir / '_root-generation', exclude={gid})
+            self._root_typical = (typical, time.monotonic() + 600)
+        return typical
+
+    def root_report(self, job: Job, started: float, now: float) -> dict:
+        """Main-Quiz 일감의 지금 단계와 남은 시간을 올린다(러너 창과 같은 `status_phases`).
+
+        2026-11-29 사용자 「현재 진행단계와 예상 종료시간」을 학생 화면에도 — 학생이 받는 줄(`watch_row`)이
+        이 값을 그대로 쓴다. 단계는 시간과 대강 비례하게 나눈다(검토·수정은 묶음마다 한 단계).
+        예상 표본이 없으면 0을 올리고 화면은 시각을 비운다."""
+        folder = self.runs_dir / '_root-generation' / job.root_generation_id
+        if not folder.is_dir():
+            return self.report(job)
+        try:
+            step = status_phases.progress(folder, started, now, self.root_typical(job.root_generation_id))
+        except Exception as cause:                          # noqa: BLE001
+            # **표시가 넘어져도 출제는 간다.** 이 고리에서 샌 예외는 하위 프로세스를 내린다(아래 `except`).
+            self.say(f"    (진행 예상을 못 셌다 — {type(cause).__name__}: {cause})")
+            step = None
+        if step is None:
+            return self.report(job)
+        eta_seconds = int(step.remaining) if step.remaining is not None else 0
+        with self._guard:
+            changed = self._root_posted.get(job.id) != step.label
+            self._root_posted[job.id] = step.label
+        if changed:
+            self.say(f"[{stamp()}] {job.label} — {step.label} ({step.index}/{step.total}단계)")
+            return self.report(job, stage=step.label, stageIndex=step.index, stageTotal=step.total,
+                               etaSeconds=eta_seconds)
+        return self.report(job, stageIndex=step.index, stageTotal=step.total, etaSeconds=eta_seconds)
 
     @staticmethod
     def stop_asked(answer: dict) -> bool:
@@ -354,38 +394,43 @@ class Agent:
                     # 그 편을 만드는 동안 계속 만진다. 쓸기가 이 표시를 보고 이번
                     # 회차에서 그 자리를 뺀다(`gate.building_reason`).
                     self.mark_building(job)
-                    stage = self.stage_of(log, job)
-                    if stage and stage != posted:
-                        if posted:
-                            # **지난 단계가 얼마나 걸렸는지 여기서만 알 수 있다.**
-                            # 다음 편의 「남은 시간」이 이 값에서 나온다.
-                            eta.observe(self.runs_dir, job.kind, posted, now - stage_at)
-                        posted, stage_at = stage, now
-                        self.say(f"[{stamp()}] {job.label} — {stage_prefix}{stage}")
-                        guess = eta.estimate(self.runs_dir, job.kind, stage,
-                                             elapsed=now - started, stage_elapsed=0)
-                        answer = self.report(job, stage=stage_prefix + stage,
-                                             stageIndex=guess.index, stageTotal=guess.total,
-                                             etaSeconds=guess.eta_seconds)
-                    elif posted:
-                        self.say(f"[{stamp()}] {job.label} — {stage_prefix}{posted} 진행 중"
-                                 f" · 단계 {int(now - stage_at) // 60}분 {int(now - stage_at) % 60}초"
-                                 f" · 전체 {int(now - started) // 60}분")
-                        # 단계가 그대로여도 한 번은 말을 건다. **이것이 박동이다** —
-                        # 한 편을 잡으면 15분 동안 `claim`을 안 부르므로, 여기서 안
-                        # 두드리면 화면이 도는 중인 러너를 죽었다고 말한다.
-                        #
-                        # 남은 시간만 다시 셈해 얹는다. 단계 글이 그대로라 서버는 단계
-                        # 시계를 안 건드리고(`update_prequiz_job`), 화면의 「남은 약
-                        # N분」이 20초마다 줄어든다.
-                        live = eta.estimate(self.runs_dir, job.kind, posted,
-                                            elapsed=now - started, stage_elapsed=now - stage_at)
-                        answer = self.report(job, etaSeconds=live.eta_seconds)
+                    if job.explicit_root:
+                        # Main-Quiz는 생성 폴더의 파일로 단계·예상을 낸다. 옛 덱 로그의 단계 차례로
+                        # 셈한 값은 이 일감에 안 맞는다(2026-11-29) — 폴더가 서기 전에는 박동만 보낸다.
+                        answer = self.root_report(job, started, now)
                     else:
-                        # 아직 첫 단계도 안 찍혔다. 살아 있다는 것만 알린다.
-                        self.say(f"[{stamp()}] {job.label} — 첫 단계 출력 대기"
-                                 f" · 경과 {int(now - started)}초 · 하위 프로세스 실행 중")
-                        answer = self.report(job)
+                        stage = self.stage_of(log, job)
+                        if stage and stage != posted:
+                            if posted:
+                                # **지난 단계가 얼마나 걸렸는지 여기서만 알 수 있다.**
+                                # 다음 편의 「남은 시간」이 이 값에서 나온다.
+                                eta.observe(self.runs_dir, job.kind, posted, now - stage_at)
+                            posted, stage_at = stage, now
+                            self.say(f"[{stamp()}] {job.label} — {stage_prefix}{stage}")
+                            guess = eta.estimate(self.runs_dir, job.kind, stage,
+                                                 elapsed=now - started, stage_elapsed=0)
+                            answer = self.report(job, stage=stage_prefix + stage,
+                                                 stageIndex=guess.index, stageTotal=guess.total,
+                                                 etaSeconds=guess.eta_seconds)
+                        elif posted:
+                            self.say(f"[{stamp()}] {job.label} — {stage_prefix}{posted} 진행 중"
+                                     f" · 단계 {int(now - stage_at) // 60}분 {int(now - stage_at) % 60}초"
+                                     f" · 전체 {int(now - started) // 60}분")
+                            # 단계가 그대로여도 한 번은 말을 건다. **이것이 박동이다** —
+                            # 한 편을 잡으면 15분 동안 `claim`을 안 부르므로, 여기서 안
+                            # 두드리면 화면이 도는 중인 러너를 죽었다고 말한다.
+                            #
+                            # 남은 시간만 다시 셈해 얹는다. 단계 글이 그대로라 서버는 단계
+                            # 시계를 안 건드리고(`update_prequiz_job`), 화면의 「남은 약
+                            # N분」이 20초마다 줄어든다.
+                            live = eta.estimate(self.runs_dir, job.kind, posted,
+                                                elapsed=now - started, stage_elapsed=now - stage_at)
+                            answer = self.report(job, etaSeconds=live.eta_seconds)
+                        else:
+                            # 아직 첫 단계도 안 찍혔다. 살아 있다는 것만 알린다.
+                            self.say(f"[{stamp()}] {job.label} — 첫 단계 출력 대기"
+                                     f" · 경과 {int(now - started)}초 · 하위 프로세스 실행 중")
+                            answer = self.report(job)
 
                     # **멈추라는 말이 여기로 온다.** 서버는 이 프로세스를 모르므로
                     # 표에 적어 두고, 진행을 적으러 온 이 자리에서 우리가 받아 간다.

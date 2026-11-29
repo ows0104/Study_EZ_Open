@@ -391,7 +391,7 @@ class StatusWindow:
                     continue
                 if result.overrun:
                     detail.configure(text=f'{phases.PHASES[result.phase]} 평소보다 길어지는 중  ·  '
-                                          f'이 단계 {minutes(result.in_phase)}째 (평소 {minutes(self.typical.get(result.phase, 0))})')
+                                          f'이 단계 {minutes(result.in_phase)}째 (평소 {minutes(result.usual)})')
                 else:
                     detail.configure(text=f'약 {minutes(remaining)} 남음  ·  {clock(now + remaining, now)} 완료 예상')
                 self.show_bar(bar, phases.fraction(elapsed or 0, remaining, result.overrun), result.overrun)
