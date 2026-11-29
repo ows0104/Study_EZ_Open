@@ -18,5 +18,15 @@
 
 ## 배포 후 확인·롤백·필요한 사람 승인
 
-- 확인: 라이브 `/mix` 응답에 `focus`, 강의 화면에서 범위를 좁힌 강의를 모아풀기에 넣어 그 줄의 칩이 저장값인지.
-- 롤백: `git revert` 후 병합(자동 배포).
+- 확인: 라이브 `/mix` 응답에 `focus`, 강의 화면에서 범위를 좁힌 강의를 모아풀기에 넣어 그 줄의 슬라이더가 저장값 구간인지.
+- 롤백: `git revert` 후 병합(자동 배포). 데이터 변경이 없어 되돌릴 기록은 없다.
+- 승인: master 병합(배포)은 사용자 확인 뒤. 칩판 병합 승인(「Yes, merge」)은 「잠만 저게 아니라 슬라이드로.」로 거둬졌고,
+  슬라이더판에 다시 「Yes, merge」를 받았다.
+
+## 배포 결과(2026-11-28)
+
+- PR #272 https://github.com/ows0104/Study_EZ_Open/pull/272 — Ready 뒤 CI(Tests and build) 통과(헤드 23924042), 병합 커밋 ecf67d0e.
+- master 「Test and deploy」 run 46140281124 성공(Tests and build·Deploy production API).
+- 라이브 API `/api/health` revision ecf67d0e72b8… 확인.
+- Pages: 라이브 index 번들이 부르는 `RootBatch-*.js` 청크에 `mq-mix-lane-range`·`mq-mix-differs`가 있음 확인.
+- 하지 않은 것: 로그인한 운영 화면에서 저장값 구간으로 시작하는지 직접 보지 않았다(배포 전 합성 고정물로만 확인).
