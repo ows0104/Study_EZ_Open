@@ -1,12 +1,12 @@
-import queue
 import time
 import tkinter as tk
+from dataclasses import replace
 
 import pytest
 
 from runner import desktop, desktop_control as control
 from runner.status import Snapshot, JobStatus
-from runner.status_window import StatusWindow
+from runner.status_phases import Progress
 
 
 class Client:
@@ -18,6 +18,9 @@ class Client:
     def call(self, action, row=None):
         self.calls.append((action, row))
         return {}
+
+    def read(self):
+        return {}, 0, ''
 
 
 @pytest.fixture(scope='module')
@@ -32,19 +35,24 @@ def tk_root():
 def window(tmp_path, monkeypatch, tk_root):
     root = tk_root
     monkeypatch.setattr(root, 'after', lambda *args: None)
-    monkeypatch.setattr(StatusWindow, 'request', lambda self: None)
-    client, starts = Client(), []
-    view = desktop.DesktopWindow(root, tmp_path, client=client, start_agent=lambda: starts.append(True))
+    monkeypatch.setattr(desktop.DesktopWindow, 'request', lambda self: None)
+    client, starts, asked = Client(), [], []
+    def choose(title, body, options):
+        asked.append((title, [option[0] for option in options]))
+        return choose.answer
+    choose.answer = ''
+    view = desktop.DesktopWindow(root, tmp_path, client=client, start_agent=lambda: starts.append(True), choose=choose)
+    view.asked, view.answer = asked, choose
     yield view, client, starts
     for child in root.winfo_children():
         child.destroy()
 
 
-def snapshot():
+def snapshot(agent=10):
     rows = [dict(subject='감염과 면역', runId='261102_01', title='항원과 항체', date='2026-11-02',
                  kind=kind, label=label, state='ready', ready=True, reason='', stage='', choice='', jobId=None)
             for kind, label in [('pre', '예습'), ('bank', '복습')]]
-    return Snapshot(time.time(), 10, 1, (), (), queue={'tasks': rows}, queue_checked_at=time.time())
+    return Snapshot(time.time(), agent, 1, (), (), queue={'tasks': rows}, queue_checked_at=time.time())
 
 
 def finish(view):
@@ -53,23 +61,27 @@ def finish(view):
     view.desktop_tick()
 
 
+def pick(view, row):
+    view.lecture_table.selection_set(view.row_id(row))
+    view.on_select()
+
+
 def test_selected_lecture_kind_is_the_only_action_target(window):
     view, client, starts = window
     value = snapshot()
     view.render(value)
     row = value.queue['tasks'][1]
-    view.tables['choose'].selection_set(view.row_id(row))
-    view.on_select('choose')
-    view.section_buttons['choose']['start'].invoke()
+    pick(view, row)
+    view.lecture_buttons['start'].invoke()
     finish(view)
     assert client.calls == [('start', row)]
     assert starts == [True]
     assert not view.auto.pending
 
 
-def test_no_input_starts_once_at_60_seconds(window, monkeypatch):
+def test_no_input_starts_once_at_the_deadline(window, monkeypatch):
     view, client, starts = window
-    view.render(snapshot())
+    view.render(snapshot(agent=None))
     deadline = view.auto.deadline
     monkeypatch.setattr(desktop.time, 'monotonic', lambda: deadline - .001)
     view.desktop_tick()
@@ -100,24 +112,25 @@ def test_unknown_server_state_never_autostarts(window, monkeypatch):
     assert '보류' in view.status_message
 
 
-def test_close_cancels_countdown_without_stopping_runner(window, monkeypatch):
+def test_close_before_any_reading_neither_asks_nor_stops_the_runner(window, monkeypatch):
     view, client, starts = window
     monkeypatch.setattr(view.root, 'destroy', lambda: None)
     view.close()
-    assert not view.auto.pending
-    assert client.calls == starts == []
+    assert not view.auto.pending and view.closed
+    assert client.calls == starts == view.asked == []
+    assert not control.stopping(view.runs)
 
 
 def test_global_pause_disables_start_and_survives_reopen(window):
     view, client, starts = window
     with control.locked(view.runs):
         control.write(view.runs, dict(paused=True, jobs={}))
-    view.render(snapshot())
-    view.tables['choose'].selection_set(view.tables['choose'].get_children()[0])
+    view.render(snapshot(agent=None))
+    pick(view, view.task_rows[0])
     view.desktop_tick()
     assert not view.auto.pending
-    assert view.pause_button.cget('text') == '전체 러너 재개'
-    assert view.section_buttons['choose']['start'].cget('state') == 'disabled'
+    assert view.power == 'off' and view.power_button.cget('text') == '러너 켜기'
+    assert view.lecture_buttons['start'].cget('state') == 'disabled'
 
 
 def test_stop_is_not_shown_as_acknowledged_while_worker_is_running(window):
@@ -142,57 +155,54 @@ def test_client_failure_is_visible_without_automatic_retry(window):
     assert starts == []
 
 
-def test_previous_block_never_appears_on_first_screen(window):
-    from dataclasses import replace
+def test_other_sessions_work_from_a_previous_block_stays_off_the_first_screen(window):
     view, _, _ = window
     value = snapshot()
-    old = dict(subject='약리학', runId='261002_01', title='옛 약리학', state='held', kind='bank', message='기존 보류')
-    value.queue.update(jobs=[old], running=[], held=[old], waiting=[old])
-    value = replace(value, jobs=(JobStatus('batch/261002_01', '옛 약리학', 2, '복습', ('보류',), (), 1),),
+    value = replace(value, jobs=(JobStatus('batch/261002_01', '옛 약리학', 2, '복습', ('보류',), (), 1, owner='일괄 작업'),),
                     batches=(dict(label='옛 기록', done=[dict(runId='261002_01', title='옛 완료', stage='완료')]),))
     view.render(value)
     assert len(view.task_rows) == 2
-    assert '완료 0개' in view.state.cget('text') and '실행 중 0개' in view.state.cget('text')
-    assert '옛' not in view.overview_views['done'].get('1.0', 'end')
-    assert '옛' not in view.overview_views['other'].get('1.0', 'end')
+    assert view.cards == [] and view.tiles['running'].cget('text') == '0'
     assert view.full_snapshot.batches  # retained for history, never removed
 
 
-def test_history_button_saves_a_copy_without_starting_work(window, monkeypatch):
+def test_history_page_saves_a_copy_groups_by_subject_and_starts_nothing(window):
     view, client, starts = window
     view.render(snapshot())
-    captured = []
-    def open_window(root, load):
-        captured.append(load())
-        return None
-    monkeypatch.setattr(desktop.history, 'open_window', open_window)
-    view.history_button.invoke()
+    records = [dict(id=n, subject='약리학', runId='261002_01', kind='bank', state=state, stage='', message=f'기록 {n}',
+                    title='옛 약리학', date='2026-10-02', createdAt='2026-10-02T01:00:00+00:00', startedAt='',
+                    finishedAt='', updatedAt='') for n, state in [(1, 'failed'), (2, 'done')]]
+    client.call = lambda action, row=None: client.calls.append((action, row)) or dict(
+        records=records, scopeKeys=[dict(subject='감염과 면역', runId='261102_01')], scopeInfo={})
+    view.show('history')
+    deadline = time.time() + 5
+    while view.history_results.empty() and time.time() < deadline:
+        time.sleep(.02)
+    view.desktop_tick()
     assert client.calls == [('history', None)] and starts == []
-    assert captured[0][1].is_file()
-    assert not view.auto.pending
+    assert view.history_state == 'loaded' and not view.auto.pending
+    assert list((view.runs / '_history' / 'runner').glob('history-*.json'))
+    groups = view.history_table.get_children()
+    assert len(groups) == 1 and '약리학' in view.history_table.item(groups[0], 'text')
+    lecture, = view.history_table.get_children(groups[0])
+    values = view.history_table.item(lecture, 'values')
+    assert values[1] == '완료' and values[3] == '2번'  # latest result, both tries counted once
 
 
 def test_maintenance_reopen_does_not_rearm_auto_start(window):
     view, client, _ = window
-    # A new maintenance window uses this option without touching the worker.
-    view.close = lambda: None
+    view.closed = True
     other = desktop.DesktopWindow(view.root, view.runs, client=client, start_agent=lambda: None, auto_start=False)
     assert not other.auto.pending and client.calls == []
 
 
-def test_history_window_has_no_execution_or_edit_controls(window):
-    from runner import history
-    view, client, starts = window
-    top = history.open_window(view.root, lambda: ({}, view.runs / 'saved.json'))
-    top.withdraw()
+def test_history_page_has_no_execution_or_edit_controls(window):
+    view, _, _ = window
     def descendants(widget):
         return [child for item in widget.winfo_children() for child in [item, *descendants(item)]]
-    widgets = descendants(top)
-    assert top.title() == 'Study EZ · 이전 블럭 기록'
-    assert not any(isinstance(widget, tk.Button) for widget in widgets)
-    assert all(widget.cget('state') == 'disabled' for widget in widgets if isinstance(widget, tk.Text))
-    assert client.calls == starts == []
-    top.destroy()
+    widgets = descendants(view.pages['history'])
+    assert [w.cget('text') for w in widgets if isinstance(w, tk.Button)] == ['불러오기']
+    assert all(w.cget('state') == 'disabled' for w in widgets if isinstance(w, tk.Text))
 
 
 def flow_rows():
@@ -218,69 +228,229 @@ def test_rows_split_into_flow_sections_in_display_order():
     assert ids['finished'] == ['261105_01', '261103_02', '261104_01']  # failures first, newest first
 
 
-def flow_snapshot():
+def flow_snapshot(agent=10):
     rows = flow_rows()
-    return Snapshot(time.time(), 10, 1, (), (), queue={'tasks': rows, 'waiting': []}, queue_checked_at=time.time())
+    waiting = [dict(id=n, subject='감염과 면역', runId=run, kind='bank') for n, run in [(2, '261102_02'), (1, '261102_01')]]
+    return Snapshot(time.time(), agent, 1, (), (), queue={'tasks': rows, 'waiting': waiting}, queue_checked_at=time.time())
 
 
-def test_choose_section_starts_folded_and_each_section_offers_only_its_actions(window):
+def buttons(view, action, run_id):
+    return [button for button, kind, key in view.row_buttons if kind == action and (view.task(key) or {}).get('runId') == run_id]
+
+
+def test_first_page_counts_and_offers_each_line_only_its_actions(window):
     view, client, _ = window
     view.render(flow_snapshot())
-    assert not view.choose_frame.winfo_manager()
-    assert view.headers['choose'].cget('text').startswith('▸')
-    assert '시작 가능 1' in view.headers['choose'].cget('text')
-    assert view.headers['queue'].cget('text').endswith('2')
-    assert set(view.section_buttons['queue']) == {'stop', 'cancel'}
-    assert set(view.section_buttons['finished']) == {'start'}
-    view.toggle_choose()
-    assert view.choose_frame.winfo_manager() and view.headers['choose'].cget('text').startswith('▾')
-    queued = view.section_rows['queue'][0]
-    view.tables['queue'].selection_set(view.row_id(queued))
-    view.on_select('queue')
-    assert view.section_buttons['queue']['stop'].cget('state') == 'normal'
-    assert view.section_buttons['choose']['start'].cget('state') == 'disabled'
-    view.section_buttons['queue']['stop'].invoke()
+    assert view.tiles['queue'].cget('text') == '2' and view.tiles['attention'].cget('text') == '2'
+    assert view.queue_count.cget('text') == '2'
+    stop, = buttons(view, 'stop', '261102_02')
+    assert stop.cget('state') == 'normal' and not buttons(view, 'start', '261102_02')
+    restart, = buttons(view, 'start', '261105_01')
+    assert restart.cget('state') == 'normal' and not buttons(view, 'stop', '261105_01')
+    stop.invoke()
     finish(view)
-    assert client.calls == [('stop', queued)]
+    assert client.calls == [('stop', view.task(view.row_id(view.section_rows['queue'][0])))]
 
 
-def test_selecting_in_one_section_clears_the_others(window):
+def test_lecture_filter_narrows_the_list_and_keeps_counts(window):
     view, _, _ = window
     view.render(flow_snapshot())
-    view.toggle_choose()
-    view.tables['choose'].selection_set(view.tables['choose'].get_children()[0])
-    view.on_select('choose')
-    view.tables['queue'].selection_set(view.tables['queue'].get_children()[0])
-    view.on_select('queue')
-    assert not view.tables['choose'].selection()
-    assert view.selected()['state'] == 'queued'
+    assert len(view.lecture_table.get_children()) == 9
+    assert view.lecture_chips['attention'][0].cget('text') == '확인 필요 2'
+    view.set_filter('lectures', 'attention')
+    shown = [view.task(key)['runId'] for key in view.lecture_table.get_children()]
+    assert shown == ['261105_01', '261103_02']
 
 
-def test_finished_row_shows_its_log_tail_and_failed_can_restart(window):
+def test_lecture_detail_shows_when_it_was_tried_and_its_log_tail(window):
     view, client, _ = window
     (view.runs / 'agent.261105_01.log').write_text('── 검수\n마지막 오류 줄\n', encoding='utf-8')
-    view.render(flow_snapshot())
-    failed = view.section_rows['finished'][0]
-    view.tables['finished'].selection_set(view.row_id(failed))
-    view.on_select('finished')
+    value = flow_snapshot()
+    failed = next(r for r in value.queue['tasks'] if r['runId'] == '261105_01')
+    failed.update(attemptCount=3, attempts=[
+        dict(id=9, state='failed', origin='button', by='kim', createdAt='2026-11-05T01:00:00+00:00',
+             startedAt='2026-11-05T01:05:00+00:00', finishedAt='2026-11-05T02:15:00+00:00', updatedAt='', message=''),
+        dict(id=4, state='canceled', origin='auto', by='', createdAt='2026-11-04T03:00:00+00:00', startedAt='',
+             finishedAt='', updatedAt='', message='')])
+    view.render(value)
+    pick(view, failed)
     text = view.result_log.get('1.0', 'end')
     assert '마지막 오류 줄' in text and '검수 실패' in text
-    assert view.section_buttons['finished']['start'].cget('state') == 'normal'
-    done = view.section_rows['finished'][-1]
-    view.tables['finished'].selection_set(view.row_id(done))
-    view.on_select('finished')
+    assert '시도 기록 3번 (최근 2번)' in text and '요청 (kim)' in text and '1시간 10분 걸림' in text
+    assert '요청 (자동)' in text and '취소' in text
+    assert '3번째' in view.lecture_table.item(view.row_id(failed), 'values')[4]
+    assert view.lecture_buttons['start'].cget('state') == 'normal'
+    done = next(r for r in view.task_rows if r['state'] == 'done')
+    pick(view, done)
     assert '로컬 로그가 없습니다' in view.result_log.get('1.0', 'end')
-    assert view.section_buttons['finished']['start'].cget('state') == 'disabled'
+    assert view.lecture_buttons['start'].cget('state') == 'disabled'
 
 
 def test_running_card_offers_stop_for_its_lecture(window):
     view, client, _ = window
     value = flow_snapshot()
-    from dataclasses import replace
-    value = replace(value, jobs=(JobStatus('261103_01', '강의 261103_01', 5, '복습', ('검토',), (), 1),))
+    value = replace(value, jobs=(JobStatus('261103_01', '강의 261103_01', 5, '복습', ('검토',), (), 1, subject='감염과 면역'),))
     view.render(value)
-    run_id, buttons = view.card_buttons[0]
-    assert run_id == '261103_01' and buttons['stop'].cget('state') == 'normal'
-    buttons['stop'].invoke()
+    button, action, key, run_id = next(entry for entry in view.card_buttons if entry[1] == 'stop')
+    assert run_id == '261103_01' and button.cget('state') == 'normal'
+    button.invoke()
     finish(view)
     assert client.calls == [('stop', view.section_rows['running'][0])]
+
+
+# ── 러너 켜기 · 끄기 ────────────────────────────────────────────────────
+def test_turning_off_an_idle_runner_only_asks_it_to_leave(window):
+    view, client, starts = window
+    view.render(snapshot())
+    assert view.power == 'on' and view.power_button.cget('text') == '러너 끄기'
+    view.power_button.invoke()
+    finish(view)
+    assert control.stopping(view.runs) and not control.read(view.runs).get('paused')
+    assert client.calls == starts == view.asked == []
+    assert view.power == 'stopping' and view.power_button.cget('text') == '끄기 취소'
+    view.power_button.invoke()
+    finish(view)
+    assert not control.stopping(view.runs)
+
+
+def working_snapshot():
+    value = flow_snapshot()
+    return replace(value, jobs=(JobStatus('261103_01', '강의 261103_01', 5, '복습', ('검토',), (), 1, subject='감염과 면역'),))
+
+
+def test_turning_off_while_working_asks_how_and_finishing_does_not_touch_the_job(window):
+    view, client, _ = window
+    view.render(working_snapshot())
+    view.power_button.invoke()                    # dismissed
+    assert view.asked == [('러너 끄기', ['off-finish', 'off-now'])] and not control.stopping(view.runs)
+    view.answer.answer = 'off-finish'
+    view.power_button.invoke()
+    finish(view)
+    assert control.stopping(view.runs) and not control.read(view.runs).get('paused')
+    assert client.calls == []                     # no pause, no stop, no cancel sent anywhere
+
+
+def test_stopping_now_pauses_running_work_before_the_runner_leaves(window):
+    view, client, _ = window
+    view.render(working_snapshot())
+    view.answer.answer = 'off-now'
+    view.power_button.invoke()
+    finish(view)
+    assert client.calls == [('pause', None)] and control.stopping(view.runs)
+
+
+def test_turning_on_resumes_what_stop_now_held_and_starts_the_runner(window):
+    view, client, starts = window
+    with control.locked(view.runs):
+        control.write(view.runs, dict(paused=True, stopping=True, jobs={}))
+    view.render(snapshot(agent=None))
+    view.desktop_tick()
+    assert view.power == 'off' and not view.auto.pending    # left off: opening the window does not turn it on
+    view.power_button.invoke()
+    finish(view)
+    assert client.calls == [('resume', None)] and starts == [True]
+    assert not control.stopping(view.runs)
+
+
+def test_off_runner_blocks_lecture_start_until_it_is_turned_on(window):
+    view, _, _ = window
+    control.set_stopping(view.runs, True)
+    value = snapshot(agent=None)
+    view.render(value)
+    pick(view, value.queue['tasks'][0])
+    assert view.lecture_buttons['start'].cget('state') == 'disabled'
+    control.set_stopping(view.runs, False)
+    view.update_buttons()
+    assert view.lecture_buttons['start'].cget('state') == 'normal'
+
+
+def test_closing_while_the_runner_is_on_asks_once_and_obeys(window, monkeypatch):
+    view, client, _ = window
+    destroyed = []
+    monkeypatch.setattr(view.root, 'destroy', lambda: destroyed.append(True))
+    view.render(snapshot())
+    view.close()                                   # dismissed: stay open, runner untouched
+    assert view.asked[-1] == ('프로그램 닫기', ['off', 'leave']) and not destroyed and not view.closed
+    view.answer.answer = 'leave'
+    view.close()
+    assert destroyed == [True] and not control.stopping(view.runs)
+    view.closed, view.answer.answer = False, 'off'
+    view.close()
+    assert control.stopping(view.runs) and client.calls == []
+
+
+# ── 실행 카드 · 요청 현황 ───────────────────────────────────────────────
+def request(number, run_id, state, by='', origin='button', **extra):
+    return {**dict(id=number, subject='생식성장발달 1', runId=run_id, kind='bank', state=state, origin=origin, by=by,
+                   title=f'강의 {run_id}', date='2026-11-30', stage='', message='', force=False, resumeAt='',
+                   createdAt='2026-11-29T05:00:00+00:00', updatedAt='2026-11-29T06:00:00+00:00', startedAt='',
+                   finishedAt='', elapsedSeconds=0, etaSeconds=0, rootGeneration=''), **extra}
+
+
+def board(now):
+    requests = [
+        request(5, '261130_05', 'done', 'kim', startedAt='2026-11-29T05:10:00+00:00', finishedAt='2026-11-29T06:20:00+00:00'),
+        request(4, '261130_04', 'queued', '', 'auto'),
+        request(3, '261130_03', 'queued', 'lee'),
+        request(2, '261130_02', 'running', '', 'auto', etaSeconds=600, elapsedSeconds=300,
+                startedAt='2026-11-29T07:25:00+00:00'),
+        request(1, '261130_01', 'running', 'kim', elapsedSeconds=1800, rootGeneration='a' * 32,
+                startedAt='2026-11-29T07:00:00+00:00')]
+    waiting = [dict(id=3, subject='생식성장발달 1', runId='261130_03', kind='bank'),
+               dict(id=4, subject='생식성장발달 1', runId='261130_04', kind='bank')]
+    jobs = (JobStatus('261130_01', '261130_01', 7, '퀴즈 생성 · 검수', ('v4-add-1',), (), 1,
+                      subject='생식성장발달 1', generation='a' * 32),)
+    return Snapshot(now, 10, 1, jobs, (), queue=dict(tasks=[], requests=requests, waiting=waiting), queue_checked_at=now)
+
+
+def test_running_cards_say_who_asked_where_it_is_and_when_it_ends():
+    now = time.time()
+    value = board(now)
+    phase = {'261130_01': (Progress(2, 300, 1500, False), 1800)}
+    local, server = desktop.running_cards(value, value.queue, phase, {})
+    assert (local['title'], local['kind'], local['by'], local['phase']) == ('강의 261130_01', 'Main-Quiz', 'kim', 2)
+    assert local['finish'] == now + 1500 and '25분 남음' in local['note']
+    assert '요청 kim' in desktop.card_meta(local, now) and '30분 경과' in desktop.card_meta(local, now)
+    assert server['owner'] == '서버 러너' and server['by'] == '자동' and server['remaining'] == 600
+    late, _ = desktop.running_cards(value, value.queue, {'261130_01': (Progress(3, 2400, 900, True), 1800)}, {3: 1500})
+    assert late['late'] and '평소보다 길어지는 중' in late['note']
+    unknown, _ = desktop.running_cards(value, value.queue, {'261130_01': (Progress(1, 60, None, False), 1800)}, {})
+    assert unknown['finish'] is None and unknown['fraction'] is None  # no sample, no invented number
+
+
+def test_request_rows_list_everyone_in_running_then_claim_order(window):
+    view, _, _ = window
+    now = time.time()
+    value = board(now)
+    view.render(value, {'261130_01': (Progress(2, 300, 1500, False), 1800)})
+    rows = view.requests
+    assert [row['id'] for row in rows] == [1, 2, 3, 4, 5]
+    by_id = {row['id']: row['values'] for row in rows}
+    assert by_id[1][1] == 'kim' and by_id[1][4] == 'Main-Quiz' and '추가 출제 중' in by_id[1][7] and '25분 남음' in by_id[1][7]
+    assert by_id[2][1] == '자동' and '10분 남음' in by_id[2][7]
+    assert by_id[3][7] == '차례 1번째' and by_id[4][7] == '차례 2번째'
+    assert '1시간 10분 걸림' in by_id[5][7]
+    assert view.request_chips['people'][0].cget('text') == '사람이 요청 3'
+    view.set_filter('requests', 'people')
+    assert view.request_table.get_children() == ('1', '3', '5')
+    assert view.tiles['running'].cget('text') == '2' and view.tiles['queue'].cget('text') == '2'
+
+
+def test_waiting_line_outside_the_block_is_listed_without_controls(window):
+    view, _, _ = window
+    view.render(board(time.time()))
+    rows = view.waiting_rows()
+    assert [row['title'] for row in rows] == ['강의 261130_03', '강의 261130_04']
+    assert all(row['key'] == '' for row in rows) and 'lee' in rows[0]['meta'] and '자동' in rows[1]['meta']
+    assert not view.row_buttons
+
+
+def test_when_reads_as_today_yesterday_or_a_date():
+    from datetime import datetime
+    now = datetime(2026, 11, 29, 17, 0).timestamp()
+    stamp = lambda *parts: datetime(*parts).astimezone().isoformat()
+    assert desktop.when(stamp(2026, 11, 29, 9, 5), now) == '오늘 09:05'
+    assert desktop.when(stamp(2026, 11, 28, 23, 40), now) == '어제 23:40'
+    assert desktop.when(stamp(2026, 11, 3, 8, 0), now) == '11-03 08:00'
+    assert desktop.when('', now) == '' and desktop.when(None, now) == ''
+    assert desktop.plain('사람이 멈췄다. 그대로 뒀다 (로그: C:\\runs\\agent.log)') == '사람이 멈췄다. 그대로 뒀다'

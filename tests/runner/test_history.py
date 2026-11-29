@@ -92,3 +92,23 @@ def test_default_counts_use_latest_current_task_status_only():
     source.queue['tasks'][0].update(state='done', message='완료')
     visible, _ = history.split(source)
     assert len(overview(visible)['done']) == 1 and overview(visible)['attention'] == []
+
+
+def test_grouped_shows_each_lecture_once_with_its_latest_result_and_try_count():
+    def job(number, subject, run_id, state, **extra):
+        return dict(id=number, subject=subject, runId=run_id, kind='bank', state=state, stage='', title=f'강의 {run_id}',
+                    date='20' + run_id[:2] + '-' + run_id[2:4] + '-' + run_id[4:6], message=f'기록 {number}',
+                    createdAt=f'2026-10-0{number}T00:00:00+00:00', **extra)
+    data = dict(server=[job(3, '약리학', '261002_01', 'done', finishedAt='2026-10-03T02:00:00+00:00'),
+                        job(1, '약리학', '261002_01', 'failed'), job(2, '약리학', '261005_02', 'held'),
+                        job(4, '감염과 면역', '261102_01', 'failed')],
+                batches=[dict(label='옛 검수', done=[dict(runId='261002_01', title='옛 완료', stage='완료')],
+                              attention=[dict(runId='261003_01', title='옛 실패', stage='검수', error='시간 초과')])])
+    newer, older, batch = history.grouped(data)
+    assert (newer['subject'], older['subject']) == ('감염과 면역', '약리학')  # newest block first
+    assert (older['since'], older['until'], older['counts']) == ('2026-10-02', '2026-10-05', {'held': 1, 'done': 1})
+    first = next(row for row in older['lectures'] if row['runId'] == '261002_01')
+    assert (first['state'], first['count'], first['note']) == ('done', 2, '기록 3')
+    assert first['lastAt'] == '2026-10-03T02:00:00+00:00' and first['firstAt'] == '2026-10-01T00:00:00+00:00'
+    assert batch['batch'] and batch['subject'].endswith('옛 검수') and batch['counts'] == {'done': 1, 'attention': 1}
+    assert any('시간 초과' in row['note'] for row in batch['lectures'])
