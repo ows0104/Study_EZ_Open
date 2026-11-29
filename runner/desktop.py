@@ -363,6 +363,32 @@ def request_rows(value: dict, cards: list[dict], now: float) -> list[dict]:
 
 
 # ── window ──────────────────────────────────────────────────────────────
+def set_window_icons(root: tk.Misc, path: Path) -> list:
+    """Hand Windows the .ico frames at this display's exact icon sizes (WM_SETICON big and small).
+
+    Tk's own `iconbitmap` gives the taskbar a frame for 100% scale, which Windows then enlarges — at 200% the
+    icon was visibly blurry next to other apps (2026-11-29). Returns the handles: they must live as long as the window.
+    """
+    if os.name != 'nt':
+        return []
+    import ctypes
+    user = ctypes.windll.user32
+    user.LoadImageW.restype = ctypes.c_void_p
+    user.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    user.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+    user.GetParent.restype = ctypes.c_void_p
+    user.GetParent.argtypes = [ctypes.c_void_p]
+    frame = user.GetParent(root.winfo_id()) or root.winfo_id()  # the wrapper window the taskbar sees
+    handles = []
+    for which, metric in ((1, 11), (0, 49)):  # ICON_BIG ← SM_CXICON, ICON_SMALL ← SM_CXSMICON
+        size = user.GetSystemMetrics(metric)
+        handle = user.LoadImageW(None, str(path), 1, size, size, 0x10)  # IMAGE_ICON, LR_LOADFROMFILE
+        if handle:
+            user.SendMessageW(frame, 0x80, which, handle)  # WM_SETICON
+            handles.append(handle)
+    return handles
+
+
 class DesktopWindow:
     # Same file scan as the read-only monitor; it only needs runs, typical and typical_at.
     read_phases = StatusWindow.read_phases
@@ -405,7 +431,9 @@ class DesktopWindow:
         root.configure(bg=ui.BG)
         try:
             if ICON.is_file() and os.name == 'nt':
-                root.iconbitmap(default=str(ICON))  # every size in the .ico: sharp in the taskbar at any scale
+                root.iconbitmap(default=str(ICON))
+                root.update_idletasks()
+                self.icon_handles = set_window_icons(root, ICON)
             else:
                 self.icon = ui.icon(root)
                 root.iconphoto(True, self.icon)
