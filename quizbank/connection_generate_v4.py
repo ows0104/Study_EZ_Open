@@ -786,9 +786,11 @@ def run(packet, out, model, invoke, resume=None):
         links. The parts are reviewed once and judged for the goals the original was judged for; a remark left on a
         part is recorded like any other (review-relations/3 serves it)."""
         pictured = {s['question_id'] for s in S.stimuli}
+        tier = tiers_now(S) if tiers_on else {}
         targets = [q['question_id'] for q in S.bank['questions']
                    if to_split(S.reviews[q['question_id']]) and not S.attempts.get(q['question_id'], 0)
-                   and q['question_id'] not in pictured and q['question_id'] not in excluded]
+                   and q['question_id'] not in pictured and q['question_id'] not in excluded
+                   and tier.get(q['question_id']) != 'Optional']   # an Optional question is served as it is
         if not targets:
             return
         name = X + 'split-0'

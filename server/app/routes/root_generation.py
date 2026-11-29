@@ -215,6 +215,13 @@ def build_report(result):
                                          'note': str(remark[f['question_id']]['note'])[:300],
                                          'question': str(text.get(f['question_id'], ''))[:160]} for f in meta['flagged']]
                 extra['uncheckedPlacements'] = len(meta.get('uncheckedPlacements', []))
+                extra['lastResortPlacements'] = len(meta.get('lastResortPlacements', []))
+            if 'splits' in meta or 'skippedAdditions' in meta or 'fixRefusals' in meta:
+                # docs/changes/2026-11-29-points-never-dropped (PR-B): what the scoped stages did not do, for the admin
+                extra['splits'] = [{'question_id': s['question_id'], 'parts': s['parts']} for s in meta.get('splits', [])]
+                extra['skippedAdditions'] = [{'question_id': s['question_id'], 'question': str(s.get('question', ''))[:160],
+                                              'reason': s['reason']} for s in meta.get('skippedAdditions', [])]
+                extra['fixRefusals'] = [{'question_id': s['question_id'], 'reason': s['reason']} for s in meta.get('fixRefusals', [])]
         return {'repairRounds': 0, **extra, 'taskCount': len(result['document']['tasks']), 'targetCount': len(result['brief']['targets']),
                 'issues': result['validation']['errors'] + result['validation']['warnings'],
                 'questionNotes': [{'source': label, **r} for label, checks in [('원본 대조', result['sourceAudit']['question_checks']), ('의학 검토', result['medical'])]

@@ -12,6 +12,8 @@ type Generation={id:string;requestId?:string;state:string;stage:string;message:s
   privatePilot:boolean;featureEnabled:boolean;input:Input;report?:{repairRounds:number;taskCount:number;targetCount:number;
     pipelineVersion?:string;addRounds?:number;fixCount?:number;notReady?:number;mergedDuplicates?:number;unplacedQuestions?:number;coverageFallback?:number;unplacedList?:{question_id:string;reason:string;question:string}[];importanceNotes?:number;
     flaggedList?:{question_id:string;tier:string;kind:string;note:string;question:string}[];uncheckedPlacements?:number;
+    lastResortPlacements?:number;splits?:{question_id:string;parts:string[]}[];
+    skippedAdditions?:{question_id:string;question:string;reason:string}[];fixRefusals?:{question_id:string;reason:string}[];
     issues:string[];questionNotes:{source:string;question_id:string;verdict:string;note:string}[];
     coverage:{point_id:string;status:string;reason:string}[]}|null};
 type Props={subject:string;runId:string;onPublished?:()=>void};
@@ -104,6 +106,11 @@ function GenerationPanel({subject,runId,onPublished}:Props) {
       ?`빈 목표 추가 ${job.report.addRounds}/2회 · 고친 문항 ${job.report.fixCount}개 · 준비 안 된 목표 ${job.report.notReady}개`:`수정 ${job.report.repairRounds}/3회`}</p>
       {job.report.flaggedList?.length?<details><summary>검토 지적이 남은 채 서비스된 문항 {job.report.flaggedList.length}개 (정답 {job.report.flaggedList.filter(f=>f.kind==='정답').length} · 모양 {job.report.flaggedList.filter(f=>f.kind==='모양').length}){job.report.uncheckedPlacements?` · 지도 검사가 인정하지 않은 자리에 놓인 문항 ${job.report.uncheckedPlacements}개`:''}</summary>
         <ul>{job.report.flaggedList.map(f=><li key={f.question_id}>{f.question_id} · {f.tier} · {f.kind} · {f.question} — {f.note}</li>)}</ul></details>:null}
+      {job.report.splits?.length||job.report.skippedAdditions?.length||job.report.fixRefusals?.length?<details>
+        <summary>나눈 문항 {job.report.splits?.length??0}개 · 근거가 약해 은행에 넣지 않은 추가 문항 {job.report.skippedAdditions?.length??0}개 · 받지 않은 수정 {job.report.fixRefusals?.length??0}개</summary>
+        <ul>{job.report.splits?.map(s=><li key={'s'+s.question_id}>나눔 · {s.question_id} → {s.parts.join(', ')}</li>)}
+          {job.report.fixRefusals?.map((s,i)=><li key={'f'+i}>받지 않은 수정 · {s.question_id} · {s.reason}</li>)}
+          {job.report.skippedAdditions?.map(s=><li key={'a'+s.question_id}>넣지 않음 · {s.question}</li>)}</ul></details>:null}
       {job.report.unplacedList?.length?<details><summary>지도에 못 붙은 문항 {job.report.unplacedList.length}개 (학생에게 보이지 않음)</summary>
         <ul>{job.report.unplacedList.map(u=><li key={u.question_id}>{u.question_id} · {u.reason} · {u.question}</li>)}</ul></details>:null}
       <ul>{job.report.issues.map((text,i)=><li key={i}>{text}</li>)}{job.report.questionNotes.map((r,i)=><li key={'q'+i}>{r.source} · {r.question_id} · {r.verdict}: {r.note}</li>)}</ul>
