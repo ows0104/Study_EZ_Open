@@ -692,11 +692,11 @@ def run(packet, out, model, invoke, resume=None):
         if scope_on:
             # fix-scope/1: a fix that changes what its kind may not touch is not kept (the question stays as it was)
             given = {q['question_id']: q for q in ctx['questions']}
-            coded = {f['question_id'] for f in findings if f['code_findings']}
+            coded = {f['question_id']: f['code_findings'] for f in findings}
             refused = {}
             for q in plain['questions']:
                 qid = q['question_id']
-                problem = v4.fix_problem(v4.fix_kind_of(before_reviews[qid], qid in coded), given[qid], q)
+                problem = v4.fix_problem(v4.fix_kind_of(before_reviews[qid], coded.get(qid)), given[qid], q)
                 if problem:
                     refused[qid] = problem
             if refused:
@@ -755,14 +755,17 @@ def run(packet, out, model, invoke, resume=None):
             code = _bank_findings(S.bank, source_ids, S.attempts)
             targets = [q for q in batch if (v3.needs_fix(S.reviews[q]) or q in code) and S.attempts.get(q, 0) < fix_limit]
             if scope_on:
-                # a code defect is always fixed; a review remark only when the fix stage can act on it and the
-                # question is Important or higher (an Optional one is served with its remark)
+                # a format error the code found is always fixed; a review remark or the code's quality advice only
+                # when the fix stage can act on it and the question is Important or higher (an Optional one is
+                # served as it is, with its remark)
                 tier = tiers_now(S)
-                targets = [q for q in targets if q in code
-                           or (v4.fix_kind_of(S.reviews[q]) is not None and tier[q] != 'Optional')]
+                kind = {q: v4.fix_kind_of(S.reviews[q], code.get(q)) for q in targets}
+                targets = [q for q in targets if kind[q] == 'code' or (kind[q] is not None and tier[q] != 'Optional')]
             if split_on:
                 # a remark that asks for a split is not something the fix stage can do: it waits for the split stage
-                targets = [q for q in targets if q in code or not to_split(S.reviews[q])]
+                # (unless the code found a format error in it; under fix-scope/1 the code's advice does not count)
+                hard = {q for q in targets if (v4.fix_kind_of(S.reviews[q], code.get(q)) == 'code' if scope_on else q in code)}
+                targets = [q for q in targets if q in hard or not to_split(S.reviews[q])]
             if excluded and (ledger['stages'].get(f'{X}fix-{b}-{k}') or {}).get('status') != 'completed':
                 targets = [q for q in targets if q not in excluded]
                 if not targets and f'{X}fix-{b}-{k}' in ledger['stages']:

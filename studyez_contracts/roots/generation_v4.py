@@ -376,13 +376,22 @@ def provisional_tiers(brief, bank, coverage_rows, basis, profile, presupposition
     return {qid: row['tier'] for qid, row in table['questions'].items()}
 
 
-def fix_kind_of(review, has_code_findings=False):
-    """What a fix of this question may change: 'code' (a format defect the code found), 'answer' (the review doubts
-    the answer), 'stem' or 'layout' (its design remark), or None when the fix stage has nothing it can act on."""
-    if has_code_findings:
+QUALITY_ADVICE = '문항 품질: '   # generation_v2.quality_reasons: a measure that advises (length, exposed words), not an error
+
+
+def fix_kind_of(review, code_findings=()):
+    """What a fix of this question may change: 'code' (a format error the code found), 'answer' (the review doubts
+    the answer), 'advice' (the code's quality measures only: the shape may change, the answer content may not),
+    'stem' or 'layout' (its design remark), or None when the fix stage has nothing it can act on.
+
+    `code_findings`: the code's texts for this question (True stands for a format error)."""
+    found = [True] if code_findings is True else list(code_findings or [])
+    if any(f is True or not str(f).startswith(QUALITY_ADVICE) for f in found):
         return 'code'
     if review['verdict'] != 'ok':
         return 'answer'
+    if found:
+        return 'advice'
     if review['design'] != 'ok' and review.get('fix_kind') in ('stem', 'layout'):
         return review['fix_kind']
     return None
@@ -393,11 +402,32 @@ def _letters(question):
     return sorted(w for u in _units(question) for w in re.findall(r'\w+', u))
 
 
+def _carried(word, words):
+    """Is `word` among `words`, the same up to a particle or an ending (근위부 ~ 근위부와, papule ~ papules)."""
+    return any(word == w or (len(w) >= 2 and word.startswith(w)) or (len(word) >= 2 and w.startswith(word)) for w in words)
+
+
+def _outside(original, fixed):
+    """(answer words that are gone, answer words that came from outside) of a fix that may move words between the
+    frame and the answer: a word of the old answer is still asked or now given in the question, and a word of the
+    new answer was in the old question or answer."""
+    said = lambda q: {w.casefold() for w in re.findall(r'\w+', q.get('question') or '')}   # noqa: E731
+    had, has = ({w.casefold() for w in _letters(q)} for q in (original, fixed))
+    return (sorted(w for w in had if not _carried(w, has | said(fixed))),
+            sorted(w for w in has if not _carried(w, had | said(original))))
+
+
 def fix_problem(kind, original, fixed):
     """Why this fix is not kept (None when it is). A fix answers the question it was given: a stem fix leaves the
-    answer as it is, a layout fix only regroups the answer, and none turns a recall question into a choice."""
+    answer as it is, a layout fix only regroups the answer, a fix for the code's advice keeps the content of the
+    answer (words may move between the frame and the answer), and none turns a recall question into a choice."""
     if kind == 'code':
         return None
+    if kind == 'advice':
+        gone, new = _outside(original, fixed)
+        if gone or new:
+            return ('모양만 고칠 문항의 답 내용이 바뀌었다('
+                    + ' · '.join(t for t in (gone and '빠짐: ' + ', '.join(gone[:6]), new and '새로 들어옴: ' + ', '.join(new[:6])) if t) + ')')
     if original.get('format') not in _PICK and fixed.get('format') in _PICK:
         return '주관식 문항을 고르기(mcq·ox·multi_select)로 바꿨다'
     if kind == 'stem' and (_units(original) != _units(fixed) or original.get('format') != fixed.get('format')):
