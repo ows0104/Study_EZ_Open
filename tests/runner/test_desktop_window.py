@@ -454,3 +454,13 @@ def test_when_reads_as_today_yesterday_or_a_date():
     assert desktop.when(stamp(2026, 11, 3, 8, 0), now) == '11-03 08:00'
     assert desktop.when('', now) == '' and desktop.when(None, now) == ''
     assert desktop.plain('사람이 멈췄다. 그대로 뒀다 (로그: C:\\runs\\agent.log)') == '사람이 멈췄다. 그대로 뒀다'
+
+
+def test_window_stays_inside_the_screen_work_area():
+    from runner import desktop_ui as ui
+    # 2880x1800 screen at 200% with a 96px taskbar: the wanted 2360x1560 does not fit under the title bar.
+    width, height, left, top = ui.place((2360, 1560), (0, 0, 2880, 1704), (32, 80))
+    assert (width, height) == (2360, 1560) and top + height + 80 <= 1704 and left + width + 32 <= 2880
+    width, height, left, top = ui.place((2360, 1560), (0, 0, 2880, 1500), (32, 80))
+    assert height == 1420 and top == 0 and left >= 0
+    assert ui.place((2360, 1560), (100, 50, 1200, 800), (32, 80)) == (1168, 720, 100, 50)
