@@ -12,7 +12,7 @@ import { FeedbackButton } from "../feedback/FeedbackButton";
 import { type LectureDetail, type LectureFile, type LectureRef } from "../types/lectures";
 import type { CardProgress } from "../types/mastery";
 import { categoryLabel, type CalendarEntry } from "./entries";
-import { fullCode, splitSubject, type DisplayInfo } from "./kinds";
+import { entryTitle, fullCode, type DisplayInfo } from "./kinds";
 import { ReviewMeter } from "./ChipLearning";
 import { rootRate } from "../bank/useRootCatalog";
 import { DeckSlot } from "./DeckSlot";
@@ -72,7 +72,7 @@ export function EventPanel({
     };
   }, [onClose]);
 
-  const primary = splitSubject(entry.detail).title || entry.title;
+  const primary = entryTitle(entry).title;
   const isAdmin = Boolean(useMe()?.isAdmin);
   const source = detail ? detail.previewSource : lecture?.previewSource;
   const group = info?.kind === "tbl" || info?.kind === "cbl";

@@ -7,7 +7,7 @@ import type { LectureRef, PreviewSource, TimetableEvent } from "../types/lecture
 import type { CardProgress } from "../types/mastery";
 import { StudyPlanBoard } from "../calendar/StudyPlanBoard";
 import { toCalendarEntries } from "../calendar/entries";
-import { displayInfo, splitSubject, type DisplayKind } from "../calendar/kinds";
+import { displayInfo, entryTitle, type DisplayKind } from "../calendar/kinds";
 import { ProfTag } from "../calendar/ProfessorInfo";
 import { Icon } from "../shell/icons";
 import { BankBuildTimes } from "./BankBuildTimes";
@@ -71,12 +71,12 @@ function lectureRows(events: TimetableEvent[]): StudyLecture[] {
   for (const event of toCalendarEntries(events)) {
     const course = blocks.get(studyBlockKey(studyCourseOf(event, events))) || OTHER;
     const info = infos.get(event.id);
-    const split = splitSubject(event.detail);
+    const split = entryTitle(event);
     const shown = { startTime: event.startTime, kind: info?.kind, code: info?.code ?? "", professor: event.professor, field: split.subject };
     for (const l of event.lectures) {
       const key = `${l.subject}/${l.runId}`;
       // 캘린더 칸과 같은 제목: 한 칸에 강의 하나면 시간표 세부에서 분야 머리(「감염학)」)를 뗀 제목을 쓴다.
-      const title = event.lectures.length === 1 ? split.title || l.title : l.title;
+      const title = event.lectures.length === 1 ? split.lectureName || l.title : l.title;
       if (!rows.has(key)) rows.set(key, { ...l, ...shown, title, sources: [l.previewSource], key, eventKey: `event:${event.id}`,
         // 2026-11-11부터 Main-Quiz 하나. Quiz Bank(legacy)는 열림·모아풀기에 세지 않는다.
         // 모아풀기는 2026-11-18부터 Main-Quiz 강의를 섞는다(RootBatch).
@@ -85,7 +85,7 @@ function lectureRows(events: TimetableEvent[]): StudyLecture[] {
     }
     if (!event.lectures.length && ["lecture", "practice"].includes(event.category)) {
       const key = `event:${event.id}`;
-      rows.set(key, { ...shown, sources: [], key, subject: event.course, course, runId: "", title: split.title || event.title,
+      rows.set(key, { ...shown, sources: [], key, subject: event.course, course, runId: "", title: split.title,
         date: event.date, ready: false, batch: false });
     }
   }
