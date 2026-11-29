@@ -102,6 +102,42 @@ export function fullCode(info: DisplayInfo | undefined) {
   return info.code || kindLabel[info.kind];
 }
 
+type TitledEntry = { title: string; course?: string; detail: string; category: string };
+
+/**
+ * 시간표 제목이 과목이 아니라 강의 이름인가.
+ *
+ * 시간표는 두 가지로 적혀 있다(2026-11-29 확인).
+ *   - 「감염과 면역 49」+ 세부 「면역약리학」: 제목은 과목·회차, 강의 이름은 세부에.
+ *     「감염의 기초」+ 「장내 선충증」, 「임상의학입문 1」도 같다 — 제목이 곧 과목이다.
+ *   - 「개체 발생의 시작」+ 세부 「- 생식자 발생」(과목 「생식·성장·발달 1」): 제목이 강의 이름이고
+ *     세부는 PDF 칸에서 넘친 뒷줄이다. 대부분은 세부가 없다.
+ * 제목에서 회차·실습 꼬리를 뗀 것이 과목과 다르면 뒤쪽이다. TBL·CBL·영상은 번호표가 따로 말한다.
+ */
+export function titleIsLectureName(entry: TitledEntry): boolean {
+  if (entry.category !== "lecture" && entry.category !== "practice") return false;
+  if (/\b(TBL|CBL)\b/i.test(entry.title) || /동영상/.test(entry.title)) return false;
+  const course = entry.course?.trim();
+  return Boolean(course && studyBlockKey(entry.title) && studyBlockKey(entry.title) !== studyBlockKey(course));
+}
+
+/**
+ * 칸·패널·강의 목록에 보일 제목과 분야.
+ * 제목이 강의 이름이면 세부 뒷줄을 이어 붙인다(「유전질환의 조기진단과」+「유전상담」).
+ * 아니면 세부가 강의 이름이고, 세부가 없으면 시간표 제목을 그대로 쓴다.
+ *
+ * `lectureName`은 시간표가 강의 이름을 말할 때만 채운다(강의 목록은 비면 강의 자체 제목을 쓴다).
+ * `numbered`는 번호표를 붙일 칸이다 — 세부가 있거나(머리표 「<동영상 강의 시청>」뿐이어도) 제목이 강의 이름일 때.
+ */
+export function entryTitle(entry: TitledEntry): { subject: string; title: string; lectureName: string; numbered: boolean } {
+  if (titleIsLectureName(entry)) {
+    const title = [entry.title.trim(), entry.detail.trim()].filter(Boolean).join(" ");
+    return { subject: "", title, lectureName: title, numbered: true };
+  }
+  const split = splitSubject(entry.detail);
+  return { subject: split.subject, title: split.title || entry.title, lectureName: split.title, numbered: Boolean(entry.detail) };
+}
+
 /**
  * 시간표 세부 「감염학) 감염질환에 대한 접근」 → 분야 「감염학」 + 제목.
  * 괄호 머리가 없으면 분야는 빈 값이다.

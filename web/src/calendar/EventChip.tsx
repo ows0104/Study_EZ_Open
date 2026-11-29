@@ -1,6 +1,6 @@
 import { ChipLearning, hasLearningMarks, jokboDescription, learningDescription } from "./ChipLearning";
 import { type CalendarEntry } from "./entries";
-import { splitSubject, type DisplayInfo } from "./kinds";
+import { entryTitle, type DisplayInfo } from "./kinds";
 import { ProfTag, professorDescription } from "./ProfessorInfo";
 
 /**
@@ -27,8 +27,8 @@ export function EventChip({
   active: boolean;
   showLearning?: boolean;
 }) {
-  const { subject, title } = splitSubject(entry.detail);
-  const primary = (info?.kind === "exam" && info.label) || title || entry.title;
+  const { subject, title, numbered } = entryTitle(entry);
+  const primary = (info?.kind === "exam" && info.label) || title;
   const sources = entry.lectures.map(lecture => lecture.previewSource);
   const professorInfo = sources.flatMap(source => (source ? [professorDescription(source)] : [])).join("\n");
   // 그릴 것(복습 막대·예습 퀴즈·회독)이 있을 때만 아래 줄을 둔다 — Main-Quiz 없는 TBL 칸 등은 줄이 없다.
@@ -36,8 +36,8 @@ export function EventChip({
   const learning = showLearning
     ? [...entry.lectures.map(learningDescription), jokboDescription(entry.jokboRounds)].filter(Boolean).join(" · ")
     : "";
-  // 번호는 시간표에 실제 강의 제목이 있을 때만 붙인다(「임상의학입문 1」처럼 제목뿐인 칸에는 안 붙인다).
-  const code = info && entry.detail && info.kind !== "exam" && info.kind !== "other" ? info.code : "";
+  // 번호는 실제 강의 제목이 있을 때만 붙인다(「임상의학입문 1」처럼 과목 이름뿐인 칸에는 안 붙인다).
+  const code = info && numbered && info.kind !== "exam" && info.kind !== "other" ? info.code : "";
   const className = [
     "calendar-event",
     hasLearning ? "has-learning" : "",
