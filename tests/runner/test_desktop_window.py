@@ -495,3 +495,9 @@ def test_the_icon_file_ships_with_every_taskbar_size():
     count = int.from_bytes(data[4:6], 'little')
     sizes = {data[6 + 16 * i] or 256 for i in range(count)}
     assert {16, 24, 32, 48, 256} <= sizes
+
+
+@pytest.mark.skipif(desktop.os.name != 'nt', reason='Windows taskbar icons')
+def test_taskbar_gets_the_icon_at_this_screens_own_sizes(window):
+    view, _, _ = window
+    assert len(desktop.set_window_icons(view.root, desktop.ICON)) == 2  # big and small, both loaded from the .ico

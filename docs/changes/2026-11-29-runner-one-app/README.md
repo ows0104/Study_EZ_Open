@@ -77,3 +77,4 @@
 
 - 지금 쪽 대기 줄마다 「맨 앞·맨 뒤」. 보조 스크립트의 `move`가 웹 관리자 화면과 같은 `move_prequiz_job`을 부른다(서버 API·DB 변경 없음). 블럭 밖 줄도 옮긴다. 첫 줄의 맨 앞·끝 줄의 맨 뒤는 꺼진다, 줄이 하나면 버튼이 없다.
 - 아이콘 `runner/studyez.ico`(16~256px 10장): 창 강조색 파란 둥근 사각형에 흰 재생 표시. 창은 `iconbitmap` + AppUserModelID, 바로가기는 설치본의 같은 파일(`install_runtime.py`·`install-runner-desktop.ps1`).
+- 작업 표시줄 아이콘이 흐렸다(Tk `iconbitmap`이 100% 배율 크기 그림을 주고 Windows가 키움). 창을 띄운 뒤 화면 배율의 아이콘 크기(SM_CXICON·SM_CXSMICON) 그대로 .ico에서 불러 WM_SETICON으로 넣는다(`set_window_icons`). 시험 창 둘을 나란히 띄워 비교했다.
