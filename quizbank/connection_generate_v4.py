@@ -286,7 +286,10 @@ def run(packet, out, model, invoke, resume=None):
              # goal-scope/1, add-scope/1 (R3, R4): existence and reverse goals only where a question that is Important or
              # higher stands; one add round, which keeps a new question only when its own basis makes it Important or
              # higher or it was written for an existence goal, a reverse goal or a marked page.
-             'goalScope': {'policy': v4.GOAL_SCOPE}, 'addScope': {'policy': v4.ADD_SCOPE}}
+             'goalScope': {'policy': v4.GOAL_SCOPE}, 'addScope': {'policy': v4.ADD_SCOPE},
+             # prerequisite-moves/1 (R6-3): before the review, a prerequisite the duplicate judgments would merge away
+             # is moved to the question kept for it.
+             'prerequisiteMoves': {'policy': v4.PREREQUISITE_MOVES}}
     if evidence_notes:
         fresh['reviewEvidence'] = {'policy': v4.REVIEW_EVIDENCE, 'sourceId': evidence_notes['source_id']}
     st = Stages(packet, out, model, invoke, resume, policy=POLICY, prompts=('v3', 'v4'), fresh=fresh)
@@ -623,6 +626,15 @@ def run(packet, out, model, invoke, resume=None):
             for r in got['rows']:
                 old = rows[r['direction_id']]
                 rows[r['direction_id']] = merge_row(old, _first_evidence(old, r) if goal_dups else r, goals[r['direction_id']])
+
+    moves_on = goal_dups and ledger.get('prerequisiteMoves') == {'policy': v4.PREREQUISITE_MOVES}
+    moves = []
+    if moves_on:
+        moves = v4.prerequisite_moves(bank, [rows[did] for did in _goals(brief)])
+        if moves:
+            bank = v4.move_prerequisites(bank, moves)
+            print(f"── 선행 옮기기: 중복으로 합쳐질 선행 문항 {len(moves)}개를 남는 문항으로 "
+                  f"({', '.join(m['from'] + '→' + m['to'] for m in moves[:10])})", flush=True)
 
     # 4: item review and fixes by batch ---------------------------------------
     # Batches start from one snapshot and run side by side unless a conflict record or a prerequisite link joins
@@ -1004,6 +1016,7 @@ def run(packet, out, model, invoke, resume=None):
                   **({'fixKind': ledger['fixKind']} if kinds_on else {}),
                   **({'provisionalTier': ledger['provisionalTier']} if tiers_on else {}),
                   **({'goalScope': ledger['goalScope']} if goal_scope else {}),
+                  **({'prerequisiteMoves': moves} if moves_on else {}),
                   **({'addScope': ledger['addScope'], 'skippedAdditions': ledger.get('skippedAdditions', [])} if add_scope else {}),
                   **({'fixScope': ledger['fixScope'], 'fixRefusals': ledger.get('fixRefusals', [])} if scope_on else {}),
                   **({'split': ledger['split'], 'splits': ledger.get('splits', [])} if split_on else {}),

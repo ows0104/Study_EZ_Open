@@ -326,6 +326,44 @@ def added_part(value, question_ids):
     return out
 
 
+PREREQUISITE_MOVES = 'prerequisite-moves/1'
+
+
+def prerequisite_moves(bank, coverage_rows):
+    """R6-3: [{from, to}] — a question the duplicate judgments would merge away, that another question names as its
+    prerequisite, and the question kept in its place. The dependant then waits for the kept one, and the duplicate
+    can be merged instead of being served twice. A move that would make a question wait for itself (through the
+    prerequisites of the kept one) is left out; the assembly keeps such a prerequisite as before."""
+    verdict = {q['question_id']: 'ok' for q in bank['questions']}
+    kept = {m['question_id']: m['kept'] for m in merged_duplicates(coverage_rows, bank, verdict)}
+    before = {q['question_id']: list(q.get('prerequisites', [])) for q in bank['questions']}
+
+    def needs(qid, seen=()):
+        out = set()
+        for p in before.get(qid, []):
+            if p not in seen:
+                out |= {p} | needs(p, (*seen, p))
+        return out
+    moves = []
+    for gone, keep in kept.items():
+        dependants = [q for q, pres in before.items() if gone in pres]
+        if dependants and not any(d == keep or d in needs(keep) for d in dependants):
+            moves.append({'from': gone, 'to': keep})
+    return moves
+
+
+def move_prerequisites(bank, moves):
+    to = {m['from']: m['to'] for m in moves}
+    if not to:
+        return bank
+    questions = []
+    for q in bank['questions']:
+        if set(q.get('prerequisites', [])) & set(to):
+            q = {**q, 'prerequisites': list(dict.fromkeys(to.get(p, p) for p in q['prerequisites']))}
+        questions.append(q)
+    return {**bank, 'questions': questions}
+
+
 def provisional_tiers(brief, bank, coverage_rows, basis, profile, presuppositions=None, exam_date=None, answer_level=False):
     """{question_id: tier} as the assembly would compute it now: the question's basis, a marked page (from the goals
     it answers; the review's evidence pages are not there yet) and, for answer-level runs, the trunk raised to the

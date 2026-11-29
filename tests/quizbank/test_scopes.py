@@ -79,3 +79,26 @@ def test_an_added_question_with_a_basis_is_kept_and_no_second_round_runs(tmp_pat
     assert consume(result, p) == result['document']
     assert 'Q003' in {q['question_id'] for q in result['document']['bank_snapshot']['questions']}
     assert result['manifest']['skippedAdditions'] == [] and 'v4-add-1' not in model.calls
+
+
+def test_a_prerequisite_that_would_be_merged_away_is_moved_to_the_question_kept_for_it():
+    """R6-3: Q2 repeats Q1 (a duplicate group on D1) and Q3 waits for Q2: Q3 now waits for Q1, the one kept."""
+    bank = {'questions': [{'question_id': 'Q1', 'importance': 4, 'prerequisites': []},
+                          {'question_id': 'Q2', 'importance': 3, 'prerequisites': []},
+                          {'question_id': 'Q3', 'importance': 3, 'prerequisites': ['Q2']}]}
+    rows = [{'direction_id': 'D1', 'status': 'covered', 'duplicates': [{'question_ids': ['Q1', 'Q2'], 'reason': 'Same recall'}]}]
+    moves = v4.prerequisite_moves(bank, rows)
+    assert moves == [{'from': 'Q2', 'to': 'Q1'}]
+    moved = v4.move_prerequisites(bank, moves)
+    assert [q['prerequisites'] for q in moved['questions']] == [[], [], ['Q1']] and bank['questions'][2]['prerequisites'] == ['Q2']
+    # a move that would make a question wait for itself is left out: Q1 (the kept one) already waits for Q3
+    bank['questions'][0]['prerequisites'] = ['Q3']
+    assert v4.prerequisite_moves(bank, rows) == []
+    # nobody waits for the duplicate: nothing to move
+    bank['questions'][0]['prerequisites'], bank['questions'][2]['prerequisites'] = [], []
+    assert v4.prerequisite_moves(bank, rows) == []
+
+
+def test_a_new_run_records_its_prerequisite_moves(tmp_path):
+    p, model, result = run(tmp_path)
+    assert consume(result, p) == result['document'] and result['manifest']['prerequisiteMoves'] == []
