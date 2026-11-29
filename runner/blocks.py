@@ -32,6 +32,7 @@ import sqlite3
 import unicodedata
 from dataclasses import dataclass
 from datetime import date as Date
+from datetime import timedelta
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +54,11 @@ TEACHING = ("lecture", "practice")
 # 12-03의 `CBL/TBL`이 한 이름으로 붙어 72일 구간이 된 건뿐이었다.
 # 시험일을 블럭 끝으로 끌어올 때도 같은 창을 쓴다 — 실측 +1~+5일이다.
 MAX_GAP_DAYS = 7
+
+# 블럭은 첫 수업 전날부터 「이번 블럭」이다(2026-11-29 사용자 「이번 블럭은 생성발이라 바꿔줘」).
+# 첫날 예습은 전날 만든다. 전날까지 앞 블럭에 머물면 내일 예습 일감이 범위 밖으로 보류되고
+# 창에도 지난 블럭 강의만 뜬다 — 11-29(일)에 11-30 시작 블럭이 그랬다.
+LEAD_DAYS = 1
 
 
 @dataclass(frozen=True)
@@ -165,6 +171,7 @@ def build(events: list[tuple[Date, str, str]]) -> list[Block]:
 def current(blocks: list[Block], today: Date) -> tuple[Block | None, bool]:
     """오늘의 블럭과, 그것이 이미 끝난 블럭인지.
 
+    내일 시작하는 블럭도 오늘을 담는 것으로 친다(`LEAD_DAYS`).
     오늘을 담는 것이 여럿이면 칸이 많은 쪽을 고른다 — 11월의 `감염과 면역`(78칸)과
     `임상의학입문`(5칸)에서 블럭은 앞의 것이다.
 
@@ -172,7 +179,8 @@ def current(blocks: list[Block], today: Date) -> tuple[Block | None, bool]:
     주말에 올라온 늦은 필기를 잃지 않으려는 것이다 — 다음 블럭으로 넘어가면
     그 강의 날짜는 영영 어느 창에도 안 들어온다.
     """
-    holding = [b for b in blocks if b.contains(today)]
+    opened = today + timedelta(days=LEAD_DAYS)
+    holding = [b for b in blocks if b.contains(today) or b.start == opened]
     if holding:
         return max(holding, key=lambda b: (b.events, -(b.end - b.start).days)), False
     past = [b for b in blocks if b.start <= today]

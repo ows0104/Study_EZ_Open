@@ -230,6 +230,9 @@ class Agent:
         self.building: dict[str, str] = {}
         self._guard = threading.Lock()
         self._stop = threading.Event()
+        # 일감을 묻거나 만들거나 쓸고 있는 실의 수. 「러너 끄기」는 이것이 0일 때만 러너를 내린다 —
+        # 일감을 받아 오는 사이를 「한가함」으로 읽으면 받아 온 편이 주인 없이 running으로 남는다.
+        self.active = 0
         # **올리는 것은 한 번에 하나다.** 무엇을 올렸는지 적는 표가 파일 하나이고
         # (`publish.LEDGER_NAME`) 통째로 읽어 통째로 다시 쓴다. 두 `publish`가
         # 겹치면 나중에 끝난 쪽이 앞의 기록을 지우고, 다음 회차가 수백 MB를 다시
@@ -785,8 +788,14 @@ class Agent:
     def sweep(self) -> None:
         """남은 것을 쓸어 올린다. 06:00 크론이 받던 자리다."""
         self.last_sweep = time.monotonic()
-        if desktop_control.decision(self.runs_dir):
+        if desktop_control.decision(self.runs_dir) or not self.enter():
             return
+        try:
+            self._sweep()
+        finally:
+            self.leave()
+
+    def _sweep(self) -> None:
         subjects, note = self.sweep_subjects()
         if note:
             self.say(f"[{stamp()}] 쓸기 — {note}")
@@ -794,7 +803,7 @@ class Agent:
             self.say(f"[{stamp()}] 쓸기 — 대상 과목을 확인할 수 없어 파일 처리를 중단한다")
             return
         for subject in subjects:
-            if desktop_control.decision(self.runs_dir):
+            if desktop_control.decision(self.runs_dir) or desktop_control.stopping(self.runs_dir):
                 return
             argv = [sys.executable, "-m", "runner", "publish", subject,
                     "--runs", str(self.runs_dir), "--timetable", str(self.timetable)]
@@ -812,9 +821,37 @@ class Agent:
 
         **쓸기는 여기 없다**(2026-09-01). 따로 도는 실이 맡는다(`sweep_loop`) —
         같이 두면 한 편을 만드는 45분 동안 아무것도 안 올라간다.
+
+        「러너 끄기」(2026-11-29)가 걸려 있으면 새 일감을 묻지 않는다. 도는 편은 끝까지 간다.
         """
-        if desktop_control.decision(self.runs_dir):
+        if desktop_control.decision(self.runs_dir) or not self.enter():
             return False
+        try:
+            return self._tick(slot)
+        finally:
+            self.leave()
+
+    def enter(self) -> bool:
+        """일을 시작해도 되나. 꺼지는 중이면 False, 아니면 하는 중으로 센다(`leave`와 짝)."""
+        with self._guard:
+            if desktop_control.stopping(self.runs_dir):
+                return False
+            self.active += 1
+            return True
+
+    def leave(self) -> None:
+        with self._guard:
+            self.active -= 1
+
+    def may_leave(self) -> bool:
+        """「러너 끄기」가 걸려 있고 묻거나 만들거나 쓸고 있는 실이 없다.
+
+        `enter`와 같은 잠금 안에서 표시를 읽는다 — 그래야 「안 꺼지는 줄 알고 일을 집은 일꾼」과
+        「아무도 없는 줄 알고 내려간 러너」가 동시에 생기지 않는다."""
+        with self._guard:
+            return self.active == 0 and desktop_control.stopping(self.runs_dir)
+
+    def _tick(self, slot: str) -> bool:
         subjects, note = self.sweep_subjects()
         if not subjects:
             self.say(f"[{stamp()}] {slot} 일감 처리 중단 — {note or '이번 블럭의 대상 과목이 없다'}")
@@ -932,6 +969,9 @@ class Agent:
         실을 쓰지만 안에서 하는 일은 하위 프로세스를 기다리는 것뿐이라, GIL이
         무는 자리가 없다. 진짜 부담은 그 하위 프로세스들이 띄우는 빈 세션이다.
         """
+        if desktop_control.stopping(self.runs_dir):
+            self.say(f"[{stamp()}] 러너가 꺼져 있다 — 프로그램에서 「러너 켜기」를 누르면 붙는다")
+            return 0
         if not self.take_lock():
             return 3
         subjects, note = self.sweep_subjects()
@@ -962,7 +1002,14 @@ class Agent:
         try:
             while any(thread.is_alive() for thread in crew):
                 self.touch_lock()
-                time.sleep(min(poll, LOCK_STALE // 3))
+                rest = time.monotonic() + min(poll, LOCK_STALE // 3)
+                while True:
+                    if self.may_leave():
+                        self.say(f"[{stamp()}] 프로그램에서 러너를 껐다 — 도는 일감이 없어 러너를 접는다")
+                        return 0
+                    if time.monotonic() >= rest:
+                        break
+                    time.sleep(1)
             self.say(f"[{stamp()}] 일꾼이 다 내려갔다 — 러너를 접는다")
             return 1
         except KeyboardInterrupt:

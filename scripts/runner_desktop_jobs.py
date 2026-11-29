@@ -28,6 +28,61 @@ def scope(root=ROOT):
     return subjects, note, (block.start, block.end)
 
 
+ATTEMPTS_SHOWN = 8
+
+
+def who(value):
+    """화면에 보일 요청자. 메일 주소는 @ 앞까지만 내보낸다. 빈 값은 자동으로 선 일감이다."""
+    value = (value or '').strip()
+    if value.startswith('runner'):
+        return '러너'
+    return value.split('@', 1)[0]
+
+
+def stamp(value):
+    return value.isoformat() if value else ''
+
+
+def attempt(job):
+    """일감 한 줄 = 시도 한 번. 언제 요청·시작·끝났고 어떻게 끝났나."""
+    return dict(id=job.id, state=job.state, origin=job.origin, by=who(job.requested_by),
+                createdAt=stamp(job.created_at), startedAt=stamp(job.started_at),
+                finishedAt=stamp(job.finished_at), updatedAt=stamp(job.updated_at),
+                message=(job.message or '')[:300])
+
+
+def requests(db, rows):
+    """보드의 일감마다 강의 이름·요청자·시작·끝 시각을 붙인다. 블럭을 가리지 않고 읽기만 한다."""
+    from sqlalchemy import select
+    from app.models import Lecture, PrequizJob, RootGeneration
+    rows = [row for row in rows if row]
+    ids = [row['id'] for row in rows]
+    if not ids:
+        return []
+    jobs = {job.id: job for job in db.scalars(select(PrequizJob).where(PrequizJob.id.in_(ids)))}
+    names = {}
+    for subject in {row['subject'] for row in rows}:
+        wanted = [row['runId'] for row in rows if row['subject'] == subject]
+        for lecture in db.scalars(select(Lecture).where(Lecture.subject == subject, Lecture.run_id.in_(wanted))):
+            names[(subject, lecture.run_id)] = (lecture.title, lecture.date.isoformat())
+    # packet·result는 크다. 어느 일감이 Main-Quiz 요청인지만 읽는다.
+    roots = {job_id: gid for gid, job_id in db.execute(
+        select(RootGeneration.id, RootGeneration.job_id).where(RootGeneration.job_id.in_(ids)))}
+    result = []
+    for row in rows:
+        job = jobs.get(row['id'])
+        title, day = names.get((row['subject'], row['runId']), (row['runId'], ''))
+        result.append(dict(
+            id=row['id'], subject=row['subject'], runId=row['runId'], kind=row['kind'], state=row['state'],
+            origin=row['origin'], by=who(row['requestedBy']), title=title, date=day,
+            stage=row['stage'], message=(row['message'] or '')[:300], force=row['force'],
+            createdAt=row['createdAt'], updatedAt=row['updatedAt'], resumeAt=row['resumeAt'],
+            startedAt=stamp(job.started_at) if job else '', finishedAt=stamp(job.finished_at) if job else '',
+            elapsedSeconds=row['elapsedSeconds'], etaSeconds=row['etaSeconds'],
+            rootGeneration=roots.get(row['id'], '')))
+    return result
+
+
 def tasks(db, subjects, runs, window, *, notes_root=None, timetable=None):
     from sqlalchemy import select
     from app.models import Asset, Lecture, Preview, QuizBank, PrequizJob
@@ -49,9 +104,10 @@ def tasks(db, subjects, runs, window, *, notes_root=None, timetable=None):
     previews = {(p.subject, p.run_id): p for p in db.scalars(select(Preview).where(Preview.subject.in_(subjects), Preview.share_url != ''))}
     links = set(previews)
     banks = {(b.subject, b.run_id): b for b in db.scalars(select(QuizBank).where(QuizBank.subject.in_(subjects)))}
-    latest = {}
+    latest, tried = {}, {}
     for job in db.scalars(select(PrequizJob).where(PrequizJob.subject.in_(subjects)).order_by(PrequizJob.id.desc())):
         latest.setdefault((job.subject, job.run_id, job.kind), job)
+        tried.setdefault((job.subject, job.run_id, job.kind), []).append(job)
     result = []
     for lecture in lectures:
         subject, run_id = lecture.subject, lecture.run_id
@@ -79,7 +135,10 @@ def tasks(db, subjects, runs, window, *, notes_root=None, timetable=None):
                                kind=kind, label=label, ready=ready, reason=reason, state=job_state,
                                jobId=job.id if job else None, stage=job.stage if job else '',
                                message=job.message if job else '', cancelRequested=bool(job and job.cancel_requested),
-                               choice=choice, autoReady=auto_ready, manualOnly=excluded))
+                               choice=choice, autoReady=auto_ready, manualOnly=excluded,
+                               # 언제 시도했나(최근 것부터). 일감 한 줄이 시도 한 번이다.
+                               attempts=[attempt(j) for j in tried.get((subject, run_id, kind), [])[:ATTEMPTS_SHOWN]],
+                               attemptCount=len(tried.get((subject, run_id, kind), []))))
     return result
 
 
@@ -212,6 +271,7 @@ def main():
                             Lecture.date >= window[0], Lecture.date <= window[1]))]
                 else:
                     value = board(db)
+                    value['requests'] = requests(db, value['jobs'])
                     value['tasks'] = tasks(db, subjects, runs, window)
                 value['scopeInfo'] = scope_info
                 value['scope'] = note

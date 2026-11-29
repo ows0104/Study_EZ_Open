@@ -102,3 +102,19 @@ def test_N일이면_오늘부터_N일_뒤까지다(monkeypatch):
 def test_달을_넘어가도_날짜로_센다(monkeypatch):
     assert cycle.within_days_until(
         _args(within_days=3, today="2026-08-30")) == "2026-09-02"
+
+
+def test_a_block_opens_the_day_before_its_first_class():
+    """첫날 예습은 전날 만든다. 전날에 앞 블럭에 머물면 그 일감이 범위 밖으로 보류된다."""
+    from datetime import date
+    from runner import blocks
+    table = blocks.build(
+        [(date(2026, 11, d), "임상의학입문 1", "lecture") for d in (3, 10, 17, 24)]
+        + [(date(2026, 12, 1), "임상의학입문 1", "lecture")]
+        + [(date(2026, 12, d), "생식·성장·발달 1", "lecture") for d in (1, 2, 3)]
+        + [(date(2026, 11, 30), "생식·성장·발달 1", "lecture"), (date(2026, 12, 4), "생식·성장·발달 시험", "exam")])
+    name = lambda day: blocks.current(table, day)[0].name
+    assert name(date(2026, 11, 28)) == "임상의학입문"      # two days early: not yet
+    assert name(date(2026, 11, 29)) == "생식·성장·발달"    # the eve of the first class
+    assert name(date(2026, 11, 30)) == "생식·성장·발달"
+    assert blocks.current(table, date(2026, 11, 29))[1] is False
