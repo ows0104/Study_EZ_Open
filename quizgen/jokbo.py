@@ -370,6 +370,40 @@ class ProfessorTable(dict):
         self.anchored_rows = set(anchored_rows)
 
 
+# 표 행과 본문 머리를 **제목으로** 같다고 볼 문턱. 띄어쓰기·오타 한 글자
+# (`microarray` ↔ `microassay`)는 넘고, 다른 강의끼리는 못 넘는다.
+TITLE_MATCH_MIN = 0.85
+
+
+def table_row_for(body: list[tuple[str, str]], table: list[tuple[str, str]]) -> dict[str, str]:
+    """본문 강의 키 → 그 강의의 교수를 읽을 표 행 키.
+
+    표 행 번호와 본문 머리 번호가 다른 판이 있다. 생식·성장·발달 1 2026판은 표가
+    작년 순서 번호(`8 나이에…`·`7 Biology…`·`18 흔한…`·`13 검사법`)를 그대로 두고
+    본문은 올해 순서로 다시 매겼다. 번호로 붙이면 4번부터 교수가 한 칸씩 밀린다
+    (발생 3주 → 조희영, 태아 성장 → 이영아 …). 그래서 **제목이 분명히 같은 행**이
+    있으면 그 행을 쓴다. 분명한 행이 없으면 예전처럼 같은 번호 행이다.
+    """
+    from difflib import SequenceMatcher
+
+    rows = [(k, norm(t)) for k, t in table if norm(t)]
+    picked: dict[str, str] = {}
+    for key, title in body:
+        want = norm(title)
+        scored = sorted(((SequenceMatcher(None, want, t).ratio(), k) for k, t in rows), reverse=True)
+        # 표 칸에 이웃 글이 붙어 제목이 길어진 행(`죽음이란 - 2017, 2018 …`)은 닮음으로는
+        # 못 넘는다. 제목이 **그 한 행에만** 통째로 들어 있으면 그 행이다.
+        holding = [k for k, t in rows if len(want) >= 3 and want in t]
+        if want and scored and scored[0][0] >= TITLE_MATCH_MIN and (
+                len(scored) == 1 or scored[1][0] < scored[0][0]):
+            picked[key] = scored[0][1]
+        elif len(holding) == 1:
+            picked[key] = holding[0]
+        else:
+            picked[key] = key
+    return picked
+
+
 def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | None]:
     """(강의목록, 교수표, 경고) 반환. 교수표 파싱이 미덥지 않으면 경고를 채운다."""
     # 목차 안내 페이지에도 "교수님 목록"이 나오므로 표 머리글("수업제목")로 특정한다
@@ -409,10 +443,21 @@ def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | No
 
     # 행 번호를 기준으로 제목을 묶는다. 작은 글씨 표에서 14px 간격만으로 묶으면
     # 서로 다른 행(예: 16과 17-18)이 합쳐지고 교수 정보도 이웃으로 이동한다.
+    # `TBL`·`CBL`·`PBL` 도 행 번호 자리에 선다(생식·성장·발달 1 2026판). 행으로 안 세우면
+    # 그 칸의 교수 세 명이 아래 행(`16 선천기형`)으로 흘러든다.
     anchors = [w for w in words if (w[0] + w[2]) / 2 < title_x_max and w[1] > head_y + 8
-               and re.fullmatch(r"(?:★|\d{1,2}(?:-\d{1,2})?)", w[4])]
+               and re.fullmatch(r"(?:★|\d{1,2}(?:-\d{1,2})?|[TCP]BL)", w[4])]
     left = min((w[0] for w in anchors), default=0)
     anchors = [w for w in anchors if w[0] <= left + 25]
+    # **마지막 행 아래의 안내문은 표가 아니다.** 이어 읽은 다음 쪽에 `- 2017, 2018,
+    # 2019년 기준 … 해당 퀴즈 문제 …` 가 붙어 있고, 그 낱말이 마지막 행(`17 죽음이란`)의
+    # 제목·교수 칸으로 들어갔다. 행 간격의 반을 조금 넘게 내려간 줄부터 버린다.
+    if len(anchors) >= 3:
+        ys = sorted(w[1] for w in anchors)
+        gaps = sorted(b - a for a, b in zip(ys, ys[1:]) if b - a > 1)
+        if gaps:
+            cut_y = ys[-1] + max(0.75 * gaps[len(gaps) // 2], 16)
+            words = [w for w in words if w[1] <= cut_y]
     grouped = [{"ys": [w[1]], "parts": [], "anchor": w} for w in sorted(anchors, key=lambda w: w[1])]
     if grouped:
         for w in words:
@@ -453,7 +498,7 @@ def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | No
         joined = " ".join(r["parts"]).strip()
         if not joined or "문제 출처" in joined or "답안 출처" in joined or joined.startswith("★ 실습"):
             continue
-        m = re.match(r"^(★|\d{1,2}(?:\s*-\s*\d{1,2})?)\s+(.*)$", joined)
+        m = re.match(r"^(★|[TCP]BL|\d{1,2}(?:\s*-\s*\d{1,2})?)\s+(.*)$", joined)
         if not m:                       # 번호가 가운데 줄에 있는 칸 (예: "종양의 ... / 24-25 / 발암의 원인")
             nums = [p for p in r["parts"] if re.fullmatch(r"\d{1,2}(-\d{1,2})?", p.strip())]
             if not nums:
@@ -462,6 +507,11 @@ def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | No
             name = " ".join(p for p in r["parts"] if p.strip() != key).strip()
         else:
             key, name = m.group(1).replace(" ", ""), m.group(2).strip()
+            # 범위 번호가 두 줄로 접히면(`10-` / `11`) 아래 줄만 번호로 잡히고 `10-` 는
+            # 제목 앞에 남는다. 둘을 `10-11` 로 되붙인다.
+            folded = re.match(r"^(\d{1,2})\s*-\s+(.*)$", name)
+            if folded and key.isdigit():
+                key, name = f"{folded.group(1)}-{key}", folded.group(2).strip()
         # 표가 제목 뒤에 다는 표시는 본문 머리에 없다 — `29 유전자 표적 항암 약리 (변경)`.
         # 남기면 본문 머리와 안 맞아 그 강의 문항이 앞 섹션에 흡수된다.
         name = RE_TOC_NOTE.sub("", name).strip()
@@ -488,7 +538,11 @@ def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | No
         profs.setdefault(row["key"], {}).setdefault(best_year, []).append(w[4])
 
     for e in entries:
-        lectures.append((e["key"], e["name"]))
+        # TBL·CBL·PBL 행은 이웃 행으로 교수가 새지 않게 세운 것이다. 본문에 그 머리의
+        # 섹션이 없으므로 강의 목록에는 넣지 않는다(넣으면 표가 본문보다 길어져 강의
+        # 목록이 표 번호로 바뀐다).
+        if not re.fullmatch(r"[TCP]BL\d*", e["key"]):
+            lectures.append((e["key"], e["name"]))
         cells = profs.setdefault(e["key"], {})
         for col in cells:
             cells[col] = list(dict.fromkeys(cells[col]))
@@ -1299,9 +1353,11 @@ def parse_edition(doc: fitz.Document) -> dict:
         missed = [k for k, _ in body if k not in {key for key, _ in lectures}]
         trusted = getattr(profs, "anchored_rows", set())
         crowded = [k for k, cells in profs.items() if k not in trusted and _crowded(k, cells)]
-        keep = {k for k, _ in body}
-        profs = ProfessorTable({k: v for k, v in profs.items() if k in keep and k not in crowded
-                              and not k.startswith("★")}, anchored_rows=trusted & keep)
+        # 본문 키마다 교수를 읽을 표 행. 번호가 같아도 제목이 다른 행이면 따르지 않는다.
+        source = table_row_for(body, lectures)
+        profs = ProfessorTable({bk: profs[tk] for bk, tk in source.items()
+                                if tk in profs and tk not in crowded and not tk.startswith("★")},
+                               anchored_rows={bk for bk, tk in source.items() if tk in trusted})
         warn = (f"목차 표에서 강의 {len(lectures)}개만 잡혀 본문 머리 {len(body)}개로 세웠다 "
                 f"(표에서 놓친 것 {missed}). 교수가 섞인 칸 {crowded} 과 ★ 는 교수를 버렸다 — "
                 f"그 강의는 교수 교체 판정이 안 선다")
