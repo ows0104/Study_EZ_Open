@@ -58,6 +58,9 @@ PR은 Draft로 열고 push는 모은다. master 병합은 API·웹 배포이므�
 - 수정(R6): 대상 고르기(`batch_body`), 종류별 성공 조건 검사와 되돌림(`fix_round`), 재검토는 정답이 바뀐 문항만. `FIX_LIMIT` 1.
   `v4/fix.md`에 종류별로 무엇을 바꾸는지 한 단락.
 - 기록(R10): `provisionalTiers`·`skippedGaps`·`authoredShare`.
+- 나누기(R6-2): 새 단계 `v4-split`과 지시문 `v4/split.md`, 출력 형식, 묶음 확인(`check_split`), 새 ID 배정, 근거·포인트 물려주기,
+  선행 옮기기, 나눈 문항의 검토 1회. 결과 검증이 「새 ID는 추가 출제나 나누기에서만 생긴다」를 받아들이게 한다.
+- 중복 선행 옮기기(R6-3): 추가 출제 뒤 범위 재판정이 낸 중복 묶음으로 딸린 문항의 선행을 바꾼다(검토 앞).
 - 검사: `tests/contracts`·`tests/quizbank`. 저장된 수정 858건에 R6 조건을 걸어 해로운 3건이 걸리는지.
 - **재생**: 261123_05·261124_02를 러너 `_generate`부터(짧은 경로 사본). spec 「받아들이는 기준」 전부와 단계별 시간·문항 수를 measure.md에 덧붙인다.
 
