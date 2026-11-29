@@ -19,7 +19,8 @@ SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
 # The 11-05 stable IDs, kept here after 2026-11-11-immunity-renumber emptied the live alias files.
 IDENTITIES = CHANGE / "identities/2026-2.json"
 # 이 도구 뒤에 시간표 원본을 바꾼 검토 기록. 감염과 면역 칸은 바꾸지 않았다.
-LATER = [ROOT / "docs/changes/2026-11-29-repro-timetable/source.json"]
+LATER = [ROOT / "docs/changes/2026-11-29-repro-timetable/source.json",
+         ROOT / "docs/changes/2026-11-29-research1-timetable/source.json"]
 FIELDS = {"date": "date", "start_time": "startTime", "end_time": "endTime",
           "title": "title", "details": "details", "professor": "professor", "category": "category"}
 

@@ -1,0 +1,752 @@
+[
+  {
+    "before": {
+      "id": "official-8cce2e1c481d",
+      "date": "2026-12-07",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "09:00~09:10 의학연구1 소개",
+      "details": "(책임교수: 신애선)\n--------------------------\n09:10-10:00 서론:\n연구방법론 총론\n(담당교수: 신애선)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-8cce2e1c481d",
+      "date": "2026-12-07",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "09:00~09:10 의학연구1 소개",
+      "course": "의학연구 1",
+      "details": "(책임교수: 신애선)\n--------------------------\n09:10-10:00 서론:\n연구방법론 총론\n(담당교수: 신애선)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-7bdd231e1b2f",
+      "date": "2026-12-07",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "연구설계-1: 사례군연구,",
+      "details": "단면연구, 생태학적연구\n(담당교수: 강대희)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-7bdd231e1b2f",
+      "date": "2026-12-07",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "연구설계-1: 사례군연구,",
+      "course": "의학연구 1",
+      "details": "단면연구, 생태학적연구\n(담당교수: 강대희)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-83b23a66b252",
+      "date": "2026-12-07",
+      "startTime": "11:00",
+      "endTime": "12:30",
+      "title": "연구설계-2: 환자대조군 연구",
+      "details": "(담당교수: 강대희)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-83b23a66b252",
+      "date": "2026-12-07",
+      "startTime": "11:00",
+      "endTime": "12:30",
+      "title": "연구설계-2: 환자대조군 연구",
+      "course": "의학연구 1",
+      "details": "(담당교수: 강대희)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-0e1a2ceb99bf",
+      "date": "2026-12-07",
+      "startTime": "13:00",
+      "endTime": "13:50",
+      "title": "연구설계-3: 코호트연구",
+      "details": "(담당교수: 박수경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-0e1a2ceb99bf",
+      "date": "2026-12-07",
+      "startTime": "13:00",
+      "endTime": "13:50",
+      "title": "연구설계-3: 코호트연구",
+      "course": "의학연구 1",
+      "details": "(담당교수: 박수경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-dace2f55ef7a",
+      "date": "2026-12-07",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "연구설계-4: 실험역학연구",
+      "details": "및 무작위배정임상시험\n(담당교수: 박수경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-dace2f55ef7a",
+      "date": "2026-12-07",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "연구설계-4: 실험역학연구",
+      "course": "의학연구 1",
+      "details": "및 무작위배정임상시험\n(담당교수: 박수경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-f992abc39402",
+      "date": "2026-12-07",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "연구설계-5: 신뢰도/",
+      "details": "타당도 및 바이어스\n(담당교수: 신애선)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-f992abc39402",
+      "date": "2026-12-07",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "연구설계-5: 신뢰도/",
+      "course": "의학연구 1",
+      "details": "타당도 및 바이어스\n(담당교수: 신애선)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-4e62b9103293",
+      "date": "2026-12-07",
+      "startTime": "16:00",
+      "endTime": "16:50",
+      "title": "인과성 평가와 연구의 타당도",
+      "details": "(담당교수: 신애선)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-4e62b9103293",
+      "date": "2026-12-07",
+      "startTime": "16:00",
+      "endTime": "16:50",
+      "title": "인과성 평가와 연구의 타당도",
+      "course": "의학연구 1",
+      "details": "(담당교수: 신애선)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-ae0e7db4b5d7",
+      "date": "2026-12-08",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "조사도구(설문지)",
+      "details": "작성 및 입력\n(담당교수: 손호준)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-ae0e7db4b5d7",
+      "date": "2026-12-08",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "조사도구(설문지)",
+      "course": "의학연구 1",
+      "details": "작성 및 입력\n(담당교수: 손호준)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-4de502f75c7c",
+      "date": "2026-12-08",
+      "startTime": "10:00",
+      "endTime": "12:30",
+      "title": "연구계획서 작성법 및",
+      "details": "학생 주도 연구 실습 소개\n(담당교수: 손호준)",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-4de502f75c7c",
+      "date": "2026-12-08",
+      "startTime": "10:00",
+      "endTime": "12:30",
+      "title": "연구계획서 작성법 및",
+      "course": "의학연구 1",
+      "details": "학생 주도 연구 실습 소개\n(담당교수: 손호준)",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-183e02c47ca8",
+      "date": "2026-12-08",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "title": "통계강의-1: T검정과",
+      "details": "분산분석(모수/비모수 분석)\n(담당교수: 민경복)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-183e02c47ca8",
+      "date": "2026-12-08",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "title": "통계강의-1: T검정과",
+      "course": "의학연구 1",
+      "details": "분산분석(모수/비모수 분석)\n(담당교수: 민경복)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-02a7dd406111",
+      "date": "2026-12-08",
+      "startTime": "15:00",
+      "endTime": "16:50",
+      "title": "통계강의-2: 카이제곱 및",
+      "details": "피셔정확성검정, McNemar\n(담당교수: 손호준)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-02a7dd406111",
+      "date": "2026-12-08",
+      "startTime": "15:00",
+      "endTime": "16:50",
+      "title": "통계강의-2: 카이제곱 및",
+      "course": "의학연구 1",
+      "details": "피셔정확성검정, McNemar\n(담당교수: 손호준)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-ab408f1a43e4",
+      "date": "2026-12-09",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "연구윤리 강의",
+      "details": "(담당교수: 박영수)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-ab408f1a43e4",
+      "date": "2026-12-09",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "연구윤리 강의",
+      "course": "의학연구 1",
+      "details": "(담당교수: 박영수)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-553ad326a280",
+      "date": "2026-12-09",
+      "startTime": "10:00",
+      "endTime": "12:30",
+      "title": "연구윤리 사례학습",
+      "details": "(담당교수: 박영수)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-553ad326a280",
+      "date": "2026-12-09",
+      "startTime": "10:00",
+      "endTime": "12:30",
+      "title": "연구윤리 사례학습",
+      "course": "의학연구 1",
+      "details": "(담당교수: 박영수)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-93677a83805d",
+      "date": "2026-12-09",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "title": "통계강의-3: 상관분석",
+      "details": "및 선형회귀분석\n(담당교수: 한서경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-93677a83805d",
+      "date": "2026-12-09",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "title": "통계강의-3: 상관분석",
+      "course": "의학연구 1",
+      "details": "및 선형회귀분석\n(담당교수: 한서경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-66de68688713",
+      "date": "2026-12-09",
+      "startTime": "15:00",
+      "endTime": "16:50",
+      "title": "통계강의-4: 로짓회귀분석",
+      "details": "및 반복측정 자료분석\n(담당교수: 한서경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-66de68688713",
+      "date": "2026-12-09",
+      "startTime": "15:00",
+      "endTime": "16:50",
+      "title": "통계강의-4: 로짓회귀분석",
+      "course": "의학연구 1",
+      "details": "및 반복측정 자료분석\n(담당교수: 한서경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-6afdc5fa9cf0",
+      "date": "2026-12-10",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "통계강의-5: 생존분석",
+      "details": "09:00~10:50\n(담당교수: 한서경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-6afdc5fa9cf0",
+      "date": "2026-12-10",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "통계강의-5: 생존분석",
+      "course": "의학연구 1",
+      "details": "09:00~10:50\n(담당교수: 한서경)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-b060d64d987a",
+      "date": "2026-12-10",
+      "startTime": "11:00",
+      "endTime": "13:00",
+      "title": "[학생 주도 연구 실습-1]",
+      "details": "11:00~12:30\n1. 개별 연구계획서 작성",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-b060d64d987a",
+      "date": "2026-12-10",
+      "startTime": "11:00",
+      "endTime": "13:00",
+      "title": "[학생 주도 연구 실습-1]",
+      "course": "의학연구 1",
+      "details": "11:00~12:30\n1. 개별 연구계획서 작성",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-b6a32f0f22c3",
+      "date": "2026-12-11",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "시험",
+      "details": "(09:00~10:50)",
+      "professor": "",
+      "category": "exam",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-b6a32f0f22c3",
+      "date": "2026-12-11",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "의학연구 1 시험",
+      "course": "의학연구 1",
+      "details": "(09:00~10:50)",
+      "professor": "",
+      "category": "exam",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-0b1669d99c5e",
+      "date": "2026-12-11",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[학생 주도 연구 실습-2]",
+      "details": "2. 조별 조장/서기 선발 후\n개인 연구계획서 발표 및\n조별 연구주제 선정",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-0b1669d99c5e",
+      "date": "2026-12-11",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[학생 주도 연구 실습-2]",
+      "course": "의학연구 1",
+      "details": "2. 조별 조장/서기 선발 후\n개인 연구계획서 발표 및\n조별 연구주제 선정",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-dbbcc8524eb6",
+      "date": "2026-12-14",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "[학생 주도 연구 실습-3]",
+      "details": "3. 조별 연구가설 설정 및\n연구계획서(초안) 준비",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-dbbcc8524eb6",
+      "date": "2026-12-14",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "[학생 주도 연구 실습-3]",
+      "course": "의학연구 1",
+      "details": "3. 조별 연구가설 설정 및\n연구계획서(초안) 준비",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-ca97b33bfabd",
+      "date": "2026-12-14",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[학생 주도 연구 실습-4]",
+      "details": "4. 연구방법 수립 및\n연구 구체화",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-ca97b33bfabd",
+      "date": "2026-12-14",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[학생 주도 연구 실습-4]",
+      "course": "의학연구 1",
+      "details": "4. 연구방법 수립 및\n연구 구체화",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-f2752d3b09fd",
+      "date": "2026-12-15",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "통계강의-6: 연구대상수 산출",
+      "details": "(담당교수: 손호준)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-f2752d3b09fd",
+      "date": "2026-12-15",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "통계강의-6: 연구대상수 산출",
+      "course": "의학연구 1",
+      "details": "(담당교수: 손호준)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-7aba51a8dab6",
+      "date": "2026-12-15",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "title": "[학생 주도 연구 실습-5]",
+      "details": "5. 조별 연구계획서 검토",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-7aba51a8dab6",
+      "date": "2026-12-15",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "title": "[학생 주도 연구 실습-5]",
+      "course": "의학연구 1",
+      "details": "5. 조별 연구계획서 검토",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-6a38ae7340eb",
+      "date": "2026-12-15",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[학생 주도 연구 실습-6]",
+      "details": "6. 조별 연구 수행",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-6a38ae7340eb",
+      "date": "2026-12-15",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[학생 주도 연구 실습-6]",
+      "course": "의학연구 1",
+      "details": "6. 조별 연구 수행",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-934cf6f077a0",
+      "date": "2026-12-16",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "[학생 주도 연구 실습-7]",
+      "details": "7. Peer feedback",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-934cf6f077a0",
+      "date": "2026-12-16",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "[학생 주도 연구 실습-7]",
+      "course": "의학연구 1",
+      "details": "7. Peer feedback",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-fdb581a11dc0",
+      "date": "2026-12-16",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[학생 주도 연구 실습-8]",
+      "details": "8. 연구계획서(최종본) 준비",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-fdb581a11dc0",
+      "date": "2026-12-16",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[학생 주도 연구 실습-8]",
+      "course": "의학연구 1",
+      "details": "8. 연구계획서(최종본) 준비",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-56ee2205d846",
+      "date": "2026-12-17",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "[학생 주도 연구 실습-9]",
+      "details": "8. 연구계획서(최종본) 준비",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-56ee2205d846",
+      "date": "2026-12-17",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "[학생 주도 연구 실습-9]",
+      "course": "의학연구 1",
+      "details": "8. 연구계획서(최종본) 준비",
+      "professor": "",
+      "category": "practice",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-9eb00c28ae67",
+      "date": "2026-12-17",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[최종 연구 결과 발표]",
+      "details": "",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-9eb00c28ae67",
+      "date": "2026-12-17",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[최종 연구 결과 발표]",
+      "course": "의학연구 1",
+      "details": "",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-60e3bd601c64",
+      "date": "2026-12-18",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "[의학연구 2 발표회]",
+      "details": "",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-60e3bd601c64",
+      "date": "2026-12-18",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "[의학연구 2 발표회]",
+      "course": "의학연구 1",
+      "details": "",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "21"
+    }
+  },
+  {
+    "before": {
+      "id": "official-9c585cd27c9e",
+      "date": "2026-12-18",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[의학연구 2 발표회]",
+      "details": "",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-9c585cd27c9e",
+      "date": "2026-12-18",
+      "startTime": "13:00",
+      "endTime": "16:50",
+      "title": "[의학연구 2 발표회]",
+      "course": "의학연구 1",
+      "details": "",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "21"
+    }
+  }
+]
