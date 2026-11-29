@@ -154,6 +154,7 @@ def test_the_context_judgment_runs_beside_the_coverage_recheck_after_the_merge(t
     # One question per batch, both fixed, and the coverage judgment calls them duplicates: the merged bank needs
     # one more coverage judgment (coverage-merge-0). The context judgment does not read its rows.
     monkeypatch.setattr(gen4, 'REVIEW_BATCH', 1)
+    monkeypatch.setitem(t4.INTAKE_BASIS, 'Q2', t4.basis('exam_forecast', '꼭 나온다'))   # fix-scope/1: both are fixed
     began, seen = threading.Event(), {}
 
     class Model(t4.Model):

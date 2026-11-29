@@ -109,9 +109,9 @@ class Model:
                 for r in reviews:
                     r['off_level_exam_years'] = list(getattr(self, 'off_level', {}).get(r['question_id'], []))
             if ctx.get('fix_kinds'):
-                # fix-kind/1: what a design remark asks for (nothing unless the test says so)
+                # fix-kind/1: what a design remark asks for (a stem fix unless the test says otherwise)
                 for r in reviews:
-                    r['fix_kind'] = getattr(self, 'fix_kinds', {}).get(r['question_id'], 'none') if r['design'] != 'ok' else 'none'
+                    r['fix_kind'] = getattr(self, 'fix_kinds', {}).get(r['question_id'], 'stem') if r['design'] != 'ok' else 'none'
             if 'map_relations' in ctx:
                 # review-relations/1: the same relations the coverage judgment names (Q1/Q2 recall R1, Q003 R2).
                 recalls = self.relations or {'Q1': [('R1', 'whole')], 'Q2': [('R1', 'whole')], 'Q003': [('R2', 'whole')]}

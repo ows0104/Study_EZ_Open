@@ -277,6 +277,58 @@ def apply_split(bank, clinical_conflicts, value, ctx):
     return merged, clinical_conflicts, bundles
 
 
+# provisional-tier/1 + fix-scope/1 (docs/changes/2026-11-29-points-never-dropped R1, R6): the tier a question would get
+# is computed right after it is written, by the table the assembly computes, and the stages after it spend by it. The
+# fix stage takes one round, only questions that are Important or higher, and only a remark it can act on; a fix is
+# kept only when it leaves what its kind may not touch.
+PROVISIONAL_TIER = 'provisional-tier/1'
+FIX_SCOPE = 'fix-scope/1'
+SCOPED_FIX_LIMIT = 1
+
+
+def provisional_tiers(brief, bank, coverage_rows, basis, profile, presuppositions=None, exam_date=None, answer_level=False):
+    """{question_id: tier} as the assembly would compute it now: the question's basis, a marked page (from the goals
+    it answers; the review's evidence pages are not there yet) and, for answer-level runs, the trunk raised to the
+    questions standing on it. Off-level exam rows are the review's to find, so none is left out here."""
+    ids = [q['question_id'] for q in bank['questions']]
+    pages = marked_pages(profile, exam_date)
+    marked = sorted(set(marked_questions(brief, coverage_rows, pages)) & set(ids)) if pages else None
+    carries = carried_by(brief, bank, coverage_rows, presuppositions) if answer_level else None
+    table = question_table({q: basis[q] for q in ids}, profile, bank, marked, carries)
+    return {qid: row['tier'] for qid, row in table['questions'].items()}
+
+
+def fix_kind_of(review, has_code_findings=False):
+    """What a fix of this question may change: 'code' (a format defect the code found), 'answer' (the review doubts
+    the answer), 'stem' or 'layout' (its design remark), or None when the fix stage has nothing it can act on."""
+    if has_code_findings:
+        return 'code'
+    if review['verdict'] != 'ok':
+        return 'answer'
+    if review['design'] != 'ok' and review.get('fix_kind') in ('stem', 'layout'):
+        return review['fix_kind']
+    return None
+
+
+def _letters(question):
+    """The answer units as a bag of words, whatever way they are grouped into units."""
+    return sorted(w for u in _units(question) for w in re.findall(r'\w+', u))
+
+
+def fix_problem(kind, original, fixed):
+    """Why this fix is not kept (None when it is). A fix answers the question it was given: a stem fix leaves the
+    answer as it is, a layout fix only regroups the answer, and none turns a recall question into a choice."""
+    if kind == 'code':
+        return None
+    if original.get('format') not in _PICK and fixed.get('format') in _PICK:
+        return '주관식 문항을 고르기(mcq·ox·multi_select)로 바꿨다'
+    if kind == 'stem' and (_units(original) != _units(fixed) or original.get('format') != fixed.get('format')):
+        return '발문만 고칠 문항의 정답·형식이 바뀌었다'
+    if kind == 'layout' and _letters(original) != _letters(fixed):
+        return '배열만 고칠 문항의 답 내용이 바뀌었다(빠지거나 더해졌다)'
+    return None
+
+
 def review_schema(ctx):
     """The item-review output schema of this review input: with evidence pages when the input names a notes source,
     with the recalled map relations when it lists the map relations, with the off-level exam years when it asks for

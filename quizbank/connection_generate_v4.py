@@ -278,7 +278,11 @@ def run(packet, out, model, invoke, resume=None):
              # fix-kind/1, split/1 (docs/changes/2026-11-29-points-never-dropped R5, R6-2): a new run's item review
              # names the kind of change a design remark asks for, and a question asked to be split is split by its
              # own stage after the review batches instead of going to the fix stage (which cannot split).
-             'fixKind': {'policy': v4.FIX_KIND}, 'split': {'policy': v4.SPLIT}}
+             'fixKind': {'policy': v4.FIX_KIND}, 'split': {'policy': v4.SPLIT},
+             # provisional-tier/1, fix-scope/1 (R1, R6): the tier is computed before the review, and the fix stage takes
+             # one round, questions that are Important or higher, and remarks it can act on; a fix that changes what
+             # its kind may not touch is not kept.
+             'provisionalTier': {'policy': v4.PROVISIONAL_TIER}, 'fixScope': {'policy': v4.FIX_SCOPE}}
     if evidence_notes:
         fresh['reviewEvidence'] = {'policy': v4.REVIEW_EVIDENCE, 'sourceId': evidence_notes['source_id']}
     st = Stages(packet, out, model, invoke, resume, policy=POLICY, prompts=('v3', 'v4'), fresh=fresh)
@@ -296,6 +300,9 @@ def run(packet, out, model, invoke, resume=None):
     level_on = ledger.get('answerLevel') == {'policy': v4.ANSWER_LEVEL}
     kinds_on = ledger.get('fixKind') == {'policy': v4.FIX_KIND}
     split_on = kinds_on and ledger.get('split') == {'policy': v4.SPLIT}
+    tiers_on = ledger.get('provisionalTier') == {'policy': v4.PROVISIONAL_TIER}
+    scope_on = kinds_on and tiers_on and ledger.get('fixScope') == {'policy': v4.FIX_SCOPE}
+    fix_limit = v4.SCOPED_FIX_LIMIT if scope_on else v3.FIX_LIMIT
 
     def merge_row(old, new, goal, replaced=()):
         return _merge_row(old, new, goal, replaced, by_evidence=goal_dups)
@@ -602,6 +609,11 @@ def run(packet, out, model, invoke, resume=None):
                 cov.setdefault(q, []).append(did)
         return cov
 
+    def tiers_now(S):
+        """provisional-tier/1: the tier of every question of this bank as the assembly would compute it now."""
+        return v4.provisional_tiers(brief, S.bank, [S.rows[did] for did in _goals(brief)], S.basis, profile, presuppositions,
+                                    packet['examDate'], level_on)
+
     def review_batch(S, stages, name, qids):
         got, todo = {}, []
         for q in S.bank['questions']:
@@ -638,6 +650,27 @@ def run(packet, out, model, invoke, resume=None):
         plain = v4.without_basis(value)
         before = (copy.deepcopy(S.bank), copy.deepcopy(S.conflicts), copy.deepcopy(S.stimuli), copy.deepcopy(S.basis))
         before_reviews = {q: S.reviews[q] for q in targets}
+        if scope_on:
+            # fix-scope/1: a fix that changes what its kind may not touch is not kept (the question stays as it was)
+            given = {q['question_id']: q for q in ctx['questions']}
+            coded = {f['question_id'] for f in findings if f['code_findings']}
+            refused = {}
+            for q in plain['questions']:
+                qid = q['question_id']
+                problem = v4.fix_problem(v4.fix_kind_of(before_reviews[qid], qid in coded), given[qid], q)
+                if problem:
+                    refused[qid] = problem
+            if refused:
+                with st.lock:
+                    ledger.setdefault('fixRefusals', []).extend({'question_id': q, 'stage': name, 'reason': r} for q, r in sorted(refused.items()))
+                    st.save()
+                for q in refused:
+                    S.fixes.append({'question_id': q, 'attempt': S.attempts[q], 'stage': name, 'reverted': True})
+                passing = [q['question_id'] for q in plain['questions'] if q['question_id'] not in refused]
+                if not passing:
+                    return
+                plain = v3.fixes_of(plain, passing)
+                value = {**plain, 'question_importance': [r for r in value['question_importance'] if r['question_id'] in set(passing)]}
         cited = {q.get('conflict_id') for q in plain['questions'] if q.get('conflict_id')}
         S.restated.extend({'stage': name, **r} for r in v3.restated(visual.authored(S.bank), S.conflicts, plain, cited))
         merged, S.conflicts, changed = v3.merge_fixes(visual.authored(S.bank), S.conflicts, plain, targets)
@@ -679,9 +712,15 @@ def run(packet, out, model, invoke, resume=None):
 
     def batch_body(b, batch, S, stages):
         S.reviews.update(review_batch(S, stages, f'{X}review-{b}-0', set(batch)))
-        for k in range(v3.FIX_LIMIT):
+        for k in range(fix_limit):
             code = _bank_findings(S.bank, source_ids, S.attempts)
-            targets = [q for q in batch if (v3.needs_fix(S.reviews[q]) or q in code) and S.attempts.get(q, 0) < v3.FIX_LIMIT]
+            targets = [q for q in batch if (v3.needs_fix(S.reviews[q]) or q in code) and S.attempts.get(q, 0) < fix_limit]
+            if scope_on:
+                # a code defect is always fixed; a review remark only when the fix stage can act on it and the
+                # question is Important or higher (an Optional one is served with its remark)
+                tier = tiers_now(S)
+                targets = [q for q in targets if q in code
+                           or (v4.fix_kind_of(S.reviews[q]) is not None and tier[q] != 'Optional')]
             if split_on:
                 # a remark that asks for a split is not something the fix stage can do: it waits for the split stage
                 targets = [q for q in targets if q in code or not to_split(S.reviews[q])]
@@ -936,6 +975,8 @@ def run(packet, out, model, invoke, resume=None):
                   **({'placement': ledger['placement']} if placement in v4.REVIEW_RULES else {}),
                   **({'answerLevel': ledger['answerLevel']} if level_on else {}),
                   **({'fixKind': ledger['fixKind']} if kinds_on else {}),
+                  **({'provisionalTier': ledger['provisionalTier']} if tiers_on else {}),
+                  **({'fixScope': ledger['fixScope'], 'fixRefusals': ledger.get('fixRefusals', [])} if scope_on else {}),
                   **({'split': ledger['split'], 'splits': ledger.get('splits', [])} if split_on else {}),
                   **({'derivedPacket': map_tree.public(packet), 'auditOpen': packet['frontStages']['openPoints']}
                      if 'derivedFrom' in packet else {})}}
