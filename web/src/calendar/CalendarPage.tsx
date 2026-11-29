@@ -9,7 +9,7 @@ import { EventChip } from "./EventChip";
 import { displayInfo } from "./kinds";
 import { useCalendarTimetable } from "./useCalendarTimetable";
 import { useTodayPlan } from "./useTodayPlan";
-import type { ExamPlan } from "../types/studyPlan";
+import { hasNoQuestions, type ExamPlan } from "../types/studyPlan";
 import {
   addDays,
   calendarRange,
@@ -243,18 +243,21 @@ function PreCard({ loading, slots, remaining }: { loading: boolean; slots: boole
 
 /** 「오늘 복습」: 시험 대비 오늘 확보 목표(%p) 중 남은 양, 막대는 진행률.
  *  푼 문제 = 그 시험 강의들의 오늘(새벽 4시 기준) Main-Quiz 평가 수 `reviewedToday`(2026-11-13 사용자 지시).
- *  하루 목표를 문제 수로 환산하는 일은 docs/changes/2026-11-13-daily-goal-questions/handoff.md. */
+ *  하루 목표를 문제 수로 환산하는 일은 docs/changes/2026-11-13-daily-goal-questions/handoff.md.
+ *  시험 범위에 열린 Main-Quiz가 없으면 목표 숫자와 막대를 숨긴다(`hasNoQuestions`). */
 function ReviewCard({ loading, plan }: { loading: boolean; plan: ExamPlan | null }) {
-  const done = Boolean(plan?.met);
+  const empty = Boolean(plan && hasNoQuestions(plan));
+  const done = Boolean(plan?.met) && !empty;
   return (
     <span className={`today-card is-review ${done ? "is-done" : ""}`}>
       <span className="today-card-row">
-        <span className="today-card-label">오늘 복습{plan ? <small className="today-card-solved">푼 문제 {plan.reviewedToday.toLocaleString("ko-KR")}</small> : null}</span>
-        <b>{loading && !plan ? "…" : !plan ? "–"
+        <span className="today-card-label">오늘 복습{plan ? <small className="today-card-solved">
+          {empty ? "아직 풀 문제 없음" : `푼 문제 ${plan.reviewedToday.toLocaleString("ko-KR")}`}</small> : null}</span>
+        <b>{loading && !plan ? "…" : !plan || empty ? "–"
           : done ? <>✓ {plan.requiredGain.toFixed(1)}<small>%p</small></>
           : <>{plan.remainingGain.toFixed(1)}<small>%p</small></>}</b>
       </span>
-      {plan ? (
+      {plan && !empty ? (
         <span className="today-card-bar" role="progressbar" aria-label="오늘 복습 목표" aria-valuemin={0} aria-valuemax={100} aria-valuenow={plan.progressPercent}>
           <i className="is-filled" style={{ width: `${plan.progressPercent}%` }} />
         </span>

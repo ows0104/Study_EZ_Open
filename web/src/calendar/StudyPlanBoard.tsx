@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api";
-import type { StudyPlan } from "../types/studyPlan";
+import { hasNoQuestions, type StudyPlan } from "../types/studyPlan";
 import { useStudyTarget } from "./useStudyTarget";
 import { useOptionalVersion } from "../bank/optionalExclusion";
 import { shownGoal } from "./shownGoal";
@@ -48,11 +48,14 @@ export function StudyPlanBoard() {
         {data.plans.length ? data.plans.map(plan => <article className="exam-plan" key={plan.examId}>
           <div className="mastery-heading">
             <strong>{plan.title}</strong>
-            <span className={`mastery-badge is-${plan.met ? "mastered" : "needs_review"}`}>
-              {plan.met ? "오늘 목표 확보" : `오늘 더 확보할 학습량 +${plan.remainingGain.toFixed(1)}%p`}
-            </span>
+            {hasNoQuestions(plan) ? <span className="mastery-badge">아직 풀 문제 없음</span>
+              : <span className={`mastery-badge is-${plan.met ? "mastered" : "needs_review"}`}>
+                {plan.met ? "오늘 목표 확보" : `오늘 더 확보할 학습량 +${plan.remainingGain.toFixed(1)}%p`}
+              </span>}
           </div>
-          <progress className="daily-goal-progress" max={100} value={plan.progressPercent} aria-label={`${plan.title} 오늘 목표 진행률`} />
+          {hasNoQuestions(plan) ? <p className="mastery-caption">시험 범위 {plan.lectureCount}강의 모두 Main-Quiz가 아직 열리지 않았습니다.
+            첫 강의의 문제가 열리면 오늘 목표를 보여 드립니다.</p>
+            : <progress className="daily-goal-progress" max={100} value={plan.progressPercent} aria-label={`${plan.title} 오늘 목표 진행률`} />}
           <p className="mastery-caption">오늘 목표 {plan.progressPercent}% · 오늘 {plan.reviewedToday}문항 완료</p>
           <p className="mastery-caption">{plan.examDate} {plan.examTime} 시험
             · 전체 {plan.lectureCount}강의 · 오늘 신규 {plan.newToday} · 이후 예정 {plan.upcomingLectures}</p>
