@@ -436,13 +436,13 @@ def test_request_rows_list_everyone_in_running_then_claim_order(window):
     assert view.tiles['running'].cget('text') == '2' and view.tiles['queue'].cget('text') == '2'
 
 
-def test_waiting_line_outside_the_block_is_listed_without_controls(window):
+def test_waiting_line_outside_the_block_can_move_but_not_stop_or_cancel(window):
     view, _, _ = window
     view.render(board(time.time()))
     rows = view.waiting_rows()
     assert [row['title'] for row in rows] == ['강의 261130_03', '강의 261130_04']
     assert all(row['key'] == '' for row in rows) and 'lee' in rows[0]['meta'] and '자동' in rows[1]['meta']
-    assert not view.row_buttons
+    assert {action for _, action, _ in view.row_buttons} == {'move'}  # stop/cancel cover this block only
 
 
 def test_when_reads_as_today_yesterday_or_a_date():
@@ -464,3 +464,34 @@ def test_window_stays_inside_the_screen_work_area():
     width, height, left, top = ui.place((2360, 1560), (0, 0, 2880, 1500), (32, 80))
     assert height == 1420 and top == 0 and left >= 0
     assert ui.place((2360, 1560), (100, 50, 1200, 800), (32, 80)) == (1168, 720, 100, 50)
+
+
+def test_waiting_lines_move_to_the_front_or_back_through_the_server(window):
+    view, client, _ = window
+    view.render(board(time.time()))
+    moves = [(button, flag) for button, action, flag in view.row_buttons if action == 'move']
+    texts = [button.cget('text') for button, _ in moves]
+    assert texts == ['맨 뒤', '맨 앞', '맨 뒤', '맨 앞']        # two waiting lines, both outside the block
+    states = [button.cget('state') for button, _ in moves]
+    assert states == ['normal', 'disabled', 'disabled', 'normal']  # first has no front, last no back
+    moves[3][0].invoke()                                       # second line → front
+    finish(view)
+    assert client.calls == [('move', {'jobId': 4, 'to': 'front'})]
+    assert view.status_message == '대기 순서를 바꿨습니다.'
+
+
+def test_a_single_waiting_line_offers_no_move(window):
+    view, _, _ = window
+    value = board(time.time())
+    value.queue['waiting'] = value.queue['waiting'][:1]
+    view.render(value)
+    assert not [b for b, action, _ in view.row_buttons if action == 'move']
+
+
+def test_the_icon_file_ships_with_every_taskbar_size():
+    from runner import desktop
+    data = desktop.ICON.read_bytes()
+    assert data[:4] == b'\x00\x00\x01\x00'
+    count = int.from_bytes(data[4:6], 'little')
+    sizes = {data[6 + 16 * i] or 256 for i in range(count)}
+    assert {16, 24, 32, 48, 256} <= sizes

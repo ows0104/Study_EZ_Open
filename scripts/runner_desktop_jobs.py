@@ -186,6 +186,15 @@ def operate(db, user, runs, subjects, request, window):
                     job.state, job.stage = JOB_QUEUED, '프로그램에서 전체 재개'
             db.commit()
         return
+    if action == 'move':
+        # 웹 관리자 화면의 「맨 앞/맨 뒤」(`move_prequiz_job`)와 같은 규칙. 대기 줄은 블럭을 가리지 않는다.
+        from app.routes.prequiz_jobs import JobMove, move_prequiz_job
+        from fastapi import HTTPException
+        try:
+            move_prequiz_job(int(request['jobId']), JobMove(to=request['to']), user=user, db=db)
+        except HTTPException as error:
+            raise ValueError(str(error.detail)) from None
+        return
     rows = tasks(db, subjects, runs, window)
     if action == 'auto':
         if value.get('paused'):
