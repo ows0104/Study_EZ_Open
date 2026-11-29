@@ -395,8 +395,9 @@ class DesktopWindow:
         self.history_results: queue.Queue = queue.Queue()
         ui.setup(root)
         root.title(TITLE)
-        root.geometry(f'{ui.px(1180)}x{ui.px(780)}')
-        root.minsize(ui.px(980), ui.px(620))
+        width, height, left, top = ui.fit(root, 1180, 780)
+        root.geometry(f'{width}x{height}+{left}+{top}')
+        root.minsize(min(ui.px(980), width), min(ui.px(620), height))
         root.configure(bg=ui.BG)
         try:
             self.icon = ui.icon(root)

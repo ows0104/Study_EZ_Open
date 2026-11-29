@@ -49,6 +49,32 @@ def setup(root: tk.Misc) -> None:
     style.map('App.Vertical.TScrollbar', background=[('active', FAINT)])
 
 
+def work_area(root: tk.Misc) -> tuple[int, int, int, int]:
+    """Left, top, width, height of the screen without the taskbar."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        area = wintypes.RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(area), 0):  # SPI_GETWORKAREA
+            return area.left, area.top, area.right - area.left, area.bottom - area.top
+    except (AttributeError, OSError, ImportError):
+        pass
+    return 0, 0, root.winfo_screenwidth(), root.winfo_screenheight()
+
+
+def place(wanted: tuple[int, int], area: tuple[int, int, int, int], frame: tuple[int, int]) -> tuple[int, int, int, int]:
+    """Client size and position that keep the whole window, title bar included, inside the area."""
+    left, top, wide, tall = area
+    width = max(min(wanted[0], wide - frame[0]), 1)
+    height = max(min(wanted[1], tall - frame[1]), 1)
+    return width, height, left + (wide - frame[0] - width) // 2, top + (tall - frame[1] - height) // 2
+
+
+def fit(root: tk.Misc, width: int, height: int) -> tuple[int, int, int, int]:
+    # Title bar and borders are not part of a Tk geometry; leave room for them.
+    return place((px(width), px(height)), work_area(root), (px(16), px(40)))
+
+
 def label(parent, text='', size=10, color=TEXT, bold=False, **options) -> tk.Label:
     return tk.Label(parent, text=text, bg=parent.cget('bg'), fg=color,
                     font=(FONT, size, 'bold') if bold else (FONT, size), anchor='w', justify='left', **options)
