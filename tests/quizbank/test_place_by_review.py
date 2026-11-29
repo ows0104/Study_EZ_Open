@@ -10,7 +10,7 @@ def test_a_new_run_reviews_with_the_supported_map_relations_and_places_by_them(t
     p, model, result = run(tmp_path)
     reviews = [ctx for stage, ctx in model.inputs.items() if stage.startswith('v4-review')]
     assert reviews and all([r['relation_id'] for r in ctx['map_relations']] == ['R1', 'R2'] for ctx in reviews)
-    assert result['manifest']['placement'] == {'policy': v4.REVIEW_PLACEMENT2}
+    assert result['manifest']['placement'] == {'policy': v4.REVIEW_PLACEMENT3}
     assert all('relations' in r for r in result['manifest']['itemReviews'])
     assert consume(result, p) == result['document']
     assert tasks(result) == [('Q003', 'D2'), ('Q1', 'D1'), ('Q2', 'D1')]

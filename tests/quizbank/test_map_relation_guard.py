@@ -1,5 +1,7 @@
 """review-relations/2 through the /4 generator with a synthetic model (docs/changes/2026-11-14-map-relation-guard).
 
+B, C and D are the rules of a review-relations/2 ledger; a new run is review-relations/3 (test_serve_placement).
+
 A: a map goal with no content relation of its own goes to the brief fix, and the run stops if it stays so.
 B: a question its item review ties to no goal is placed by the relations its coverage evidence names.
 C: one still off the map goes to the supplement once more after the review.
@@ -67,7 +69,7 @@ def test_a_new_run_names_review_relations_2():
 
 
 def test_b_a_question_its_review_ties_to_nothing_is_placed_by_its_coverage_evidence(tmp_path):
-    p, model, result = run(tmp_path, Model(relations=NO_REVIEW_RELATION))
+    p, model, result = run(tmp_path, Model(relations=NO_REVIEW_RELATION), policy=v4.REVIEW_PLACEMENT2)
     assert consume(result, p) == result['document']
     assert result['manifest']['placement'] == {'policy': v4.REVIEW_PLACEMENT2}
     assert dict(tasks(result))['Q2'] == 'D1'
@@ -76,7 +78,7 @@ def test_b_a_question_its_review_ties_to_nothing_is_placed_by_its_coverage_evide
 
 
 def test_c_a_question_off_the_map_after_the_review_gets_a_late_supplement_goal(tmp_path):
-    p, model, result = run(tmp_path, LateModel())
+    p, model, result = run(tmp_path, LateModel(), policy=v4.REVIEW_PLACEMENT2)
     assert consume(result, p) == result['document']
     assert 'v4-supplement' not in model.calls and [c for c in model.calls if c in LATE] == list(LATE)
     assert [(d['question_id'], d['decision']) for d in result['manifest']['supplement']] == [('Q2', 'point')]
@@ -89,7 +91,7 @@ def test_c_a_question_off_the_map_after_the_review_gets_a_late_supplement_goal(t
 def test_c_the_late_supplement_sees_no_existing_point(tmp_path):
     """2026-11-15 (unplaced-replace): a question no goal took after its review cannot be placed as a duplicate of an
     existing point, so the late round is not offered one."""
-    p, model, result = run(tmp_path, LateModel())
+    p, model, result = run(tmp_path, LateModel(), policy=v4.REVIEW_PLACEMENT2)
     assert model.inputs['v4-supplement-late']['points'] == []
     assert [q['question_id'] for q in model.inputs['v4-supplement-late']['questions']] == ['Q2']
 
@@ -105,7 +107,7 @@ class DuplicateLateModel(LateModel):
 
 def test_c_a_late_duplicate_of_answer_is_refused(tmp_path):
     with pytest.raises(ValueError, match='late supplement: input.points is empty'):
-        run(tmp_path, DuplicateLateModel())
+        run(tmp_path, DuplicateLateModel(), policy=v4.REVIEW_PLACEMENT2)
 
 
 class OutOfScopeLateModel(LateModel):
@@ -120,7 +122,7 @@ class OutOfScopeLateModel(LateModel):
 def test_c_a_question_the_late_round_puts_out_of_scope_leaves_the_coverage_rows_too(tmp_path):
     """261125_06 (암면역) Q064: the D1 coverage row named the question as evidence without a relation, the late
     supplement put it out of scope, and the assembly stopped on "coverage names a missing question"."""
-    p, model, result = run(tmp_path, OutOfScopeLateModel())
+    p, model, result = run(tmp_path, OutOfScopeLateModel(), policy=v4.REVIEW_PLACEMENT2)
     assert consume(result, p) == result['document']
     assert 'v4-supplement-late' in model.calls and 'medical-0' in model.calls
     assert [r['question_id'] for r in result['manifest']['offGoalQuestions']] == ['Q2']
@@ -130,7 +132,7 @@ def test_c_a_question_the_late_round_puts_out_of_scope_leaves_the_coverage_rows_
 
 def test_d_an_ok_question_left_off_the_map_is_reported_and_the_run_goes_on(tmp_path):
     """사용자 결정 2026-11-14 「멈추지 말고 보고」: the run is published; the question is listed with its reason."""
-    p, model, result = run(tmp_path, LateModel(keep_off=True))
+    p, model, result = run(tmp_path, LateModel(keep_off=True), policy=v4.REVIEW_PLACEMENT2)
     assert consume(result, p) == result['document']
     assert 'medical-0' in model.calls and 'Q2' not in dict(tasks(result))
     assert [u['question_id'] for u in result['manifest']['unplacedQuestions']] == ['Q2']

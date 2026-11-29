@@ -129,10 +129,12 @@ def run(packet, out, model, invoke, previous, resume=None, fill=None):
                    f'{LABEL}: 채우기는 전제·역방향 판정을 이미 거친 판만 받습니다(아닌 판은 보강으로 요청하세요).')
         # A second backfill of one lecture would run stages of the same names (v4-add-presuppose-0, medical-presuppose).
         v3.require('presupposeOnly' not in meta, f'{LABEL}: 이미 보강한 판은 다시 채우지 않습니다.')
-    v3.require(meta.get('placement') in ({'policy': v4.REVIEW_PLACEMENT}, {'policy': v4.REVIEW_PLACEMENT2}),
+    v3.require(meta.get('placement') in [{'policy': p} for p in v4.PLACEMENT_RULE],
                f'{LABEL}: 문항 검토 배치(review-relations) 실행만 받습니다.')
+    # A revision made by review-relations/3 (every question served) stays so; an earlier one moves to /2 as before.
+    policy = v4.REVIEW_PLACEMENT3 if meta['placement'] == {'policy': v4.REVIEW_PLACEMENT3} else v4.REVIEW_PLACEMENT2
     dedupe.seed(previous, out, packet, model, old, key='presupposeOnly', policy=POLICY, label=LABEL,
-                extra={'placement': {'policy': v4.REVIEW_PLACEMENT2}, 'presuppositions': {'policy': pre.PRESUPPOSE},
+                extra={'placement': {'policy': policy}, 'presuppositions': {'policy': pre.PRESUPPOSE},
                        'discriminations': {'policy': dis.DISCRIMINATE}})
     st = Stages(packet, out, model, invoke, resume or packet.get('restartReason') or LABEL, policy=v4.POLICY, prompts=('v3', 'v4'))
     ledger = st.ledger
@@ -143,7 +145,7 @@ def run(packet, out, model, invoke, previous, resume=None, fill=None):
         v3.require(ledger['presupposeOnly'].setdefault('fill', fill) == fill, f'{LABEL}: 이 폴더는 다른 채우기 기록으로 시작했습니다.')
         st.save()
 
-    placement = 'review-coverage'
+    placement = v4.PLACEMENT_RULE[policy]
     bank = v2.restore_container_concepts(v2.restore_importance(old['document']['bank_snapshot'], meta.get('importanceProjection')),
                                          meta.get('bankProjection'))
     published = [q['question_id'] for q in bank['questions']]
@@ -492,7 +494,7 @@ def run(packet, out, model, invoke, previous, resume=None, fill=None):
                     importanceProjection=proofs['importanceProjection'],
                     supplementPoints=(points_doc if marked is not None else meta.get('supplementPoints')) if fill is not None
                     else points_doc if supplement or made or made_reverse else None,
-                    placement={'policy': v4.REVIEW_PLACEMENT2},
+                    placement={'policy': policy},
                     presuppositions=presuppositions, discriminations=discriminations, presupposeOnly=record, **placed)
     if evidence:
         manifest['citationAlignments'] = alignments

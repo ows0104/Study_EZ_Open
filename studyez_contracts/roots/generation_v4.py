@@ -161,6 +161,13 @@ REVIEW_PLACEMENT = 'review-relations/1'
 # relation takes the relations its goal coverage judgment names where it answers some component (B); what is still
 # unplaced goes once more to the supplement stage after the review (C), and what is left is reported (D).
 REVIEW_PLACEMENT2 = 'review-relations/2'
+# review-relations/3 (docs/changes/2026-11-29-points-never-dropped, PR-A): as /2, and
+# - a question is a task whatever its item review said of its answer or design (the remarks are recorded as `flagged`);
+# - a question neither its review nor B ties to a goal takes one goal its coverage judgment looked at it for: where it
+#   answers the most components, else where it is only a candidate. It claims that goal's supported relations.
+# What is still unplaced has no judged goal with a supported relation; it is reported as before.
+REVIEW_PLACEMENT3 = 'review-relations/3'
+PLACEMENT_RULE = {REVIEW_PLACEMENT: 'review', REVIEW_PLACEMENT2: 'review-coverage', REVIEW_PLACEMENT3: 'serve'}
 RELATION_CLAIM = obj(relation_id=TEXT, part={'type': 'string', 'enum': ['whole', 'partial']}, reason=TEXT)
 
 
@@ -730,9 +737,14 @@ def not_ready(brief, coverage_rows, reviews):
 # How a question is placed on a goal. 'evidence' is the rule since 2026-11-11-place-by-evidence; 'answered' is the
 # assembly /4 results were made and published with before it (runner 3b17af44 and earlier). Both stay valid so a
 # published result can still be re-imported (docs/changes/2026-11-11-v4-legacy-placement).
-PLACEMENTS = ('evidence', 'answered', 'review', 'review-coverage')
-REVIEW_RULES = ('review', 'review-coverage')
+PLACEMENTS = ('evidence', 'answered', 'review', 'review-coverage', 'serve')
+REVIEW_RULES = ('review', 'review-coverage', 'serve')
+COVERAGE_RULES = ('review-coverage', 'serve')      # B: the coverage judgment places what the review ties to nothing
 COVERAGE_FALLBACK = 'v4 coverage judgment (fallback)'
+COVERAGE_GOAL = 'v4 coverage judgment (goal)'            # serve: the goal it answers most components of
+COVERAGE_CANDIDATE = 'v4 coverage judgment (candidate)'  # serve: a goal it was judged for and answers nothing of
+_FALLBACK_REASON = {'coverage': COVERAGE_FALLBACK, 'goal': COVERAGE_GOAL, 'candidate': COVERAGE_CANDIDATE}
+FALLBACK_BY = {COVERAGE_FALLBACK: 'relation', COVERAGE_GOAL: 'goal', COVERAGE_CANDIDATE: 'candidate'}
 RELATION_SHARED = 4       # A: goals sharing one content-relation set (0 in the 33 other v4 runs of 2026-11-14)
 RELATION_DEFECT_LIMIT = 0.10   # A: stop when more goals than this stay defective after the brief fix (261105_03: 0.54)
 # 'review' (review-relations/1): a question claims the relations its item review names, for every goal that has them.
@@ -776,7 +788,7 @@ def assessment_raw(brief, bank, coverage_rows, map_check, reviews, context, summ
                 if goals:
                     claims[(qid, claim['relation_id'])] = goals
                     parts[(qid, claim['relation_id'])] = claim['part']
-    if placement == 'review-coverage':
+    if placement in COVERAGE_RULES:
         # B: a question its item review ties to no goal claims the relations its coverage evidence names on the goals
         # where it answers some component. Both are recorded judgments; nothing is inferred from the goal itself.
         tied = {qid for qid, _ in claims}
@@ -791,12 +803,33 @@ def assessment_raw(brief, bank, coverage_rows, map_check, reviews, context, summ
                     if rid in dirs[did][1]['relation_ids']:
                         claims.setdefault((qid, rid), set()).add(did)
                         parts[(qid, rid)] = 'coverage'
+    if placement == 'serve':
+        # A question no supported relation ties to a goal yet takes one judged goal that has a supported relation.
+        supported = {r['relation_id'] for r in map_check['relation_checks'] if r['status'] == 'supported'}
+        tied = {qid for (qid, rid), ds in claims.items() if ds and rid in supported}
+        order = {did: i for i, did in enumerate(dirs)}
+        best = {}
+        for did, row in rows.items():
+            usable = [rid for rid in dirs[did][1]['relation_ids'] if rid in supported]
+            if row['status'] == 'unknown' or not usable:
+                continue
+            for e in row['evidence']:
+                qid = e['question_id']
+                if qid in tied:
+                    continue
+                key = (-len(answered(e)), order[did])
+                if qid not in best or key < best[qid][0]:
+                    best[qid] = (key, did, usable)
+        for qid, (key, did, usable) in best.items():
+            for rid in usable:
+                claims[(qid, rid)] = {did}
+                parts[(qid, rid)] = 'goal' if key[0] else 'candidate'
     question_reviews = []
     for q in bank['questions']:
         qid = q['question_id']
         r = reviews[qid]
         relations = [{'relation_id': rid, 'role': 'tested', 'direction_ids': sorted(ds),
-                      'reason': (COVERAGE_FALLBACK if parts[(cq, rid)] == 'coverage' else f'v4 item review ({parts[(cq, rid)]})')
+                      'reason': _FALLBACK_REASON.get(parts[(cq, rid)]) or f'v4 item review ({parts[(cq, rid)]})'
                       if placement in REVIEW_RULES else 'v4 coverage judgment'}
                      for (cq, rid), ds in sorted(claims.items()) if cq == qid]
         question_reviews.append({'question_id': qid, 'verdict': r['verdict'], 'note': r['note'] or 'v4 문항 검토: 지적 없음',
@@ -939,7 +972,9 @@ def _compile(brief, bank, raw, placement):
             if claim['role'] == 'tested':
                 if rels[claim['relation_id']]['status'] != 'supported':
                     continue                     # learning_links: an unreviewed relation cannot be tested
-                claim['direction_ids'] = [d for d in claim['direction_ids'] if (qid, d) in asks and row['verdict'] == 'ok']
+                # serve: a remark on the answer or the design does not take the question off its goal
+                claim['direction_ids'] = [d for d in claim['direction_ids']
+                                          if (qid, d) in asks and (placement == 'serve' or row['verdict'] == 'ok')]
             kept.append(claim)
         row['relations'] = kept
     projected_checks = [{'direction_id': c['direction_id'], 'status': c['status'], 'reason': c['reason']} for c in a['direction_checks']]
@@ -980,7 +1015,7 @@ def validate_audit(brief, bank, audit):
 
 
 # ---------------------------------------------------------------- tasks (R6, R7)
-def merged_duplicates(coverage_rows, bank, verdict, placeable=None, held=frozenset()):
+def merged_duplicates(coverage_rows, bank, verdict, placeable=None, held=frozenset(), clean=None):
     """One task per true-duplicate group. The kept member is an ok, placeable question: one already kept for
     another group if the group has one (a keeper is never merged away), else the highest importance, then
     bank order. The others stay in the bank and are recorded (question_id, kept, direction_id, reason).
@@ -989,7 +1024,10 @@ def merged_duplicates(coverage_rows, bank, verdict, placeable=None, held=frozens
     them is the keeper of a group no earlier group has decided. A goal added to a published revision is judged for
     duplicates like any other, and its judgment may name two published questions, or a published and an added one;
     merging the published one away would end its learning history, so the run was refused instead.
-    2026-11-17 job 655 / 261105_03: the new goal DQ017 named published Q025 and Q075 duplicates and Q075 lost its task."""
+    2026-11-17 job 655 / 261105_03: the new goal DQ017 named published Q025 and Q075 duplicates and Q075 lost its task.
+
+    `clean` (serve): the questions without a review remark. Every question can be a task there, so a group keeps a
+    clean member before one served with a remark."""
     order = {q['question_id']: i for i, q in enumerate(bank['questions'])}
     importance = {q['question_id']: q['importance'] for q in bank['questions']}
     merged, keepers = {}, set()
@@ -1002,7 +1040,7 @@ def merged_duplicates(coverage_rows, bank, verdict, placeable=None, held=frozens
             if len(ok) < 2:
                 continue
             kept = [q for q in ok if q in keepers] or [q for q in ok if q in held]
-            keep = min(kept or ok, key=lambda q: (-importance[q], order[q]))
+            keep = min(kept or ok, key=lambda q: (clean is not None and q not in clean, -importance[q], order[q]))
             keepers.add(keep)
             for q in ok:
                 if q != keep and q not in keepers and q not in held:
@@ -1076,11 +1114,15 @@ def make_document(brief, bank, audit, coverage_rows, *, revision, title, exam_da
         brief = recall.project_brief(brief)[0]
     review = audit['review']
     verdict = {r['question_id']: r['verdict'] for r in audit['question_checks']['reviews']}
+    clean = None
+    if placement == 'serve':
+        clean = {q for q, v in verdict.items() if v == 'ok'}
+        verdict = dict.fromkeys(verdict, 'ok')   # every question is a task; the remarks are recorded below
     where = keep_published(place(brief, review, audit['assessment']['assessment'], parents, placement, prefer),
                            settled_places)
     weighed = snapshot if snapshot is not None else bank
     # A published task is not merged away either: the same pin, for the duplicate judgments of the new goals.
-    merged = merged_duplicates(coverage_rows, weighed, verdict, set(where), held=frozenset(settled_places or ()))
+    merged = merged_duplicates(coverage_rows, weighed, verdict, set(where), held=frozenset(settled_places or ()), clean=clean)
     gone = {m['question_id'] for m in merged}
     candidates, unplaced = [], []
     for q in bank['questions']:
@@ -1149,11 +1191,22 @@ def make_document(brief, bank, audit, coverage_rows, *, revision, title, exam_da
         doc['review'] = review
     unplaced.sort(key=lambda r: order.index(r['question_id']))
     placed = {'mergedDuplicates': merged, 'unplacedQuestions': unplaced}
-    if placement == 'review-coverage':
+    if placement in COVERAGE_RULES:
         # B record: tasks placed by the coverage judgment because the item review named no relation for them.
         claims = {r['question_id']: r['relations'] for r in audit['assessment']['assessment']['question_reviews']}
-        placed['coverageFallback'] = [{'question_id': t['question_id'], 'direction_id': t['direction_id']} for t in doc['tasks']
-                                      if claims[t['question_id']] and all(c['reason'] == COVERAGE_FALLBACK for c in claims[t['question_id']])]
+        wanted = FALLBACK_BY if placement == 'serve' else (COVERAGE_FALLBACK,)
+        placed['coverageFallback'] = [{'question_id': t['question_id'], 'direction_id': t['direction_id'],
+                                       **({'by': FALLBACK_BY[claims[t['question_id']][0]['reason']]} if placement == 'serve' else {})}
+                                      for t in doc['tasks']
+                                      if claims[t['question_id']] and all(c['reason'] in wanted for c in claims[t['question_id']])]
+    if placement == 'serve':
+        # Tasks the item review left a remark on: served with it (answer: shown to the learner; design: admin only).
+        judged = audit['assessment']['assessment']
+        answer = {r['question_id']: r['verdict'] for r in judged['question_reviews']}
+        design = {r['question_id']: r['verdict'] for r in judged.get('design_checks', [])}
+        placed['flagged'] = [{'question_id': t['question_id'], 'answer': answer[t['question_id']],
+                              'design': design.get(t['question_id'], 'ok')} for t in doc['tasks']
+                             if answer[t['question_id']] != 'ok' or design.get(t['question_id'], 'ok') != 'ok']
     return validate_document(doc), placed
 
 
@@ -1247,7 +1300,7 @@ def _placement4(value, brief, reviewed, meta):
             v3.context_summary(meta['clinicalContext']), meta['sourceAssessment']['summary'])
     if 'placement' in meta:
         # review-relations/1: the run names its rule; the relations it placed by are recorded review judgments.
-        require(meta['placement'] in ({'policy': REVIEW_PLACEMENT}, {'policy': REVIEW_PLACEMENT2}), 'result4: unknown placement policy')
+        require(meta['placement'] in [{'policy': p} for p in PLACEMENT_RULE], 'result4: unknown placement policy')
         judged = {}
         for e in meta['verdictLedger']:
             if e['kind'] == 'item':
@@ -1255,7 +1308,7 @@ def _placement4(value, brief, reviewed, meta):
         for r in meta['itemReviews']:
             require('relations' in r, f"result4: {r['question_id']} item review names no map relations")
             require(r in judged.get(r['question_id'], []), f"result4: {r['question_id']} item review is not a recorded judgment")
-        rules = ['review' if meta['placement'] == {'policy': REVIEW_PLACEMENT} else 'review-coverage']
+        rules = [PLACEMENT_RULE[meta['placement']['policy']]]
     else:
         rules = [p for p in PLACEMENTS if p not in REVIEW_RULES]
     gathered = [p for p in rules if assessment_raw(*args, placement=p) == meta['sourceAssessment']]

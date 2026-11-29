@@ -264,7 +264,11 @@ def run(packet, out, model, invoke, resume=None):
     # answer-level/1 (docs/changes/2026-11-26-answer-holds-the-link): a new run's item review also names the exam years
     # a question is off the level of, and the assembly computes importance-basis/3 (off-level exam rows out, a question
     # asking a link at least as important as the questions whose stems give it).
-    fresh = {'placement': {'policy': v4.REVIEW_PLACEMENT2}, 'goalDuplicates': {'policy': v4.GOAL_DUPLICATES},
+    # review-relations/3 (docs/changes/2026-11-29-points-never-dropped): a new run serves every question (a remark of
+    # the item review is recorded, not a gate) and places what the review ties to nothing on a goal its coverage
+    # judgment looked at it for. The late supplement (C) is not run: it gave such questions new points and they
+    # still stayed off the map (53 of 53 Important-or-higher ones in the 21 runs of 261123~261126).
+    fresh = {'placement': {'policy': v4.REVIEW_PLACEMENT3}, 'goalDuplicates': {'policy': v4.GOAL_DUPLICATES},
              'presuppositions': {'policy': pre.PRESUPPOSE}, 'discriminations': {'policy': dis.DISCRIMINATE},
              'answerLevel': {'policy': v4.ANSWER_LEVEL}}
     if evidence_notes:
@@ -274,9 +278,9 @@ def run(packet, out, model, invoke, resume=None):
     exclusions = operator_exclusions(out)
     excluded = set(exclusions['questions']) if exclusions else set()
     evidence_on = ledger.get('reviewEvidence', {}).get('policy') == v4.REVIEW_EVIDENCE
-    placement = {v4.REVIEW_PLACEMENT: 'review', v4.REVIEW_PLACEMENT2: 'review-coverage'}.get(
-        (ledger.get('placement') or {}).get('policy'), 'evidence')
-    guarded = placement == 'review-coverage'
+    placement = v4.PLACEMENT_RULE.get((ledger.get('placement') or {}).get('policy'), 'evidence')
+    guarded = placement in v4.COVERAGE_RULES
+    serve = placement == 'serve'
     # goal-duplicates/1 (docs/changes/2026-11-12-goal-dedupe): a ledger made without it keeps its add and re-check inputs.
     goal_dups = ledger.get('goalDuplicates') == {'policy': v4.GOAL_DUPLICATES}
     presuppose_on = ledger.get('presuppositions') == {'policy': pre.PRESUPPOSE}
@@ -723,7 +727,7 @@ def run(packet, out, model, invoke, resume=None):
         value['relation_checks'] = list(seen.values())
         return value
 
-    if guarded:
+    if guarded and not serve:
         left = v4.provisional_unplaced(brief, bank, [rows[did] for did in _goals(brief)], merged_map_check(),
                                        [reviews[q['question_id']] for q in bank['questions']],
                                        {q['question_id']: basis[q['question_id']] for q in bank['questions']}, profile,
@@ -824,6 +828,9 @@ def run(packet, out, model, invoke, resume=None):
         # D (사용자 결정 2026-11-14 「멈추지 말고 보고」): what B and C could not place is published off the map as before,
         # listed with its reason in readiness.json, the manifest and the admin report; the run does not stop for it.
         left = placed['unplacedQuestions']
+        if serve:
+            print(f"── 흠 표시하고 서비스: 정답 지적 {sum(1 for f in placed['flagged'] if f['answer'] != 'ok')}개 · "
+                  f"모양 지적 {sum(1 for f in placed['flagged'] if f['design'] != 'ok')}개", flush=True)
         print(f"── 검토 밖 배치(범위 점검 판정) {len(placed['coverageFallback'])}개 · 지도에 못 붙고 남은 문항 {len(left)}개"
               + (': ' + ', '.join(f"{u['question_id']}({u['reason'].split(':')[0]})" for u in left[:20]) if left else ''), flush=True)
 

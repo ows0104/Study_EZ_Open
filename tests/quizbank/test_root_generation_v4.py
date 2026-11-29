@@ -130,11 +130,25 @@ class Model:
         raise AssertionError(stage)
 
 
-def run(tmp_path, model=None, placement='review'):
-    """`placement=None` runs as a ledger made before review-relations/1 (no placement key: the evidence rule)."""
+def run(tmp_path, model=None, placement='review', policy=None):
+    """`placement=None` runs as a ledger made before review-relations/1 (no placement key: the evidence rule).
+    `policy` runs as a ledger made under that placement policy (an earlier review-relations rule)."""
     tmp_path.mkdir(exist_ok=True)
     p = packet(tmp_path)
     model = model or Model()
+    if policy is not None:
+        from quizbank import connection_generate_v4 as gen
+        from quizbank.connection_generate_v3 import Stages
+        current = gen.Stages
+
+        class Earlier(Stages):
+            def __init__(self, *a, fresh=None, **kw):
+                super().__init__(*a, fresh={**(fresh or {}), 'placement': {'policy': policy}}, **kw)
+        gen.Stages = Earlier
+        try:
+            return p, model, g.run(p, tmp_path / 'out', invoke=model)
+        finally:
+            gen.Stages = current
     if placement is None:
         from quizbank import connection_generate_v4 as gen
         from quizbank.connection_generate_v3 import Stages
