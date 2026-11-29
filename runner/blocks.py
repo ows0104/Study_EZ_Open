@@ -101,13 +101,14 @@ def read_events(source: Path) -> list[tuple[Date, str, str]]:
         raise FileNotFoundError(source)
 
     if source.suffix.lower() == ".json":
-        # `seed-timetable`이 먹는 것과 같은 배열. course 열이 없으므로 제목을 쓴다.
+        # `seed-timetable`이 먹는 것과 같은 배열. 칸에 `course`가 적혀 있으면 그것을,
+        # 없으면 제목을 쓴다(`seed-timetable`이 제목에서 회차를 떼는 것과 같은 결과다).
         raw = json.loads(source.read_text(encoding="utf-8"))
         rows = []
         for item in raw:
             day, title = str(item.get("date", "")), str(item.get("title", ""))
             if day and title:
-                rows.append((Date.fromisoformat(day), title,
+                rows.append((Date.fromisoformat(day), str(item.get("course") or "").strip() or title,
                              str(item.get("category", "lecture")) or "lecture"))
         return rows
 
