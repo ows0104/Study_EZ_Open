@@ -36,3 +36,12 @@ docs/changes/2026-11-26-answer-holds-the-link(피부근염 261124_02에서 줄�
 - `../map-tree/bank-task-v4.md`: `current_exam` 같은 문장(R2). `../../bank/bankPrompt.md` 1.85에 같은 원칙.
 - supplement-normalize.md(새로 복사, 2026-11-26 재현 뒤): `../v3/supplement-normalize.md`에 component 하나 = 채점할 내용 하나, 입력에 `origin_questions`가 있으면 목표를 그 문항이 답하는 방향으로 쓰라는 두 줄을 더했다. item-review.md에 「오답 선지를 바로잡는 답은 같은 층」 예.
 - map-check.md(2026-11-26 재현 2회 뒤): 관계 판정은 그 관계가 말하는 사실로 하고, 끝점 모양만 어긋나면 supported + map_fix(사실이 틀리면 conflict). presuppose.md: recalled_by는 그 연결 자체를 답하는 문항만, 판단·할 일 문항은 그 판단이 필요해지는 앞 연결 위에 선다.
+
+## 2026-11-30 — docs/changes/2026-11-29-points-never-dropped (PR-B)
+
+| 파일 | 바뀐 점 |
+|---|---|
+| item-review.md | 입력에 `fix_kinds`가 있으면 모양 지적이 요구하는 고침의 종류 `fix_kind`(none·stem·layout·split) 추가(fix-kind/1). 모양 규칙 본문은 그대로 |
+| fix.md | findings의 `fix_kind`가 허용하는 범위(stem은 발문만, layout은 답의 배열만, 정답 지적은 정답만) 한 단락 추가(fix-scope/1). 코드가 확인하고 어기면 되돌린다. 피부근염 재생 뒤 한 줄 더: code_findings가 「문항 품질:」뿐이면 모양만 고치고 답의 내용은 그대로 |
+| add.md | 빈 목표마다 먼저 중요도 근거를 찾고 근거가 있는 내용에 쓴다는 한 줄 추가(add-scope/1). 존재·역방향 목표는 그 표시가 쓸 이유라 근거가 없어도 쓰고, 원본에 근거가 있으면 함께 적는다(피부근염 재생 뒤 고친 구절) |
+| split.md | 새 파일(split/1). 「연결 둘 이상을 한 문항에 묻는다」는 지적을 받은 문항을 연결마다 한 문항으로 나눈다. 답 단위의 합은 원래 문항과 같다 |

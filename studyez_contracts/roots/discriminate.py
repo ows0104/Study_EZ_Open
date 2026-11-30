@@ -123,7 +123,7 @@ def _norm(text):
     return re.sub(r'\s+', ' ', text or '').strip().casefold()
 
 
-def records(outputs, bank, points_doc, brief, reserved=()):
+def records(outputs, bank, points_doc, brief, reserved=(), wanted=None):
     """Every goal judged reversible, in map order, and the new exam points of the reverses nobody asks. One point
     per (answer, cue) and one per point text. Questions that left the bank since the judgment are dropped from
     `asked_by`/`forward_by`.
@@ -139,7 +139,8 @@ def records(outputs, bank, points_doc, brief, reserved=()):
     rows = [r for got in outputs for r in got['rows'] if r['reversible']]
     for row in sorted(rows, key=lambda r: order.get(r['direction_id'], len(order))):
         pid = None
-        if not row['asked_by']:
+        # goal-scope/1: `wanted(forward question ids)` — a reverse goal is made only for a goal a wanted question asks
+        if not row['asked_by'] and (wanted is None or wanted([q for q in row['forward_by'] if q in present])):
             key, text = (_norm(row['answer']), _norm(row['cue'])), _norm(row['point']['point'])
             pid = made.get(key) or by_text.get(text)
             if pid is None:

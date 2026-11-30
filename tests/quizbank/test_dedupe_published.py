@@ -11,6 +11,9 @@ from studyez_contracts.roots.automation import packet_hash, validate_result as c
 from tests.quizbank.test_goal_duplicates import Caveat, run as legacy_run
 from tests.quizbank.test_root_generation_v4 import tasks
 
+# These are the rules of a ledger made before goal-scope/1 and add-scope/1 (tests/quizbank/test_scopes.py has the new ones).
+pytestmark = pytest.mark.usefixtures('before_scopes')
+
 
 def published(tmp_path):
     """The legacy run (Q003 and Q004 both tasks of D2) and a new request packet of the same lecture input."""

@@ -1220,7 +1220,13 @@ def check_result(value, packet, flavor):
         if qid in final and qid not in fixed:
             strip = lambda x: {k: ([p for p in v if p not in off] if k == 'prerequisites' else v) for k, v in x.items()
                                if k not in ('stimuli', 'tier', 'importance', 'concept_id', 'point_ids')}
-            require(strip(intake_form[qid]) == strip(q), f'result3: {qid} changed without a fix')
+            # prerequisite-moves/1 (/4): a prerequisite that will be merged away as a duplicate was moved to the
+            # question kept for it, by the recorded map; nothing else of the question changed.
+            moved = {m['from']: m['to'] for m in meta.get('prerequisiteMoves') or []}
+            was = strip(q)
+            if moved and 'prerequisites' in was:
+                was['prerequisites'] = list(dict.fromkeys(moved.get(p, p) for p in was['prerequisites']))
+            require(strip(intake_form[qid]) == was, f'result3: {qid} changed without a fix')
     tasks = {t['question_id'] for t in doc['tasks']}
     require(not tasks & off, 'result3: an out-of-scope question became a task')
     # The audit is the compile of the gathered judgments on the reviewed bank; the document is its assembly.

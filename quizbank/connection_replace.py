@@ -118,10 +118,12 @@ def run(packet, out, model, invoke, previous, resume=None):
     v3.require(codex.model_name(model) == old['manifest']['model'],
                f"{LABEL}: 이전 실행의 모델({old['manifest']['model']})과 지금 모델({codex.model_name(model)})이 다릅니다.")
     meta, brief = old['manifest'], old['brief']
-    v3.require(meta.get('placement') in ({'policy': v4.REVIEW_PLACEMENT}, {'policy': v4.REVIEW_PLACEMENT2}),
+    v3.require(meta.get('placement') in [{'policy': p} for p in v4.PLACEMENT_RULE],
                f'{LABEL}: 문항 검토 배치(review-relations) 실행만 받습니다.')
+    # A revision made by review-relations/3 (every question served) stays so; an earlier one moves to /2 as before.
+    policy = v4.REVIEW_PLACEMENT3 if meta['placement'] == {'policy': v4.REVIEW_PLACEMENT3} else v4.REVIEW_PLACEMENT2
     dedupe.seed(previous, out, packet, model, old, key='unplacedOnly', policy=POLICY, label=LABEL,
-                extra={'placement': {'policy': v4.REVIEW_PLACEMENT2}})
+                extra={'placement': {'policy': policy}})
     # A late stage of a previous /2 run had another input (it was offered the existing points): it runs again, recorded.
     st = Stages(packet, out, model, invoke, resume or packet.get('restartReason') or LABEL, policy=v4.POLICY, prompts=('v3', 'v4'))
     ledger = st.ledger
@@ -134,7 +136,7 @@ def run(packet, out, model, invoke, previous, resume=None):
         for r in update['sources']:
             print(f"── 필기 교체: {r['source_id']} {r['fromFilename']} → {r['toFilename']} · 바뀐 쪽 {r['changedPages']}", flush=True)
 
-    placement = 'review-coverage'
+    placement = v4.PLACEMENT_RULE[policy]
     bank = v2.restore_container_concepts(v2.restore_importance(old['document']['bank_snapshot'], meta.get('importanceProjection')),
                                          meta.get('bankProjection'))
     order = [q['question_id'] for q in bank['questions']]
@@ -161,7 +163,8 @@ def run(packet, out, model, invoke, previous, resume=None):
         raw = v4.assessment_raw(brief, bank, coverage_rows(), map_check, reviews, context, meta['sourceAssessment']['summary'], placement)
         audit = v4.compile_assessment(brief, bank, v2.envelope(brief, bank, raw), placement)
         doc, placed, proofs = v4.assemble(brief, bank, audit, coverage_rows(), basis, profile, revision=packet['revision'],
-                                          title=packet['title'], exam_date=packet['examDate'], placement=placement, **level)
+                                          title=packet['title'], exam_date=packet['examDate'], placement=placement, **level,
+                                          reasons_only=v4.added_questions(meta), exam_floor=v4.exam_floor_pages(meta))
         return map_check, raw, audit, doc, placed, proofs
 
     before = len(meta['unplacedQuestions'])
@@ -270,7 +273,7 @@ def run(packet, out, model, invoke, previous, resume=None):
                     notReady=v4.not_ready(brief, rows_now, reviews), coverage=rows_now, mapCheck=map_check,
                     sourceAssessment=raw, readiness=ready_rows, importanceWarnings=proofs['importanceWarnings'],
                     importanceProjection=proofs['importanceProjection'], supplement=supplement,
-                    supplementPoints=points_doc if supplement else None, placement={'policy': v4.REVIEW_PLACEMENT2},
+                    supplementPoints=points_doc if supplement else None, placement={'policy': policy},
                     unplacedOnly=record, **placed)
     if ledger.get('stageResumes'):
         manifest['stageResumes'] = ledger['stageResumes']

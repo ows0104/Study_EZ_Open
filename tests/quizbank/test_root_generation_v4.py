@@ -108,6 +108,10 @@ class Model:
                 # answer-level/1: the years a question is off the level of (none unless the test names them)
                 for r in reviews:
                     r['off_level_exam_years'] = list(getattr(self, 'off_level', {}).get(r['question_id'], []))
+            if ctx.get('fix_kinds'):
+                # fix-kind/1: what a design remark asks for (a stem fix unless the test says otherwise)
+                for r in reviews:
+                    r['fix_kind'] = getattr(self, 'fix_kinds', {}).get(r['question_id'], 'stem') if r['design'] != 'ok' else 'none'
             if 'map_relations' in ctx:
                 # review-relations/1: the same relations the coverage judgment names (Q1/Q2 recall R1, Q003 R2).
                 recalls = self.relations or {'Q1': [('R1', 'whole')], 'Q2': [('R1', 'whole')], 'Q003': [('R2', 'whole')]}
@@ -130,11 +134,24 @@ class Model:
         raise AssertionError(stage)
 
 
-def run(tmp_path, model=None, placement='review'):
-    """`placement=None` runs as a ledger made before review-relations/1 (no placement key: the evidence rule)."""
+def run(tmp_path, model=None, placement='review', policy=None):
+    """`placement=None` runs as a ledger made before review-relations/1 (no placement key: the evidence rule).
+    `policy` runs as a ledger made under that placement policy (an earlier review-relations rule)."""
     tmp_path.mkdir(exist_ok=True)
     p = packet(tmp_path)
     model = model or Model()
+    if policy is not None:
+        from quizbank import connection_generate_v4 as gen
+        current = gen.Stages
+
+        class Earlier(current):
+            def __init__(self, *a, fresh=None, **kw):
+                super().__init__(*a, fresh={**(fresh or {}), 'placement': {'policy': policy}}, **kw)
+        gen.Stages = Earlier
+        try:
+            return p, model, g.run(p, tmp_path / 'out', invoke=model)
+        finally:
+            gen.Stages = current
     if placement is None:
         from quizbank import connection_generate_v4 as gen
         from quizbank.connection_generate_v3 import Stages
@@ -338,7 +355,7 @@ def test_a_new_run_raises_the_question_a_must_know_question_stands_on(tmp_path):
     tiers = {q['question_id']: q['tier'] for q in result['document']['bank_snapshot']['questions']}
     assert tiers == {'Q1': 'Essential', 'Q2': 'Essential', 'Q003': 'Core'}
     proof = meta['importanceProjection']
-    assert proof['policy'] == 'importance-basis/3' and proof['table']['carries'] == {'Q2': ['Q1']}
+    assert proof['policy'] == 'importance-basis/5' and proof['table']['carries'] == {'Q2': ['Q1']}
     assert meta['importanceWarnings']['carriedFloor'] == ['Q2']
     assert meta['importanceWarnings']['carriedUnplaced'] == []          # Q2 has its task
     assert consume(result, p) == result['document']

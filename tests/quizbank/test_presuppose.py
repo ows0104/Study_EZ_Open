@@ -19,6 +19,9 @@ REF = [{'source_id': 'S1', 'pages': [], 'locator': 'synthetic paragraph'}]
 LINK = {'a': 'A', 'b': 'C', 'link': 'A에게 C가 있다', 'recalled_by': [],
         'point': {'point': 'A가 가진 C', 'source_refs': REF}, 'reason': 'Q2의 발문이 A의 C를 전제로 준다'}
 
+# These are the rules of a ledger made before goal-scope/1 and add-scope/1 (tests/quizbank/test_scopes.py has the new ones).
+pytestmark = pytest.mark.usefixtures('before_scopes')
+
 
 class Presupposing(t4.Model):
     """t4.Model, plus: Q2 presupposes A→C; the existence goal DQ001 is asked by the question written for it."""

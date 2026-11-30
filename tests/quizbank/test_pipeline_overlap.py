@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from quizbank import connection_generate_v3 as gen3
 from quizbank import connection_generate_v4 as gen4
 from quizbank.connection_generate_v3 import Stages, early_path, write_early
+from studyez_contracts.roots import generation_v4 as v4
 import test_root_generation_v4 as t4
 
 
@@ -153,6 +154,7 @@ def test_the_context_judgment_runs_beside_the_coverage_recheck_after_the_merge(t
     # One question per batch, both fixed, and the coverage judgment calls them duplicates: the merged bank needs
     # one more coverage judgment (coverage-merge-0). The context judgment does not read its rows.
     monkeypatch.setattr(gen4, 'REVIEW_BATCH', 1)
+    monkeypatch.setitem(t4.INTAKE_BASIS, 'Q2', t4.basis('exam_forecast', '꼭 나온다'))   # fix-scope/1: both are fixed
     began, seen = threading.Event(), {}
 
     class Model(t4.Model):
@@ -215,13 +217,13 @@ def test_an_early_failure_is_raised_as_the_same_error_at_the_turn(tmp_path):
 # docs/changes/2026-11-24-main-quiz-speed-2: a stage whose input is final while earlier stages still run starts
 # then, and is taken at its turn. Stage names, inputs, order and the result are those of the one-after-another run.
 
-def _both_ways(tmp_path, monkeypatch, make):
+def _both_ways(tmp_path, monkeypatch, make, policy=None):
     """(ledger of the run that starts stages early, names of the stages the other run was asked to start)."""
-    _, _, early = t4.run(tmp_path / 'early', make())
+    _, _, early = t4.run(tmp_path / 'early', make(), policy=policy)
     row = ledger(tmp_path / 'early')
     asked = []
     monkeypatch.setattr(Stages, 'start_early', lambda self, name, *a, **k: asked.append(name) and False)
-    _, _, plain = t4.run(tmp_path / 'plain', make())
+    _, _, plain = t4.run(tmp_path / 'plain', make(), policy=policy)
     assert early['document'] == plain['document'] and early['brief'] == plain['brief']
     # (the accepted medical review carries reviewed_at, the time of the run: its output differs between any two runs)
     record = lambda result: [(s['name'], s['inputHash'], s['outputHash'] if s['name'] != 'medical-0' else None)   # noqa: E731
@@ -243,7 +245,7 @@ def _waits_for(first, then):
     return watch, seen
 
 
-def test_the_existence_goals_map_check_runs_beside_their_coverage_judgment(tmp_path, monkeypatch):
+def test_the_existence_goals_map_check_runs_beside_their_coverage_judgment(tmp_path, monkeypatch, before_scopes):
     import test_presuppose as tp
     watch, seen = _waits_for('v4-map-check-presuppose', 'v4-coverage-presuppose')
 
@@ -274,7 +276,8 @@ def test_the_late_supplements_map_check_and_the_context_judgment_start_beside_it
         def __call__(self, stage, ctx, material, model):
             watch(stage)
             return super().__call__(stage, ctx, material, model)
-    row, asked = _both_ways(tmp_path, monkeypatch, Model)
+    # the late supplement belongs to a review-relations/2 ledger (a new run does not run it)
+    row, asked = _both_ways(tmp_path, monkeypatch, Model, policy=v4.REVIEW_PLACEMENT2)
     assert seen == {'began': True}   # the context judgment began before the late round's first call returned
     used = [r['stage'] for r in row['earlyCalls'] if r['used']]
     assert 'v4-map-check-late' in used and 'v4-context-0' in used
