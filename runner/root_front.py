@@ -573,7 +573,7 @@ class Front:
         except Exception as error:
             print('── 미리 시작 생략(normalize): ' + str(error)[:300], flush=True)
             return
-        print('── 연결 자동출제 /4 normalize (앞 단계와 나란히 미리 시작)', flush=True)
+        print(f'── 연결 자동출제 /{policy.rsplit("/", 1)[-1]} normalize (앞 단계와 나란히 미리 시작)', flush=True)
         try:
             from runner.root_native_json import NativeJson
             raw, info = NativeJson(gen, invoke=self.invoke)('normalize', ctx, gen / 'material', self.model)
