@@ -1,0 +1,294 @@
+# -*- coding: utf-8 -*-
+"""생식성장발달 1 족보를 편별 PDF로 묶는다 (2026-11-30, 공통 PDF 형식 docs/policies/jokbo-attachments.md).
+
+    python docs/changes/2026-11-30-jokbo-pdf-sweep/build_pdfs.py 261130_01 261130_02 ...
+
+입력은 쓸기가 이미 고른 편의 족보 조각이다: `runs/<run_id>/bank/jokbo.json`의 `slice`(교수별 .md) 옆의 .json.
+그 JSON은 올해 교수(필기 파일명)가 낸 해를 앞에, 나머지를 `reference: true`로 뒤에 둔 순서다 — 순서를 바꾸지 않는다.
+
+문항마다 원본 족보 PDF의 그 쪽에서 「번호. 」 줄부터 같은 단의 다음 문항·연도 머리·강의 머리 앞까지를
+잘라 벡터 그대로 옮긴다(그림·표·보기 원모습). 단이 끝나면 다음 단·다음 쪽으로 이어 붙인다.
+쪽 번호는 판을 말하지 않으므로(2026판·2020판 둘 다 쪽 번호만 적힌다) 지문 첫머리를 두 판에서 찾아 가린다.
+찾지 못한 문항은 지어내지 않고 manifest에 `unlocated`로 적고 실패로 끝난다.
+
+출력(git 밖): runs/_materials/<과목>/jokbo-pdf/<run_id>.pdf · manifest.json
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+import fitz
+
+REPO = Path(__file__).resolve().parents[3]
+if REPO.parent.name == ".worktrees":          # worktree에서 돌려도 운영 폴더의 runs/
+    REPO = REPO.parent.parent
+RUNS = REPO / "runs"
+SUBJECT = "생식성장발달 1"
+BOOK_DIR = Path.home() / "SynologyDrive" / SUBJECT / "족보"
+BOOKS = {"2026판": BOOK_DIR / "2026" / "생성발1 족보.pdf", "2020판": BOOK_DIR / "2020" / "2020 생식성장발달1.pdf"}
+FONT = "C:/Windows/Fonts/malgun.ttf"
+FONT_BOLD = "C:/Windows/Fonts/malgunbd.ttf"
+TOP, BOTTOM = 50.0, 812.0                       # 머리글·쪽 번호 밖
+Q_START = re.compile(r"^\s*(?:주|R)?(\d{1,3})\s*\.(?:\s*\S|\s*$)")
+YEAR_HEAD = re.compile(r"^\s*(?:19|20)\d\d(?:-\d)?\s*(?:년)?\s*$")
+LECT_HEAD = re.compile(r"^\s*(?:\d{1,2}|TBL|실습)\s*$")
+LECT_HEAD_SIZE = 13      # 강의 머리 상자 「12 염색체이상질환」(15pt). 본문 9pt·연도 11pt
+GROUP_HEAD = re.compile(r"^\s*\[\s*\d{1,3}\s*[-~]\s*\d{1,3}\s*\]")
+CIRCLED = "①②③④⑤⑥⑦⑧⑨"
+
+
+def norm(text: str) -> str:
+    return re.sub(r"[\s\W_]+", "", unicodedata.normalize("NFKC", text or "")).casefold()
+
+
+class Book:
+    def __init__(self, name: str, path: Path):
+        self.name, self.path = name, path
+        self.doc = fitz.open(path)
+        self.sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        self._lines: dict[int, list[dict]] = {}
+
+    def lines(self, pno: int) -> list[dict]:
+        """쪽의 글줄(단·y 순). pno는 1부터."""
+        if pno not in self._lines:
+            page = self.doc[pno - 1]
+            mid = page.rect.width / 2
+            rows = []
+            for block in page.get_text("dict")["blocks"]:
+                for line in block.get("lines", []):
+                    text = "".join(span["text"] for span in line["spans"])
+                    x0, y0, x1, y1 = line["bbox"]
+                    if not text.strip() or y0 < TOP or y1 > BOTTOM:
+                        continue
+                    rows.append({"text": text, "bbox": (x0, y0, x1, y1), "col": 0 if x0 < mid - 5 else 1,
+                                 "size": max(span["size"] for span in line["spans"])})
+            rows.sort(key=lambda r: (r["col"], r["bbox"][1]))
+            self._lines[pno] = rows
+        return self._lines[pno]
+
+    def anchors(self, pno: int) -> list[dict]:
+        return [r for r in self.lines(pno)
+                if Q_START.match(r["text"]) or YEAR_HEAD.match(r["text"]) or LECT_HEAD.match(r["text"])
+                or GROUP_HEAD.match(r["text"]) or r["size"] >= LECT_HEAD_SIZE]
+
+    def column_rect(self, pno: int, col: int) -> fitz.Rect:
+        w = self.doc[pno - 1].rect.width
+        return fitz.Rect(0, TOP, w / 2, BOTTOM) if col == 0 else fitz.Rect(w / 2, TOP, w, BOTTOM)
+
+    def find(self, q: dict) -> tuple[int, dict, dict | None] | None:
+        """문항 번호 줄 가운데 지문 첫머리가 맞는 것. 묶음 문항([14-15] 공통 지문)은 그 머리 줄도 돌려준다."""
+        want = norm(q["stem"])[:8]
+        number = re.sub(r"\D", "", q["no"])
+        for pno in q["pages"]:
+            if not 1 <= pno <= self.doc.page_count:
+                continue
+            rows = self.lines(pno)
+            for i, row in enumerate(rows):
+                m = Q_START.match(row["text"])
+                if not m or m.group(1) != number:
+                    continue
+                near = norm("".join(r["text"] for r in rows[i:i + 4] if r["col"] == row["col"]))
+                if want and want in near:
+                    return pno, row, None
+                for back in reversed(rows[max(0, i - 60):i]):       # 위쪽(앞 단 포함)의 묶음 머리
+                    if GROUP_HEAD.match(back["text"]):
+                        lo, hi = map(int, re.findall(r"\d+", back["text"])[:2])
+                        idx = rows.index(back)
+                        head = norm("".join(r["text"] for r in rows[idx:idx + 3]))
+                        if lo <= int(number) <= hi and want in head:
+                            return pno, row, back
+                        break
+        return None
+
+    def region(self, pno: int, start: dict) -> list[tuple[int, fitz.Rect]]:
+        """시작 줄부터 다음 머리 줄 앞까지. 단·쪽을 넘으면 조각을 잇는다."""
+        parts = []
+        col, y = start["col"], start["bbox"][1] - 2
+        while True:
+            rect = self.column_rect(pno, col)
+            nxt = [a["bbox"][1] for a in self.anchors(pno) if a["col"] == col and a["bbox"][1] > y + 4]
+            end = min(nxt) - 2 if nxt else rect.y1
+            clip = fitz.Rect(rect.x0, max(y, rect.y0), rect.x1, end)
+            clip = self.trim(pno, clip)
+            if clip is not None:
+                parts.append((pno, clip))
+            if nxt:
+                return parts
+            # 단이 끝났다 — 오른쪽 단, 아니면 다음 쪽 왼쪽 단으로
+            if col == 0:
+                col = 1
+            else:
+                col, pno = 0, pno + 1
+                if pno > self.doc.page_count:
+                    return parts
+            y = TOP
+            if len(parts) > 4:
+                return parts
+
+    def trim(self, pno: int, clip: fitz.Rect) -> fitz.Rect | None:
+        """빈 아래쪽을 잘라 낸다. 글·그림·선이 하나도 없으면 None."""
+        page = self.doc[pno - 1]
+        boxes = [fitz.Rect(r["bbox"]) for r in self.lines(pno) if r["text"].strip()]
+        boxes += [fitz.Rect(b["bbox"]) for b in page.get_text("dict")["blocks"] if b.get("type") == 1]
+        inside = [b for b in boxes if b.intersects(clip) and b.y0 >= clip.y0 - 1 and b.y1 <= clip.y1 + 1]
+        # 선·상자: 다음 머리 바로 위(5pt 안)의 것은 그 머리 상자의 윗변이다 — 앞 문항에 붙이지 않는다
+        inside += [d["rect"] for d in page.get_drawings() if d["rect"].height < 600 and d["rect"].intersects(clip)
+                   and d["rect"].y0 >= clip.y0 - 1 and d["rect"].y1 <= clip.y1 - 5]
+        if not inside:
+            return None
+        bottom = min(clip.y1, max(b.y1 for b in inside) + 4)
+        return fitz.Rect(clip.x0, clip.y0, clip.x1, bottom)
+
+
+class Writer:
+    W, H, M = 595.0, 842.0, 34.0
+
+    def __init__(self):
+        self.doc = fitz.open()
+        self.page = None
+        self.y = self.H
+
+    def new_page(self):
+        self.page = self.doc.new_page(width=self.W, height=self.H)
+        self.page.insert_font(fontname="kr", fontfile=FONT)
+        self.page.insert_font(fontname="krb", fontfile=FONT_BOLD)
+        self.y = self.M
+
+    def need(self, height: float):
+        if self.page is None or self.y + height > self.H - self.M:
+            self.new_page()
+
+    def text(self, line: str, size=9.5, bold=False, color=(0, 0, 0)):
+        self.need(size + 6)
+        self.page.insert_text((self.M, self.y + size), line, fontname="krb" if bold else "kr", fontsize=size, color=color)
+        self.y += size + 5
+
+    def rule(self):
+        self.need(6)
+        self.page.draw_line((self.M, self.y + 2), (self.W - self.M, self.y + 2), color=(0.7, 0.7, 0.7), width=0.5)
+        self.y += 6
+
+    def question(self, header: str, color, book: "Book", parts: list):
+        """머리 줄과 조각들을 한 쪽에 같이 둔다. 한 쪽에 안 들어가면 줄여서라도, 그래도 넘치면 조각 사이에서만 넘긴다."""
+        room = self.H - 2 * self.M
+        width = self.W - 2 * self.M
+        scale = min([1.6] + [width / r.width for _, r in parts])
+        total = 15 + sum(r.height * scale + 4 for _, r in parts)
+        if total > room:
+            shrink = max(0.75, (room - 15) / (total - 15))
+            scale *= shrink
+            total = 15 + sum(r.height * scale + 4 for _, r in parts)
+        if self.page is None or self.y + total > self.H - self.M:
+            self.new_page()
+        self.text(header, size=9, bold=True, color=color)
+        for pno, rect in parts:
+            self.clip(book, pno, rect, scale)
+        self.y += 6
+
+    def clip(self, book: Book, pno: int, rect: fitz.Rect, scale: float | None = None):
+        scale = scale or min(1.6, (self.W - 2 * self.M) / rect.width)
+        h = rect.height * scale
+        if h > self.H - 2 * self.M:              # 한 쪽보다 길면 줄인다
+            scale = (self.H - 2 * self.M) / rect.height
+            h = rect.height * scale
+        self.need(h + 4)
+        target = fitz.Rect(self.M, self.y, self.M + rect.width * scale, self.y + h)
+        self.page.show_pdf_page(target, book.doc, pno - 1, clip=rect)
+        self.y += h + 4
+
+
+def answer_label(q: dict) -> str:
+    a = (q.get("answer") or "").strip()
+    if not a:
+        return "정답 미상(원본 정답표에 없음)"
+    marks = "".join(CIRCLED[int(c) - 1] if c.isdigit() and 0 < int(c) <= 9 else c for c in re.split(r"[,\s]+", a) if c)
+    return f"정답 {marks}"
+
+
+def build(run_id: str, books: list[Book]) -> dict:
+    cache = json.loads((RUNS / run_id / "bank" / "jokbo.json").read_text(encoding="utf-8"))
+    slice_md = Path(cache["slice"])
+    data = json.loads(slice_md.with_suffix(".json").read_text(encoding="utf-8"))
+    stats = data["stats"]
+    prof = stats.get("professor_filter", {}).get("professors") or stats.get("professor_2026") or []
+    by_year = stats.get("professors_by_year", {})
+    if "professor_filter" in stats:
+        for ref in stats["professor_filter"].get("reference", []):
+            by_year.setdefault(ref["year"][2:], ref["by"])
+    out = Writer()
+    out.text(f"족보 · {data['title']}  —  올해 교수 {'·'.join(prof) or '미상'} 기준"
+             f"({stats.get('professor_filter', {}).get('how', '시간표')})", size=12, bold=True)
+    out.text(f"원본: {' · '.join(b.path.name for b in books)}  ·  문항 위 표시: 연도 · 그해 교수 · 번호 · 우선/참고 · 원본 판·쪽 · 정답",
+             size=8, color=(0.35, 0.35, 0.35))
+    rows, unlocated = [], []
+    section = None
+    artifacts = []
+    for q in data["questions"]:
+        ref = bool(q.get("reference"))
+        if len(norm(re.sub(r"-\s*\d+\s*-", "", q["stem"]))) < 6 and not q.get("options"):
+            # 절단기가 답 구획의 「① - 36 -」 같은 줄을 문항으로 잡은 것. 원본 문항이 아니다(manifest에 남긴다).
+            artifacts.append({"year": q["year"], "no": q["no"], "pages": q["pages"], "stem": q["stem"]})
+            continue
+        if section != ref:
+            section = ref
+            out.need(120)
+            out.rule()
+            out.text("참고 — 다른 교수·교수 미상 해(최신 연도부터)" if ref else f"우선 — 올해 교수({'·'.join(prof)})가 낸 해(최신 연도부터)",
+                     size=11, bold=True, color=(0.1, 0.25, 0.55) if not ref else (0.4, 0.4, 0.4))
+        hit = None
+        for book in books:
+            found = book.find(q)
+            if found:
+                hit = (book, *found)
+                break
+        year_key = q["year"][2:] if q["year"].startswith(("19", "20")) else q["year"]
+        who = "·".join(by_year.get(year_key, [])) or "교수 미상"
+        status = answer_label(q) + (f" · 이의: {q['objection']}" if q.get("objection") else "")
+        if not hit:
+            unlocated.append(f"{q['year']}-{q['no']}")
+            rows.append({"year": q["year"], "no": q["no"], "reference": ref, "located": False})
+            continue
+        book, pno, start, group = hit
+        parts = (book.region(pno, group) if group else []) + book.region(pno, start)
+        pages = sorted({p for p, _ in parts})
+        out.question(f"[{'참고' if ref else '우선'}] {q['year']} · {who} · {q['no']}번 · {book.name} {','.join(map(str, pages))}쪽 · {status}",
+                     (0.45, 0.45, 0.45) if ref else (0.1, 0.25, 0.55), book, parts)
+        rows.append({"year": q["year"], "no": q["no"], "reference": ref, "located": True, "book": book.name,
+                     "parts": [{"page": p, "rect": [round(v, 1) for v in rect]} for p, rect in parts],
+                     "answer": q.get("answer"), "objection": q.get("objection")})
+    dest = RUNS / "_materials" / SUBJECT / "jokbo-pdf"
+    dest.mkdir(parents=True, exist_ok=True)
+    name = f"[{run_id}] 족보 {data['title']}.pdf"
+    pdf = dest / name
+    out.doc.subset_fonts()          # 맑은 고딕 전체(7MB×2)를 싣지 않는다
+    out.doc.save(pdf, garbage=4, deflate=True, clean=True)
+    return {"runId": run_id, "file": name, "slice": str(slice_md), "professors": prof,
+            "n": len(data["questions"]), "nOwn": sum(1 for q in data["questions"] if not q.get("reference")),
+            "unlocated": unlocated, "parseArtifacts": artifacts, "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
+            "pages": out.doc.page_count, "questions": rows}
+
+
+def main(argv: list[str]) -> int:
+    books = [Book(n, p) for n, p in BOOKS.items()]
+    dest = RUNS / "_materials" / SUBJECT / "jokbo-pdf"
+    manifest_path = dest / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    manifest["books"] = {b.name: {"path": str(b.path), "sha256": b.sha} for b in books}
+    bad = 0
+    for run_id in argv:
+        row = build(run_id, books)
+        manifest.setdefault("runs", {})[run_id] = row
+        print(f"{run_id} {row['file']} — 문항 {row['n']}(우선 {row['nOwn']}) · {row['pages']}쪽 · 못 찾음 {row['unlocated'] or 0} · 절단 오류로 뺀 줄 {len(row['parseArtifacts'])}")
+        bad += bool(row["unlocated"])
+    dest.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

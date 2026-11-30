@@ -538,7 +538,9 @@ def plan_subject(
     slices = bank_sources.jokbo_slices(runs_dir, subject, with_notes)
     for plan in plans:
         if plan.run_id in slices:
-            plan.uploads.append(Upload("jokbo", slices[plan.run_id]))
+            # 사이트에는 검증된 PDF가 있으면 PDF를 단다(Main-Quiz 앞 단계는 PDF만 읽는다). 출제 입력은 조각 그대로.
+            plan.uploads.append(Upload("jokbo", bank_sources.jokbo_attachment(
+                runs_dir, subject, plan.run_id, slices[plan.run_id])))
         # A periodic sweep must not publish a desktop-stopped half-built deck.
         hold_desktop(plan, runs_dir)
 
