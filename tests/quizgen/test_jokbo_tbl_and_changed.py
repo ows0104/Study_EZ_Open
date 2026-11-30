@@ -96,3 +96,93 @@ def test_출제자를_아는_문항이_없으면_25열과_26열을_견준다():
     assert J.repeat_stats(_sec(), {"7": same})["professor_changed_2026"] is False
     assert J.repeat_stats(_sec("unknown"), {"7": same})["professor_changed_2026"] is False
     assert J.repeat_stats(_sec("unknown"), {"7": other})["professor_changed_2026"] is True
+
+
+# ── TBL 묶음: 번호만 있는 문항 · 괄호 번호 공용 보기 · 머리글이 발문 · 번호 되풀이 ──
+
+TBL_PAGE = [
+    HEADER,
+    "TBL", "가계도 분석과 위험도", "계산", "2023",
+    "[1-2] 아래 가계도에 가장 부합하는 유전방식은 무엇인가?",
+    "1) Autosomal dominant", "2) Autosomal recessive", "3) X-linked dominant",
+    "1.", "2.",
+    "[1-2] 아래 가계도에서 보이는 질병의 유전방식을 해석하시오.",
+    "1.", "2.",
+    "1. 다음은 상염색체 열성 유전질환의 가계도이다. VI-1 이 이환될 확률은?",
+    "1) 1/12", "2) 1/18",
+    "[1-2] 다음은 상염색체 열성 유전질환의 가족력을 가진 가계의 가계도이다.",
+    "1. 태아 (V-1)가 환자일 확률은?",
+    "2. 태아(V-1)가 보인자일 확률은?",
+]
+TBL_ANSWERS = [
+    HEADER,
+    "TBL", "가계도 분석과 위험도", "계산", "2023", "가계도",
+    "1. 1", "2. 3",
+    "1. reduced penetrance 보이는 AD", "2. gonadal mosaicism",
+    "위험도", "1. ②",
+    "1. 1/24", "2. 3/8",
+    "2020 - IRAT/GRAT",
+    "1. 4    2. 5",
+]
+
+
+def _tbl(tmp_path):
+    doc = book(tmp_path, [TBL_PAGE, TBL_ANSWERS])
+    lectures = [("TBL", "가계도 분석과 위험도 계산")]
+    index = J.title_aliases(lectures)
+    sec = J.parse_question_region(doc, [0], index)[0]
+    answers = J.parse_answer_region(doc, [1], index)
+    for q in sec.questions:
+        rec = J.join_answer(answers, q, sec.lecture_key)
+        if rec:
+            q.answer = rec["answer"]
+    J.join_repeated(sec, answers)
+    return sec, answers
+
+
+def test_번호만_있는_묶음_문항이_선다(tmp_path):
+    sec, _ = _tbl(tmp_path)
+    q1 = sec.questions[0]
+    assert q1.no == "1" and q1.grouped
+    assert q1.stem == "아래 가계도에 가장 부합하는 유전방식은 무엇인가?"
+    assert q1.options == ["1) Autosomal dominant", "2) Autosomal recessive", "3) X-linked dominant"]
+
+
+def test_공용_보기가_없는_묶음의_물음은_답가지가_아니라_문항이다(tmp_path):
+    sec, _ = _tbl(tmp_path)
+    stems = [q.stem for q in sec.questions]
+    assert "다음은 상염색체 열성 유전질환의 가족력을 가진 가계의 가계도이다. 태아 (V-1)가 환자일 확률은?" in stems
+    assert len(sec.questions) == 7
+
+
+def test_되풀이되는_번호는_정답표_순서로_짝짓고_다시_매긴다(tmp_path):
+    sec, _ = _tbl(tmp_path)
+    got = [(q.no, q.answer) for q in sec.questions]
+    assert got == [("1", "1"), ("2", "3"),
+                   ("R2-1", "reduced penetrance 보이는 AD"), ("R2-2", "gonadal mosaicism"),
+                   ("R3-1", "2"),
+                   ("R4-1", "1/24"), ("R3-2", "3/8")]   # 그해 세 번째로 나온 `2번`
+
+
+def test_정답표의_동그라미와_이름_붙은_연도(tmp_path):
+    _, answers = _tbl(tmp_path)
+    assert answers.seq[("TBL", "2020")] == [("1", "4"), ("2", "5")]
+    assert ("2", "2") in answers.seq[("TBL", "2023")] or ("1", "2") in answers.seq[("TBL", "2023")]
+
+
+def test_되풀이가_묶음과_무관하면_번호를_안_바꾼다():
+    """검사 수치 줄을 문항으로 읽은 겹침(`1 g/dL …`)은 이 규칙이 풀 일이 아니다."""
+    sec = J.Section(lecture_key="5", title="x")
+    sec.questions = [J.Question(year="2021", no="13", stem="a"), J.Question(year="2021", no="13", stem="b")]
+    assert J.join_repeated(sec, J.AnswerTable()) == 0
+    assert [q.no for q in sec.questions] == ["13", "13"]
+
+
+def test_소아의_신체_발달_2026_교수는_확정_시간표로_고친다():
+    from quizgen.professor_history import history
+    cells, records = history("소아의 신체 발달", {"26": ["이영아"], "25": ["이영아"]}, ["2025"])
+    assert cells["26"] == ["이윤정"] and records[0]["table_professors"] == ["이영아"]
+    sec = _sec("2025")
+    sec.title = "소아의 신체 발달"
+    stats = J.repeat_stats(sec, {"7": {"26": ["이영아"], "25": ["이영아"]}})
+    assert stats["professor_changed_2026"] is True

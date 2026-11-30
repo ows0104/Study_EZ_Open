@@ -64,7 +64,14 @@ def year_professors(cells: dict, year: str) -> list[str]:
 
 
 RE_QSTART = re.compile(r"^\s*(R?\d{1,3})\s*\.\s*(\S.*)$")
-RE_ANSWER = re.compile(r"^\s*(R?\d{1,3})\s*\.\s*([\d]+(?:\s*,\s*\d+)*)\s*$")
+# 정답은 숫자 또는 동그라미(`46. ④` — 생식·성장·발달 1 2026판 2020년). 동그라미는 숫자로 바꾼다.
+RE_ANSWER = re.compile(rf"^\s*(R?\d{{1,3}})\s*\.\s*([\d{CIRCLED}]+(?:\s*,\s*[\d{CIRCLED}]+)*)\s*$")
+# 정답표의 서술형 답(`1. reduced penetrance 보이는 AD` · `1. 1/24`)과 한 줄에 여럿(`1. 4    2. 5 …`).
+# 번호가 한 해 안에서 되풀이되는 자리에서만 순서대로 짝짓는 데 쓴다(`AnswerTable.seq`).
+RE_ANSWER_TEXT = re.compile(r"^\s*(R?\d{1,3})\s*\.\s*(\S.*?)\s*$")
+RE_ANSWER_MANY = re.compile(r"^(?:\s*\d{1,3}\s*\.\s*\S+){2,}\s*$")
+# 연도 머리에 시험 이름이 붙은 것 — `2020 - IRAT/GRAT`(TBL). 연도는 앞의 네 자리다.
+RE_YEAR_NAMED = re.compile(r"^\s*((?:19|20)\d{2})\s*-\s*[A-Za-z][A-Za-z/ ]*$")
 RE_OPTION = re.compile(rf"^\s*([{CIRCLED}])\s*(.*)$")
 RE_OBJECTION = re.compile(r"\[?\s*(R?\d{1,3})\s*번?\s*이의제기\s*\]?")
 RE_TOC_NOTE = re.compile(r"\s*\((?:변경|신설|폐지|추가)\)\s*$")
@@ -109,6 +116,10 @@ RE_FIGURE_WORD = re.compile(
 # 공용 답가지 묶음의 머리글: "[문항 7,8] 아래 답가지(1-15) 중에서 …", "[42-43] 아래 답가지(1-10)는 …"
 RE_BANK_HEAD = re.compile(r"^\s*\[\s*(?:문항\s*)?(\d{1,3}(?:\s*[,·]\s*\d{1,3})*|\d{1,3}\s*[-~–]\s*\d{1,3})\s*\]")
 RE_BANK_SPAN = re.compile(r"답가지\s*\(?\s*(\d{1,3})\s*[-~–]\s*(\d{1,3})\s*\)?")
+# 묶음의 공용 보기를 `1) Autosomal dominant` 처럼 괄호 번호로 적는 판(생식·성장·발달 1 TBL)
+RE_PAREN_ITEM = re.compile(r"^\s*(\d{1,2})\)\s*(\S.*)$")
+# 번호만 있는 줄 — 묶음 안에서 그림만으로 묻는 문항이다(`[1-5] 아래 가계도에 …` / `1.` / 그림)
+RE_BARE_QNO = re.compile(r"^\s*(R?\d{1,3})\s*\.\s*$")
 MAX_BANK_SPAN = 12        # "[42-45]" 처럼 범위로 적힌 문항 번호를 펼칠 상한
 
 # 2단 조판 경계 (A4 595pt 기준, 실측 x0 군집 80 / 300)
@@ -657,6 +668,19 @@ class Bank:
     구분한다(`R7. 3,10`). 출제자도 같은 충돌을 겪었다는 뜻이다. 앞 문항 번호보다
     작아지면 다시 시작한 것으로 보고 `R` 을 붙인다 — `[42-43]` 처럼 이어지는
     번호는 그대로 둔다.
+
+    **머리글이 문항의 발문인 묶음도 있다**(생식·성장·발달 1 TBL, 2026-11-30):
+
+        [1-5] 아래 가계도에 가장 부합하는 유전방식은 무엇인가?
+        1) Autosomal dominant … 5) Mitochondrial inheritance     ← 괄호 번호 공용 보기
+        1.  (가계도 그림)   2.  (가계도 그림) …                    ← 번호만 있는 문항
+
+        [1-2] 다음은 상염색체 열성 유전질환의 가족력을 가진 가계의 가계도이다. (…)
+        1. 태아 (V-1)가 환자일 확률은?   2. 태아(V-1)가 보인자일 확률은?
+
+    그래서 번호만 있는 줄도 묶음의 번호면 문항으로 세우고, 공용 보기가 없는 묶음의 `1. …?`
+    는 답가지가 아니라 문항으로 본다. 그런 문항 앞에는 머리글을 발문으로 붙인다(`lead`).
+    한 번호는 한 번만 묶음 것이다(`used`) — 같은 해 안에서 다음 묶음이 번호를 다시 쓴다.
     """
 
     targets: list[str]
@@ -667,6 +691,10 @@ class Bank:
     circled: bool = False
     open: bool = True                  # 아직 답가지를 걷는 중인가
     head: list[str] = field(default_factory=list)   # 머리글 줄들 (범위가 줄바꿈을 탄다)
+    paren: bool = False                # 공용 보기가 괄호 번호(`1)`)인가
+    at: tuple | None = None            # 머리글 자리 (쪽, 단, y) — 머리글과 첫 문항 사이의 그림은 공유 그림이다
+    first: tuple | None = None         # 첫 묶음 문항 자리
+    used: set = field(default_factory=set)          # 이미 문항으로 선 번호
 
     @classmethod
     def start(cls, line: str, last_no: int | None) -> Bank | None:
@@ -689,10 +717,20 @@ class Bank:
             self.items.append(f"{mo.group(1)} {mo.group(2)}".strip())
             self.circled = True
             return "item"
+        mp = RE_PAREN_ITEM.match(line)
+        if (mp and not self.circled and (self.paren or not self.items)
+                and int(mp.group(1)) == self.nxt and (self.hi is None or int(mp.group(1)) <= self.hi)):
+            self.items.append(f"{mp.group(1)}) {mp.group(2)}")
+            self.paren = True
+            self.nxt += 1
+            return "item"
         m = RE_QSTART.match(line)
         if m:
             n = m.group(1)
-            if (not self.circled and n.isdigit() and int(n) == self.nxt
+            if self.asks(n, m.group(2)):
+                self.open = False       # 공용 보기가 없는 묶음의 물음 = 문항이다
+                return "done"
+            if (not self.circled and not self.paren and n.isdigit() and int(n) == self.nxt
                     and (self.hi is None or int(n) <= self.hi)):
                 self.items.append(f"{n}. {m.group(2)}")
                 self.nxt += 1
@@ -710,8 +748,20 @@ class Bank:
             self.nxt, self.hi = int(ms.group(1)), int(ms.group(2))
         return "skip"
 
+    def asks(self, no: str, text: str) -> bool:
+        """공용 보기가 아직 없고 답가지 범위도 안 밝힌 묶음에서, 묶음 번호로 시작하는 물음인가."""
+        return not self.items and self.hi is None and self.fresh(no) and "?" in text
+
+    def fresh(self, no: str) -> bool:
+        return no in self.targets and no not in self.used
+
     def owns(self, no: str) -> bool:
-        return not self.open and no in self.targets
+        return not self.open and self.fresh(no)
+
+    def lead(self) -> str:
+        """머리글에서 `[1-5]` 를 뗀 글. 문항의 발문 앞에 붙는다."""
+        text = re.sub(r"\s+", " ", RE_BANK_HEAD.sub("", " ".join(self.head), count=1))
+        return text.strip().lstrip(".:)").strip()
 
     def key(self, no: str) -> str:
         return f"R{no}" if self.restart else no
@@ -756,11 +806,27 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
     bank: Bank | None = None      # 지금 걷고 있는 공용 답가지 묶음
     last_no: int | None = None    # 이 연도에서 마지막으로 본 보통 문항 번호
 
+    bare: set[int] = set()        # 번호만 있는 줄로 선 문항 (그림을 따로 찾아 붙인다)
+    shared: dict[int, Bank] = {}  # 머리글이 발문인 묶음 문항 → 그 묶음 (공유 그림을 붙인다)
+
     def close_q():
         nonlocal cur_q
         if cur_q and (cur_q.body or cur_q.stem):
             cur_sec.questions.append(cur_q)
         cur_q = None
+
+    def grouped_q(no: str, is_bare: bool) -> Question:
+        """묶음 문항 하나. 공용 보기가 없거나 번호만 있으면 머리글이 발문이다."""
+        q = Question(year=cur_year, no=bank.key(no), grouped=True)
+        q.bank = list(bank.items)
+        bank.used.add(no)
+        lead = bank.lead()
+        if lead and (is_bare or not bank.items):
+            q.body.append({"kind": "stem", "text": lead})
+            shared[id(q)] = bank
+        elif is_bare:
+            q.body.append({"kind": "stem", "text": ""})
+        return q
 
     def open_section(key, name):
         nonlocal cur_sec, cur_year
@@ -817,9 +883,10 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
                 consumed.clear()
                 continue
 
-            if RE_YEAR.match(t):
+            if RE_YEAR.match(t) or RE_YEAR_NAMED.match(t):
                 close_q()
-                cur_year = year_key(t)
+                named = RE_YEAR_NAMED.match(t)
+                cur_year = named.group(1) if named else year_key(t)
                 bank, last_no = None, None
                 continue
 
@@ -831,6 +898,17 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
             if opened:
                 close_q()
                 bank = opened
+                bank.at = (pno + 1, ln["col"], ln["y0"])
+                continue
+            mb = RE_BARE_QNO.match(t)
+            if mb and bank is not None and bank.fresh(mb.group(1)):
+                close_q()
+                bank.open = False
+                cur_q = grouped_q(mb.group(1), True)
+                bare.add(id(cur_q))
+                bank.first = bank.first or (pno + 1, ln["col"], ln["y0"])
+                cur_q.pages.append(pno + 1)
+                cur_q.span.append((pno + 1, ln["col"], ln["y0"]))
                 continue
             if bank is not None and bank.open and bank.feed(t) != "done":
                 continue          # 답가지·머리글 잔줄은 문항이 아니다
@@ -840,8 +918,8 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
                 close_q()
                 no = m.group(1)
                 if bank is not None and bank.owns(no):
-                    cur_q = Question(year=cur_year, no=bank.key(no), grouped=True)
-                    cur_q.bank = list(bank.items)
+                    cur_q = grouped_q(no, False)
+                    bank.first = bank.first or (pno + 1, ln["col"], ln["y0"])
                 else:
                     bank = None       # 묶음 밖의 문항이 나오면 그 묶음은 끝난 것이다
                     cur_q = Question(year=cur_year, no=no)
@@ -869,10 +947,39 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
         for q in sec.questions:
             q.finalize()
 
-    # 그림 첨부: 문항이 차지한 (페이지, 단, y구간)에 걸친 이미지만 붙인다
+    # 번호만 있는 문항의 그림은 번호 줄 **아래**에 있다(다음 단·다음 쪽으로 넘어가기도 한다).
+    # 읽는 순서로 번호 줄 뒤 · 다음 문항 앞에 처음 오는 그림 하나를 붙인다.
+    def at(pg, col, y):
+        return (pg, col or 0, y)
+
+    def images_between(lo, hi):
+        """읽는 순서로 lo 뒤 · hi 앞의 그림 (lo 의 다음 쪽까지)."""
+        return sorted((at(pg, im["col"], im["y0"]), pg, im) for pg, ims in img_index.items()
+                      for im in ims if pg <= lo[0] + 1 and at(pg, im["col"], im["y0"]) > lo
+                      and (hi is None or at(pg, im["col"], im["y0"]) < hi))
+
+    for sec in sections:
+        for i, q in enumerate(sec.questions):
+            if not q.span:
+                continue
+            got = []
+            if id(q) in bare:
+                start = at(*q.span[0])
+                nxt = next((at(*o.span[0]) for o in sec.questions[i + 1:] if o.span), None)
+                got += images_between(start, nxt)[:1]
+            b = shared.get(id(q))
+            if b is not None and b.at and b.first:
+                got += images_between(at(*b.at), at(*b.first))
+            for _, pg, im in got:
+                q.figures.append({"page": pg, "bbox": im["bbox"]})
+                if pg not in q.pages:
+                    q.pages.append(pg)
+
+    # 그림 첨부: 문항이 차지한 (페이지, 단, y구간)에 걸친 이미지만 붙인다.
+    # 번호만 있는 문항은 번호 줄 한 줄뿐이라 이 규칙이 바로 위 문항의 그림을 집는다 — 건너뛴다.
     for sec in sections:
         for q in sec.questions:
-            for pg, col in {(p, c) for p, c, _ in q.span}:
+            for pg, col in ({(p, c) for p, c, _ in q.span} if id(q) not in bare else ()):
                 ys = [y for p, c, y in q.span if p == pg and c == col]
                 lo, hi = min(ys) - 8, max(ys) + 8
                 for im in img_index.get(pg, []):
@@ -905,6 +1012,14 @@ class AnswerTable(dict):
         super().__init__()
         self.by_section: dict[tuple, dict] = {}
         self.repeated: set[tuple] = set()
+        # 섹션 · 해마다 정답표에 나온 순서 그대로의 (번호, 답). 서술형 답도 든다.
+        # 한 해 안에서 번호가 되풀이되는 섹션만 이것으로 짝짓는다(`join_repeated`).
+        self.seq: dict[tuple, list[tuple[str, str]]] = {}
+
+
+def circled_to_digits(text: str) -> str:
+    """`④` → `4`, `②,⑤` → `2,5`. 숫자는 그대로."""
+    return "".join(str(CIRCLED.index(c) + 1) if c in CIRCLED else c for c in text)
 
 
 def parse_answer_region(doc, pages, title_index) -> dict:
@@ -956,9 +1071,10 @@ def parse_answer_region(doc, pages, title_index) -> dict:
                 tail.clear()
                 continue
 
-            if RE_YEAR.match(t):
+            if RE_YEAR.match(t) or RE_YEAR_NAMED.match(t):
                 flush_obj()
-                cur_year = year_key(t)
+                named = RE_YEAR_NAMED.match(t)
+                cur_year = named.group(1) if named else year_key(t)
                 continue
 
             mo = RE_OBJECTION.search(t)
@@ -971,16 +1087,26 @@ def parse_answer_region(doc, pages, title_index) -> dict:
             if ma:
                 flush_obj()
                 k = (cur_year, ma.group(1))
-                answer = re.sub(r"\s+", "", ma.group(2))
+                answer = circled_to_digits(re.sub(r"\s+", "", ma.group(2)))
                 if k in out and out[k].get("answer") is not None:
                     out.repeated.add(k)
                 out.setdefault(k, {"answer": None, "objection": None})["answer"] = answer
                 out.by_section.setdefault((cur_sec, *k),
                                           {"answer": None, "objection": None})["answer"] = answer
+                out.seq.setdefault((cur_sec, cur_year), []).append((ma.group(1), answer))
                 continue
 
             if obj_target:
                 obj_buf.append(t)
+                continue
+            # 이의제기 밖의 번호 줄 — 서술형 답이거나 한 줄에 여럿. 순서 짝짓기에만 쓴다.
+            if RE_ANSWER_MANY.match(t):
+                for no, ans in re.findall(r"(\d{1,3})\s*\.\s*(\S+)", t):
+                    out.seq.setdefault((cur_sec, cur_year), []).append((no, circled_to_digits(ans)))
+                continue
+            mt = RE_ANSWER_TEXT.match(t)
+            if mt:
+                out.seq.setdefault((cur_sec, cur_year), []).append((mt.group(1), mt.group(2)))
     flush_obj()
     return out
 
@@ -1127,6 +1253,55 @@ def join_answer(answers: dict, q: Question, section: str | None = None) -> dict 
         if rec:
             return rec
     return None
+
+
+def base_no(no: str) -> str:
+    """`R7` · `R3-7` → `7`. 묶음이 다시 시작한 번호의 본래 번호."""
+    return re.sub(r"^R(?:\d+-)?", "", no)
+
+
+def join_repeated(sec: Section, answers: AnswerTable) -> int:
+    """한 해 안에서 문항 번호가 되풀이되는 섹션을 **정답표에 나온 순서대로** 짝짓고,
+    번호를 겹치지 않게 다시 매긴다. 다시 매긴 문항 수를 돌려준다.
+
+    생식·성장·발달 1 TBL(2026-11-30)이 처음이다. 한 해 안에서 묶음마다 번호가 1부터 다시
+    시작하고(유전방식 [1-5] · 해석 [1-3] · 위험도 1-2 · [1-2]), 정답표도 소제목(「가계도」·
+    「위험도」) 아래 `1.` 부터 다시 적는다. (연도, 번호)로는 한 칸에 답이 여럿이라 마지막
+    것이 앞 것을 덮었고, 조각을 (연도, 번호)로 읽는 쪽(`build.Jokbo` · 인용 검사)도 문항이
+    서로 덮였다.
+
+    - 짝짓기: 같은 본래 번호의 k번째 문항 ↔ 그 섹션 · 해의 정답표에서 그 번호의 k번째 답.
+      **개수가 다르면 그 번호는 짝짓지 않는다** — 하나라도 어긋나면 뒤가 전부 밀린다.
+    - 다시 매기기: 같은 본래 번호의 k번째(k ≥ 2) 문항이 `R{k}-{번호}` 가 된다(`R2-1` = 그해
+      두 번째로 시작한 `1번`). 처음 것은 그대로 둔다.
+    """
+    by_year: dict[str, list[Question]] = {}
+    for q in sec.questions:
+        by_year.setdefault(q.year, []).append(q)
+    renamed = 0
+    for year, qs in by_year.items():
+        if len({q.no for q in qs}) == len(qs):
+            continue
+        got: dict[str, list[str]] = {}
+        for no, ans in answers.seq.get((sec.lecture_key, year), []):
+            got.setdefault(base_no(no), []).append(ans)
+        mine: dict[str, list[Question]] = {}
+        for q in qs:
+            mine.setdefault(base_no(q.no), []).append(q)
+        for base, group in mine.items():
+            # **묶음이 낀 되풀이만이다.** 다른 겹침(검사 수치 줄 `1 g/dL …` 을 문항으로 읽은 것 ·
+            # 이름 목록)은 이것으로 풀 일이 아니고, 번호를 바꾸면 그 과목의 인용 열쇠가 흔들린다.
+            # 번호 글자가 실제로 겹칠 때만이다 — `5` 와 `R5` 는 정답표도 `R5.` 로 가르므로 이미 맞다.
+            if (len(group) < 2 or not any(q.grouped for q in group)
+                    or len({q.no for q in group}) == len(group)):
+                continue
+            if len(got.get(base, [])) == len(group):
+                for q, ans in zip(group, got[base]):
+                    q.answer = ans
+            for k, q in enumerate(group[1:], start=2):
+                q.no = f"R{k}-{base}"
+                renamed += 1
+    return renamed
 
 
 # ─────────────────────────────────────────────────────────────── 반복률
@@ -1420,6 +1595,7 @@ def parse_edition(doc: fitz.Document) -> dict:
             rec = join_answer(answers, q, sec.lecture_key)
             if rec:
                 q.answer, q.objection = rec["answer"], rec["objection"]
+        join_repeated(sec, answers)
     return {"regions": regions, "lectures": lectures, "profs": profs, "warn": warn,
             "title_index": title_index, "sections": sections, "answers": answers}
 
