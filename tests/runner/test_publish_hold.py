@@ -149,3 +149,43 @@ def test_사유는_문자열로_찍힌다(tmp_path):
     """`cycle`이 `f"✋ {reason}"`으로 찍는다 — 갈래를 붙이면서 깨지면 안 된다."""
     block = publish.Block(publish.MAIN, "산출물이 지금 필기와 다르다")
     assert f"{block}" == "산출물이 지금 필기와 다르다"
+
+
+# ── 같은 원본을 정규화 차이로 「바뀌었다」고 읽지 않는다 ─────────────────
+# Synology 폴더의 파일명은 NFD로 올 수 있고 `preview_sources`는 NFC로 적는다.
+# 2026-11-30 생식성장발달 1/261201_02의 예습 15문항이 이것으로 통째로 보류됐다.
+
+def _prev_seat(tmp_path: Path, prev_pdf_name: str) -> tuple[publish.LecturePlan, Path]:
+    import json
+    import unicodedata
+    run_dir = tmp_path / "231128_02"
+    run_dir.mkdir()
+    (run_dir / "pre_items.final.json").write_text("[]", encoding="utf-8")
+    (run_dir / "pre_target.json").write_text(json.dumps({
+        "subject": "생식성장발달 1", "run_id": "261201_02",
+        "prev_pdf": str(tmp_path / prev_pdf_name)}, ensure_ascii=False), encoding="utf-8")
+    plan = publish.LecturePlan(
+        subject="생식성장발달 1", run_id="261201_02",
+        item=publish.LectureFile.__new__(publish.LectureFile), prev_run_id="231128_02")
+    chosen = unicodedata.normalize("NFC", "[231128_02] 나이에 따른 생리적 변화(김광일)_성시훈v1.pdf")
+    plan.preview_source = {"baselineFilename": "[251202_02] 나이에 따른 생리적 변화(최정연)_권혜진 v3.pdf",
+                           "selected": {"filename": chosen}}
+    return plan, run_dir
+
+
+def test_NFD_파일명도_같은_원본으로_본다(tmp_path):
+    import unicodedata
+    name = unicodedata.normalize("NFD", "[231128_02] 나이에 따른 생리적 변화(김광일)_성시훈v1.pdf")
+    plan, run_dir = _prev_seat(tmp_path, name)
+    publish._add_prev_year(plan, run_dir)
+
+    assert not any("예습 원본 변경" in note for note in plan.notes)
+    assert plan.pre_items == run_dir / "pre_items.final.json"
+
+
+def test_정말_다른_원본이면_여전히_보류한다(tmp_path):
+    plan, run_dir = _prev_seat(tmp_path, "[251202_02] 나이에 따른 생리적 변화(최정연)_권혜진 v3.pdf")
+    publish._add_prev_year(plan, run_dir)
+
+    assert any("예습 원본 변경" in note for note in plan.notes)
+    assert plan.pre_items is None
