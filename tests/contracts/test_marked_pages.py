@@ -248,3 +248,15 @@ def test_the_record_file_carries_the_tier(tmp_path):
                                                            ensure_ascii=False), encoding='utf-8')
     with pytest.raises(marked_pages.MarkedError):
         marked_pages.load(tmp_path)
+
+
+def test_only_the_administrators_record_says_the_professor_asks_from_these_pages_alone():
+    assert c.check_marked_pages({**copy.deepcopy(ADMIN), 'exclusive': True, 'tier': 'Essential'})['exclusive'] is True
+    for bad in ({**copy.deepcopy(MARKED), 'exclusive': True}, {**copy.deepcopy(ADMIN), 'exclusive': False},
+                {**copy.deepcopy(ADMIN), 'exclusive': 'yes'}):
+        with pytest.raises(ContractError):
+            c.check_marked_pages(bad)
+    # it is an authoring instruction: the tier table does not read it
+    by_question = {'Q1': [], 'Q2': []}
+    profile = {**PROFILE, 'marked_pages': {**copy.deepcopy(ADMIN), 'exclusive': True}}
+    assert imp.question_table(by_question, profile, marked=['Q1']) == imp.question_table(by_question, {**PROFILE, 'marked_pages': ADMIN}, marked=['Q1'])

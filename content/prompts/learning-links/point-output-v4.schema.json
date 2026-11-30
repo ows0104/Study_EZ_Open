@@ -196,6 +196,9 @@
                 "Core",
                 "Essential"
               ]
+            },
+            "exclusive": {
+              "type": "boolean"
             }
           },
           "required": [

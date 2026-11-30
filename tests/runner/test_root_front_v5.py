@@ -84,3 +84,24 @@ def test_a_v5_run_normalizes_with_the_v4_prompt():
     task = native.task_for('normalize', {'_pipeline_version': v5.POLICY})
     assert task.startswith((rf.PROMPTS / 'v4' / 'normalize.md').read_text(encoding='utf-8'))
     assert native.task_for('normalize', {'_pipeline_version': v5.POLICY}) == native.task_for('normalize', {'_pipeline_version': v4.POLICY})
+
+
+def test_the_bank_job_sees_the_administrators_marked_pages_with_its_tier_and_scope(tmp_path):
+    p = t.server_packet(tmp_path)
+    row = {'quote': '핑크별이 있는 페이지에서만 출제하신다', 'year': 2026, 'marker': '분홍 별', 'pages': [{'source_id': 'S1', 'pages': [2]}],
+           'tier': 'Essential', 'exclusive': True, 'approval': '사용자 발언', 'at': '2026-11-30T23:00:00+09:00'}
+    runs = tmp_path / 'runs'
+    runs.mkdir()
+    (runs / 'marked-pages.json').write_text(json.dumps({'version': 1, 'lectures': {f"{p['subject']}/{p['runId']}": row}},
+                                                       ensure_ascii=False), encoding='utf-8')
+    seen = {}
+    inner = bank_writer(seen)
+
+    def call(task, *, cwd, label, **rest):
+        seen['input'] = json.loads((Path(cwd) / 'input.json').read_text(encoding='utf-8'))
+        return inner(task, cwd=cwd, label=label, **rest)
+    f, out = front(tmp_path, map_tree.PIPELINE4, call)
+    f.bank()
+    marked = seen['input']['marked_pages']
+    assert marked['tier'] == 'Essential' and marked['exclusive'] is True and marked['instruction']['source'] == 'admin'
+    assert 'marked_pages.exclusive' in seen['task'] and '짚은 쪽에서만 내는 교수' in seen['task']

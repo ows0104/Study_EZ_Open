@@ -771,7 +771,11 @@ def check_marked_pages(value):
     # one. A model never writes it: what the notes say gives Core, as before.
     require('tier' not in value or (value['tier'] in imp.MARKED_TIERS and ins['source'] == 'admin'),
             "marked_pages: tier is Core or Essential, and only in the administrator's record")
-    require(set(value) <= {'instruction', 'marker', 'pages', 'tier'}, 'marked_pages: unknown field')
+    # marked-only/1 (same change, 사용자 「다른 슬라이드에서는 문제를 정말정말 중요한게 아니면 안 내도 될듯」): the professor sets
+    # questions from these pages only. It is an instruction to the bank authoring; no tier is lowered by it.
+    require('exclusive' not in value or (value['exclusive'] is True and ins['source'] == 'admin'),
+            "marked_pages: exclusive is true, and only in the administrator's record")
+    require(set(value) <= {'instruction', 'marker', 'pages', 'tier', 'exclusive'}, 'marked_pages: unknown field')
     return value
 
 
