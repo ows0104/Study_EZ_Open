@@ -182,7 +182,8 @@ with SessionLocal() as db:
         assert error.status_code == 409
 assert tasks_of(sid) == ['Q1', 'Q2', 'Q3']
 
-# ── 더 풀기: a finished stream grows at its end; numbering continues; a later tier change keeps the extra goal ──
+# ── 날수로 나누지 않는다(docs/changes/2026-12-01-card-count-today-all): 시험이 한 달 뒤여도 준비된 안 본 목표 전부가 오늘 몫 ──
+# (그 전: 하루 새 목표 하나 → 「더 풀기」로 뒤에 붙였다.) 칩을 바꿔도 푼 앞부분과 번호는 그대로다.
 lone = document()
 lone['revision'] = 'v2'
 lone['prerequisites'] = []
@@ -191,16 +192,17 @@ publish(client, user, lone)
 user('e')
 sid = start(client, 'e-s1')
 first = tasks_of(sid)
-assert first == ['Q3'], first  # one new goal today; the exam-important T2 comes first
+assert first == ['Q3', 'Q1', 'Q2'], first  # every prepared unseen goal today; the exam-important T2 comes first
 assert action(client, sid, 'e-r1', 'reveal', attempted=True).status_code == 200
 assert action(client, sid, 'e-g1', 'rate', selfRating='Good').status_code == 200
 info = overview()
-assert info['sessionId'] is None and info['todayDone'] == 1 and plan_questions(info) == ['Q1', 'Q2']
-assert start(client, 'e-s2') == sid
+assert info['sessionId'] == sid and info['todayDone'] == 1
+# 요약의 카드 수는 강의 목록 칸과 같은 값이다.
+cards = info['summary']['cards']
+assert cards == {k: info['questionProgress'][k] for k in ('total', 'unseen', 'recognized', 'retrieving', 'retained')}, cards
+assert cards['total'] - cards['unseen'] == 1, cards
 v = view(client, sid)
-assert tasks_of(sid) == ['Q3', 'Q1', 'Q2'] and v['position'] == 1 and v['count'] == 3
-with SessionLocal() as db:
-    assert db.get(RootSession, sid).state['extraGoals'] == 1
+assert v['position'] == 1 and v['count'] == 3 and v['summary']['cards'] == cards
 assert focus('e-f1', ['Core']).status_code == 200  # Q1–Q3 are Core for this learner: nothing changes
 assert tasks_of(sid) == ['Q3', 'Q1', 'Q2']
 assert focus('e-f2', ALL).status_code == 200

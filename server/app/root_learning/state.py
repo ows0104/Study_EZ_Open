@@ -249,8 +249,9 @@ def replay_tasks(doc, events, now, policy, exclude=None):
     return rows, directions, tasks
 
 
-def summary(doc, events, available, now, policy, skip_optional=False):
-    """`skip_optional`: Optional 계산 제외(2026-11-13). `available` itself is never narrowed."""
+def summary(doc, events, available, now, policy, skip_optional=False, cards=None):
+    """`skip_optional`: Optional 계산 제외(2026-11-13). `available` itself is never narrowed.
+    `cards`: 이미 센 `question_progress` 결과. 주면 다시 세지 않는다(강의 목록은 강의마다 이 함수를 부른다)."""
     exclude = optional_tasks(doc, events, now) if skip_optional else None
     rows, directions = replay(doc, events, now, policy, exclude)
     ready_directions = {t['direction_id'] for t in doc['tasks'] if t['task_id'] in available}
@@ -267,7 +268,11 @@ def summary(doc, events, available, now, policy, skip_optional=False):
         if row['id'] not in ready_ids:
             row['recalled'] = False
     from .score import DISPLAY_TARGET_SCALE, lecture_score  # score가 이 모듈을 쓰므로 여기서 부른다.
+    # 화면은 카드(문항) 수로 보인다(docs/changes/2026-12-01-card-count-today-all). 강의 목록 칸과 같은 단위·같은 규칙.
+    if cards is None:
+        cards = question_progress(doc, events, available, now, policy, None, skip_optional)
     return {'total': len(rows), 'learned': sum(r['learned'] for r in rows), 'recalled': sum(r['recalled'] for r in rows),
+            'cards': {k: cards[k] for k in ('total', 'unseen', 'recognized', 'retrieving', 'retained')},
             # 사이트 학습률(2026-11-11): 목록·캘린더·패널과 같은 보이는 값(목표치 절반 기준, 2026-11-14).
             'score': lecture_score(doc, events, policy, now, skip_optional=skip_optional,
                                    target_scale=DISPLAY_TARGET_SCALE)['score'],

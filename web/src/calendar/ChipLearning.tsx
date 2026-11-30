@@ -26,7 +26,7 @@ function reviewFor(lecture: LectureRef): Review {
   const value = lecture.mastery;
   if (!value) return { score: 0, description: "Main-Quiz 학습률 0% · 평가 준비 전" };
   const score = Math.max(0, Math.min(100, value.score));
-  return { score, description: `Main-Quiz 학습률 ${score}% · ${labels[value.status]} · 목표 ${value.fullTargets}/${value.targetCount}` };
+  return { score, description: `Main-Quiz 학습률 ${score}% · ${labels[value.status]}` };
 }
 
 function readsFor(lecture: LectureRef) {

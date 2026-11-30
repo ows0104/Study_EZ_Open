@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { useMe } from '../useMe';
+import { ROOT_TIERS } from '../types/rootLearning';
 import type { RootAction, RootMapData, RootOverview, RootTierName, RootView } from '../types/rootLearning';
 import { useRootStudyWrites } from './useRootStudyWrites';
 import { useRootFrames } from './useRootFrames';
@@ -25,7 +26,7 @@ export function RootEntry({subject,runId}:{subject:string;runId:string}) {
   useEffect(()=>{let live=true;api<RootOverview>(endpoint(subject,runId)).then(v=>{if(live)setInfo(v);}).catch(()=>{});return()=>{live=false;};},[subject,runId]);
   if(!info&&!admin)return null;
   return <p className="root-entry"><Link to={href(subject,runId)}>Main Quiz · 학습 현황과 오늘 추천 →</Link>
-    {info?.summary&&<span> 첫 학습 {info.summary.learned}/{info.summary.total} · 회상 가능 {info.summary.recalled} · 준비 전 {info.summary.unready}</span>}</p>;
+    {info?.questionProgress&&<span> 본 카드 {info.questionProgress.total-info.questionProgress.unseen}/{info.questionProgress.total} · 회상 가능 {info.questionProgress.retrieving+info.questionProgress.retained}</span>}</p>;
 }
 
 export function RootLearningPage() {
@@ -144,6 +145,18 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     catch(e){if(!(e instanceof ApiError))setError((e as Error).message);}
     finally{setAdvancing(false);}
   }
+  // 추가 학습(2026-12-01-card-count-today-all): 오늘 몫을 마친 뒤 본 카드를 급한(기억이 약한) 순으로 다시 낸다.
+  // 이 강의 하나의 모아풀기 회차(복습 주기 이전 포함, 미열람 제외)다. 같은 조건의 안 끝난 회차는 서버가 이어 준다.
+  const [extraId,setExtraId]=useState<string|null>(null);
+  async function extra() {
+    const tiers=info?.focus?.tiers??[...ROOT_TIERS];
+    const started=writes.run(base+'/mix-sessions',{tiers,unseen:false,ignoreSchedule:true,order:'ordered'});
+    if(!started)return;
+    setAdvancing(true);
+    try{const r=await started;setExtraId(r.sessionId);await Promise.all([loadSession(r.sessionId),refresh()]);}
+    catch(e){if(!(e instanceof ApiError))setError((e as Error).message);}
+    finally{setAdvancing(false);}
+  }
   // 오늘 학습 중요도 필터(2026-11-12): chips change at once; the server's overview (re-planned) replaces it.
   const focusSeq=useRef(0);
   // Start waits for the newest choice: the server plans from what it has stored.
@@ -243,6 +256,7 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     {view?<>
       {view.finished&&(writes.blocked||writes.queued>0)?<p role="status">마지막 저장과 미확인 요청을 확인 중입니다. 완료 현황은 확인 뒤 표시합니다.</p>:tab==='map'?map?<RootMap map={map} summary={view.summary} title={info?.title} backTo={mapEntry.current?'back':'question'} onBack={mapBack}/>:<p className="notice" role="status">개념 지도를 불러오는 중…</p>:
         <RootSolve view={view} title={info?.title} scope={scope} disabled={writes.blocked}
+          onExtra={()=>void extra()} doneTitle={view.sessionId===extraId?'추가 학습 완료!':undefined}
           editPath={qid=>`${base}/questions/${encodeURIComponent(qid)}/personal`}
           onEdited={result=>{forget();const current=viewRef.current;if(!current?.task)return;
             const next={...current,task:{...current.task,question:result.question,answer:current.task.answer?{...result.answer,memo:current.task.answer.memo}:null}};
@@ -262,7 +276,7 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
           onToday={()=>{setView(null);setMap(null);setTab('learn');void refresh().catch(e=>setError(e.message));}}/>}
       {view.blocked?.includes('학습일')&&<button disabled={writes.blocked} onClick={()=>{setView(null);void refresh().catch(e=>setError(e.message));}}>오늘 학습 다시 계획</button>}
     </>:info&&tab==='map'?map&&info.summary?<RootMap map={map} summary={info.summary} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack}/>:<p className="notice" role="status">개념 지도를 불러오는 중…</p>
-    :info?<RootToday info={info} disabled={writes.blocked||advancing} mapDisabled={advancing||writes.blocked&&!!info.sessionId} starting={advancing} onStart={order=>{if(!focusing)void begin(order);}} onMap={()=>void showMap()}
+    :info?<RootToday info={info} disabled={writes.blocked||advancing} mapDisabled={advancing||writes.blocked&&!!info.sessionId} starting={advancing} onStart={order=>{if(!focusing)void begin(order);}} onExtra={()=>void extra()} onMap={()=>void showMap()}
       onFocus={(tiers,prereqs)=>void changeFocus(tiers,prereqs)} focusing={focusing} lectureLink={lectureHref({subject,runId})} questionsLink={`${href(subject,runId)}/roots/questions`} admin={adminTools}
       resumeCount={info.sessionId&&openLeft?.id===info.sessionId?openLeft.left:undefined} onBack={leave}/>:!error&&<><p className="notice" role="status">Main-Quiz를 불러오는 중…</p>{adminTools}</>}
   </main>;

@@ -9,6 +9,7 @@ import { Icon } from '../shell/icons';
 import { useRootStudyWrites } from './useRootStudyWrites';
 import { warm } from './useRootFrames';
 import { RootSolve } from './RootSolve';
+import { cardLine } from './RootToday';
 import { readQuizMode, saveQuizMode, type QuizMode } from './quizMode';
 import { readMix, type MixLecture } from './mixLinks';
 import { TierRange, tierSpan } from './TierRange';
@@ -429,7 +430,7 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
           <button className="mq-start-button" onClick={()=>navigate('/study')}>강의 목록으로</button></div></div>
       <ul className="mq-mix-list" aria-label="강의별 결과">
         {results.map(r=><li key={r.key}><span className="mq-mix-title">{r.title}</span>
-          <span className="mq-mix-count">{r.count}문항 · 첫 학습 {r.summary.learned}/{r.summary.total} · 회상 가능 {r.summary.recalled}</span></li>)}
+          <span className="mq-mix-count">{r.count}문항{cardLine(r.summary)?` · ${cardLine(r.summary)}`:''}</span></li>)}
       </ul>
       <UndoKey disabled={writes.blocked||!stack.current.length} onUndo={undo}/>
     </section>

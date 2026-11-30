@@ -7,7 +7,9 @@ from app.root_learning.state import replay, summary
 
 doc=document();available={'task1','task2','task3'}
 p=plan(doc,[],available,NOW,POLICY)
-assert p['newGoalQuota']==1 and [x['task_id'] for x in p['tasks']]==['task1','task2','task3']
+# 날수로 나누지 않는다(docs/changes/2026-12-01-card-count-today-all): 준비된 안 본 목표 둘이 모두 오늘 몫이다.
+assert p['newGoalQuota']==2 and [x['task_id'] for x in p['tasks']]==['task1','task2','task3']
+assert all(x['reason']=='새 목표' for x in p['tasks']) and p['days'] is not None and p['days']>1
 assert p['habitualTasks'] is None and p['unpreparedGoals']==1
 assert p==plan(doc,[],available,NOW,POLICY)
 assert plan(doc,[],set(),NOW,POLICY)['tasks']==[]

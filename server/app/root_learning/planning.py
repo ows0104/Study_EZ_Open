@@ -2,7 +2,6 @@
 from collections import defaultdict
 from datetime import date, timedelta
 from fractions import Fraction
-from math import ceil
 from statistics import median
 from .policy import instant, study_day
 from .state import targets, direction_owners, replay, replay_tasks, per_task
@@ -69,7 +68,8 @@ def plan(doc, events, available, now, policy, focus=None, new_goals=None, links=
     days = (deadline - day).days + 1 if deadline else None
     unseen = [t['target_id'] for t in target_list if not by_target[t['target_id']]['learned']
               and any(owners[d] == t['target_id'] for d in candidates)]
-    quota = min(len(unseen), ceil(len(unseen) / days)) if days is not None and days > 0 else len(unseen)
+    # 날수로 나누지 않는다(docs/changes/2026-12-01-card-count-today-all, 사용자 「나눠주지 마」): 고른 범위의 안 본 목표 전부가 오늘 몫이다.
+    quota = len(unseen)
     if new_goals is not None:
         quota = min(len(unseen), max(0, new_goals))
     def priority(tid):
@@ -308,7 +308,8 @@ def plan_tasks(doc, events, available, now, policy, focus=None, new_goals=None, 
     days = (deadline - day).days + 1 if deadline else None
     prepared = {owner(t) for t in candidates}
     unseen = [t['target_id'] for t in target_list if not by_target[t['target_id']]['learned'] and t['target_id'] in prepared]
-    quota = min(len(unseen), ceil(len(unseen) / days)) if days is not None and days > 0 else len(unseen)
+    # 날수로 나누지 않는다(docs/changes/2026-12-01-card-count-today-all, 사용자 「나눠주지 마」): 고른 범위의 안 본 목표 전부가 오늘 몫이다.
+    quota = len(unseen)
     if new_goals is not None:
         quota = min(len(unseen), max(0, new_goals))
     def priority(tid):

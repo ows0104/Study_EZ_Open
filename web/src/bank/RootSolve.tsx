@@ -5,7 +5,8 @@ import { api } from '../api';
 import { QuestionBody, AnswerBody, AnswerReviewItems, hasAnswerReview } from './BankQuestion';
 import { PersonalQuestionDialog, type PersonalQuestionResult } from './PersonalQuestionDialog';
 import { MemoBox, MineQuestionDialog, type MineMode } from './MineQuestionDialog';
-import { RootSummaryPanel } from './RootToday';
+import { RootSummaryPanel, cardLine } from './RootToday';
+import { Icon } from '../shell/icons';
 import { ANSWER_SECONDS, questionSeconds, readTimerOn, saveTimerOn, useQuizTimer } from './quizTimer';
 import { mcqChoices, recallChoices, readQuizMode, saveQuizMode, type QuizMode } from './quizMode';
 import { RootOrder } from './RootOrder';
@@ -35,7 +36,7 @@ function clearSavedPicks() {
 const RATINGS: BankRating[] = ['Again', 'Hard', 'Good', 'Easy'];
 const TIER_LABEL: Record<BankTier,string> = {Essential:'★ Must-Know', Core:'Core', Important:'Important', Optional:'Optional'};
 
-export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onAction,onToday,onError,onMap,editPath,onEdited,tierPath,onTier,mineBase,onMineChanged,onMemo}:{view:RootView;title?:string;scope:string;disabled:boolean;
+export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onAction,onToday,onError,onMap,onExtra,doneTitle,editPath,onEdited,tierPath,onTier,mineBase,onMineChanged,onMemo}:{view:RootView;title?:string;scope:string;disabled:boolean;
   /** 모아풀기(2026-11-24): 우상단 「강의명 숨기기」 스위치를 그린다. */
   hideableTitle?:boolean;
   editPath?:(questionId:string)=>string;onEdited?:(result:PersonalQuestionResult)=>void;
@@ -43,7 +44,9 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   mineBase?:string;onMineChanged?:()=>void;onMemo?:(questionId:string,memo:string)=>void;
   /** 「내 중요도」 저장 경로(2026-11-09). 없으면 선택을 그리지 않는다. */
   tierPath?:(questionId:string)=>string;onTier?:(question:BankQuestionData)=>void;
-  advancing:boolean;onAction:(a:RootAction)=>void;onToday:()=>void;onError:(message:string)=>void;onMap?:()=>void}) {
+  advancing:boolean;onAction:(a:RootAction)=>void;onToday:()=>void;onError:(message:string)=>void;onMap?:()=>void;
+  /** 마침 화면의 「추가 학습」(2026-12-01-card-count-today-all)과 그 회차의 제목. 없으면 버튼이 없다. */
+  onExtra?:()=>void;doneTitle?:string}) {
   const task=view.task;
   const key=`studyez:root-draft:${scope}:${JSON.stringify([view.revision,task?.id])}`;
   const [picked,setPicked]=useState<Set<string>>(new Set());
@@ -253,9 +256,10 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       </details></span>}
   </header>;
   if(view.finished)return <section className="mq-done">{head}
-    <div className="mq-today mq-done-card"><div className="mq-today-text"><h2>오늘 목록을 마쳤어요</h2>
-      <p>이번 회차 <b>{view.count}</b>문항 · 첫 학습 <b>{view.summary.learned}</b>/{view.summary.total} · 회상 가능 <b>{view.summary.recalled}</b></p></div>
+    <div className="mq-today mq-done-card is-done"><div className="mq-today-text"><h2><Icon.check/>{doneTitle??'오늘 학습 완료!'}</h2>
+      <p>이번 회차 <b>{view.count}</b>장{cardLine(view.summary)?` · ${cardLine(view.summary)}`:''}</p></div>
       <div className="root-actions"><button className="pill-button" disabled={disabled||!view.canUndo} onClick={()=>onAction({kind:'undo'})}>되돌리기 <kbd>Z</kbd></button>
+        {onExtra&&<button className="pill-button" disabled={disabled} onClick={onExtra}>추가 학습</button>}
         <button className="mq-start-button" disabled={disabled} onClick={onToday}>오늘 현황으로</button></div></div>
     <details className="mq-more"><summary>학습 기록·남은 범위</summary><RootSummaryPanel summary={view.summary}/></details></section>;
   return <section className="quiz main-quiz-solve is-solving" aria-busy={advancing}>

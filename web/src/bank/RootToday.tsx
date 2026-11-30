@@ -12,16 +12,21 @@ export function RootPolicyNotice({policy}:{policy?:RootPolicy}) {
     {'mode' in policy&&policy.mode==='adaptive'?' 복습 간격은 회상 결과·실제 경과 시간·시험일까지 남은 기간에 따라 조정됩니다.':' 이 회차는 시작할 때 고정한 이전 복습 정책을 따릅니다.'}</p>;
 }
 
-/** 풀이 중 「학습 기록·남은 범위」와 시작 화면 자세히 보기가 함께 쓴다. 시작 화면은 위 숫자 칸이 첫 줄을 대신한다(`brief`). */
-export function RootSummaryPanel({summary:s,brief=false}:{summary:RootSummary;brief?:boolean}) {
-  const rows:[string,number][]=[['미학습',s.unseen],['중요한 미학습',s.importantUnseen],['준비 전',s.unready],['오늘 새로 접함',s.newToday]];
+/** 카드 수 한 줄(2026-12-01-card-count-today-all, 사용자 「학습목표 숫자는 싹 없애주고, 카드 기준으로」). 옛 서버 응답이면 null. */
+export function cardLine(s:RootSummary|null|undefined):string|null {
+  const c=s?.cards;
+  return c?`본 카드 ${c.total-c.unseen}/${c.total} · 회상 가능 ${c.retrieving+c.retained}`:null;
+}
+
+/** 풀이 중 「학습 기록·남은 범위」와 시작 화면 자세히 보기가 함께 쓴다. 학습 목표 개수는 보이지 않고 카드 수만 보인다. */
+export function RootSummaryPanel({summary:s}:{summary:RootSummary}) {
+  const c=s.cards;
+  if(!c)return null;
+  const rows:[string,number][]=[['안 본 카드',c.unseen],['익히는 중',c.recognized],['회상 가능',c.retrieving+c.retained]];
   return <section className="mq-summary" aria-label="Main Quiz 학습 현황">
-    {/* 시작 화면 위 숫자 칸은 카드 기준(2026-11-24)이라, 접은 자세히 보기에서는 목표 기준임을 밝힌다. */}
-    <p className="mq-summary-line">{brief?'학습 목표 기준 · ':''}고유 목표 {s.total}개 · 첫 학습 {s.learned} · 회상 가능 {s.recalled}</p>
+    <p className="mq-summary-line">전체 카드 {c.total}장 · 본 카드 {c.total-c.unseen}장</p>
     <dl>{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {s.recallLearningChange!==0&&<p className="bank-note">오늘 평가에 따른 회상 변화 {s.recallLearningChange>0?'+':''}{s.recallLearningChange}</p>}
-    {s.recallTimeChange!==0&&<p className="bank-note">복습 기한 경과에 따른 변화 {s.recallTimeChange}</p>}
-    <p className="bank-note">첫 학습은 시도 후 답을 확인한 목표, 회상 가능은 필요한 방향을 모두 스스로 떠올린 목표입니다.</p>
+    <p className="bank-note">본 카드는 답을 확인했거나 평가한 카드, 회상 가능은 마지막 평가에서 스스로 떠올린 카드입니다.</p>
   </section>;
 }
 
@@ -50,7 +55,9 @@ function FocusRange({focus,disabled,onChange}:{focus:RootFocus;disabled:boolean;
   </div>;
 }
 
-export function RootToday({info,onStart,disabled,mapDisabled=disabled,starting=false,onMap,onFocus,focusing=false,lectureLink,questionsLink,admin,resumeCount,onBack}:{info:RootOverview;onStart:(order?:QuizOrder)=>void;disabled:boolean;
+export function RootToday({info,onStart,onExtra,disabled,mapDisabled=disabled,starting=false,onMap,onFocus,focusing=false,lectureLink,questionsLink,admin,resumeCount,onBack}:{info:RootOverview;onStart:(order?:QuizOrder)=>void;disabled:boolean;
+  /** 추가 학습(2026-12-01): 오늘 몫을 마친 뒤 본 카드를 기억이 약한 것부터 다시 푼다. */
+  onExtra?:()=>void;
   /** 개념 지도는 회차가 없으면 쓰기 큐를 쓰지 않아, 보관된 충돌이 있어도 열린다(2026-11-12). */
   mapDisabled?:boolean;starting?:boolean;onMap?:()=>void;onFocus?:(tiers:RootTierName[],prereqs?:boolean)=>void;
   /** 진행 중 회차의 남은 문항 수. 읽는 동안은 undefined. */
@@ -66,6 +73,8 @@ export function RootToday({info,onStart,disabled,mapDisabled=disabled,starting=f
   const q=info.questionProgress;
   const seen=q?q.total-q.unseen:0,recall=q?q.retrieving+q.retained:0;
   const learned=q&&q.total?seen/q.total*100:0,recalled=q&&q.total?recall/q.total*100:0;
+  // 오늘 몫(고른 범위의 안 본 카드 전부 + 복습)을 다 마쳤다(2026-12-01 사용자 「목표에 도달하면 완료! 느낌」). 본 카드가 없으면 준비 전일 뿐이다.
+  const done=!!p&&!info.sessionId&&!p.tasks.length&&seen>0;
   // 주관식/객관식 모드(2026-11-14). 풀이 화면이 같은 저장값을 읽는다.
   const [mode,setMode]=useState<QuizMode>(readQuizMode);
   const choose=(next:QuizMode)=>{saveQuizMode(next);setMode(next);};
@@ -95,13 +104,14 @@ export function RootToday({info,onStart,disabled,mapDisabled=disabled,starting=f
       </div>
     </>}
 
-    <section className="mq-today" aria-label="오늘 추천">
+    <section className={`mq-today${done?' is-done':''}`} aria-label="오늘 추천">
       {p?<>
         <div className="mq-today-text">
-          <h2>오늘 추천</h2>
-          <p>{!p.tasks.length?'지금 추천할 과제가 없습니다.'
+          <h2>{done?<><Icon.check/>오늘 학습 완료!</>:'오늘 추천'}</h2>
+          <p>{done?'오늘 풀 카드를 모두 마쳤습니다.':!p.tasks.length?'지금 추천할 과제가 없습니다.'
             :q?.newToday!==undefined?<>새 카드 <b>{q.newToday.toLocaleString('ko-KR')}</b>장 · 복습 <b>{q.reviewDue.toLocaleString('ko-KR')}</b>장</>
             :<>오늘 카드 <b>{p.tasks.length.toLocaleString('ko-KR')}</b>장</>}</p>
+          {done&&onExtra&&<small>추가 학습은 본 카드를 기억이 약한 것부터 다시 냅니다.</small>}
           <small>{p.deadline?`첫 학습 목표일 ${p.deadline}${p.days!==null&&p.days<=0?' · 목표일 지남':''}`:'시험일 미정 · 준비된 새 범위와 필요한 복습을 추천합니다.'}</small>
           {info.focus&&onFocus&&<FocusRange focus={info.focus} disabled={disabled||starting||focusing} onChange={onFocus}/>}
           <div className="mq-mode" role="radiogroup" aria-label="풀이 모드">
@@ -115,16 +125,17 @@ export function RootToday({info,onStart,disabled,mapDisabled=disabled,starting=f
                 disabled={starting} onClick={()=>chooseOrder(value)}>{label}</button>)}
           </div>}
         </div>
-        <button className="mq-start-button" disabled={disabled||!p.tasks.length&&!info.sessionId} onClick={()=>onStart(info.orderChoice?order:undefined)} aria-busy={starting}>
+        {done&&onExtra?<button className="mq-start-button" disabled={disabled} onClick={onExtra} aria-busy={starting}><Icon.play/>추가 학습</button>
+        :<button className="mq-start-button" disabled={disabled||!p.tasks.length&&!info.sessionId} onClick={()=>onStart(info.orderChoice?order:undefined)} aria-busy={starting}>
           <Icon.play/>{info.sessionId?'오늘 학습 재개':info.todayDone?'더 풀기':'오늘 학습 시작'}
           {count!==undefined&&<span className="mq-card-count" aria-label={`카드 ${count}개`} aria-live="polite"
-            data-busy={focusing&&!info.sessionId||undefined}>{count.toLocaleString('ko-KR')}</span>}</button>
+            data-busy={focusing&&!info.sessionId||undefined}>{count.toLocaleString('ko-KR')}</span>}</button>}
         {starting&&<span className="sr-only" role="status">첫 문항을 여는 중…</span>}
       </>:<p className="mq-today-text">{info.message}</p>}
     </section>
 
     <details className="mq-more"><summary>학습 현황·자료 범위</summary>
-      {s&&<RootSummaryPanel summary={s} brief/>}
+      {s&&<RootSummaryPanel summary={s}/>}
       <RootPolicyNotice policy={info.policy}/>
       {p&&<p className="bank-note">{p.scopeNote}</p>}
     </details>

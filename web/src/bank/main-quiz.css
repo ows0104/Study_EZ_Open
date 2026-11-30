@@ -155,6 +155,10 @@
 .mq-progress .is-learned{background:var(--accent)}
 .mq-today{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 24px;border:1px solid var(--accent-line);border-radius:14px;
   background:linear-gradient(135deg,var(--accent-soft),var(--surface) 70%)}
+/* 오늘 몫을 다 마친 상태(2026-12-01-card-count-today-all). */
+.mq-today.is-done{border-color:var(--ok)}
+.mq-today.is-done h2{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:700;color:var(--ok)}
+.mq-today.is-done h2 svg{width:20px;height:20px}
 .mq-today-text{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-width:0;margin:0}
 .mq-today h2{margin:0;font-size:13px;font-weight:600;color:var(--accent-ink);letter-spacing:0}
 .mq-today p{margin:0;font-size:17px;color:var(--ink)}
