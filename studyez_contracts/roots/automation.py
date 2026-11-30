@@ -122,6 +122,10 @@ def validate_result(result, packet):
         # docs/changes/2026-11-10-importance-at-authoring: exam points are a coverage checklist.
         from .generation_v4 import validate_result as check4
         return check4(result, packet)
+    if packet.get('generationPolicy') == 'root-generation/5':
+        # docs/changes/2026-11-30-main-quiz-v5: the /4 judgments once each, no add or fix round.
+        from .generation_v5 import validate_result as check5
+        return check5(result, packet)
     if packet.get('pipeline') is not None:
         # map-tree/1: the run used a generation packet derived from this request; re-derive it first.
         from .map_tree import FORMATS, resolve
@@ -133,6 +137,9 @@ def validate_result(result, packet):
         if derived.get('generationPolicy') == 'root-generation/4':
             from .generation_v4 import validate_result as check4
             return check4(result, derived)
+        if derived.get('generationPolicy') == 'root-generation/5':
+            from .generation_v5 import validate_result as check5
+            return check5(result, derived)
         from .generation_v2 import validate_result as check
         return check(result, derived)
     if is_v2_source(packet):

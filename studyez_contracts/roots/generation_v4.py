@@ -767,6 +767,11 @@ def check_marked_pages(value):
         refs(ins.get('refs'), 'instruction refs')
     require(type(value.get('marker')) is str, 'marked_pages: marker must be a string')
     refs(value.get('pages'), 'pages')
+    # marked-tier/1 (docs/changes/2026-11-30-main-quiz-v5): the floor of these pages, when the administrator's record names
+    # one. A model never writes it: what the notes say gives Core, as before.
+    require('tier' not in value or (value['tier'] in imp.MARKED_TIERS and ins['source'] == 'admin'),
+            "marked_pages: tier is Core or Essential, and only in the administrator's record")
+    require(set(value) <= {'instruction', 'marker', 'pages', 'tier'}, 'marked_pages: unknown field')
     return value
 
 

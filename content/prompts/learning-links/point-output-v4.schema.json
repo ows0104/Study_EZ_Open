@@ -189,6 +189,13 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "tier": {
+              "type": "string",
+              "enum": [
+                "Core",
+                "Essential"
+              ]
             }
           },
           "required": [

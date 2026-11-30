@@ -27,6 +27,7 @@
 직접 실행할 때는 [README](README.md)의 로컬 DB 환경을 먼저 명시한다.
 
 ## 계약
+- Main-Quiz 요청 `pipeline`은 `map-tree/1`~`map-tree/4`다. `map-tree/4`는 이름을 준 요청에만 열리고 유도 packet이 root-generation/5를 돈다(`docs/changes/2026-11-30-main-quiz-v5/`). 그 결과의 문서는 `generation_policy: root-generation/4`라 학습 상태·승계·검증이 /4와 같고, `build_report`는 /5 manifest를 /4 키로 읽는다. 자동 요청(`auto_request`)은 `map-tree/3`이다.
 
 - `lecture.preview_source`는 교수 기준 예습 자료의 선택적 JSON이다. 운영 배포 전 nullable 칼럼 준비가 필요하다.
   구형 입력 생략은 기존 값을 보존한다. 학생용 요약에는 내부 보존본·대화 연결·로컬 경로를 넣지 않는다.

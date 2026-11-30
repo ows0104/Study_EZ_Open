@@ -191,3 +191,60 @@ def test_with_review_evidence_the_answer_page_decides():
     assert c.marked_questions(b, rows(), {'S1': {8}}, reviews, 'S1') == ['Q2']
     assert c.marked_questions(b, rows(), {'S1': {8}}, reviews, 'S2') == []
     assert c.marked_goals(b, {'S1': {8}}) == ['D1']
+
+
+# ---------------------------------------------------------------- marked-tier/1 (docs/changes/2026-11-30-main-quiz-v5)
+ADMIN = {'instruction': {'quote': '별표한 슬라이드에서만 문제를 낸다', 'refs': [], 'year': 2026, 'source': 'admin'},
+         'marker': '슬라이드의 별표', 'pages': [{'source_id': 'S1', 'pages': [8]}]}
+
+
+@pytest.mark.parametrize('rows_, expected, rule', [
+    ([], 'Essential', 'marked_page'),                                           # Optional → Must-Know
+    (basis('learning_objective'), 'Essential', 'marked_page'),                  # Core → Must-Know
+    (basis('exam_forecast', quote='꼭 낸다'), 'Essential', 'forecast'),          # already there
+    (basis('exam_exclusion', quote='안 낸다'), 'Optional', 'exclusion'),         # the exclusion still outranks the page
+])
+def test_the_administrators_record_may_name_essential_as_the_floor(rows_, expected, rule):
+    got = imp.score(rows_, 'slide', marked='Essential')
+    assert (got['tier'], got['rule']) == (expected, rule)
+    assert imp.score(rows_, 'slide', marked='Core') == imp.score(rows_, 'slide', marked=True)
+    with pytest.raises(Exception):
+        imp.score(rows_, 'slide', marked='Important')
+
+
+def test_the_table_reads_the_floor_from_the_profile_and_is_unchanged_without_it():
+    plain = {**PROFILE, 'marked_pages': copy.deepcopy(ADMIN)}
+    high = {**PROFILE, 'marked_pages': {**copy.deepcopy(ADMIN), 'tier': 'Essential'}}
+    by_question = {'Q1': [], 'Q2': []}
+    core = imp.question_table(by_question, plain, marked=['Q1'])
+    must = imp.question_table(by_question, high, marked=['Q1'])
+    assert core['questions']['Q1']['tier'] == 'Core' and 'markedTier' not in core
+    assert must['questions']['Q1']['tier'] == 'Essential' and must['markedTier'] == 'Essential'
+    assert must['questions']['Q2'] == core['questions']['Q2'] and must['questions']['Q2']['tier'] == 'Optional'
+    # the /3 form of the table (carries / off-level given) reads it the same way
+    assert imp.question_table(by_question, high, marked=['Q1'], carries={})['questions']['Q1']['tier'] == 'Essential'
+    # no marked questions: the record's tier changes nothing
+    assert imp.question_table(by_question, high) == imp.question_table(by_question, PROFILE)
+
+
+def test_only_the_administrators_record_names_a_tier():
+    assert c.check_marked_pages({**copy.deepcopy(ADMIN), 'tier': 'Essential'})['tier'] == 'Essential'
+    for bad in ({**copy.deepcopy(MARKED), 'tier': 'Essential'},            # the model's reading of the notes
+                {**copy.deepcopy(ADMIN), 'tier': 'Important'}, {**copy.deepcopy(ADMIN), 'floor': 'Essential'}):
+        with pytest.raises(ContractError):
+            c.check_marked_pages(bad)
+
+
+def test_the_record_file_carries_the_tier(tmp_path):
+    import json
+    from runner import marked_pages
+    row = {'quote': '별표한 슬라이드에서만 문제를 낸다', 'year': 2026, 'marker': '별표', 'pages': [{'source_id': 'S1', 'pages': [8]}],
+           'approval': '사용자 발언', 'at': '2026-11-30T22:00:00+09:00'}
+    (tmp_path / marked_pages.FILENAME).write_text(json.dumps({'version': 1, 'lectures': {
+        '과목/a': {**row, 'tier': 'Essential'}, '과목/b': row}}, ensure_ascii=False), encoding='utf-8')
+    got = marked_pages.load(tmp_path)
+    assert got['과목/a']['tier'] == 'Essential' and 'tier' not in got['과목/b']
+    (tmp_path / marked_pages.FILENAME).write_text(json.dumps({'version': 1, 'lectures': {'과목/a': {**row, 'tier': 'Optional'}}},
+                                                           ensure_ascii=False), encoding='utf-8')
+    with pytest.raises(marked_pages.MarkedError):
+        marked_pages.load(tmp_path)
