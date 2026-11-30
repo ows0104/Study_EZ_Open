@@ -281,7 +281,15 @@ def _has_questions(page: fitz.Page) -> bool:
 
 # 본문의 강의 머리 — `2-4 약동학 (1)~(3)` · `★ 표적 항암 약리`, 또는 번호만 한 줄
 # (`7` / `약물대사`). 제목이 `)`·`:`·`.` 로 시작하면 보기 줄이다(`5) Labetalol`).
-RE_BODY_HEAD = re.compile(r"^(★|\d{1,2}(?:\s*-\s*\d{1,2})?)(?:\s+([^\s):.,\]].*))?$")
+# `TBL` · `CBL` · `PBL` 도 번호 자리에 선다 — 생식·성장·발달 1 2026판 50쪽 `TBL` / `가계도 분석과
+# 위험도` / `계산` / `2025`. 머리로 안 세우면 그 문항(2020~2023 가계도 확률 · Bayesian)이 앞
+# 강의 `죽음이란` 조각에 섞였다.
+# 2020판은 한 줄이다(`TBL 가계도 분석과 위험도 계산` / `2019`). **제목이 숫자로 시작하면 머리가
+# 아니다.** 감염과 면역 2026판은 `★` / `CBL 4. 인수공통감염…` / `2025` 로 적는다 — 그 줄을
+# 머리로 보면 `★` 가 제목을 잃고 CBL 단원 문항이 이웃 단원으로 옮겨 간다.
+RE_BODY_HEAD = re.compile(
+    r"^(★|[TCP]BL(?=$|\s+[^\d\s])|\d{1,2}(?:\s*-\s*\d{1,2})?)(?:\s+([^\s):.,\]].*))?$")
+RE_BARE_SESSION = re.compile(r"^[TCP]BL$")
 MAX_TITLE_LINES = 2       # 본문 머리의 제목이 몇 줄까지 접히는가(`중추신경계 … 약리` / `학`)
 
 
@@ -316,8 +324,10 @@ def headers_as_toc(doc: fitz.Document, pages: list[int]) -> list[tuple[str, str]
             lines.append(t)
 
     def is_title(t: str) -> bool:
+        # 낱말 혼자 선 `TBL` 은 `★` 머리의 제목일 수도 있다(`★` / `TBL` / `2023`). 그 경우를
+        # 예전처럼 두고, `TBL` 머리 자신은 제목 줄이 따라와야 선다(아래 `not parts`).
         return not (RE_YEAR.match(t) or RE_QSTART.match(t) or RE_OPTION.match(t)
-                    or RE_BODY_HEAD.match(t))
+                    or (RE_BODY_HEAD.match(t) and not RE_BARE_SESSION.match(t)))
 
     found: list[tuple[str, str]] = []
     seen: dict[str, int] = {}
@@ -1126,7 +1136,35 @@ def _sig(q: Question) -> set[str]:
     return word_tokens(q.stem)
 
 
-def repeat_stats(sec: Section, profs: dict) -> dict:
+def question_cell(year: str, by: list[str] | None, by_year: dict, absorbed: dict | None = None
+                  ) -> list[str] | None:
+    """한 문항을 낸 교수 칸. 옛 판에서 온 문항은 그 판의 칸(`by`), 아니면 그 해의 표 칸
+    (흡수된 강의의 칸까지). 해를 모르면 None 이다."""
+    if by is not None:
+        return by
+    if not RE_YEAR.match(str(year)):
+        return None
+    return year_professors(by_year, str(year)) + year_professors(absorbed or {}, str(year))
+
+
+def professor_changed(questions, by_year: dict, absorbed: dict | None = None) -> bool:
+    """올해(26열) 교수가 이 조각 문항을 낸 해가 하나도 없는가.
+
+    출제자를 아는 문항이 없으면(빈 조각 · 해를 모르는 문항뿐) 이 물음에 답이 없다. 그때는
+    예전처럼 25열과 26열을 견준다 — 기초신경과학 2026판은 대부분의 문항이 해를 모른다.
+    """
+    now = by_year.get("26")
+    if not now:
+        return False
+    cells = [cell for q in questions
+             if (cell := question_cell(str(getattr(q, "year", "") or ""), getattr(q, "by", None),
+                                       by_year, absorbed))]
+    if not cells:
+        return bool(by_year.get("25")) and set(now) != set(by_year["25"])
+    return not any(same_person(a, b) for cell in cells for a in cell for b in now)
+
+
+def repeat_stats(sec: Section, profs: dict, absorbed: dict | None = None) -> dict:
     qs = [q for q in sec.questions if len(_sig(q)) >= 4]
     pairs, matched = [], set()
     for i in range(len(qs)):
@@ -1144,7 +1182,11 @@ def repeat_stats(sec: Section, profs: dict) -> dict:
 
     yr, corrections = history(sec.title, profs.get(sec.lecture_key, {}), [q.year for q in sec.questions])
     cur = yr.get("26") or yr.get("25")
-    changed = bool(yr.get("26") and yr.get("25") and set(yr["26"]) != set(yr["25"]))
+    # **「교체」는 올해 교수가 낸 해가 이 조각에 하나도 없다는 뜻이다**(`split_by_professor` 와
+    # 같은 뜻). 25열과 26열만 견주던 때는 생식·성장·발달 1 2026판의 소아 신경 발달·나이에
+    # 따른 생리적 변화·노인의 건강관리가 「교체 · low」였다. 셋 다 2025년 한 해만 담당이
+    # 달랐고 올해 교수가 2019~2023년 문항을 낸 사람이다 — 족보가 가장 잘 맞는 강의였다.
+    changed = professor_changed(sec.questions, yr, absorbed)
     return {**({"professor_history_corrections": corrections} if corrections else {}),
             "n_questions": len(sec.questions), "n_comparable": len(qs),
             "repeat_rate": rate, "repeat_pairs": pairs[:40],
@@ -1196,11 +1238,8 @@ def split_by_professor(payload: dict, professors: list[str]) -> tuple[dict, dict
     own, ref, rows = [], [], {}
     for q in payload.get("questions") or []:
         year = str(q.get("year", ""))
-        if q.get("by") is not None:
-            cell = q["by"]          # 옛 판에서 온 문항 — 그 판의 칸 (`merge_older`)
-        else:
-            cell = (year_professors(by_year, year) + year_professors(absorbed, year)
-                    if RE_YEAR.match(year) else None)
+        # 옛 판에서 온 문항은 그 판의 칸(`merge_older`)이다.
+        cell = question_cell(year, q.get("by"), by_year, absorbed)
         if cell and any(same_person(a, b) for a in cell for b in professors):
             own.append({k: v for k, v in q.items() if k != "reference"})
             continue
@@ -1648,16 +1687,16 @@ def main(argv=None) -> int:
         index["older_merge"] = older_merges
 
     for sec in sections + prac:
-        stats = repeat_stats(sec, profs)
+        # 흡수된 강의의 교수. 이 섹션의 문항은 해마다 누가 냈는지 못 가르므로 올해
+        # 교수로 가를 때 이 칸도 같이 본다(`split_by_professor`). 흡수된 강의 쪽에서
+        # 이 조각을 받을 때 제 해가 남아야 한다 — 받는 것은 그쪽도 이 조각이다.
+        absorbed: dict[str, list[str]] = {}
+        for key, _ in sec.may_contain:
+            for col, names in (profs.get(key) or {}).items():
+                absorbed.setdefault(col, [])
+                absorbed[col] += [n for n in names if n not in absorbed[col]]
+        stats = repeat_stats(sec, profs, absorbed)
         if sec.may_contain:
-            # 흡수된 강의의 교수. 이 섹션의 문항은 해마다 누가 냈는지 못 가르므로 올해
-            # 교수로 가를 때 이 칸도 같이 본다(`split_by_professor`). 흡수된 강의 쪽에서
-            # 이 조각을 받을 때 제 해가 남아야 한다 — 받는 것은 그쪽도 이 조각이다.
-            absorbed: dict[str, list[str]] = {}
-            for key, _ in sec.may_contain:
-                for col, names in (profs.get(key) or {}).items():
-                    absorbed.setdefault(col, [])
-                    absorbed[col] += [n for n in names if n not in absorbed[col]]
             stats["absorbed_professors_by_year"] = absorbed
         name = slug(sec.lecture_key, sec.title)
         drop = ("body", "span", "bank")

@@ -60,7 +60,7 @@ def repair_payload(payload: dict, profs: dict, authors: dict[int, dict[str, list
             count += 1
     repaired = corrected_payload(repaired)
     stats = repaired["stats"]
-    updated = J.repeat_stats(section(repaired), {key: stats["professors_by_year"]})
+    updated = J.repeat_stats(section(repaired), {key: stats["professors_by_year"]}, absorbed)
     for name in ("professor_2026", "professor_changed_2026", "jokbo_weight_hint"):
         stats[name] = updated[name]
     assert content_digest(payload) == content_digest(repaired), "교수 갱신 중 문항 내용 변경"
