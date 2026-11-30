@@ -34,9 +34,31 @@ BOOKS = {"2026판": BOOK_DIR / "2026" / "생성발1 족보.pdf", "2020판": BOOK
 FONT = "C:/Windows/Fonts/malgun.ttf"
 FONT_BOLD = "C:/Windows/Fonts/malgunbd.ttf"
 TOP, BOTTOM = 50.0, 812.0                       # 머리글·쪽 번호 밖
-Q_START = re.compile(r"^\s*(?:주|R)?(\d{1,3})\s*\.(?:\s*\S|\s*$)")
+Q_START = re.compile(r"^\s*(?:주|R)?(\d{1,3})\s*\.(\d)?")
+# 「18. 」「1.수정」「14.」는 문항 머리. 「번호.숫자」는 모양만으로 못 가른다 — 표의 「0.42」도, 지문이 숫자로 시작하는
+# 「16.18 개월 소아가」「17.8 kg 으로」(절단기가 17번으로 잡음)도 같은 모양이다. 그래서 그 쪽에 그 번호 문항이 절단 JSON에
+# 있을 때만 머리로 본다(EXPECTED).
+EXPECTED: dict[int, set[str]] = {}
+
+
+def load_expected(cut: Path) -> None:
+    """절단 판의 모든 강의 JSON에서 (쪽 → 문항 번호). 판(2026·2020)은 가리지 않는다."""
+    for f in cut.glob("L*.json"):
+        for q in json.loads(f.read_text(encoding="utf-8")).get("questions", []):
+            if q["no"] == "0":            # 절단기가 표의 행을 0번으로 잡은 것 — 표 값 「0.42」를 머리로 만들지 않는다
+                continue
+            for pno in q.get("pages", [])[:1]:
+                EXPECTED.setdefault(pno, set()).add(re.sub(r"\D", "", q["no"]))
+
+
+def q_start(text: str, pno: int):
+    """문항 머리면 번호 match, 아니면 None."""
+    m = Q_START.match(text)
+    if m and m.group(2) is not None and m.group(1) not in EXPECTED.get(pno, ()):
+        return None
+    return m
 YEAR_HEAD = re.compile(r"^\s*(?:19|20)\d\d(?:-\d)?\s*(?:년)?\s*$")
-LECT_HEAD = re.compile(r"^\s*(?:\d{1,2}|TBL|실습)\s*$")
+LECT_HEAD = re.compile(r"^\s*(?:TBL|실습)\s*$")   # 숫자만 있는 줄은 표의 행 번호(9pt)다 — 강의 머리는 글자 크기로
 LECT_HEAD_SIZE = 13      # 강의 머리 상자 「12 염색체이상질환」(15pt). 본문 9pt·연도 11pt
 GROUP_HEAD = re.compile(r"^\s*\[\s*\d{1,3}\s*[-~]\s*\d{1,3}\s*\]")
 CIRCLED = "①②③④⑤⑥⑦⑧⑨"
@@ -52,6 +74,20 @@ class Book:
         self.doc = fitz.open(path)
         self.sha = hashlib.sha256(path.read_bytes()).hexdigest()
         self._lines: dict[int, list[dict]] = {}
+        self._year_heads: list[tuple[int, int, float, str]] | None = None
+
+    def year_at(self, pno: int, row: dict) -> str:
+        """그 줄 위(읽는 순서: 쪽 → 단 → y)의 가장 가까운 연도 머리. 같은 문항이 해마다 반복돼
+        같은 쪽에 같은 번호·지문이 둘 있을 때(2021-8·2020-8 「배아접힘」) 연도로 가른다."""
+        if self._year_heads is None:
+            self._year_heads = []
+            for p in range(1, self.doc.page_count + 1):
+                for r in self.lines(p):
+                    if YEAR_HEAD.match(r["text"]):
+                        self._year_heads.append((p, r["col"], r["bbox"][1], r["text"].strip().rstrip("년").strip()))
+        key = (pno, row["col"], row["bbox"][1])
+        before = [h for h in self._year_heads if h[:3] < key]
+        return before[-1][3] if before else ""
 
     def lines(self, pno: int) -> list[dict]:
         """쪽의 글줄(단·y 순). pno는 1부터."""
@@ -73,7 +109,7 @@ class Book:
 
     def anchors(self, pno: int) -> list[dict]:
         return [r for r in self.lines(pno)
-                if Q_START.match(r["text"]) or YEAR_HEAD.match(r["text"]) or LECT_HEAD.match(r["text"])
+                if q_start(r["text"], pno) or YEAR_HEAD.match(r["text"]) or LECT_HEAD.match(r["text"])
                 or GROUP_HEAD.match(r["text"]) or r["size"] >= LECT_HEAD_SIZE]
 
     def column_rect(self, pno: int, col: int) -> fitz.Rect:
@@ -84,26 +120,31 @@ class Book:
         """문항 번호 줄 가운데 지문 첫머리가 맞는 것. 묶음 문항([14-15] 공통 지문)은 그 머리 줄도 돌려준다."""
         want = norm(q["stem"])[:8]
         number = re.sub(r"\D", "", q["no"])
+        found = []
         for pno in q["pages"]:
             if not 1 <= pno <= self.doc.page_count:
                 continue
             rows = self.lines(pno)
             for i, row in enumerate(rows):
-                m = Q_START.match(row["text"])
+                m = q_start(row["text"], pno)
                 if not m or m.group(1) != number:
                     continue
                 near = norm("".join(r["text"] for r in rows[i:i + 4] if r["col"] == row["col"]))
                 if want and want in near:
-                    return pno, row, None
+                    found.append((pno, row, None))
+                    continue
                 for back in reversed(rows[max(0, i - 60):i]):       # 위쪽(앞 단 포함)의 묶음 머리
                     if GROUP_HEAD.match(back["text"]):
                         lo, hi = map(int, re.findall(r"\d+", back["text"])[:2])
                         idx = rows.index(back)
                         head = norm("".join(r["text"] for r in rows[idx:idx + 3]))
                         if lo <= int(number) <= hi and want in head:
-                            return pno, row, back
+                            found.append((pno, row, back))
                         break
-        return None
+        if not found:
+            return None
+        year = re.sub(r"\s+", "", q["year"])
+        return next((f for f in found if re.sub(r"\s+", "", self.year_at(f[0], f[1])) == year), found[0])
 
     def region(self, pno: int, start: dict) -> list[tuple[int, fitz.Rect]]:
         """시작 줄부터 다음 머리 줄 앞까지. 단·쪽을 넘으면 조각을 잇는다."""
@@ -242,11 +283,30 @@ def build(run_id: str, books: list[Book]) -> dict:
     basis = "우선순위: 올해 필기 파일명" if how == "필기 파일명" else "우선순위: 올해 시간표 기준"
     top = f"{SUBJECT} | {data['title']}"
     rows, unlocated = [], []
-    artifacts = []
+    artifacts, merged = [], []
+    # 절단기가 문항 안의 번호 목록(「1. Proband: 송o 기 …」 상자)을 따로 떼어 같은 해의 「1번」으로 만들고 원래 문항의 보기를
+    # 그쪽에 붙인 경우가 있다(유전상담 2017·2018·2020·2021·2022). 보기 없는 문항 바로 뒤에, 같은 해·더 작은 번호·같은 쪽에서
+    # 시작하는 항목이 오면 그 항목은 앞 문항의 이어지는 부분이다 — 한 문항으로 붙이고 정답은 앞 문항(원래 번호)의 것을 쓴다.
+    questions, notes = [], []
     for q in data["questions"]:
+        if q["stem"].lstrip()[:1] in CIRCLED:
+            # 답 구획의 「1. ② FSH = …」 — 절단기가 해설을 문항으로 잡았다. 문항 쪽에서 빼고 뒤의 「원본 해설」로 보존한다.
+            notes.append(q)
+            continue
+        prev = next((x for x in reversed(questions) if x["no"] != "0"), None)
+        if q["no"] == "0":                    # 표의 행 — 아래에서 절단 오류로 뺀다
+            questions.append(dict(q))
+            continue
+        if (prev and not prev.get("options") and q["year"] == prev["year"] and q["no"] == "1" and prev["no"].isdigit()
+                and int(prev["no"]) > 1 and q["pages"][:1] and q["pages"][0] in prev["pages"]):
+            prev.setdefault("_cont", []).append(q)
+            merged.append({"year": q["year"], "no": q["no"], "into": prev["no"], "stem": q["stem"][:60]})
+            continue
+        questions.append(dict(q))
+    for q in questions:
         ref = bool(q.get("reference"))
-        if len(norm(re.sub(r"-\s*\d+\s*-", "", q["stem"]))) < 6 and not q.get("options"):
-            # 절단기가 답 구획의 「① - 36 -」 같은 줄을 문항으로 잡은 것. 원본 문항이 아니다(manifest에 남긴다).
+        if q["no"] == "0" or (len(norm(re.sub(r"-\s*\d+\s*-", "", q["stem"]))) < 6 and not q.get("options")):
+            # 절단기가 답 구획의 「① - 36 -」이나 표의 행(「42 T-A-T-A-T-T」 → 0번)을 문항으로 잡은 것. 원본 문항이 아니다(manifest에 남긴다).
             artifacts.append({"year": q["year"], "no": q["no"], "pages": q["pages"], "stem": q["stem"]})
             continue
         hit = None
@@ -256,7 +316,8 @@ def build(run_id: str, books: list[Book]) -> dict:
                 hit = (book, *found)
                 break
         year_key = q["year"][2:] if q["year"].startswith(("19", "20")) else q["year"]
-        who = "·".join(by_year.get(year_key, [])) or "교수 미상"
+        names = by_year.get(year_key) or []          # 교수표 칸이 비면 None — 추정하지 않고 미상
+        who = "·".join([names] if isinstance(names, str) else names) or "교수 미상"
         status = answer_label(q) + (f" · 이의: {q['objection']}" if q.get("objection") else "")
         if not hit:
             unlocated.append(f"{q['year']}-{q['no']}")
@@ -264,27 +325,55 @@ def build(run_id: str, books: list[Book]) -> dict:
             continue
         book, pno, start, group = hit
         parts = (book.region(pno, group) if group else []) + book.region(pno, start)
+        for cont in q.get("_cont", []):
+            found = book.find(cont)
+            if not found:
+                unlocated.append(f"{cont['year']}-{cont['no']}(이어지는 부분)")
+                continue
+            parts += book.region(found[0], found[1])
         pages = sorted({p for p, _ in parts})
         label = ("참고 기출" if ref else "같은 교수 기출 우선") + f" | 원본 {book.path.name} p.{','.join(map(str, pages))}"
+        first_page = out.doc.page_count + 1
         out.question(top, f"{q['year']} | {who} | {q['no']}번", label, f"{status} | {basis}",
                      (0.45, 0.45, 0.45) if ref else (0.1, 0.25, 0.55), book, parts)
         rows.append({"year": q["year"], "no": q["no"], "reference": ref, "located": True, "book": book.name,
                      "parts": [{"page": p, "rect": [round(v, 1) for v in rect]} for p, rect in parts],
-                     "answer": q.get("answer"), "objection": q.get("objection")})
+                     "answer": q.get("answer"), "objection": q.get("objection"),
+                     "outPages": list(range(first_page, out.doc.page_count + 1)),
+                     "continuations": [c["no"] for c in q.get("_cont", [])]})
+    note_rows = []
+    for q in notes:
+        hit = next(((b, *f) for b in books for f in [b.find(q)] if f), None)
+        if not hit:      # 「3. ①」처럼 정답만 있고 해설 글이 없는 줄 — 문항도 해설도 아니다
+            artifacts.append({"year": q["year"], "no": q["no"], "pages": q["pages"], "stem": q["stem"]})
+            continue
+        book, pno, start, _ = hit
+        parts = book.region(pno, start)
+        first_page = out.doc.page_count + 1
+        # 쪽 머리가 「연도 | 교수 | N번」 모양이 아니다 — exam-floor는 이 쪽을 기출로 세지 않는다
+        out.question(top, f"원본 해설 — {q['year']}년 {q['no']}번", f"원본 정답표·해설(문항 아님) | 원본 {book.path.name} p.{pno}",
+                     "원본 정답표 기준", (0.4, 0.4, 0.4), book, parts)
+        note_rows.append({"year": q["year"], "no": q["no"], "book": book.name,
+                          "parts": [{"page": p, "rect": [round(v, 1) for v in r]} for p, r in parts],
+                          "outPages": list(range(first_page, out.doc.page_count + 1))})
     dest = RUNS / "_materials" / SUBJECT / "jokbo-pdf"
     dest.mkdir(parents=True, exist_ok=True)
-    name = f"[{run_id}] 족보 {data['title']}.pdf"
+    safe = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]', " ", data["title"])).strip()   # 「염색체/microarray/NGS」
+    name = f"[{run_id}] 족보 {safe}.pdf"
     pdf = dest / name
     out.doc.subset_fonts()          # 맑은 고딕 전체(7MB×2)를 싣지 않는다
     out.doc.save(pdf, garbage=4, deflate=True, clean=True)
     return {"runId": run_id, "file": name, "slice": str(slice_md), "professors": prof,
             "n": len(data["questions"]), "nOwn": sum(1 for q in data["questions"] if not q.get("reference")),
-            "unlocated": unlocated, "parseArtifacts": artifacts, "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
+            "unlocated": unlocated, "parseArtifacts": artifacts, "mergedSplits": merged, "answerNotes": note_rows, "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
             "pages": out.doc.page_count, "questions": rows}
 
 
 def main(argv: list[str]) -> int:
     books = [Book(n, p) for n, p in BOOKS.items()]
+    for run_id in argv:
+        cut = Path(json.loads((RUNS / run_id / "bank" / "jokbo.json").read_text(encoding="utf-8"))["cut"])
+        load_expected(cut)
     dest = RUNS / "_materials" / SUBJECT / "jokbo-pdf"
     manifest_path = dest / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
@@ -293,7 +382,7 @@ def main(argv: list[str]) -> int:
     for run_id in argv:
         row = build(run_id, books)
         manifest.setdefault("runs", {})[run_id] = row
-        print(f"{run_id} {row['file']} — 문항 {row['n']}(우선 {row['nOwn']}) · {row['pages']}쪽 · 못 찾음 {row['unlocated'] or 0} · 절단 오류로 뺀 줄 {len(row['parseArtifacts'])}")
+        print(f"{run_id} {row['file']} — 문항 {row['n']}(우선 {row['nOwn']}) · {row['pages']}쪽 · 못 찾음 {row['unlocated'] or 0} · 절단 오류로 뺀 줄 {len(row['parseArtifacts'])} · 붙인 조각 {len(row['mergedSplits'])} · 원본 해설 {len(row['answerNotes'])}")
         bad += bool(row["unlocated"])
     dest.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
