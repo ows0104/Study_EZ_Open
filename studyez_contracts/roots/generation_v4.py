@@ -296,32 +296,53 @@ SCOPED_ADD_LIMIT = 1
 # to enter the bank, and it does not raise the question's tier (importance-basis/4). The manifest lists the questions
 # the add stage wrote (`addedQuestions`), the parts a split made of them included.
 ADDED_TIER = 'added-tier/1'
-# exam-floor/1 (사용자 결정 2026-11-30, measure.md 11-5): an added question on a point that cites this year's professor's
-# exam enters the bank and is at least Important (importance-basis/5). The citation adds nothing to the score: one exam
-# question's citation sits on many questions of its points (RA 261123_05: 20 on one), so the score stays the
-# question's own basis.
+# exam-floor/1 (사용자 결정 2026-11-30, measure.md 11-5·11-6): an added question on a point that cites this year's
+# professor's exam enters the bank and is at least Important (importance-basis/5). The citation adds nothing to the
+# score: one exam question's citation sits on many questions of its points (RA 261123_05: 20 on one), so the score stays
+# the question's own basis.
+# Which exam pages are this year's professor's is read from the heads of the exam PDF's pages, not from the words of a
+# point's citation: over 118 stored runs the citation's words told a 참고 page from the professor's own in 201 of 434.
 EXAM_FLOOR = 'exam-floor/1'
-REFERENCE_MARK = '참고'   # how a citation names another professor's exam (docs/policies/jokbo-attachments.md: 우선/참고)
+EXAM_PAGE = re.compile(r'^## \S+ physical PDF page (\d+)\n', re.M)     # the page mark of the material text (prepare)
+EXAM_HEADER = re.compile(r'^\s*(?:19|20)\d{2}(?:-[12])?\s*\|[^|\n]*\|\s*R?\d{1,3}\s*번', re.M)   # 「2023 | 김지은 | 79번」
+EXAM_HEAD_CHARS = 400
+REFERENCE_MARK = '참고 기출'   # the head of another professor's exam question (docs/policies/jokbo-attachments.md)
 
 
-def exam_points(brief):
-    """exam-floor/1: brief points that cite this year's professor's exam — evidence from an exam source. A citation
-    whose locator marks every part as 참고 (another professor's exam) is not one; a locator of any other shape, or
-    none, counts (the floor errs towards keeping a question)."""
-    exams = {s['source_id'] for s in brief['sources'] if s.get('kind') == 'exam'}
-    out = []
-    for p in brief['points']:
-        for e in p.get('evidence') or []:
-            parts = [x for x in str(e.get('locator') or '').split(';') if x.strip()]
-            if e['source_id'] in exams and not (parts and all(REFERENCE_MARK in x for x in parts)):
-                out.append(p['point_id'])
-                break
-    return out
+def own_exam_pages(text):
+    """exam-floor/1: the physical pages of an exam source's material text that hold this year's professor's exam
+    questions. The common jokbo PDF heads each question page with 「연도 | 교수 | N번」 and 「같은 교수 기출 우선」 or
+    「참고 기출」; a headed page not marked 참고 기출 is this year's professor's. A text with no headed page at all is
+    not in that format, and every page of it counts (the floor errs towards keeping a question)."""
+    marks = list(EXAM_PAGE.finditer(text))
+    heads = {int(m.group(1)): text[m.end():(marks[i + 1].start() if i + 1 < len(marks) else len(text))][:EXAM_HEAD_CHARS]
+             for i, m in enumerate(marks)}
+    headed = {n for n, head in heads.items() if EXAM_HEADER.search(head)}
+    if not headed:
+        return sorted(heads)
+    return sorted(n for n in headed if REFERENCE_MARK not in heads[n])
 
 
-def exam_floor_questions(brief, bank, written):
+def check_exam_pages(rows, brief=None):
+    """`examFloor.pages`: [{source_id, pages}] → {source_id: {pages}}. With the brief: only of its exam sources."""
+    require(type(rows) is list and all(
+        type(r) is dict and set(r) == {'source_id', 'pages'} and type(r['source_id']) is str and type(r['pages']) is list
+        and all(type(n) is int and n > 0 for n in r['pages']) and r['pages'] == sorted(set(r['pages'])) for r in rows)
+        and len({r['source_id'] for r in rows}) == len(rows), 'exam-floor: pages need a source_id and sorted physical pages')
+    if brief is not None:
+        exams = {x['source_id'] for x in brief['sources'] if x.get('kind') == 'exam'}
+        require({r['source_id'] for r in rows} <= exams, 'exam-floor: pages of a source that is not an exam')
+    return {r['source_id']: set(r['pages']) for r in rows}
+
+
+def exam_points(brief, pages):
+    """exam-floor/1: brief points whose evidence cites one of this year's professor's exam pages."""
+    return marked_points(brief, pages)
+
+
+def exam_floor_questions(brief, bank, written, pages):
     """exam-floor/1: the questions an add stage wrote that stand on such a point, in bank order."""
-    points, written = set(exam_points(brief)), set(written or ())
+    points, written = set(exam_points(brief, pages)), set(written or ())
     return [q['question_id'] for q in bank['questions']
             if q['question_id'] in written and points & set(q.get('point_ids') or [])]
 
@@ -397,7 +418,7 @@ def move_prerequisites(bank, moves):
 
 
 def provisional_tiers(brief, bank, coverage_rows, basis, profile, presuppositions=None, exam_date=None, answer_level=False,
-                      reasons_only=None, exam_floor=False):
+                      reasons_only=None, exam_floor=None):
     """{question_id: tier} as the assembly would compute it now: the question's basis, a marked page (from the goals
     it answers; the review's evidence pages are not there yet) and, for answer-level runs, the trunk raised to the
     questions standing on it. Off-level exam rows are the review's to find, so none is left out here."""
@@ -406,7 +427,7 @@ def provisional_tiers(brief, bank, coverage_rows, basis, profile, presupposition
     marked = sorted(set(marked_questions(brief, coverage_rows, pages)) & set(ids)) if pages else None
     carries = carried_by(brief, bank, coverage_rows, presuppositions) if answer_level else None
     table = question_table({q: basis[q] for q in ids}, profile, bank, marked, carries, reasons_only=reasons_only,
-                           exam_floor=exam_floor_questions(brief, bank, reasons_only) if exam_floor else None)
+                           exam_floor=None if exam_floor is None else exam_floor_questions(brief, bank, reasons_only, exam_floor))
     return {qid: row['tier'] for qid, row in table['questions'].items()}
 
 
@@ -1678,7 +1699,7 @@ def added_profile(original, extended):
 
 def assemble(brief, reviewed, audit, coverage_rows, basis, profile, *, revision, title, exam_date, placement='evidence',
              presuppositions=None, discriminations=None, settled=(), settled_places=None, item_reviews=None,
-             evidence_source=None, answer_level=False, reasons_only=None, exam_floor=False):
+             evidence_source=None, answer_level=False, reasons_only=None, exam_floor=None):
     """Importance from the question basis, container concepts, then the /4 document (one function for the
     generator and the consumer, so both build the same thing).
 
@@ -1687,8 +1708,8 @@ def assemble(brief, reviewed, audit, coverage_rows, basis, profile, *, revision,
     and a question asking a link is at least as important as the questions whose stems give that link.
     `reasons_only` (added-tier/1, importance-basis/4): the questions an add stage wrote; their clinical and structural
     rows do not count.
-    `exam_floor` (exam-floor/1, importance-basis/5): the ones of them on a point that cites this year's professor's
-    exam are at least Important."""
+    `exam_floor` (exam-floor/1, importance-basis/5): {exam source: this year's professor's pages}; the ones of them on
+    a point that cites such a page are at least Important."""
     pages = marked_pages(profile, exam_date)
     if pages:
         marked = set(marked_questions(brief, coverage_rows, pages, item_reviews, evidence_source))
@@ -1696,7 +1717,7 @@ def assemble(brief, reviewed, audit, coverage_rows, basis, profile, *, revision,
     level = {'carries': carried_by(brief, reviewed, coverage_rows, presuppositions),
              'off_level': off_level_years(item_reviews, basis)} if answer_level else {}
     table = question_table(basis, profile, reviewed, sorted(marked) if pages else None, **level, reasons_only=reasons_only,
-                           exam_floor=exam_floor_questions(brief, reviewed, reasons_only) if exam_floor else None)
+                           exam_floor=None if exam_floor is None else exam_floor_questions(brief, reviewed, reasons_only, exam_floor))
     snapshot, projection = v2.project_container_concepts(reviewed)
     snapshot, proof = project_importance(snapshot, table)
     doc, placed = make_document(brief, reviewed, audit, coverage_rows, revision=revision, title=title, exam_date=exam_date,
@@ -1821,7 +1842,7 @@ def _judgments4(value, packet, brief, reviewed, meta, doc):
                                      settled_places=_settled_places(meta), item_reviews=meta['itemReviews'],
                                      evidence_source=(meta.get('reviewEvidence') or {}).get('sourceId'),
                                      answer_level=answer_level_on(meta), reasons_only=added_questions(meta, packet),
-                                     exam_floor=exam_floor_on(meta))
+                                     exam_floor=exam_floor_pages(meta, brief))
     require(proofs['bankProjection'] == meta.get('bankProjection') and proofs['importanceProjection'] == meta.get('importanceProjection'),
             'result4: projections differ')
     if (meta.get('unplacedOnly') or meta.get('presupposeOnly')) and packet.get('carrySources'):
@@ -1863,12 +1884,15 @@ def added_questions(meta, packet=None):
     return ids
 
 
-def exam_floor_on(meta):
-    """exam-floor/1 runs name the policy in the manifest; it stands on the list of added questions (added-tier/1)."""
+def exam_floor_pages(meta, brief=None):
+    """exam-floor/1 runs name the policy and this year's professor's exam pages in the manifest ({source: {pages}});
+    None for a result without it. It stands on the list of added questions (added-tier/1)."""
     if 'examFloor' not in meta:
-        return False
-    require(meta['examFloor'] == {'policy': EXAM_FLOOR} and 'addedTier' in meta, 'result4: unknown exam-floor policy')
-    return True
+        return None
+    value = meta['examFloor']
+    require('addedTier' in meta and type(value) is dict and set(value) == {'policy', 'pages'} and value['policy'] == EXAM_FLOOR,
+            'result4: unknown exam-floor policy')
+    return check_exam_pages(value['pages'], brief)
 
 
 def answer_level_on(meta):

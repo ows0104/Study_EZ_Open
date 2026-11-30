@@ -246,6 +246,17 @@ def report_marked(warnings):
         print('── 경고: 목표가 없는 짚은 쪽 ' + ', '.join(empty) + ' (게시는 막지 않습니다)', flush=True)
 
 
+def exam_pages(sources, material):
+    """exam-floor/1: per exam PDF, the pages of this year's professor's exam questions, read from the page heads of
+    its material text."""
+    rows = []
+    for s in sources:
+        text = Path(material) / f"{s['source_id']}.md"
+        if s['kind'] == 'exam' and s['page_count'] and text.is_file():
+            rows.append({'source_id': s['source_id'], 'pages': v4.own_exam_pages(text.read_text(encoding='utf-8'))})
+    return rows
+
+
 def run(packet, out, model, invoke, resume=None):
     from . import connection_generate as g
     out = Path(out)
@@ -291,8 +302,8 @@ def run(packet, out, model, invoke, resume=None):
              # the bank and does not raise its tier.
              'addedTier': {'policy': v4.ADDED_TIER},
              # exam-floor/1 (사용자 결정 2026-11-30): an added question on a point that cites this year's professor's
-             # exam enters the bank and is at least Important.
-             'examFloor': {'policy': v4.EXAM_FLOOR},
+             # exam enters the bank and is at least Important. The pages are read once, from the heads of the exam PDF.
+             'examFloor': {'policy': v4.EXAM_FLOOR, 'pages': exam_pages(sources, out / 'material')},
              # prerequisite-moves/1 (R6-3): before the review, a prerequisite the duplicate judgments would merge away
              # is moved to the question kept for it.
              'prerequisiteMoves': {'policy': v4.PREREQUISITE_MOVES}}
@@ -320,7 +331,9 @@ def run(packet, out, model, invoke, resume=None):
     add_scope = tiers_on and ledger.get('addScope') == {'policy': v4.ADD_SCOPE}
     added_tier = add_scope and ledger.get('addedTier') == {'policy': v4.ADDED_TIER}
     written = [] if added_tier else None   # added-tier/1: the questions the add stage wrote, then the parts split of them
-    exam_floor = added_tier and ledger.get('examFloor') == {'policy': v4.EXAM_FLOOR}
+    # exam-floor/1: {exam source: this year's professor's pages}, None for a ledger made without it
+    exam_floor = (v4.check_exam_pages(ledger['examFloor'].get('pages'))
+                  if added_tier and (ledger.get('examFloor') or {}).get('policy') == v4.EXAM_FLOOR else None)
 
     def merge_row(old, new, goal, replaced=()):
         return _merge_row(old, new, goal, replaced, by_evidence=goal_dups)
@@ -579,7 +592,7 @@ def run(packet, out, model, invoke, resume=None):
         pages = v4.marked_pages(profile, packet['examDate'])
         special_points = ({p['point_id'] for p in [*made_points, *made_reverse]}
                           | set(v4.marked_points(brief, pages) if pages else ())
-                          | set(v4.exam_points(brief) if exam_floor else ()))
+                          | set(v4.exam_points(brief, exam_floor) if exam_floor is not None else ()))
     for n in range(v4.SCOPED_ADD_LIMIT if add_scope else v3.ADD_LIMIT):
         goals = _goals(brief)
         gaps = {did: v4.missing_components(rows[did], goals[did]) for did in goals if rows[did]['status'] != 'covered'}
@@ -962,8 +975,9 @@ def run(packet, out, model, invoke, resume=None):
                                       discriminations=discriminations, item_reviews=review_rows,
                                       evidence_source=ledger['reviewEvidence']['sourceId'] if evidence_on else None,
                                       answer_level=level_on, reasons_only=written, exam_floor=exam_floor)
-    if exam_floor:
-        print(f"── 족보 바닥: 올해 교수 족보를 인용한 포인트 위의 추가 문항 {len(v4.exam_floor_questions(brief, bank, written))}개 중 "
+    if exam_floor is not None:
+        print(f"── 족보 바닥: 올해 교수 기출 {sum(len(v) for v in exam_floor.values())}쪽 · 그 쪽을 인용한 포인트 "
+              f"{len(v4.exam_points(brief, exam_floor))}개 · 그 위의 추가 문항 {len(v4.exam_floor_questions(brief, bank, written, exam_floor))}개 중 "
               f"{len(proofs['importanceWarnings']['examPointFloor'])}개를 Important로 올림", flush=True)
     if added_tier:
         held = [qid for qid, r in proofs['importanceProjection']['table']['questions'].items() if r.get('reasonKindsNotCounted')]
@@ -1051,7 +1065,7 @@ def run(packet, out, model, invoke, resume=None):
                   **({'prerequisiteMoves': moves} if moves_on else {}),
                   **({'addScope': ledger['addScope'], 'skippedAdditions': ledger.get('skippedAdditions', [])} if add_scope else {}),
                   **({'addedTier': ledger['addedTier'], 'addedQuestions': written} if added_tier else {}),
-                  **({'examFloor': ledger['examFloor']} if exam_floor else {}),
+                  **({'examFloor': ledger['examFloor']} if exam_floor is not None else {}),
                   **({'fixScope': ledger['fixScope'], 'fixRefusals': ledger.get('fixRefusals', [])} if scope_on else {}),
                   **({'split': ledger['split'], 'splits': ledger.get('splits', [])} if split_on else {}),
                   **({'derivedPacket': map_tree.public(packet), 'auditOpen': packet['frontStages']['openPoints']}

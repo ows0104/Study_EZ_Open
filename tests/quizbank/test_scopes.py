@@ -176,19 +176,61 @@ def test_a_ledger_made_before_added_tier_counts_the_reason(tmp_path, monkeypatch
     assert added['tier'] == 'Important'
 
 
+EXAM_TEXT = """## S2 physical PDF page 1
+감염과 면역 | 류마티스 관절염
+2025 | 이은봉 | 28번
+같은 교수 기출 우선 | 원본 p.127
+정답: 원본 표기 기준 | 우선순위: 올해 시간표 기준
+RF에 대해 옳은 것은?
+
+## S2 physical PDF page 2
+감염과 면역 | 류마티스 관절염
+2025 | 이은봉 | 28번
+같은 교수 기출 우선 | 원본 p.127 | 계속
+
+## S2 physical PDF page 3
+감염과 면역 | 류마티스 관절염
+2020 | 송영욱 | 10번
+참고 기출 | 원본 p.132
+
+## S2 physical PDF page 4
+감염과 면역 | 류마티스 관절염
+원본 정답표
+"""
+
+
+def test_the_exam_pages_of_this_years_professor_are_read_from_the_page_heads(tmp_path):
+    assert v4.own_exam_pages(EXAM_TEXT) == [1, 2]                           # not the 참고 기출 page, not the answer sheet
+    assert v4.own_exam_pages(EXAM_TEXT.replace('같은 교수 기출 우선', '참고 기출')) == []      # another professor's exam only
+    # an exam PDF that is not in the common format: no page says whose it is, so all of them count
+    assert v4.own_exam_pages('## S2 physical PDF page 1\n1. 옳은 것은?\n\n## S2 physical PDF page 2\n2. 틀린 것은?\n') == [1, 2]
+    from quizbank import connection_generate_v4 as gen
+    (tmp_path / 'S2.md').write_text(EXAM_TEXT, encoding='utf-8')
+    (tmp_path / 'S1.md').write_text(EXAM_TEXT.replace('S2', 'S1'), encoding='utf-8')
+    sources = [{'source_id': 'S1', 'kind': 'notes', 'page_count': 4}, {'source_id': 'S2', 'kind': 'exam', 'page_count': 4},
+               {'source_id': 'S3', 'kind': 'exam', 'page_count': None}]
+    assert gen.exam_pages(sources, tmp_path) == [{'source_id': 'S2', 'pages': [1, 2]}]
+
+
 def test_points_that_cite_this_years_exam():
-    point = lambda pid, *evidence: {'point_id': pid, 'evidence': [{'source_id': s, 'pages': [1], 'locator': loc} for s, loc in evidence]}   # noqa: E731
+    point = lambda pid, *evidence: {'point_id': pid, 'evidence': [{'source_id': s, 'pages': pages, 'locator': loc} for s, pages, loc in evidence]}   # noqa: E731
     brief = {'sources': [{'source_id': 'S1', 'kind': 'notes'}, {'source_id': 'S2', 'kind': 'exam'}],
-             'points': [point('P1', ('S1', 'PDF 4쪽')),
-                        point('P2', ('S1', 'PDF 4쪽'), ('S2', '이은봉 2025 47번')),
-                        point('P3', ('S2', '송영욱 2020 11번(참고 기출)')),                       # another professor's exam only
-                        point('P4', ('S2', '이은봉 2022 14번; 송영욱 2020 10번(참고 기출)')),
-                        point('P5', ('S2', None)),                                              # no locator: counts
-                        point('P6', ('S1', '참고'))]}
-    assert v4.exam_points(brief) == ['P2', 'P4', 'P5']
+             'points': [point('P1', ('S1', [1], 'PDF 1쪽')),                                      # the notes' page 1, not the exam's
+                        point('P2', ('S1', [4], 'PDF 4쪽'), ('S2', [2], '2025 이은봉 28번')),
+                        point('P3', ('S2', [3], '강은하 2023년 15번')),                           # a 참고 page, whatever the words say
+                        point('P4', ('S2', [1, 3], '이은봉 2025 28번; 송영욱 2020 10번(참고 기출)')),
+                        point('P5', ('S2', [], '커피를 요산 증가 식품이 아닌 것으로 선택'))]}       # no page: not known to be this year's
+    rows = [{'source_id': 'S2', 'pages': [1, 2]}]
+    pages = v4.check_exam_pages(rows, brief)
+    assert v4.exam_points(brief, pages) == ['P2', 'P4']
     bank = {'questions': [{'question_id': 'Q1', 'point_ids': ['P2']}, {'question_id': 'Q2', 'point_ids': ['P3', 'P4']},
-                          {'question_id': 'Q3', 'point_ids': ['P1']}, {'question_id': 'Q4', 'point_ids': ['P5']}]}
-    assert v4.exam_floor_questions(brief, bank, ['Q4', 'Q3', 'Q2']) == ['Q2', 'Q4']              # Q1 is not an added one
+                          {'question_id': 'Q3', 'point_ids': ['P1']}, {'question_id': 'Q4', 'point_ids': ['P3']}]}
+    assert v4.exam_floor_questions(brief, bank, ['Q4', 'Q3', 'Q2'], pages) == ['Q2']              # Q1 is not an added one
+    assert v4.exam_floor_questions(brief, bank, ['Q1', 'Q2'], {}) == []
+    for wrong in ([{'source_id': 'S1', 'pages': [1]}], [{'source_id': 'S2', 'pages': [2, 1]}], [{'source_id': 'S2', 'pages': [0]}],
+                  [{'source_id': 'S2', 'pages': [1]}, {'source_id': 'S2', 'pages': [2]}], [{'source_id': 'S2'}], None):
+        with pytest.raises(ValueError, match='exam-floor'):
+            v4.check_exam_pages(wrong, brief)
 
 
 def test_an_added_question_on_an_exam_point_is_at_least_important():
@@ -212,11 +254,12 @@ def test_an_added_question_on_an_exam_point_is_at_least_important():
 
 
 def test_an_added_question_without_a_basis_on_an_exam_point_enters_the_bank_as_important(tmp_path, monkeypatch):
-    monkeypatch.setattr(v4, 'exam_points', lambda brief: ['P1'])       # the lecture's only point cites this year's exam
+    monkeypatch.setattr(v4, 'exam_points', lambda brief, pages: ['P1'])   # the lecture's only point cites this year's exam
     p, model, result = run(tmp_path, NoBasisAdd())
     assert consume(result, p) == result['document']
     meta = result['manifest']
-    assert meta['examFloor'] == {'policy': v4.EXAM_FLOOR} and meta['skippedAdditions'] == [] and meta['addedQuestions'] == ['Q003']
+    assert meta['examFloor'] == {'policy': v4.EXAM_FLOOR, 'pages': []}      # the synthetic lecture has no exam PDF
+    assert meta['skippedAdditions'] == [] and meta['addedQuestions'] == ['Q003']
     (added,) = [q for q in result['document']['bank_snapshot']['questions'] if q['question_id'] == 'Q003']
     assert added['point_ids'] == ['P1'] and added['tier'] == 'Important' and meta['questionImportance']['Q003'] == []
     table = meta['importanceProjection']['table']
@@ -228,9 +271,11 @@ def test_an_added_question_without_a_basis_on_an_exam_point_enters_the_bank_as_i
     del wrong['manifest']['examFloor']
     with pytest.raises(ValueError):
         consume(wrong, p)
-    wrong['manifest']['examFloor'] = {'policy': 'exam-floor/9'}
-    with pytest.raises(ValueError, match='exam-floor'):
-        consume(wrong, p)
+    for value in ({'policy': 'exam-floor/9', 'pages': []}, {'policy': v4.EXAM_FLOOR},
+                  {'policy': v4.EXAM_FLOOR, 'pages': [{'source_id': 'S1', 'pages': [1]}]}):    # S1 is the notes
+        wrong['manifest']['examFloor'] = value
+        with pytest.raises(ValueError, match='exam-floor'):
+            consume(wrong, p)
 
 
 def test_a_ledger_made_before_the_exam_floor_leaves_the_question_out(tmp_path, monkeypatch):
@@ -241,7 +286,7 @@ def test_a_ledger_made_before_the_exam_floor_leaves_the_question_out(tmp_path, m
         def __init__(self, *a, fresh=None, **kw):
             super().__init__(*a, fresh={k: v for k, v in (fresh or {}).items() if k != 'examFloor'}, **kw)
     monkeypatch.setattr(gen, 'Stages', Before)
-    monkeypatch.setattr(v4, 'exam_points', lambda brief: ['P1'])
+    monkeypatch.setattr(v4, 'exam_points', lambda brief, pages: ['P1'])
     p, model, result = run(tmp_path, NoBasisAdd())
     assert consume(result, p) == result['document']
     meta = result['manifest']

@@ -156,7 +156,7 @@ def run(packet, out, model, invoke, previous, resume=None):
     audit = v4.compile_assessment(brief, reviewed, v2.envelope(brief, reviewed, raw), placement)
     doc, placed, proofs = v4.assemble(brief, reviewed, audit, coverage_rows, meta['questionImportance'], v4.notebook_profile(packet, meta),
                                       revision=packet['revision'], title=packet['title'], exam_date=packet['examDate'],
-                                      placement=placement, **level, reasons_only=v4.added_questions(meta), exam_floor=v4.exam_floor_on(meta))
+                                      placement=placement, **level, reasons_only=v4.added_questions(meta), exam_floor=v4.exam_floor_pages(meta))
     ready_rows = v4.readiness(brief, coverage_rows, doc)
     print(f"── 중복 재판정 조립: 과제 {len(old['document']['tasks'])} → {len(doc['tasks'])} · "
           f"중복으로 합침 {len(meta['mergedDuplicates'])} → {len(placed['mergedDuplicates'])} · 묶음이 바뀐 목표 {len(changed)}개", flush=True)
