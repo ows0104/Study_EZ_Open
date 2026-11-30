@@ -485,8 +485,20 @@ class Front:
             from quizbank.connection_generate_v3 import intake_rejections
             from studyez_contracts.bank.validate import validate_bank
             projected, _ = v3.intake_projection(value['bank'])
-            intake_rejections(validate_bank(projected, sources)['errors'], quiet=True,
-                              question_ids={q['question_id'] for q in projected['questions']})
+            errors = validate_bank(projected, sources)['errors']
+            left_out = intake_rejections(errors, quiet=True, question_ids={q['question_id'] for q in projected['questions']})
+            if self.v5:
+                # root-generation/5 writes no question after this bank, so a question the intake would leave out is
+                # lost for good. 261130_02 lost five questions of a marked page this way: each named the concept
+                # `mass` as its prerequisite (a prerequisite is a question_id). Said here, the author corrects them.
+                # An integration question without a prerequisite is kept by the /5 intake and is no error here.
+                from quizbank.connection_generate_v4 import INTEGRATION_WITHOUT_BASE
+                kept = {e.split(':', 1)[0] for e in errors if e.endswith(INTEGRATION_WITHOUT_BASE)}
+                lost = [r for r in left_out if r['question_id'] not in kept
+                        or any(e.startswith(r['question_id'] + ':') and not e.endswith(INTEGRATION_WITHOUT_BASE) for e in errors)]
+                require(not lost, 'bank: these questions would be left out of the bank at intake; correct each and keep it '
+                        '(prerequisites are question_id values of this bank, or []): '
+                        + '; '.join(str(r['error'])[:160] for r in lost[:12]))
             return value
         info, result, value = self.checked(work, task, f'{self.title} bank authoring', 'bank.json', check)
         self.finish(work, info, result, {'questions': len(value['bank']['questions']), 'bankHash': document_hash(value)})

@@ -105,3 +105,23 @@ def test_the_bank_job_sees_the_administrators_marked_pages_with_its_tier_and_sco
     marked = seen['input']['marked_pages']
     assert marked['tier'] == 'Essential' and marked['exclusive'] is True and marked['instruction']['source'] == 'admin'
     assert 'marked_pages.exclusive' in seen['task'] and '짚은 쪽에서만 내는 교수' in seen['task']
+
+
+def test_a_question_the_intake_would_leave_out_goes_back_to_the_author(tmp_path):
+    """261130_02: five questions of a marked page named a concept as their prerequisite and were left out at intake."""
+    def bad_writer(task, *, cwd, label, **rest):
+        work = Path(cwd)
+        value = t.bank_value()
+        value['bank']['questions'][0]['prerequisites'] = ['mass']
+        value['question_importance'] = [{'question_id': q['question_id'], 'importance_basis': []} for q in value['bank']['questions']]
+        path = work / 'bank.json'
+        path.write_text(json.dumps(value, ensure_ascii=False), encoding='utf-8')
+        return {'text': json.dumps({'path': 'bank.json', 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}),
+                'session_id': 'session-bank', 'duration_ms': 3, 'usage': {'input_tokens': 1}}
+    f, out = front(tmp_path, map_tree.PIPELINE4, bad_writer)
+    with pytest.raises(Exception, match='left out of the bank at intake'):
+        f.bank()
+    # map-tree/3 keeps its behaviour: the question is left out at intake and recorded there
+    (tmp_path / 'three').mkdir()
+    f3, _ = front(tmp_path / 'three', map_tree.PIPELINE3, bad_writer)
+    f3.bank()
