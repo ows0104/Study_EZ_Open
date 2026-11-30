@@ -1,105 +1,113 @@
 {
-  "_note": "공개판 제자리 수정: 도식 표지를 하나씩 읽은 문항을 Optional로 내린다(사용자 2026-11-30 「그냥 공개된 판에서 수정, 제외하는 기능을 만들거나 이용해」). Optional은 학습 대상이 아니다.",
+  "_note": "별표 쪽 바닥을 Must-Know에서 Core로 (사용자 2026-12-01 「바닥을 Core로 하자. 중요한게 더 강조될 수 있도록.」). 바닥 규칙(marked_page)으로만 Must-Know가 된 문항과 손으로 올린 문항을 Core로. 자기 근거로 Must-Know인 문항은 그대로.",
   "261130_01": {
     "tier": {
-      "Optional": [
-        "Q015",
-        "Q024",
-        "Q025",
-        "Q027",
-        "Q028",
-        "Q029",
-        "Q030",
-        "Q031",
-        "Q040",
-        "Q041",
-        "Q042",
-        "Q043",
-        "Q044",
-        "Q045",
-        "Q046",
-        "Q047",
-        "Q048",
-        "Q049"
+      "Core": [
+        "Q001",
+        "Q002",
+        "Q003",
+        "Q004",
+        "Q005",
+        "Q006",
+        "Q009",
+        "Q010",
+        "Q011",
+        "Q012",
+        "Q013",
+        "Q014",
+        "Q016",
+        "Q017",
+        "Q020",
+        "Q021",
+        "Q022",
+        "Q023",
+        "Q034",
+        "Q035",
+        "Q036",
+        "Q038",
+        "Q039",
+        "Q008",
+        "Q018",
+        "Q019"
       ]
     }
   },
   "261130_02": {
     "tier": {
-      "Optional": [
-        "Q034",
-        "Q012"
+      "Core": [
+        "Q003",
+        "Q004",
+        "Q006",
+        "Q007",
+        "Q008",
+        "Q009",
+        "Q010",
+        "Q011",
+        "Q013",
+        "Q014",
+        "Q015",
+        "Q016",
+        "Q017",
+        "Q018",
+        "Q019",
+        "Q025",
+        "Q026",
+        "Q027",
+        "Q028",
+        "Q030",
+        "Q031",
+        "Q035",
+        "Q038",
+        "Q039",
+        "Q040",
+        "Q046",
+        "Q047",
+        "Q048",
+        "Q005",
+        "Q029",
+        "Q036",
+        "Q037",
+        "Q041",
+        "Q042",
+        "Q044",
+        "Q045",
+        "Q050",
+        "Q051",
+        "Q052",
+        "Q053",
+        "Q054"
       ]
-    },
-    "new": [
-      {
-        "parent": "Q025",
-        "question": "두겹배아원반은 주머니배의 어느 부분에서 유래하는가?",
-        "answer": "속세포덩이인 배아모체(embryoblast)",
-        "answer_units": [
-          "속세포덩이인 배아모체(embryoblast)"
-        ],
-        "format": "basic",
-        "tier": "Essential",
-        "explanation": "",
-        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
-        "basis": "최초 출제 Q020(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
-      },
-      {
-        "parent": "Q025",
-        "question": "두겹배아원반(bilaminar germ disc)을 이루는 두 세포층은?",
-        "answer": "epiblast(위판)와 hypoblast(아래판)",
-        "answer_units": [
-          "epiblast(위판)와 hypoblast(아래판)"
-        ],
-        "format": "basic",
-        "tier": "Essential",
-        "explanation": "",
-        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
-        "basis": "최초 출제 Q021(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
-      },
-      {
-        "parent": "Q025",
-        "question": "epiblast와 hypoblast는 형성하는 조직의 범위가 어떻게 다른가?",
-        "answer": "epiblast → 배아 자체의 세 배엽\nhypoblast → 배아밖내배엽(extraembryonic endoderm)",
-        "answer_units": [
-          "epiblast → 배아 자체의 세 배엽",
-          "hypoblast → 배아밖내배엽(extraembryonic endoderm)"
-        ],
-        "format": "list",
-        "tier": "Essential",
-        "explanation": "",
-        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
-        "basis": "최초 출제 Q022(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
-      },
-      {
-        "parent": "Q025",
-        "question": "발생 2주에 영양막은 어떤 두 층으로 분화하는가?",
-        "answer": "cytotrophoblast(세포영양막)\nsyncytiotrophoblast(융합영양막)",
-        "answer_units": [
-          "cytotrophoblast(세포영양막)",
-          "syncytiotrophoblast(융합영양막)"
-        ],
-        "format": "list",
-        "tier": "Essential",
-        "explanation": "",
-        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
-        "basis": "최초 출제 Q023(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
-      },
-      {
-        "parent": "Q025",
-        "question": "cytotrophoblast와 syncytiotrophoblast는 착상 초기에 각각 어디에 자리하는가?",
-        "answer": "cytotrophoblast는 배아원반 주변의 경계를 이룬다.\nsyncytiotrophoblast는 자궁속막으로 침윤한다.",
-        "answer_units": [
-          "cytotrophoblast는 배아원반 주변의 경계를 이룬다.",
-          "syncytiotrophoblast는 자궁속막으로 침윤한다."
-        ],
-        "format": "list",
-        "tier": "Essential",
-        "explanation": "",
-        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
-        "basis": "최초 출제 Q024(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
-      }
-    ]
+    }
+  },
+  "261130_03": {
+    "tier": {
+      "Core": [
+        "Q004",
+        "Q007",
+        "Q008",
+        "Q009",
+        "Q015",
+        "Q016",
+        "Q018",
+        "Q023",
+        "Q024",
+        "Q025",
+        "Q026",
+        "Q028",
+        "Q030",
+        "Q032",
+        "Q033",
+        "Q035",
+        "Q002",
+        "Q003",
+        "Q029",
+        "Q031",
+        "Q034",
+        "Q044",
+        "Q045",
+        "Q046",
+        "Q051"
+      ]
+    }
   }
 }
