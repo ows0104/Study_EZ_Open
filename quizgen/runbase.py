@@ -25,7 +25,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import ledger
+from . import encoding_guard, ledger
 from .build import DEFECT_REASONS, REPAIR_REASONS
 from .prompting import DEFAULT_DOMAIN
 from .session import run_agent
@@ -158,6 +158,7 @@ class BaseRunner:
         scratch = Path(tempfile.gettempdir()) / "studyez-pages" / hashlib.sha1(
             out.as_posix().encode("utf-8")).hexdigest()[:12]
         scratch.mkdir(parents=True, exist_ok=True)
+        before = encoding_guard.snapshot(out)
         try:
             res = run_agent(prompt, cwd=out, model=self.args.model,
                             timeout=self.args.timeout, label=label,
@@ -166,6 +167,8 @@ class BaseRunner:
                             scratch=scratch)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
+            # 일꾼이 실패해도 반쯤 쓴 깨진 파일은 남을 수 있다. 성패와 무관하게 본다.
+            self.guard_encoding(out, before, label)
         self.cost += res.get("cost_usd") or 0.0
         self.pend_cost += res.get("cost_usd") or 0.0
         self.pend_sessions += 1
@@ -177,3 +180,17 @@ class BaseRunner:
         for line in (res.get("text") or "").strip().splitlines()[-6:]:
             print(f"   {line[:110]}", flush=True)
         return res
+
+    def guard_encoding(self, out: Path, before: dict, label: str) -> None:
+        """한글이 `?` 로 깨진 JSON 을 되돌린다. 자세한 이유는 `encoding_guard`."""
+        actions = encoding_guard.check(out, before)
+        if not actions:
+            return
+        with (out / "encoding_guard.jsonl").open("a", encoding="utf-8") as f:
+            for a in actions:
+                f.write(json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                    "label": label, **a}, ensure_ascii=False) + "\n")
+        for a in actions:
+            what = "일꾼 전 판으로 되돌림" if a["action"] == "restored" else ".garbled 로 치움"
+            print(f"   ⚠ {a['file']}: 한글이 ?로 깨진 문자열 {a['count']}개 — {what}"
+                  f"  예: {a['samples'][0][:60]}", flush=True)
