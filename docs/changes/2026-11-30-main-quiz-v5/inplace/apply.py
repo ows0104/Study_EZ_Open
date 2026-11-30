@@ -62,7 +62,7 @@ def apply(rid):
     originals = {q['question_id']: q for q in doc['bank_snapshot']['questions']}
     tasked = {t['question_id'] for t in doc['tasks']}
     numbers = [int(m.group(1)) for q in originals for m in [re.fullmatch(r'Q(\d+)', q)] if m]
-    next_id = max(numbers) + 1
+    next_id = max(numbers, default=0) + 1   # a bank with other ID forms (nd-q001) only needs this when it adds questions
     by_id = {q['question_id']: q for q in bank['questions']}
     tiered, rewritten, added, lines = [], [], [], []
 
