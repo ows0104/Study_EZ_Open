@@ -80,7 +80,7 @@ def check(db, rid):
         assert was - touched == now_ - touched, (rid, kind, sorted((was ^ now_) - touched)[:10])
         out[kind] = len(now_)
     a, b = load(WORK / rid / 'before/root_evidence.json'), load(WORK / rid / 'after/root_evidence.json')
-    for block in ('slideFocus', 'evidenceResolution'):
+    for block in (('slideFocus', 'evidenceResolution') if a is not None else ()):   # not yet published: nothing to keep attached
         ra = (a.get(block) or {}).get('questions') or {}
         rb = (b.get(block) or {}).get('questions') or {}
         was = {k for k, r in ra.items() if k in oq and r.get('questionHash') == question_hash(oq[k])}
