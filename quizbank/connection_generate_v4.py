@@ -239,7 +239,7 @@ def report_marked(warnings):
     rows = warnings.get('markedPages')
     if not rows:
         return
-    print(f"── 짚은 쪽 {len(rows)}쪽 · Core로 올린 문항 {len(warnings['markedFloor'])}개: "
+    print(f"── 짚은 쪽 {len(rows)}쪽 · 바닥 등급으로 올린 문항 {len(warnings['markedFloor'])}개: "
           + ' · '.join(f"{r['source_id']} p{r['page']} 목표 {r['covered']}/{r['goals']} 문항 {r['coreOrAbove']}" for r in rows), flush=True)
     empty = [f"{r['source_id']} p{r['page']}" for r in rows if not r['goals']]
     if empty:

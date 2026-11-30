@@ -92,9 +92,14 @@ V3_PROMPTS={'coverage':'coverage.md','map':'map-check.md','supplement':'point-su
 
 # root-generation/4 (docs/changes/2026-11-10-importance-at-authoring): the same stages named `v4-<kind>…`, with the /4
 # schemas and checks; a prompt in content/prompts/learning-links/v4 replaces the v3 one of the same name.
-STAGED=('v3-','v4-')
+# root-generation/5 (docs/changes/2026-11-30-main-quiz-v5): the /4 judgments once each, named `v5-<kind>…`. They read
+# the /4 schemas and checks; a prompt is looked up in v5, then v4, then v3.
+STAGED=('v3-','v4-','v5-')
+STAGED_POLICIES=('root-generation/3','root-generation/4','root-generation/5')
 
-def is_v4(stage):return stage.startswith('v4-')
+def is_v4(stage):return stage.startswith(('v4-','v5-'))   # the /4 output shapes and checks
+
+def prompt_folders(stage):return('v5','v4','v3')if stage.startswith('v5-')else('v4','v3')if is_v4(stage)else('v3',)
 
 def v3_kind(stage):
     require(stage.startswith(STAGED),'Not a v3/v4 stage')
@@ -355,18 +360,19 @@ only {"path":"result.json","sha256":"<actual lowercase SHA256>"}.
 '''
 
 V4_POLICY='root-generation/4'
+V4_NORMALIZE=(V4_POLICY,'root-generation/5')   # /5 normalizes as /4 does
 
 def task_for(stage,ctx=None):
     if stage.startswith(STAGED):
         kind=v3_kind(stage)
-        own=g.PROMPTS.parent/'v4'/V3_PROMPTS[kind]
-        task=(own if is_v4(stage)and own.is_file()else g.PROMPTS.parent/'v3'/V3_PROMPTS[kind]).read_text(encoding='utf-8')
+        own=next((p for p in(g.PROMPTS.parent/f/V3_PROMPTS[kind]for f in prompt_folders(stage))if p.is_file()),g.PROMPTS.parent/'v3'/V3_PROMPTS[kind])
+        task=own.read_text(encoding='utf-8')
         if kind in('add','fix','review'):task+='\n'+g.item_quality_guidance()
         return task+V3_TRANSPORT
     kind=stage.split('-')[0];name='extract-v2.md'if kind=='normalize'else'context-v2.md'if kind=='context'else'source-v2.md'if kind=='source'else'author-v2.md'
     # /4 keeps the stage name `normalize`, so the run's policy picks its own prompt: components one per
     # separately scored fact for the union coverage rule (docs/changes/2026-11-11-v4-normalize-components).
-    v4_normalize=stage=='normalize'and(ctx or{}).get('_pipeline_version')==V4_POLICY
+    v4_normalize=stage=='normalize'and(ctx or{}).get('_pipeline_version')in V4_NORMALIZE
     path=g.PROMPTS.parent/'v4'/'normalize.md'if v4_normalize else g.PROMPTS/name
     task=path.read_text(encoding='utf-8')+'\n'+g.item_quality_guidance()
     task+='''
@@ -667,7 +673,7 @@ def validate_stage(out,entry,*,model):
 
 def validate_all(out,payload):
     require_unblocked(out)
-    if payload['manifest'].get('pipelineVersion')in('root-generation/3','root-generation/4'):
+    if payload['manifest'].get('pipelineVersion')in STAGED_POLICIES:
         # /3 (and /4) keeps its own resume archive (.resume-<k>/ with superseded entries); every completed stage is a receipt.
         for entry in payload['manifest']['stages']:
             if entry['status']=='completed':
@@ -743,12 +749,12 @@ def main():
         require_unblocked(a.out,model=g.codex.model_name(a.model))
         from studyez_contracts.roots.parallel import is_v2_source
         packet=read(a.packet)
-        if packet.get('generationPolicy')in('root-generation/3','root-generation/4'):
+        if packet.get('generationPolicy')in STAGED_POLICIES:
             # Windows without long paths: the deepest file a stage folder or its resume archive holds must fit in
             # 259 characters. A copy of 261102_02 in a deeper folder failed in the middle of a late stage.
             deepest=a.out.resolve()/'.resume-99'/'.native'/'v3-coverage-fix-context-0'/'work'/'material'/('stimulus-'+'0'*64+'.png')
             require(os.name!='nt'or len(str(deepest))<260,f'실행 폴더 경로가 너무 깁니다({len(str(a.out.resolve()))}자). 단계 폴더의 파일이 Windows 경로 한도 259자를 넘습니다. 모델 호출 전에 멈춥니다.')
-        result=g.run(packet,a.out,model=a.model,invoke=NativeJson(a.out)if is_v2_source(packet)or packet.get('generationPolicy')in('root-generation/3','root-generation/4')else None,resume=a.resume,rerun=tuple(a.rerun),duplicates_of=a.duplicates_of,unplaced_of=a.unplaced_of,presuppose_of=a.presuppose_of,fill=read(a.fill)if a.fill else None)
+        result=g.run(packet,a.out,model=a.model,invoke=NativeJson(a.out)if is_v2_source(packet)or packet.get('generationPolicy')in STAGED_POLICIES else None,resume=a.resume,rerun=tuple(a.rerun),duplicates_of=a.duplicates_of,unplaced_of=a.unplaced_of,presuppose_of=a.presuppose_of,fill=read(a.fill)if a.fill else None)
         validate_all(a.out,result)
         if packet.get('parallelAuthoring'):
             from runner.parallel_status import refresh

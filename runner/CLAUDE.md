@@ -20,6 +20,7 @@
   - 생성 단계의 첫 메시지에 `task.md`·스키마·`input.json` 내용을 싣는다(`root_native_json.inline_inputs`, 합 240,000바이트까지. 넘으면 지금처럼 파일을 읽는다). 파일·결과 파일·검사는 그대로다.
   - 앞 단계의 프롬프트는 `task.md`(불변) 뒤에 그 단계 입력 파일 내용을 붙인다(`root_front.inline_inputs`). 문제은행 단계는 여전히 포인트 산출물을 보지 않는다.
   - map-tree/3 앞 단계는 포인트가 확정되면 생성기의 `normalize`를 미리 부른다(`Front.early_normalize`, `--generation <gid>/generation`). 답은 `generation/.early/normalize.json`에 입력 지문과 함께 두고, 생성기가 차례에 지문이 같을 때만 쓴다(early-call/1, quizbank/CLAUDE.md). 이 호출의 문제는 앞 단계를 실패시키지 않는다.
+map-tree/4(`docs/changes/2026-11-30-main-quiz-v5/`)는 map-tree/3 앞 단계 그대로이고 두 가지만 다르다: 은행 작업 폴더에 족보 문항 색인 `exam-items.json`(족보 쪽 머리말에서 코드가 뽑음, `generation_v5.exam_index_of`)을 넣고 과제문을 `map-tree/bank-task-v5.md`로 쓴다. 유도 packet은 root-generation/5다. `root_native_json`은 `v5-` 단계를 /4 스키마·검사로 읽고 지시문을 `v5/` → `v4/` → `v3/` 순으로 찾는다. 기본 요청과 자동 요청은 map-tree/3 그대로다. 검사: `tests/runner/test_root_front_v5.py`.
 - 이 변경 전의 러너는 이 요청을 모델 호출 전에 거절한다.
 
 강의별 출제 모델 지정(2026-11-14, `docs/changes/2026-11-14-root-claude-provider/`): `runs/model-overrides.json`에

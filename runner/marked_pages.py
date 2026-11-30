@@ -7,7 +7,13 @@
         "year": 2026,                                   그 말을 한 해
         "marker": "슬라이드 오른쪽 위 해 그림",            쪽을 알아보는 표시(없으면 빈 문자열)
         "pages": [{"source_id": "S1", "pages": [10, 16]}],   그 강의 원본의 물리 쪽
+        "tier": "Essential",                            (선택) 이 쪽 문항의 등급 바닥. 없으면 Core
+        "exclusive": true,                              (선택) 교수가 이 쪽에서만 낸다 — 다른 쪽은 정말 중요한 것만 출제
         "approval": "사용자 발언 원문", "at": "ISO 시각"}}}
+
+`tier`(marked-tier/1, docs/changes/2026-11-30-main-quiz-v5): 표시한 쪽에서만 내는 교수의 강의는 "Essential"로 적는다.
+관리자 기록에만 쓸 수 있다. 모델이 필기에서 읽은 짚은 쪽은 지금처럼 Core다.
+`exclusive`(marked-only/1): 최초 출제 과제문(map-tree/4의 bank-task-v5.md)이 읽는다. 등급을 내리지는 않는다.
 
 - 새 출제: 앞 단계 prepare가 실행 폴더 `front/marked-pages.json`으로 굳힌다. 포인트 추출 입력(input.json)에
   `marked_pages`로 넣고, 추출 결과의 `notebook_profile.marked_pages`는 이 값으로 덮는다(source: admin).
@@ -39,7 +45,9 @@ def entry(key: str, row: dict) -> dict:
         if not isinstance(row.get(name), str) or not row[name].strip():
             raise MarkedError(f"{FILENAME}: {key}에 {name}가 없다(교수 말 원문·승인 발언·시각을 남긴다)")
     value = {"instruction": {"quote": row["quote"], "refs": [], "year": row.get("year"), "source": "admin"},
-             "marker": row.get("marker", ""), "pages": row.get("pages")}
+             "marker": row.get("marker", ""), "pages": row.get("pages"),
+             **({"tier": row["tier"]} if "tier" in row else {}),
+             **({"exclusive": row["exclusive"]} if "exclusive" in row else {})}
     try:
         return v4.check_marked_pages(value)
     except ValueError as cause:

@@ -27,7 +27,10 @@ type Props={subject:string;runId:string;onPublished?:()=>void};
 const NEWEST='map-tree/3';
 const NEW_REQUEST={conceptMap:'',points:'',scope:'',examDate:null,inputMode:'source' as const,
   authoring:'cli' as const,parallelAuthoring:false,pipeline:NEWEST};
-const MAP_TREES=['map-tree/1','map-tree/2','map-tree/3'];
+// map-tree/4 (root-generation/5, docs/changes/2026-11-30-main-quiz-v5) is requested by name only; NEWEST stays map-tree/3
+// until the default is switched. A restart of a map-tree/4 request stays map-tree/4.
+const LEAN='map-tree/4';
+const MAP_TREES=['map-tree/1','map-tree/2','map-tree/3',LEAN];
 export function RootGenerationPanel(props:Props) {
   return <GenerationPanel key={props.subject+'/'+props.runId} {...props}/>;
 }
@@ -70,7 +73,7 @@ function GenerationPanel({subject,runId,onPublished}:Props) {
           inputMode:source?'source':'provided',requestId:original.requestId??crypto.randomUUID(),privatePilot:original.privatePilot,resume:true,
           authoring:original.authoring??'cli',parallelAuthoring:original.parallelAuthoring??false,
           ...(original.pipeline?{pipeline:original.pipeline}:{}),...(reason.trim()?{resumeReason:reason.trim()}:{})};
-      }else if(mode==='restart'&&job)body={...NEW_REQUEST,requestId:crypto.randomUUID(),privatePilot:job.privatePilot,resume:false,
+      }else if(mode==='restart'&&job)body={...NEW_REQUEST,...(job.pipeline===LEAN?{pipeline:LEAN}:{}),requestId:crypto.randomUUID(),privatePilot:job.privatePilot,resume:false,
         restart:true,resumeReason:reason.trim()};
       else body={...NEW_REQUEST,requestId:crypto.randomUUID(),privatePilot,resume:false};
       const result=await api<{generation:Generation}>(base,{method:'POST',body:JSON.stringify(body)});
@@ -102,7 +105,9 @@ function GenerationPanel({subject,runId,onPublished}:Props) {
       {job.published?<><Link to={`/bank/${encodeURIComponent(subject)}/${encodeURIComponent(runId)}`}>Main Quiz 열기 →</Link>
         {!job.featureEnabled&&<p>콘텐츠는 저장되었습니다. 현재 Main Quiz 학습 공개 설정은 꺼져 있습니다.</p>}</>:null}</div>}
     {job?.awaitingWeb&&<details><summary>응답 전달 복구</summary><p>자동 회수가 되지 않을 때만 완성된 응답 파일을 전달하세요.</p><label>완성된 웹 응답 JSON 불러오기 (기존 MD 지원)<input type="file" accept=".json,.md" aria-label="웹 응답 파일" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setBusy(true);try{await saveRootWebFile(job.id,file);setError('');}catch(err){setError((err as Error).message);}finally{setBusy(false);}}}/></label></details>}
-    {job?.report&&<details><summary>생성·검수 결과</summary><p>목표 {job.report.targetCount}개 · 준비된 과제 {job.report.taskCount}개 · {job.report.pipelineVersion==='root-generation/4'
+    {job?.report&&<details><summary>생성·검수 결과</summary><p>목표 {job.report.targetCount}개 · 준비된 과제 {job.report.taskCount}개 · {job.report.pipelineVersion==='root-generation/5'
+      ?`새 구조 3(추가·수정 없음) · 다 묻지 못한 목표 ${job.report.notReady}개 · 중복으로 합친 문항 ${job.report.mergedDuplicates}개 · 목표에 못 붙은 문항 ${job.report.unplacedQuestions}개${job.report.coverageFallback!=null?` · 범위 점검 판정으로 붙인 문항 ${job.report.coverageFallback}개`:''}`
+      :job.report.pipelineVersion==='root-generation/4'
       ?`빈 부분 추가 ${job.report.addRounds}/2회 · 고친 문항 ${job.report.fixCount}개 · 다 묻지 못한 목표 ${job.report.notReady}개 · 중복으로 합친 문항 ${job.report.mergedDuplicates}개 · 목표에 못 붙은 문항 ${job.report.unplacedQuestions}개${job.report.coverageFallback!=null?` · 범위 점검 판정으로 붙인 문항 ${job.report.coverageFallback}개`:''}`
       :job.report.pipelineVersion==='root-generation/3'
       ?`빈 목표 추가 ${job.report.addRounds}/2회 · 고친 문항 ${job.report.fixCount}개 · 준비 안 된 목표 ${job.report.notReady}개`:`수정 ${job.report.repairRounds}/3회`}</p>
