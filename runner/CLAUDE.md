@@ -189,6 +189,7 @@ Main-Quiz가 아닌 작업의 예상 시간은 서버 etaSeconds, 없으면 최�
 
 새로 정리·첨부하는 족보는 [공통 PDF 형식](../docs/policies/jokbo-attachments.md)을 따른다.
 JSON·그림은 관리용으로 보존하고 검증된 교수우선 PDF를 첨부한다.
+쓸기는 `runs/_materials/<과목>/jokbo-pdf/manifest.json`이 같은 조각에서 만든 PDF(해시 일치)를 적어 두었으면 `.md` 조각 대신 그 PDF를 `jokbo`로 올린다(`bank_sources.jokbo_attachment`, 2026-11-30 — Main-Quiz 앞 단계는 PDF만 읽는다). 만드는 곳은 `docs/changes/2026-11-30-jokbo-pdf-sweep/build_pdfs.py`.
 
 원본 없음(`absent`)과 원본이 있지만 미분할(`uncut`)을 구분한다.
 미분할은 준비가 필요하며, 교수 변경으로 올해 출제분이 0인 경우와도 다르다.
