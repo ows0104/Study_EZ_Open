@@ -83,7 +83,7 @@ def review_images(stage,work,ctx):
 # root-generation/3 (docs/changes/2026-11-10-root-generation-3): stage names `v3-<kind>…`; the input names the
 # pages it cites (`pages`: [[source_id, page], …]) and the stimuli of its questions; only those are attached (P3).
 V3_PROMPTS={'coverage':'coverage.md','map':'map-check.md','supplement':'point-supplement.md',
-    'supplement-normalize':'supplement-normalize.md','add':'add.md','review':'item-review.md','fix':'fix.md','brief':'brief-fix.md',
+    'supplement-normalize':'supplement-normalize.md','add':'add.md','review':'item-review.md','fix':'fix.md','split':'split.md','brief':'brief-fix.md',
     'context':'context.md',
     # presuppose/1 (docs/changes/2026-11-15-tree-edge-goals): /4 only, prompts in v4/.
     'presuppose':'presuppose.md','presuppose-normalize':'supplement-normalize-presuppose.md',
@@ -139,7 +139,7 @@ def v3_check(stage,ctx,value,state=None,work=None):
     if kind in('discriminate','discriminate-normalize')and not(state is not None and kind=='discriminate-normalize'):
         from studyez_contracts.roots import discriminate as dis
         return dis.check(value,ctx)if kind=='discriminate'else dis.check_normalize(value,ctx)
-    if state is not None and kind in('add','fix','supplement','supplement-normalize','presuppose-normalize','discriminate-normalize'):
+    if state is not None and kind in('add','fix','split','supplement','supplement-normalize','presuppose-normalize','discriminate-normalize'):
         if is_v4(stage):from quizbank.connection_generate_v4 import check_stage
         else:from quizbank.connection_generate_v3 import check_stage
         return check_stage(kind,value,ctx,state,Path(work)/'.check-render')
@@ -150,6 +150,9 @@ def v3_check(stage,ctx,value,state=None,work=None):
         if kind=='add':return v4.check_added(value,ctx)
         if kind=='fix':return v4.check_fixed(value,ctx)
         return v4.check_supplement(value,ctx)
+    if is_v4(stage)and kind=='split':
+        from studyez_contracts.roots import generation_v4 as v4
+        return v4.check_split(value,ctx)
     if kind=='context':return v3.check_context(value,ctx)
     if kind=='coverage':return v3.check_coverage(value,ctx['goals'],ctx['questions'])
     if kind=='map':return v3.check_map_input(value,ctx)

@@ -154,6 +154,10 @@ def check_stage(kind, value, ctx, state, scratch):
         return v4.check_supplement(value, ctx, state)
     scratch = Path(scratch)
     scratch.mkdir(parents=True, exist_ok=True)
+    if kind == 'split':
+        merged, _, _ = v4.apply_split(state['bank'], state['clinical_conflicts'], value, ctx)
+        visual.render(merged, state['stimuli'], {'sources': state['sources']}, scratch)
+        return value
     if kind == 'add':
         v4.check_added(value, ctx)
         if v4.empty_added(value):
@@ -242,6 +246,17 @@ def report_marked(warnings):
         print('── 경고: 목표가 없는 짚은 쪽 ' + ', '.join(empty) + ' (게시는 막지 않습니다)', flush=True)
 
 
+def exam_pages(sources, material):
+    """exam-floor/1: per exam PDF, the pages of this year's professor's exam questions, read from the page heads of
+    its material text."""
+    rows = []
+    for s in sources:
+        text = Path(material) / f"{s['source_id']}.md"
+        if s['kind'] == 'exam' and s['page_count'] and text.is_file():
+            rows.append({'source_id': s['source_id'], 'pages': v4.own_exam_pages(text.read_text(encoding='utf-8'))})
+    return rows
+
+
 def run(packet, out, model, invoke, resume=None):
     from . import connection_generate as g
     out = Path(out)
@@ -270,7 +285,28 @@ def run(packet, out, model, invoke, resume=None):
     # still stayed off the map (53 of 53 Important-or-higher ones in the 21 runs of 261123~261126).
     fresh = {'placement': {'policy': v4.REVIEW_PLACEMENT3}, 'goalDuplicates': {'policy': v4.GOAL_DUPLICATES},
              'presuppositions': {'policy': pre.PRESUPPOSE}, 'discriminations': {'policy': dis.DISCRIMINATE},
-             'answerLevel': {'policy': v4.ANSWER_LEVEL}}
+             'answerLevel': {'policy': v4.ANSWER_LEVEL},
+             # fix-kind/1, split/1 (docs/changes/2026-11-29-points-never-dropped R5, R6-2): a new run's item review
+             # names the kind of change a design remark asks for, and a question asked to be split is split by its
+             # own stage after the review batches instead of going to the fix stage (which cannot split).
+             'fixKind': {'policy': v4.FIX_KIND}, 'split': {'policy': v4.SPLIT},
+             # provisional-tier/1, fix-scope/1 (R1, R6): the tier is computed before the review, and the fix stage takes
+             # one round, questions that are Important or higher, and remarks it can act on; a fix that changes what
+             # its kind may not touch is not kept.
+             'provisionalTier': {'policy': v4.PROVISIONAL_TIER}, 'fixScope': {'policy': v4.FIX_SCOPE},
+             # goal-scope/1, add-scope/1 (R3, R4): existence and reverse goals only where a question that is Important or
+             # higher stands; one add round, which keeps a new question only when its own basis makes it Important or
+             # higher or it was written for an existence goal, a reverse goal or a marked page.
+             'goalScope': {'policy': v4.GOAL_SCOPE}, 'addScope': {'policy': v4.ADD_SCOPE},
+             # added-tier/1 (사용자 결정 2026-11-30): a clinical or a structural reason lets an added question into
+             # the bank and does not raise its tier.
+             'addedTier': {'policy': v4.ADDED_TIER},
+             # exam-floor/1 (사용자 결정 2026-11-30): an added question on a point that cites this year's professor's
+             # exam enters the bank and is at least Important. The pages are read once, from the heads of the exam PDF.
+             'examFloor': {'policy': v4.EXAM_FLOOR, 'pages': exam_pages(sources, out / 'material')},
+             # prerequisite-moves/1 (R6-3): before the review, a prerequisite the duplicate judgments would merge away
+             # is moved to the question kept for it.
+             'prerequisiteMoves': {'policy': v4.PREREQUISITE_MOVES}}
     if evidence_notes:
         fresh['reviewEvidence'] = {'policy': v4.REVIEW_EVIDENCE, 'sourceId': evidence_notes['source_id']}
     st = Stages(packet, out, model, invoke, resume, policy=POLICY, prompts=('v3', 'v4'), fresh=fresh)
@@ -286,6 +322,18 @@ def run(packet, out, model, invoke, resume=None):
     presuppose_on = ledger.get('presuppositions') == {'policy': pre.PRESUPPOSE}
     discriminate_on = ledger.get('discriminations') == {'policy': dis.DISCRIMINATE}
     level_on = ledger.get('answerLevel') == {'policy': v4.ANSWER_LEVEL}
+    kinds_on = ledger.get('fixKind') == {'policy': v4.FIX_KIND}
+    split_on = kinds_on and ledger.get('split') == {'policy': v4.SPLIT}
+    tiers_on = ledger.get('provisionalTier') == {'policy': v4.PROVISIONAL_TIER}
+    scope_on = kinds_on and tiers_on and ledger.get('fixScope') == {'policy': v4.FIX_SCOPE}
+    fix_limit = v4.SCOPED_FIX_LIMIT if scope_on else v3.FIX_LIMIT
+    goal_scope = tiers_on and ledger.get('goalScope') == {'policy': v4.GOAL_SCOPE}
+    add_scope = tiers_on and ledger.get('addScope') == {'policy': v4.ADD_SCOPE}
+    added_tier = add_scope and ledger.get('addedTier') == {'policy': v4.ADDED_TIER}
+    written = [] if added_tier else None   # added-tier/1: the questions the add stage wrote, then the parts split of them
+    # exam-floor/1: {exam source: this year's professor's pages}, None for a ledger made without it
+    exam_floor = (v4.check_exam_pages(ledger['examFloor'].get('pages'))
+                  if added_tier and (ledger.get('examFloor') or {}).get('policy') == v4.EXAM_FLOOR else None)
 
     def merge_row(old, new, goal, replaced=()):
         return _merge_row(old, new, goal, replaced, by_evidence=goal_dups)
@@ -443,9 +491,20 @@ def run(packet, out, model, invoke, resume=None):
     # existence goals are in the map, their coverage judgment, their map check and the reverse goals' normalize all
     # read that same map. So the last two start as soon as their input is final and are taken in the old order.
     presuppositions, made_points, pre_turn = None, [], None
+    wanted = wanted_any = None
+    if goal_scope and (presuppose_on or discriminate_on):
+        # goal-scope/1: the tier of each question as it stands now (its basis, a marked page). A question the
+        # judgment found others standing on takes their tier first, as the assembly will (answer-level/1): a trunk
+        # raised to Important gives the links of its own stem as known to the same learners (2026-11-30 RA 재생:
+        # four such trunks left seven links without a goal).
+        stood = ([{**r, 'point_id': None} for r in pre.records(presupposed, bank, points_doc)[1]]
+                 if presuppose_on and level_on else None)
+        tier0 = v4.provisional_tiers(brief, bank, list(rows.values()), basis, profile, stood, packet['examDate'], bool(stood))
+        wanted = lambda qid: tier0.get(qid, 'Optional') != 'Optional'   # noqa: E731
+        wanted_any = lambda qids: any(wanted(q) for q in qids)          # noqa: E731
     if presuppose_on:
         points_doc, presuppositions, made_points = pre.records(presupposed, bank, points_doc,
-                                                               [p['point_id'] for p in brief['points']])
+                                                               [p['point_id'] for p in brief['points']], wanted=wanted)
         print(f"── 전제 판정: 발문이 전제로 준 연결 {len(presuppositions)}개 · 답으로 묻는 문항 없음 {len(made_points)}개 → 존재 목표", flush=True)
         if made_points:
             allowed = pre.new_goal_ids(brief, made_points)
@@ -464,7 +523,7 @@ def run(packet, out, model, invoke, resume=None):
     discriminations, made_reverse, dis_turn = None, [], None
     if discriminate_on:
         points_doc, discriminations, made_reverse = dis.records(discriminated, bank, points_doc, brief,
-                                                                [p['point_id'] for p in brief['points']])
+                                                                [p['point_id'] for p in brief['points']], wanted=wanted_any)
         print(f"── 역방향 판정: 거꾸로 물을 목표 {len(discriminations)}개 · 그렇게 묻는 문항 없음 {len(made_reverse)}개 → 역방향 목표", flush=True)
         if made_reverse:
             allowed = v3.supplement_ids(brief, len(made_reverse))
@@ -495,6 +554,8 @@ def run(packet, out, model, invoke, resume=None):
             ctx['map_relations'] = v4.map_relations(brief, map_checks)
         if level_on:
             ctx['exam_level'] = True
+        if kinds_on:
+            ctx['fix_kinds'] = True
         if presuppositions:
             # existence questions are judged as such (2026-11-16); the intake bank is not written for them (2026-11-17)
             pre.mark_review(ctx, brief, presuppositions, bank_, exclude=intake_ids)
@@ -526,7 +587,13 @@ def run(packet, out, model, invoke, resume=None):
 
     # 3: add only the unasked components (≤2 rounds) -------------------------
     restated = []
-    for n in range(v3.ADD_LIMIT):
+    special_points = set()
+    if add_scope:
+        pages = v4.marked_pages(profile, packet['examDate'])
+        special_points = ({p['point_id'] for p in [*made_points, *made_reverse]}
+                          | set(v4.marked_points(brief, pages) if pages else ())
+                          | set(v4.exam_points(brief, exam_floor) if exam_floor is not None else ()))
+    for n in range(v4.SCOPED_ADD_LIMIT if add_scope else v3.ADD_LIMIT):
         goals = _goals(brief)
         gaps = {did: v4.missing_components(rows[did], goals[did]) for did in goals if rows[did]['status'] != 'covered'}
         if presuppositions:
@@ -554,6 +621,16 @@ def run(packet, out, model, invoke, resume=None):
             # round would be handed the same gaps.
             print(f'── 추가 출제 {n + 1}회차: 새로 쓸 문항 없음 (남은 빈 목표 {len(gaps)}개)', flush=True)
             break
+        if add_scope:
+            keep, left = v4.added_to_keep(value, profile, special_points)
+            if left:
+                ledger.setdefault('skippedAdditions', []).extend({'stage': f'{X}add-{n}', **r} for r in left)
+                st.save()
+            print(f"── 추가 출제 {n + 1}회차: 쓴 문항 {len(value['questions'])}개 중 {len(keep)}개를 은행에 넣음 "
+                  f"(근거가 약해 넣지 않음 {len(left)}개)", flush=True)
+            if not keep:
+                break
+            value = v4.added_part(value, keep)
         plain = v4.without_basis(value)
         restated.extend({'stage': f'{X}add-{n}', **r} for r in v3.restated(visual.authored(bank), conflicts, plain))
         bank, conflicts = v3.merge_added(visual.authored(bank), conflicts, plain, allowed)
@@ -562,6 +639,8 @@ def run(packet, out, model, invoke, resume=None):
         bank = visual.render(bank, stimuli, packet, out / 'material')
         start_full_batches()   # the batches this round filled, beside its coverage judgment and the next round
         added = [q['question_id'] for q in value['questions']]
+        if added_tier:
+            written.extend(added)
         # Each chunk judges its own goals from the same bank: side by side in a new run, merged in chunk order
         # (docs/changes/2026-11-11-pipeline-resilience). The stage names and inputs are the ones they always had.
         def judged(part):
@@ -578,6 +657,15 @@ def run(packet, out, model, invoke, resume=None):
                 old = rows[r['direction_id']]
                 rows[r['direction_id']] = merge_row(old, _first_evidence(old, r) if goal_dups else r, goals[r['direction_id']])
 
+    moves_on = goal_dups and ledger.get('prerequisiteMoves') == {'policy': v4.PREREQUISITE_MOVES}
+    moves = []
+    if moves_on:
+        moves = v4.prerequisite_moves(bank, [rows[did] for did in _goals(brief)])
+        if moves:
+            bank = v4.move_prerequisites(bank, moves)
+            print(f"── 선행 옮기기: 중복으로 합쳐질 선행 문항 {len(moves)}개를 남는 문항으로 "
+                  f"({', '.join(m['from'] + '→' + m['to'] for m in moves[:10])})", flush=True)
+
     # 4: item review and fixes by batch ---------------------------------------
     # Batches start from one snapshot and run side by side unless a conflict record or a prerequisite link joins
     # two of them (connection_batches, docs/changes/2026-11-11-root-batch-parallel); otherwise one after another.
@@ -589,6 +677,11 @@ def run(packet, out, model, invoke, resume=None):
             for q in v4.covering(r):
                 cov.setdefault(q, []).append(did)
         return cov
+
+    def tiers_now(S):
+        """provisional-tier/1: the tier of every question of this bank as the assembly would compute it now."""
+        return v4.provisional_tiers(brief, S.bank, [S.rows[did] for did in _goals(brief)], S.basis, profile, presuppositions,
+                                    packet['examDate'], level_on, reasons_only=written, exam_floor=exam_floor)
 
     def review_batch(S, stages, name, qids):
         got, todo = {}, []
@@ -626,6 +719,27 @@ def run(packet, out, model, invoke, resume=None):
         plain = v4.without_basis(value)
         before = (copy.deepcopy(S.bank), copy.deepcopy(S.conflicts), copy.deepcopy(S.stimuli), copy.deepcopy(S.basis))
         before_reviews = {q: S.reviews[q] for q in targets}
+        if scope_on:
+            # fix-scope/1: a fix that changes what its kind may not touch is not kept (the question stays as it was)
+            given = {q['question_id']: q for q in ctx['questions']}
+            coded = {f['question_id']: f['code_findings'] for f in findings}
+            refused = {}
+            for q in plain['questions']:
+                qid = q['question_id']
+                problem = v4.fix_problem(v4.fix_kind_of(before_reviews[qid], coded.get(qid)), given[qid], q)
+                if problem:
+                    refused[qid] = problem
+            if refused:
+                with st.lock:
+                    ledger.setdefault('fixRefusals', []).extend({'question_id': q, 'stage': name, 'reason': r} for q, r in sorted(refused.items()))
+                    st.save()
+                for q in refused:
+                    S.fixes.append({'question_id': q, 'attempt': S.attempts[q], 'stage': name, 'reverted': True})
+                passing = [q['question_id'] for q in plain['questions'] if q['question_id'] not in refused]
+                if not passing:
+                    return
+                plain = v3.fixes_of(plain, passing)
+                value = {**plain, 'question_importance': [r for r in value['question_importance'] if r['question_id'] in set(passing)]}
         cited = {q.get('conflict_id') for q in plain['questions'] if q.get('conflict_id')}
         S.restated.extend({'stage': name, **r} for r in v3.restated(visual.authored(S.bank), S.conflicts, plain, cited))
         merged, S.conflicts, changed = v3.merge_fixes(visual.authored(S.bank), S.conflicts, plain, targets)
@@ -667,9 +781,21 @@ def run(packet, out, model, invoke, resume=None):
 
     def batch_body(b, batch, S, stages):
         S.reviews.update(review_batch(S, stages, f'{X}review-{b}-0', set(batch)))
-        for k in range(v3.FIX_LIMIT):
+        for k in range(fix_limit):
             code = _bank_findings(S.bank, source_ids, S.attempts)
-            targets = [q for q in batch if (v3.needs_fix(S.reviews[q]) or q in code) and S.attempts.get(q, 0) < v3.FIX_LIMIT]
+            targets = [q for q in batch if (v3.needs_fix(S.reviews[q]) or q in code) and S.attempts.get(q, 0) < fix_limit]
+            if scope_on:
+                # a format error the code found is always fixed; a review remark or the code's quality advice only
+                # when the fix stage can act on it and the question is Important or higher (an Optional one is
+                # served as it is, with its remark)
+                tier = tiers_now(S)
+                kind = {q: v4.fix_kind_of(S.reviews[q], code.get(q)) for q in targets}
+                targets = [q for q in targets if kind[q] == 'code' or (kind[q] is not None and tier[q] != 'Optional')]
+            if split_on:
+                # a remark that asks for a split is not something the fix stage can do: it waits for the split stage
+                # (unless the code found a format error in it; under fix-scope/1 the code's advice does not count)
+                hard = {q for q in targets if (v4.fix_kind_of(S.reviews[q], code.get(q)) == 'code' if scope_on else q in code)}
+                targets = [q for q in targets if q in hard or not to_split(S.reviews[q])]
             if excluded and (ledger['stages'].get(f'{X}fix-{b}-{k}') or {}).get('status') != 'completed':
                 targets = [q for q in targets if q not in excluded]
                 if not targets and f'{X}fix-{b}-{k}' in ledger['stages']:
@@ -684,6 +810,48 @@ def run(packet, out, model, invoke, resume=None):
             count_attempts(S, targets)
             findings = [{**S.reviews[q], 'code_findings': code.get(q, [])} for q in targets]
             fix_round(S, stages, f'{X}fix-{b}-{k}', f'{X}review-{b}-{k + 1}', f'{X}coverage-fix-{b}-{k}', targets, findings)
+
+    def to_split(review):
+        return review['verdict'] == 'ok' and review['design'] != 'ok' and review.get('fix_kind') == 'split'
+
+    def split_round(S, stages):
+        """R6-2: the questions whose design remark asks for a split become questions that each ask one of their
+        links. The parts are reviewed once and judged for the goals the original was judged for; a remark left on a
+        part is recorded like any other (review-relations/3 serves it)."""
+        pictured = {s['question_id'] for s in S.stimuli}
+        tier = tiers_now(S) if tiers_on else {}
+        targets = [q['question_id'] for q in S.bank['questions']
+                   if to_split(S.reviews[q['question_id']]) and not S.attempts.get(q['question_id'], 0)
+                   and q['question_id'] not in pictured and q['question_id'] not in excluded
+                   and tier.get(q['question_id']) != 'Optional']   # an Optional question is served as it is
+        if not targets:
+            return
+        name = X + 'split-0'
+        findings = [{**S.reviews[q], 'code_findings': []} for q in targets]
+        ctx = v4.with_importance(v3.fix_input(S.bank, findings, targets, S.conflicts, covered_by(S)), S.basis)
+        ctx['allowed_question_ids'] = v3.next_question_ids(S.bank, v4.SPLIT_PARTS * len(targets))
+        state = _state(S.bank, S.conflicts, S.stimuli, packet)
+        value = stages.run(name, ctx, lambda raw: check_stage('split', raw, ctx, state, out / '.check-render' / name), state)
+        merged, S.conflicts, bundles = v4.apply_split(visual.authored(S.bank), S.conflicts, value, ctx)
+        print(f"── 나누기: 대상 {len(targets)}문항 중 {len(bundles)}문항을 {sum(len(v) for v in bundles.values())}문항으로", flush=True)
+        if not bundles:
+            return
+        count_attempts(S, list(bundles))
+        for original, parts in bundles.items():
+            for part in parts[1:]:
+                S.basis[part] = copy.deepcopy(S.basis[original])
+            S.fixes.append({'question_id': original, 'attempt': S.attempts[original], 'stage': name, 'reverted': False})
+        S.bank = visual.render(merged, S.stimuli, packet, S.material)
+        changed = {q for parts in bundles.values() for q in parts}
+        S.reviews.update(review_batch(S, stages, X + 'review-split-1', changed))
+        goal_ids = sorted(did for did, r in S.rows.items() if any(e['question_id'] in bundles for e in r['evidence']))
+        if goal_ids:
+            judged_ids = [q['question_id'] for q in S.bank['questions'] if q['question_id'] in changed]
+            got = judge(X + 'coverage-fix-split-0', v3.coverage_input(brief, S.bank, goal_ids, judged_ids), stages)
+            for r in got['rows']:
+                S.rows[r['direction_id']] = merge_row(S.rows[r['direction_id']], r, _goals(brief)[r['direction_id']], judged_ids)
+        ledger['splits'] = [{'question_id': original, 'parts': parts} for original, parts in bundles.items()]
+        st.save()
 
     def apply_coverage(rows_, got_rows, judged_ids):
         for r in got_rows:
@@ -706,8 +874,14 @@ def run(packet, out, model, invoke, resume=None):
             st.start_early(X + 'context-0', v3.context_input(ahead_bank, ahead_conflicts, None, None))
             got = judge(X + 'coverage-merge-0', v3.coverage_input(brief, S.bank, goal_ids, judged_ids))
             apply_coverage(S.rows, got['rows'], judged_ids)
+    if split_on:
+        S.material = out / 'material'
+        split_round(S, batches.BatchStages(st, S))
     bank, conflicts, stimuli, basis, rows = S.bank, S.conflicts, S.stimuli, S.basis, S.rows
     reviews, fixes, attempts, restated = S.reviews, S.fixes, S.attempts, S.restated
+    if added_tier:
+        # a part split of an added question is asked for the same reason (its basis is the original's)
+        written.extend(part for s in ledger.get('splits', []) if s['question_id'] in set(written) for part in s['parts'][1:])
     if excluded:
         gone = {q['question_id'] for q in bank['questions']} & excluded
         if gone:
@@ -800,7 +974,15 @@ def run(packet, out, model, invoke, resume=None):
                                       placement=placement, presuppositions=presuppositions,
                                       discriminations=discriminations, item_reviews=review_rows,
                                       evidence_source=ledger['reviewEvidence']['sourceId'] if evidence_on else None,
-                                      answer_level=level_on)
+                                      answer_level=level_on, reasons_only=written, exam_floor=exam_floor)
+    if exam_floor is not None:
+        print(f"── 족보 바닥: 올해 교수 기출 {sum(len(v) for v in exam_floor.values())}쪽 · 그 쪽을 인용한 포인트 "
+              f"{len(v4.exam_points(brief, exam_floor))}개 · 그 위의 추가 문항 {len(v4.exam_floor_questions(brief, bank, written, exam_floor))}개 중 "
+              f"{len(proofs['importanceWarnings']['examPointFloor'])}개를 Important로 올림", flush=True)
+    if added_tier:
+        held = [qid for qid, r in proofs['importanceProjection']['table']['questions'].items() if r.get('reasonKindsNotCounted')]
+        print(f"── 추가 문항 등급: 추가 출제가 쓴 문항 {len(written)}개 중 {len(held)}개의 임상·구조 근거는 넣는 이유로만 쓰고 "
+              f"등급에 세지 않음", flush=True)
     if presuppositions is not None:
         counts = pre.report(presuppositions, doc)
         print(f"── 전제 정리: {counts['presupposed']}개 중 답으로 묻는 과제 있음 {counts['recalledByTask']} · 존재 목표 {counts['existenceGoal']} · "
@@ -877,6 +1059,15 @@ def run(packet, out, model, invoke, resume=None):
                   **({'reviewEvidence': ledger['reviewEvidence'], 'citationAlignments': alignments} if evidence_on else {}),
                   **({'placement': ledger['placement']} if placement in v4.REVIEW_RULES else {}),
                   **({'answerLevel': ledger['answerLevel']} if level_on else {}),
+                  **({'fixKind': ledger['fixKind']} if kinds_on else {}),
+                  **({'provisionalTier': ledger['provisionalTier']} if tiers_on else {}),
+                  **({'goalScope': ledger['goalScope']} if goal_scope else {}),
+                  **({'prerequisiteMoves': moves} if moves_on else {}),
+                  **({'addScope': ledger['addScope'], 'skippedAdditions': ledger.get('skippedAdditions', [])} if add_scope else {}),
+                  **({'addedTier': ledger['addedTier'], 'addedQuestions': written} if added_tier else {}),
+                  **({'examFloor': ledger['examFloor']} if exam_floor is not None else {}),
+                  **({'fixScope': ledger['fixScope'], 'fixRefusals': ledger.get('fixRefusals', [])} if scope_on else {}),
+                  **({'split': ledger['split'], 'splits': ledger.get('splits', [])} if split_on else {}),
                   **({'derivedPacket': map_tree.public(packet), 'auditOpen': packet['frontStages']['openPoints']}
                      if 'derivedFrom' in packet else {})}}
     v4.validate_result(result, packet)

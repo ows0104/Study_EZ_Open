@@ -163,7 +163,8 @@ def run(packet, out, model, invoke, previous, resume=None):
         raw = v4.assessment_raw(brief, bank, coverage_rows(), map_check, reviews, context, meta['sourceAssessment']['summary'], placement)
         audit = v4.compile_assessment(brief, bank, v2.envelope(brief, bank, raw), placement)
         doc, placed, proofs = v4.assemble(brief, bank, audit, coverage_rows(), basis, profile, revision=packet['revision'],
-                                          title=packet['title'], exam_date=packet['examDate'], placement=placement, **level)
+                                          title=packet['title'], exam_date=packet['examDate'], placement=placement, **level,
+                                          reasons_only=v4.added_questions(meta), exam_floor=v4.exam_floor_pages(meta))
         return map_check, raw, audit, doc, placed, proofs
 
     before = len(meta['unplacedQuestions'])

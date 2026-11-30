@@ -215,6 +215,28 @@ def build_report(result):
                                          'note': str(remark[f['question_id']]['note'])[:300],
                                          'question': str(text.get(f['question_id'], ''))[:160]} for f in meta['flagged']]
                 extra['uncheckedPlacements'] = len(meta.get('uncheckedPlacements', []))
+                extra['lastResortPlacements'] = len(meta.get('lastResortPlacements', []))
+            if 'splits' in meta or 'skippedAdditions' in meta or 'fixRefusals' in meta:
+                # docs/changes/2026-11-29-points-never-dropped (PR-B): what the scoped stages did not do, for the admin
+                extra['splits'] = [{'question_id': s['question_id'], 'parts': s['parts']} for s in meta.get('splits', [])]
+                extra['skippedAdditions'] = [{'question_id': s['question_id'], 'question': str(s.get('question', ''))[:160],
+                                              'reason': s['reason']} for s in meta.get('skippedAdditions', [])]
+                extra['fixRefusals'] = [{'question_id': s['question_id'], 'reason': s['reason']} for s in meta.get('fixRefusals', [])]
+            if 'addedTier' in meta:
+                # added-tier/1 (사용자 결정 2026-11-30): added questions whose clinical or structural reason let them into
+                # the bank without raising their tier
+                rows = meta['importanceProjection']['table']['questions']
+                extra['reasonAdditions'] = [{'question_id': q['question_id'], 'tier': q.get('tier', ''),
+                                             'question': str(q.get('question', ''))[:160]}
+                                            for q in result['document']['bank_snapshot']['questions']
+                                            if rows.get(q['question_id'], {}).get('reasonKindsNotCounted')]
+            if 'examFloor' in meta:
+                # exam-floor/1 (사용자 결정 2026-11-30): added questions kept at Important because their point cites
+                # this year's professor's exam
+                rows = meta['importanceProjection']['table']['questions']
+                extra['examPointAdditions'] = [{'question_id': q['question_id'], 'question': str(q.get('question', ''))[:160]}
+                                               for q in result['document']['bank_snapshot']['questions']
+                                               if rows.get(q['question_id'], {}).get('rule') == 'exam_point']
         return {'repairRounds': 0, **extra, 'taskCount': len(result['document']['tasks']), 'targetCount': len(result['brief']['targets']),
                 'issues': result['validation']['errors'] + result['validation']['warnings'],
                 'questionNotes': [{'source': label, **r} for label, checks in [('원본 대조', result['sourceAudit']['question_checks']), ('의학 검토', result['medical'])]

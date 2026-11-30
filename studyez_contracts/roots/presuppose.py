@@ -96,12 +96,15 @@ def _key(link):
     return _norm(link['a']), _norm(link['b'])
 
 
-def records(outputs, bank, points_doc, reserved=()):
+def records(outputs, bank, points_doc, reserved=(), wanted=None):
     """Every judged link in question order, and the new exam points of the links nobody recalls. One point per (A, B),
     however many questions presuppose it, and one per point text: links the judgment gave the same point (two members
     of one category, e.g. two accessory factors of one organism) are one existence goal, not two identical ones
     (2026-11-15 콜레라 실측: 44 points, 7 repeated another's text). Questions that left the bank since the judgment
     are dropped, as are their names in `recalled_by`.
+
+    `wanted` (goal-scope/1, docs/changes/2026-11-29-points-never-dropped R3): question id -> does a link its stem
+    gives get an existence goal. A link only questions that are not wanted presuppose is recorded without a point.
 
     Returns (points_doc, records, new_points)."""
     present = [q['question_id'] for q in bank['questions']]
@@ -115,7 +118,7 @@ def records(outputs, bank, points_doc, reserved=()):
         for link in rows.get(qid, {'presupposes': []})['presupposes']:
             by = [x for x in link['recalled_by'] if x in set(present)]
             pid = None
-            if not link['recalled_by']:
+            if not link['recalled_by'] and (wanted is None or wanted(qid)):
                 key, text = _key(link), _norm(link['point']['point'])
                 pid = made.get(key) or by_text.get(text)
                 if pid is None:

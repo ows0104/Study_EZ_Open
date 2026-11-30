@@ -26,6 +26,8 @@ from studyez_contracts.roots.automation import packet_hash, validate_result as c
 def one_question_per_batch(monkeypatch):
     monkeypatch.setattr(g4, 'REVIEW_BATCH', 1)
     monkeypatch.setattr(g3, 'MEDICAL_BATCH', 1)
+    # fix-scope/1 fixes questions that are Important or higher: these tests want every doubted question fixed
+    monkeypatch.setitem(t4.INTAKE_BASIS, 'Q2', t4.basis('exam_forecast', '꼭 나온다'))
 
 
 class Timed(t4.Model):

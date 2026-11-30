@@ -9,6 +9,11 @@ root-generation/4 단계다(docs/changes/2026-11-10-root-generation-3, docs/chan
   - 「지식 없이 문구로 풀린다」는 지적도 같은 물음을 지식이 있어야 풀리는 형식·발문으로 바꾸는 방향으로 쓴다.
   - 따로 물을 것이 있으면 note에 「별도 문항: …」으로 적는다.
   - 그 이유만으로 design을 doubt·wrong으로 하지 않는다. 이 문항이 묻는 것에 결함이 있을 때만 판정한다.
+- fix_kind: input.json에 fix_kinds가 있을 때만 쓴다(없으면 출력 스키마에도 없다, docs/changes/2026-11-29-points-never-dropped R5). design이 ok가 아닐 때 fix가 요구하는 고침의 종류 하나다. design이 ok이면 none이다.
+  - stem: 발문만 고치면 된다(원본 위치를 가리키는 말, 답을 나눠 주는 말, 범위가 모호한 말). 정답과 채점 단위는 그대로다.
+  - layout: 답의 배열만 고치면 된다(표·빈칸, 원본 묶음대로 줄 나누기). 채점 단위의 내용은 그대로다.
+  - split: 이 문항이 연결 둘 이상을 묻고 있어 연결마다 다른 문항이어야 한다. 이 문항들은 나누기 단계가 연결마다 한 문항으로 나눈다.
+  - none: 위 셋으로 고칠 수 있는 지적이 아니다.
 - prerequisite_checks: 문항의 prerequisites마다 정확히 한 번. 내용상 필요한 최소 기초와 과도한 전체 표/목록 잠금을 구별한다.
 - importance_note: 보통은 빈 문자열이다. 문항의 중요도 근거(importance_basis)가 입력에 있고 그 근거가 원본과 다르다고 보이면(예: 그 쪽에 스탬프가 없다, 교수 발언이 아니라 필기자 첨언이다) 한 줄로 적는다. 관리자에게 보이는 기록일 뿐 판정이 아니다. verdict·design·note·fix에 반영하지 않고, 이 이유로 문항을 고치라고 하지 않는다.
 - off_level_exam_years: input.json에 exam_level이 있을 때만 쓴다(없으면 출력 스키마에도 없다, docs/changes/2026-11-26-answer-holds-the-link R2). 이 문항의 중요도 근거(question_importance)에 current_exam 줄이 있으면 material의 족보에서 그 연도 문항을 찾아 정답 선지가 말한 판단과 오답 선지가 틀린 지점을 확인한다.

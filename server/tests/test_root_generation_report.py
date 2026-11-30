@@ -49,3 +49,31 @@ print('PASS only the remark on the answer reaches the learner, as an opinion; a 
 served['manifest']['placement'] = {'policy': 'review-relations/2'}
 assert [n['question_id'] for n in extract(served)['notes']] == ['Q2', 'Q3'] and 'opinion' not in extract(served)['notes'][0]
 print('PASS an earlier revision keeps its notes as they were')
+
+# PR-B: what the scoped stages did not do is listed for the admin.
+scoped = result({'coverageFallback': [], 'placement': {'policy': 'review-relations/3'}, 'itemReviews': [], 'flagged': [],
+                 'splits': [{'question_id': 'Q2', 'parts': ['Q2', 'Q010']}],
+                 'skippedAdditions': [{'stage': 'v4-add-0', 'question_id': 'Q011', 'point_ids': ['P1'], 'question': 'B의 세부는?',
+                                       'reason': '중요도 근거가 없거나 약해 Optional'}],
+                 'fixRefusals': [{'question_id': 'Q2', 'stage': 'v4-fix-0-0', 'reason': '발문만 고칠 문항의 정답·형식이 바뀌었다'}]})
+report = build_report(scoped)
+assert report['splits'] == [{'question_id': 'Q2', 'parts': ['Q2', 'Q010']}] and report['lastResortPlacements'] == 0
+assert report['skippedAdditions'][0]['question'] == 'B의 세부는?' and report['fixRefusals'][0]['question_id'] == 'Q2'
+print('PASS a report lists the split questions, the additions left out and the fixes not kept')
+assert 'reasonAdditions' not in report
+
+# added-tier/1: added questions that entered the bank on a clinical or a structural reason, which did not raise their tier.
+table = {'questions': {'Q2': {'tier': 'Optional', 'reasonKindsNotCounted': ['clinical']}, 'Q9': {'tier': 'Core'}}}
+graded = result({'coverageFallback': [], 'addedTier': {'policy': 'added-tier/1'}, 'addedQuestions': ['Q2'],
+                 'importanceProjection': {'table': table}})
+graded['document']['bank_snapshot']['questions'][0]['tier'] = 'Optional'
+assert build_report(graded)['reasonAdditions'] == [{'question_id': 'Q2', 'tier': 'Optional', 'question': 'A의 원인은?'}]
+print('PASS a report lists the added questions whose clinical or structural reason was not counted')
+assert 'examPointAdditions' not in build_report(graded)
+
+# exam-floor/1: added questions kept at Important because their point cites this year's professor's exam.
+table = {'questions': {'Q2': {'tier': 'Important', 'rule': 'exam_point'}, 'Q9': {'tier': 'Core', 'rule': 'sum'}}}
+floored = result({'coverageFallback': [], 'addedTier': {'policy': 'added-tier/1'}, 'addedQuestions': ['Q2'],
+                  'examFloor': {'policy': 'exam-floor/1'}, 'importanceProjection': {'table': table}})
+assert build_report(floored)['examPointAdditions'] == [{'question_id': 'Q2', 'question': 'A의 원인은?'}]
+print('PASS a report lists the added questions the exam floor raised')

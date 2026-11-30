@@ -12,6 +12,8 @@ The /3 stages, their inputs and their proof chain are reused. What changes (spec
 Pure functions only: no model, DB or server.
 """
 import copy
+import json
+import re
 
 from studyez_contracts.learning_links.schema import obj, arr, TEXT
 from studyez_contracts.learning_links.validate import require, validate_shape, index_by
@@ -181,12 +183,322 @@ ANSWER_LEVEL = 'answer-level/1'
 OFF_LEVEL = 'off_level_exam_years'
 
 
+# fix-kind/1 + split/1 (docs/changes/2026-11-29-points-never-dropped R5, R6-2): a new run's item review also names what
+# kind of change its design remark asks for; a question whose remark asks for a split is split by its own stage into
+# questions that each ask one of its links (the fix stage can only replace a question under its own id).
+FIX_KIND = 'fix-kind/1'
+FIX_KINDS = ('none', 'stem', 'layout', 'split')
+SPLIT = 'split/1'
+SPLIT_PARTS = 3          # new ids offered per split question
+SPLIT_OUTPUT = obj(splits=arr(obj(question_id=TEXT, questions=arr(v3.AUTHORED_QUESTION), reason=_STRING)))
+OUTPUTS['split'] = SPLIT_OUTPUT
+_PICK = ('mcq', 'ox', 'multi_select')
+_INHERITED = ('concept_id', 'point_ids', 'source_refs', 'conflict_id', 'importance')
+
+
+def _units(question):
+    return sorted(re.sub(r'\s+', ' ', u if type(u) is str else json.dumps(u, ensure_ascii=False, sort_keys=True)).strip()
+                  for u in v3.normalize_cloze(question).get('answer_units') or [])
+
+
+def split_problem(original, parts):
+    """Why these questions are not a split of `original` (None when they are): together they ask exactly its answer
+    units, and a recall question does not become a choice."""
+    if _units(original) != sorted(u for part in parts for u in _units(part)):
+        return '나눈 문항들의 답 단위를 합친 것이 원래 문항의 답 단위와 같지 않다(빠지거나 더해졌다)'
+    if original.get('format') not in _PICK and any(part.get('format') in _PICK for part in parts):
+        return '주관식 문항을 고르기(mcq·ox·multi_select)로 바꿨다'
+    return None
+
+
+def check_split(value, ctx):
+    """One row per target. `questions` is [] (not split; say why) or the split: the first keeps the id, the others
+    take allowed new ids."""
+    require(type(value) is dict and set(value) == {'splits'} and type(value['splits']) is list
+            and all(type(r) is dict and set(r) == {'question_id', 'questions', 'reason'} and type(r['questions']) is list
+                    and type(r['reason']) is str for r in value['splits']), 'v4 split output: {"splits": [{question_id, questions, reason}]}')
+    for r in value['splits']:
+        if r['questions']:
+            # the questions are authored ones, read as a fix stage's are (the same projection, then the shape)
+            validate_shape(v3._authored({'questions': r['questions'], 'source_conflicts': [], 'visual_stimuli': [],
+                                         'clinical_conflicts': []}), v3.FIX_OUTPUT, f"v4 split output: {r['question_id']}")
+    targets = index_by(ctx['questions'], 'question_id')
+    rows = index_by(value['splits'], 'question_id')
+    require(set(rows) == set(targets), 'v4 split: exactly one row per target question')
+    free = set(ctx['allowed_question_ids'])
+    for qid, row in rows.items():
+        parts = row['questions']
+        if not parts:
+            require(row['reason'].strip(), f'v4 split: {qid} is not split and gives no reason')
+            continue
+        require(len(parts) >= 2 and parts[0]['question_id'] == qid,
+                f'v4 split: {qid} needs at least two questions, the first under the original id')
+        new = [part['question_id'] for part in parts[1:]]
+        require(len(new) == len(set(new)) and set(new) <= free, f'v4 split: {qid} uses a new id that is not allowed or twice')
+        free -= set(new)
+        problem = split_problem(targets[qid], parts)
+        require(problem is None, f'v4 split: {qid} {problem}')
+    return value
+
+
+def apply_split(bank, clinical_conflicts, value, ctx):
+    """The bank with every split applied: the original id keeps the first question, the others follow it in the
+    bank. Each part takes the original's concept, points, citations and conflict; a later part names the original as
+    its prerequisite. Returns (bank, clinical_conflicts, {original id: [ids of its parts]})."""
+    check_split(value, ctx)
+    targets = index_by(ctx['questions'], 'question_id')
+    firsts, rest, bundles = [], [], {}
+    for row in value['splits']:
+        qid, parts = row['question_id'], copy.deepcopy(row['questions'])
+        if not parts:
+            continue
+        for i, part in enumerate(parts):
+            part.update({k: copy.deepcopy(targets[qid][k]) for k in _INHERITED if k in targets[qid]})
+            part['prerequisites'] = list(targets[qid].get('prerequisites', [])) if i == 0 else [qid]
+        firsts.append(parts[0])
+        rest.extend(parts[1:])
+        bundles[qid] = [part['question_id'] for part in parts]
+    if not bundles:
+        return bank, clinical_conflicts, {}
+    merged, clinical_conflicts, _ = v3.merge_fixes(bank, clinical_conflicts, {
+        'questions': firsts, 'source_conflicts': [], 'visual_stimuli': [], 'clinical_conflicts': []}, list(bundles))
+    merged, clinical_conflicts = v3.merge_added(merged, clinical_conflicts, {
+        'questions': rest, 'concepts': [], 'retrieval_plan': [], 'source_conflicts': [], 'visual_stimuli': [],
+        'clinical_conflicts': []}, ctx['allowed_question_ids'])
+    by_id = index_by(merged['questions'], 'question_id')
+    moved = {q for ids in bundles.values() for q in ids[1:]}
+    order = []
+    for q in merged['questions']:
+        if q['question_id'] in moved:
+            continue
+        order.append(q)
+        order.extend(by_id[i] for i in bundles.get(q['question_id'], [])[1:])
+    merged['questions'] = order
+    return merged, clinical_conflicts, bundles
+
+
+# provisional-tier/1 + fix-scope/1 (docs/changes/2026-11-29-points-never-dropped R1, R6): the tier a question would get
+# is computed right after it is written, by the table the assembly computes, and the stages after it spend by it. The
+# fix stage takes one round, only questions that are Important or higher, and only a remark it can act on; a fix is
+# kept only when it leaves what its kind may not touch.
+PROVISIONAL_TIER = 'provisional-tier/1'
+FIX_SCOPE = 'fix-scope/1'
+SCOPED_FIX_LIMIT = 1
+
+
+# goal-scope/1 + add-scope/1 (R3, R4): an existence or a reverse goal is made only where a question that is Important or
+# higher stands on it, and the add stage runs once and keeps only what has a reason to be asked: a question whose own
+# basis makes it Important or higher, or one written for an existence goal, a reverse goal or a marked page.
+GOAL_SCOPE = 'goal-scope/1'
+ADD_SCOPE = 'add-scope/1'
+SCOPED_ADD_LIMIT = 1
+# added-tier/1 (사용자 결정 2026-11-30, measure.md 11-2): a clinical or a structural reason is enough for an added question
+# to enter the bank, and it does not raise the question's tier (importance-basis/4). The manifest lists the questions
+# the add stage wrote (`addedQuestions`), the parts a split made of them included.
+ADDED_TIER = 'added-tier/1'
+# exam-floor/1 (사용자 결정 2026-11-30, measure.md 11-5·11-6): an added question on a point that cites this year's
+# professor's exam enters the bank and is at least Important (importance-basis/5). The citation adds nothing to the
+# score: one exam question's citation sits on many questions of its points (RA 261123_05: 20 on one), so the score stays
+# the question's own basis.
+# Which exam pages are this year's professor's is read from the heads of the exam PDF's pages, not from the words of a
+# point's citation: over 118 stored runs the citation's words told a 참고 page from the professor's own in 201 of 434.
+EXAM_FLOOR = 'exam-floor/1'
+EXAM_PAGE = re.compile(r'^## \S+ physical PDF page (\d+)\n', re.M)     # the page mark of the material text (prepare)
+EXAM_HEADER = re.compile(r'^\s*(?:19|20)\d{2}(?:-[12])?\s*\|[^|\n]*\|\s*R?\d{1,3}\s*번', re.M)   # 「2023 | 김지은 | 79번」
+EXAM_HEAD_CHARS = 400
+REFERENCE_MARK = '참고 기출'   # the head of another professor's exam question (docs/policies/jokbo-attachments.md)
+
+
+def own_exam_pages(text):
+    """exam-floor/1: the physical pages of an exam source's material text that hold this year's professor's exam
+    questions. The common jokbo PDF heads each question page with 「연도 | 교수 | N번」 and 「같은 교수 기출 우선」 or
+    「참고 기출」; a headed page not marked 참고 기출 is this year's professor's. A text with no headed page at all is
+    not in that format, and every page of it counts (the floor errs towards keeping a question)."""
+    marks = list(EXAM_PAGE.finditer(text))
+    heads = {int(m.group(1)): text[m.end():(marks[i + 1].start() if i + 1 < len(marks) else len(text))][:EXAM_HEAD_CHARS]
+             for i, m in enumerate(marks)}
+    headed = {n for n, head in heads.items() if EXAM_HEADER.search(head)}
+    if not headed:
+        return sorted(heads)
+    return sorted(n for n in headed if REFERENCE_MARK not in heads[n])
+
+
+def check_exam_pages(rows, brief=None):
+    """`examFloor.pages`: [{source_id, pages}] → {source_id: {pages}}. With the brief: only of its exam sources."""
+    require(type(rows) is list and all(
+        type(r) is dict and set(r) == {'source_id', 'pages'} and type(r['source_id']) is str and type(r['pages']) is list
+        and all(type(n) is int and n > 0 for n in r['pages']) and r['pages'] == sorted(set(r['pages'])) for r in rows)
+        and len({r['source_id'] for r in rows}) == len(rows), 'exam-floor: pages need a source_id and sorted physical pages')
+    if brief is not None:
+        exams = {x['source_id'] for x in brief['sources'] if x.get('kind') == 'exam'}
+        require({r['source_id'] for r in rows} <= exams, 'exam-floor: pages of a source that is not an exam')
+    return {r['source_id']: set(r['pages']) for r in rows}
+
+
+def exam_points(brief, pages):
+    """exam-floor/1: brief points whose evidence cites one of this year's professor's exam pages."""
+    return marked_points(brief, pages)
+
+
+def exam_floor_questions(brief, bank, written, pages):
+    """exam-floor/1: the questions an add stage wrote that stand on such a point, in bank order."""
+    points, written = set(exam_points(brief, pages)), set(written or ())
+    return [q['question_id'] for q in bank['questions']
+            if q['question_id'] in written and points & set(q.get('point_ids') or [])]
+
+
+def added_to_keep(value, profile, special_points=()):
+    """(ids kept, [{question_id, point_ids, question, reason}] left out) of an add output."""
+    special = set(special_points)
+    basis = collect_basis(value['question_importance'], [q['question_id'] for q in value['questions']])
+    keep, left = [], []
+    for q in value['questions']:
+        qid = q['question_id']
+        if imp.score(basis[qid], profile['emphasis_style'])['tier'] != 'Optional' or special & set(q.get('point_ids') or []):
+            keep.append(qid)
+        else:
+            left.append({'question_id': qid, 'point_ids': list(q.get('point_ids') or []), 'question': q.get('question', ''),
+                         'reason': '중요도 근거가 없거나 약해 Optional'})
+    return keep, left
+
+
+def added_part(value, question_ids):
+    """The part of an add output that belongs to `question_ids`: their questions, basis and images, the new concepts
+    they use with their retrieval plans, and the conflicts they cite."""
+    keep = set(question_ids)
+    out = copy.deepcopy(value)
+    out['questions'] = [q for q in out['questions'] if q['question_id'] in keep]
+    out['question_importance'] = [r for r in out['question_importance'] if r['question_id'] in keep]
+    out['visual_stimuli'] = [s for s in out['visual_stimuli'] if s['question_id'] in keep]
+    concepts = {q['concept_id'] for q in out['questions']}
+    out['concepts'] = [c for c in out['concepts'] if c['concept_id'] in concepts]
+    out['retrieval_plan'] = [p for p in out['retrieval_plan'] if p['concept_id'] in concepts]
+    cited = {q['conflict_id'] for q in out['questions'] if q.get('conflict_id')}
+    out['source_conflicts'] = [c for c in out['source_conflicts'] if c['conflict_id'] in cited]
+    out['clinical_conflicts'] = [c for c in out['clinical_conflicts'] if c['conflict_id'] in cited]
+    return out
+
+
+PREREQUISITE_MOVES = 'prerequisite-moves/1'
+
+
+def prerequisite_moves(bank, coverage_rows):
+    """R6-3: [{from, to}] — a question the duplicate judgments would merge away, that another question names as its
+    prerequisite, and the question kept in its place. The dependant then waits for the kept one, and the duplicate
+    can be merged instead of being served twice. A move that would make a question wait for itself (through the
+    prerequisites of the kept one) is left out; the assembly keeps such a prerequisite as before."""
+    verdict = {q['question_id']: 'ok' for q in bank['questions']}
+    kept = {m['question_id']: m['kept'] for m in merged_duplicates(coverage_rows, bank, verdict)}
+    before = {q['question_id']: list(q.get('prerequisites', [])) for q in bank['questions']}
+
+    def needs(qid, seen=()):
+        out = set()
+        for p in before.get(qid, []):
+            if p not in seen:
+                out |= {p} | needs(p, (*seen, p))
+        return out
+    moves = []
+    for gone, keep in kept.items():
+        dependants = [q for q, pres in before.items() if gone in pres]
+        if dependants and not any(d == keep or d in needs(keep) for d in dependants):
+            moves.append({'from': gone, 'to': keep})
+    return moves
+
+
+def move_prerequisites(bank, moves):
+    to = {m['from']: m['to'] for m in moves}
+    if not to:
+        return bank
+    questions = []
+    for q in bank['questions']:
+        if set(q.get('prerequisites', [])) & set(to):
+            q = {**q, 'prerequisites': list(dict.fromkeys(to.get(p, p) for p in q['prerequisites']))}
+        questions.append(q)
+    return {**bank, 'questions': questions}
+
+
+def provisional_tiers(brief, bank, coverage_rows, basis, profile, presuppositions=None, exam_date=None, answer_level=False,
+                      reasons_only=None, exam_floor=None):
+    """{question_id: tier} as the assembly would compute it now: the question's basis, a marked page (from the goals
+    it answers; the review's evidence pages are not there yet) and, for answer-level runs, the trunk raised to the
+    questions standing on it. Off-level exam rows are the review's to find, so none is left out here."""
+    ids = [q['question_id'] for q in bank['questions']]
+    pages = marked_pages(profile, exam_date)
+    marked = sorted(set(marked_questions(brief, coverage_rows, pages)) & set(ids)) if pages else None
+    carries = carried_by(brief, bank, coverage_rows, presuppositions) if answer_level else None
+    table = question_table({q: basis[q] for q in ids}, profile, bank, marked, carries, reasons_only=reasons_only,
+                           exam_floor=None if exam_floor is None else exam_floor_questions(brief, bank, reasons_only, exam_floor))
+    return {qid: row['tier'] for qid, row in table['questions'].items()}
+
+
+QUALITY_ADVICE = '문항 품질: '   # generation_v2.quality_reasons: a measure that advises (length, exposed words), not an error
+
+
+def fix_kind_of(review, code_findings=()):
+    """What a fix of this question may change: 'code' (a format error the code found), 'answer' (the review doubts
+    the answer), 'advice' (the code's quality measures only: the shape may change, the answer content may not),
+    'stem' or 'layout' (its design remark), or None when the fix stage has nothing it can act on.
+
+    `code_findings`: the code's texts for this question (True stands for a format error)."""
+    found = [True] if code_findings is True else list(code_findings or [])
+    if any(f is True or not str(f).startswith(QUALITY_ADVICE) for f in found):
+        return 'code'
+    if review['verdict'] != 'ok':
+        return 'answer'
+    if found:
+        return 'advice'
+    if review['design'] != 'ok' and review.get('fix_kind') in ('stem', 'layout'):
+        return review['fix_kind']
+    return None
+
+
+def _letters(question):
+    """The answer units as a bag of words, whatever way they are grouped into units."""
+    return sorted(w for u in _units(question) for w in re.findall(r'\w+', u))
+
+
+def _carried(word, words):
+    """Is `word` among `words`, the same up to a particle or an ending (근위부 ~ 근위부와, papule ~ papules)."""
+    return any(word == w or (len(w) >= 2 and word.startswith(w)) or (len(word) >= 2 and w.startswith(word)) for w in words)
+
+
+def _outside(original, fixed):
+    """(answer words that are gone, answer words that came from outside) of a fix that may move words between the
+    frame and the answer: a word of the old answer is still asked or now given in the question, and a word of the
+    new answer was in the old question or answer."""
+    said = lambda q: {w.casefold() for w in re.findall(r'\w+', q.get('question') or '')}   # noqa: E731
+    had, has = ({w.casefold() for w in _letters(q)} for q in (original, fixed))
+    return (sorted(w for w in had if not _carried(w, has | said(fixed))),
+            sorted(w for w in has if not _carried(w, had | said(original))))
+
+
+def fix_problem(kind, original, fixed):
+    """Why this fix is not kept (None when it is). A fix answers the question it was given: a stem fix leaves the
+    answer as it is, a layout fix only regroups the answer, a fix for the code's advice keeps the content of the
+    answer (words may move between the frame and the answer), and none turns a recall question into a choice."""
+    if kind == 'code':
+        return None
+    if kind == 'advice':
+        gone, new = _outside(original, fixed)
+        if gone or new:
+            return ('모양만 고칠 문항의 답 내용이 바뀌었다('
+                    + ' · '.join(t for t in (gone and '빠짐: ' + ', '.join(gone[:6]), new and '새로 들어옴: ' + ', '.join(new[:6])) if t) + ')')
+    if original.get('format') not in _PICK and fixed.get('format') in _PICK:
+        return '주관식 문항을 고르기(mcq·ox·multi_select)로 바꿨다'
+    if kind == 'stem' and (_units(original) != _units(fixed) or original.get('format') != fixed.get('format')):
+        return '발문만 고칠 문항의 정답·형식이 바뀌었다'
+    if kind == 'layout' and _letters(original) != _letters(fixed):
+        return '배열만 고칠 문항의 답 내용이 바뀌었다(빠지거나 더해졌다)'
+    return None
+
+
 def review_schema(ctx):
     """The item-review output schema of this review input: with evidence pages when the input names a notes source,
     with the recalled map relations when it lists the map relations, with the off-level exam years when it asks for
     the exam level (exam_level)."""
     evidence, relations, level = bool(ctx.get('evidence_source')), 'map_relations' in ctx, bool(ctx.get('exam_level'))
-    if not relations and not level:
+    kinds = bool(ctx.get('fix_kinds'))
+    if not relations and not level and not kinds:
         return ITEM_REVIEW_EVIDENCE_OUTPUT if evidence else ITEM_REVIEW_OUTPUT
     schema = copy.deepcopy(ITEM_REVIEW_EVIDENCE_OUTPUT if evidence else ITEM_REVIEW_OUTPUT)
     item = schema['properties']['reviews']['items']
@@ -196,6 +508,9 @@ def review_schema(ctx):
     if level:
         item['properties'][OFF_LEVEL] = arr({'type': 'integer'})
         item['required'].append(OFF_LEVEL)
+    if kinds:
+        item['properties']['fix_kind'] = {'type': 'string', 'enum': list(FIX_KINDS)}
+        item['required'].append('fix_kind')
     return schema
 
 
@@ -277,7 +592,7 @@ def check_review_input(value, ctx):
             years = r[OFF_LEVEL]
             require(len(years) == len(set(years)) and set(years) <= cited.get(r['question_id'], set()),
                     f"v4 review: {r['question_id']} names an off-level exam year its basis does not cite, or one twice")
-    v3.check_review_input({'reviews': [{k: v for k, v in r.items() if k not in ('importance_note', 'evidence', 'relations', OFF_LEVEL)}
+    v3.check_review_input({'reviews': [{k: v for k, v in r.items() if k not in ('importance_note', 'evidence', 'relations', OFF_LEVEL, 'fix_kind')}
                                        for r in value['reviews']]}, ctx)
     return value
 
@@ -527,13 +842,18 @@ def check_points(points_doc):
     return points_doc
 
 
-def question_table(basis, profile, bank, marked=None, carries=None, off_level=None):
+def question_table(basis, profile, bank, marked=None, carries=None, off_level=None, reasons_only=None, exam_floor=None):
     """The importance table of the final bank: every question needs its basis, nothing else is accepted.
     `marked`: question ids answering a marked page (importance-basis/2), None for /1.
-    `carries`, `off_level`: answer-level/1 (importance-basis/3), None for /1 and /2."""
+    `carries`, `off_level`: answer-level/1 (importance-basis/3), None for /1 and /2.
+    `reasons_only`: added-tier/1 (importance-basis/4) — the questions an add stage wrote; the ones still in the bank
+    are the table's.
+    `exam_floor`: exam-floor/1 (importance-basis/5) — the ones of them on a point that cites this year's exam."""
     qids = [q['question_id'] for q in bank['questions']]
     require(set(basis) == set(qids), 'v4 importance: every question of the bank needs exactly one basis')
-    return imp.question_table({qid: basis[qid] for qid in qids}, profile, marked, carries, off_level)
+    if reasons_only is not None:
+        reasons_only = [q for q in qids if q in set(reasons_only)]
+    return imp.question_table({qid: basis[qid] for qid in qids}, profile, marked, carries, off_level, reasons_only, exam_floor)
 
 
 def project_importance(bank, table):
@@ -589,9 +909,11 @@ def importance_warnings(table):
     out = {'mustKnow': warn, 'forecastSpread': {k: v for k, v in spread.items() if len(v) > 1}}
     if table['policy'] == imp.POLICY2 or 'marked' in table:
         out['markedFloor'] = sorted(qid for qid, r in rows.items() if r['rule'] == 'marked_page')
-    if table['policy'] == imp.POLICY3:
+    if table['policy'] in (imp.POLICY3, imp.POLICY4, imp.POLICY5):
         out['carriedFloor'] = sorted(qid for qid, r in rows.items() if r['rule'] == 'carries')
         out['offLevelExam'] = table['offLevel']
+    if 'examFloor' in table:
+        out['examPointFloor'] = sorted(qid for qid, r in rows.items() if r['rule'] == 'exam_point')
     return out
 
 
@@ -1377,20 +1699,25 @@ def added_profile(original, extended):
 
 def assemble(brief, reviewed, audit, coverage_rows, basis, profile, *, revision, title, exam_date, placement='evidence',
              presuppositions=None, discriminations=None, settled=(), settled_places=None, item_reviews=None,
-             evidence_source=None, answer_level=False):
+             evidence_source=None, answer_level=False, reasons_only=None, exam_floor=None):
     """Importance from the question basis, container concepts, then the /4 document (one function for the
     generator and the consumer, so both build the same thing).
 
     With marked pages (importance-basis/2) the questions answering them are at least Core.
     `answer_level` (answer-level/1, importance-basis/3): exam rows the item review found off level do not count,
-    and a question asking a link is at least as important as the questions whose stems give that link."""
+    and a question asking a link is at least as important as the questions whose stems give that link.
+    `reasons_only` (added-tier/1, importance-basis/4): the questions an add stage wrote; their clinical and structural
+    rows do not count.
+    `exam_floor` (exam-floor/1, importance-basis/5): {exam source: this year's professor's pages}; the ones of them on
+    a point that cites such a page are at least Important."""
     pages = marked_pages(profile, exam_date)
     if pages:
         marked = set(marked_questions(brief, coverage_rows, pages, item_reviews, evidence_source))
         marked &= {q['question_id'] for q in reviewed['questions']}
     level = {'carries': carried_by(brief, reviewed, coverage_rows, presuppositions),
              'off_level': off_level_years(item_reviews, basis)} if answer_level else {}
-    table = question_table(basis, profile, reviewed, sorted(marked) if pages else None, **level)
+    table = question_table(basis, profile, reviewed, sorted(marked) if pages else None, **level, reasons_only=reasons_only,
+                           exam_floor=None if exam_floor is None else exam_floor_questions(brief, reviewed, reasons_only, exam_floor))
     snapshot, projection = v2.project_container_concepts(reviewed)
     snapshot, proof = project_importance(snapshot, table)
     doc, placed = make_document(brief, reviewed, audit, coverage_rows, revision=revision, title=title, exam_date=exam_date,
@@ -1514,7 +1841,8 @@ def _judgments4(value, packet, brief, reviewed, meta, doc):
                                      discriminations=meta.get('discriminations'), settled=_settled(meta),
                                      settled_places=_settled_places(meta), item_reviews=meta['itemReviews'],
                                      evidence_source=(meta.get('reviewEvidence') or {}).get('sourceId'),
-                                     answer_level=answer_level_on(meta))
+                                     answer_level=answer_level_on(meta), reasons_only=added_questions(meta, packet),
+                                     exam_floor=exam_floor_pages(meta, brief))
     require(proofs['bankProjection'] == meta.get('bankProjection') and proofs['importanceProjection'] == meta.get('importanceProjection'),
             'result4: projections differ')
     if (meta.get('unplacedOnly') or meta.get('presupposeOnly')) and packet.get('carrySources'):
@@ -1536,6 +1864,35 @@ def _judgments4(value, packet, brief, reviewed, meta, doc):
     for qid, b in meta['questionImportance'].items():
         if qid in intake and qid not in fixed:
             require(b == intake[qid], f'result4: {qid} importance basis differs from the intake bank')
+
+
+def added_questions(meta, packet=None):
+    """added-tier/1 runs name the policy and list the questions their add stage wrote; None for a result without it.
+    With the packet: none of them is a question of the intake bank (a wrong list would lower a question the lecture's
+    own evidence graded)."""
+    if 'addedTier' not in meta:
+        require('addedQuestions' not in meta, 'result4: added questions without the added-tier policy')
+        return None
+    require(meta['addedTier'] == {'policy': ADDED_TIER}, 'result4: unknown added-tier policy')
+    ids = meta.get('addedQuestions')
+    require(type(ids) is list and all(type(q) is str for q in ids) and len(ids) == len(set(ids)),
+            'result4: added questions must be a list of distinct question ids')
+    if packet is not None:
+        gone = {r['question_id'] for r in meta['rejectedAtIntake']}
+        intake = {r['question_id'] for r in packet['intakeBank'].get('question_importance', [])} - gone
+        require(not set(ids) & intake, 'result4: an intake question is listed as written by the add stage')
+    return ids
+
+
+def exam_floor_pages(meta, brief=None):
+    """exam-floor/1 runs name the policy and this year's professor's exam pages in the manifest ({source: {pages}});
+    None for a result without it. It stands on the list of added questions (added-tier/1)."""
+    if 'examFloor' not in meta:
+        return None
+    value = meta['examFloor']
+    require('addedTier' in meta and type(value) is dict and set(value) == {'policy', 'pages'} and value['policy'] == EXAM_FLOOR,
+            'result4: unknown exam-floor policy')
+    return check_exam_pages(value['pages'], brief)
 
 
 def answer_level_on(meta):
