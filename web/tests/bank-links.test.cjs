@@ -198,8 +198,8 @@ test('bank creation and recreation wait for a person to send; only the separate 
 });
 
  test('new standalone Main Quiz opens from the same study card without a legacy bank',()=>{
-  admin=false;mainEntry={mode:'structured',overview:{summary:{learned:1,total:3,recalled:0}}};
+  admin=false;mainEntry={mode:'structured',overview:{questionProgress:{total:3,unseen:2,recognized:1,retrieving:0,retained:0,reviewDue:0}}};
   try{const html=renderToStaticMarkup(React.createElement(exportsValue.BankPanel,{...props,detail:{}}));
-   assert.match(html,/href="\/mainquiz\/test"/);assert.match(html,/목표 첫 학습 1\/3/);assert.doesNotMatch(html,/아직 공개된|private-test|Main Quiz 만들기/);
+   assert.match(html,/href="\/mainquiz\/test"/);assert.match(html,/본 카드 1\/3 · 회상 가능 0/);assert.doesNotMatch(html,/목표 첫 학습/);assert.doesNotMatch(html,/아직 공개된|private-test|Main Quiz 만들기/);
   }finally{mainEntry={mode:'legacy'};}
  });

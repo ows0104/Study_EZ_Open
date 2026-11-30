@@ -126,8 +126,8 @@ test('모아풀기 시작 화면: 선택지·강의별 중요도·순서대로·
     await revealAndRate(page,'4');
     await page.getByRole('heading',{name:'오늘 모아풀기를 마쳤어요'}).waitFor();
     // Lecture A was finished before the reload: it still shows among the results (#219 e198b5c8).
-    await page.waitForFunction(()=>(document.querySelector('[aria-label="강의별 결과"]')?.textContent?.match(/첫 학습 2\/3/g)??[]).length===2);
-    assert.match(await page.getByRole('list',{name:'강의별 결과'}).innerText(),/Synthetic root lecture[\s\S]*3문항 · 첫 학습 2\/3[\s\S]*Second root lecture[\s\S]*3문항 · 첫 학습 2\/3/);
+    await page.waitForFunction(()=>(document.querySelector('[aria-label="강의별 결과"]')?.textContent?.match(/본 카드 3\/3/g)??[]).length===2);
+    assert.match(await page.getByRole('list',{name:'강의별 결과'}).innerText(),/Synthetic root lecture[\s\S]*3문항 · 본 카드 3\/3[\s\S]*Second root lecture[\s\S]*3문항 · 본 카드 3\/3/);
     assert.match(await page.locator('.mq-done-card').innerText(),/2개 강의 · 6문항/);
     await shot(page,'done');
 

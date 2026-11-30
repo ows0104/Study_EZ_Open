@@ -12,6 +12,8 @@ export type RootSummary = {total: number; learned: number; recalled: number; uns
   importantUnseen: number; newToday: number; recallChange: number; recallLearningChange:number; recallTimeChange:number;
   /** Main-Quiz 학습률 0~100(서버 root_learning/score.py). 지도 목표가 없으면 null. */
   score?: number | null;
+  /** 카드(문항) 단위 단계 수(2026-12-01-card-count-today-all). 화면은 이 값만 보인다. 옛 서버는 보내지 않는다. */
+  cards?: {total:number; unseen:number; recognized:number; retrieving:number; retained:number};
   targets: {id:string; learned:boolean; recalled:boolean; important:boolean; ready:boolean; status:string}[]};
 export type RootPlan = {tasks:{task_id:string; direction_id:string; question_id:string; reason:string}[];
   newGoalQuota:number; days:number|null; habitualTasks:number|null; deadline:string|null;

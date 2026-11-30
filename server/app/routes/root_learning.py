@@ -151,11 +151,13 @@ def overview_data(db, row, user, when):
     counted = {**planned, 'tasks': [t for t in planned['tasks'] if not mine.is_mine(t['task_id'])]}
     # Optional 계산 제외(2026-11-13): 집계만 거른다. available·계획은 그대로다(선행 문항 500 재발 방지).
     skip = content.optional_excluded(db, user.id)
+    progress = state.question_progress(document, events, available, when, configured, counted, skip)
     return {'revision': row.revision, 'title': row.document['title'], 'policyReady': True, 'policy': configured,
-            'scope': content.learner_scope(row.document), 'summary': state.summary(document, events, available, when, configured, skip),
+            'scope': content.learner_scope(row.document),
+            'summary': state.summary(document, events, available, when, configured, skip, cards=progress),
             'plan': planned,
             'focus': {'tiers': chosen, 'prereqs': prereqs, 'counts': {name: sum(tiers[t] == name for t in available) for name in policy.TIERS}},
-            'questionProgress': state.question_progress(document, events, available, when, configured, counted, skip),
+            'questionProgress': progress,
             'sessionId': pending.id if pending else None, 'todayDone': stream.state['index'] if stream is not None else 0,
             # 사진 반입 판이면 시작 화면에 「순서대로/랜덤」을 보인다. 진행 중 회차의 지금 순서도 함께 준다.
             'orderChoice': orderable(row.document),

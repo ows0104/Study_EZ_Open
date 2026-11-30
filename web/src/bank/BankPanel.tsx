@@ -16,13 +16,14 @@ export function BankPanel({ lecture, detail }: { lecture: Pick<LectureRef, "subj
   const [version,setVersion]=useState(0);
   const {entry,error}=useMainQuizEntry(lecture.subject,lecture.runId,true,version);
   const published=useCallback(()=>{setVersion(v=>v+1);bumpPreviewVersion();},[]);
-  const summary=entry?.mode==='structured'?entry.overview.summary:null;
+  // 카드 수로 보인다(2026-12-01-card-count-today-all). 강의 목록 칸과 같은 서버 값.
+  const cards=entry?.mode==='structured'?entry.overview.questionProgress:null;
   return (
     <>
       <PanelGroup tone="main" title="Main Quiz" note="개념과 학습 목표에 맞춰 복습">
         {error?<p role="alert" className="panel-hint">{error}</p>:!entry?<p className="panel-hint">학습 자료 확인 중…</p>:
           entry.mode==='structured'?<ActionCard shape="is-key" hit={<Link className="panel-action-hit" to={bankHref(lecture)}>
-            <strong>공부하기</strong><small>{summary?`목표 첫 학습 ${summary.learned}/${summary.total} · 회상 가능 ${summary.recalled}`:'검토된 학습 자료 준비됨'}</small>
+            <strong>공부하기</strong><small>{cards?`본 카드 ${cards.total-cards.unseen}/${cards.total} · 회상 가능 ${cards.retrieving+cards.retained}`:'검토된 학습 자료 준비됨'}</small>
           </Link>}/>:<p className="panel-hint">아직 공개된 Main-Quiz가 없습니다.
             {bank?.usable?<> <Link to={`${bankHref(lecture)}?legacy=1`}>옛 Quiz Bank 기록 보기 →</Link></>:null}</p>}
         {isAdmin?<RootGenerationPanel subject={lecture.subject} runId={lecture.runId} onPublished={published}/>:
