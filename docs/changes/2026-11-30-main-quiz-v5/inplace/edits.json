@@ -1,0 +1,105 @@
+{
+  "_note": "공개판 제자리 수정: 도식 표지를 하나씩 읽은 문항을 Optional로 내린다(사용자 2026-11-30 「그냥 공개된 판에서 수정, 제외하는 기능을 만들거나 이용해」). Optional은 학습 대상이 아니다.",
+  "261130_01": {
+    "tier": {
+      "Optional": [
+        "Q015",
+        "Q024",
+        "Q025",
+        "Q027",
+        "Q028",
+        "Q029",
+        "Q030",
+        "Q031",
+        "Q040",
+        "Q041",
+        "Q042",
+        "Q043",
+        "Q044",
+        "Q045",
+        "Q046",
+        "Q047",
+        "Q048",
+        "Q049"
+      ]
+    }
+  },
+  "261130_02": {
+    "tier": {
+      "Optional": [
+        "Q034",
+        "Q012"
+      ]
+    },
+    "new": [
+      {
+        "parent": "Q025",
+        "question": "두겹배아원반은 주머니배의 어느 부분에서 유래하는가?",
+        "answer": "속세포덩이인 배아모체(embryoblast)",
+        "answer_units": [
+          "속세포덩이인 배아모체(embryoblast)"
+        ],
+        "format": "basic",
+        "tier": "Essential",
+        "explanation": "",
+        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
+        "basis": "최초 출제 Q020(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
+      },
+      {
+        "parent": "Q025",
+        "question": "두겹배아원반(bilaminar germ disc)을 이루는 두 세포층은?",
+        "answer": "epiblast(위판)와 hypoblast(아래판)",
+        "answer_units": [
+          "epiblast(위판)와 hypoblast(아래판)"
+        ],
+        "format": "basic",
+        "tier": "Essential",
+        "explanation": "",
+        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
+        "basis": "최초 출제 Q021(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
+      },
+      {
+        "parent": "Q025",
+        "question": "epiblast와 hypoblast는 형성하는 조직의 범위가 어떻게 다른가?",
+        "answer": "epiblast → 배아 자체의 세 배엽\nhypoblast → 배아밖내배엽(extraembryonic endoderm)",
+        "answer_units": [
+          "epiblast → 배아 자체의 세 배엽",
+          "hypoblast → 배아밖내배엽(extraembryonic endoderm)"
+        ],
+        "format": "list",
+        "tier": "Essential",
+        "explanation": "",
+        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
+        "basis": "최초 출제 Q022(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
+      },
+      {
+        "parent": "Q025",
+        "question": "발생 2주에 영양막은 어떤 두 층으로 분화하는가?",
+        "answer": "cytotrophoblast(세포영양막)\nsyncytiotrophoblast(융합영양막)",
+        "answer_units": [
+          "cytotrophoblast(세포영양막)",
+          "syncytiotrophoblast(융합영양막)"
+        ],
+        "format": "list",
+        "tier": "Essential",
+        "explanation": "",
+        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
+        "basis": "최초 출제 Q023(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
+      },
+      {
+        "parent": "Q025",
+        "question": "cytotrophoblast와 syncytiotrophoblast는 착상 초기에 각각 어디에 자리하는가?",
+        "answer": "cytotrophoblast는 배아원반 주변의 경계를 이룬다.\nsyncytiotrophoblast는 자궁속막으로 침윤한다.",
+        "answer_units": [
+          "cytotrophoblast는 배아원반 주변의 경계를 이룬다.",
+          "syncytiotrophoblast는 자궁속막으로 침윤한다."
+        ],
+        "format": "list",
+        "tier": "Essential",
+        "explanation": "",
+        "exam_rationale": "핑크별 범위의 해당 관계를 직접 회상한다.",
+        "basis": "최초 출제 Q024(별표 15쪽). 선행 칸에 문항 번호가 아닌 개념 이름 「mass」를 적어 접수에서 빠진 것을 그대로 되살린다."
+      }
+    ]
+  }
+}
