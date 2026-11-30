@@ -13,7 +13,7 @@ PR은 Draft로 열고 push는 모은다. master 병합은 API·웹 배포이므�
 | 묶음 | 브랜치 | 상태 |
 |---|---|---|
 | PR-A 조립은 빼지 않는다 | `claude/points-never-dropped` | Draft PR #284. 저장된 64편 재조립으로 확인(measure 8절) |
-| PR-B 중요도 먼저 | `claude/importance-first-b` (PR-A 위에 쌓음, worktree `../Study_EZ_importance-b`) | Draft PR #285. 피부근염·RA 두 편 실제 재생(measure 10·11절). 재생에서 찾은 구멍 둘을 막음(10-1 수정 조건, 11-1 존재 목표 대상 — 뒤의 것은 재생으로 다시 확인하지 않음). 추가 문항의 등급이 임상·구조 근거로 올라가는 현상(11-2)은 사용자 결정(11-30 「등급만 안 올림」)대로 added-tier/1로 막음(11-3, 저장 결과 재조립으로 확인) |
+| PR-B 중요도 먼저 | `claude/importance-first-b` (PR-A 위에 쌓음, worktree `../Study_EZ_importance-b`) | Draft PR #285. 피부근염·RA 두 편 실제 재생(measure 10·11절). 재생에서 찾은 구멍 둘을 막음(10-1 수정 조건, 11-1 존재 목표 대상). 추가 문항의 등급이 임상·구조 근거로 올라가는 현상(11-2)은 사용자 결정(11-30 「등급만 안 올림」)대로 added-tier/1로 막음(11-3). RA를 다시 재생해 11-1의 고침과 함께 확인(11-4) |
 | PR-C 선지를 게시 전으로 | — | 시작 안 함. 객관식 모드(HungryPotato01) 세션과 조정이 먼저다 |
 | PR-D 공개판 다시 조립 | — | 하지 않는다(사용자 결정) |
 
