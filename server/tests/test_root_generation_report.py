@@ -60,3 +60,12 @@ report = build_report(scoped)
 assert report['splits'] == [{'question_id': 'Q2', 'parts': ['Q2', 'Q010']}] and report['lastResortPlacements'] == 0
 assert report['skippedAdditions'][0]['question'] == 'B의 세부는?' and report['fixRefusals'][0]['question_id'] == 'Q2'
 print('PASS a report lists the split questions, the additions left out and the fixes not kept')
+assert 'reasonAdditions' not in report
+
+# added-tier/1: added questions that entered the bank on a clinical or a structural reason, which did not raise their tier.
+table = {'questions': {'Q2': {'tier': 'Optional', 'reasonKindsNotCounted': ['clinical']}, 'Q9': {'tier': 'Core'}}}
+graded = result({'coverageFallback': [], 'addedTier': {'policy': 'added-tier/1'}, 'addedQuestions': ['Q2'],
+                 'importanceProjection': {'table': table}})
+graded['document']['bank_snapshot']['questions'][0]['tier'] = 'Optional'
+assert build_report(graded)['reasonAdditions'] == [{'question_id': 'Q2', 'tier': 'Optional', 'question': 'A의 원인은?'}]
+print('PASS a report lists the added questions whose clinical or structural reason was not counted')

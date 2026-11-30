@@ -287,6 +287,9 @@ def run(packet, out, model, invoke, resume=None):
              # higher stands; one add round, which keeps a new question only when its own basis makes it Important or
              # higher or it was written for an existence goal, a reverse goal or a marked page.
              'goalScope': {'policy': v4.GOAL_SCOPE}, 'addScope': {'policy': v4.ADD_SCOPE},
+             # added-tier/1 (사용자 결정 2026-11-30): a clinical or a structural reason lets an added question into
+             # the bank and does not raise its tier.
+             'addedTier': {'policy': v4.ADDED_TIER},
              # prerequisite-moves/1 (R6-3): before the review, a prerequisite the duplicate judgments would merge away
              # is moved to the question kept for it.
              'prerequisiteMoves': {'policy': v4.PREREQUISITE_MOVES}}
@@ -312,6 +315,8 @@ def run(packet, out, model, invoke, resume=None):
     fix_limit = v4.SCOPED_FIX_LIMIT if scope_on else v3.FIX_LIMIT
     goal_scope = tiers_on and ledger.get('goalScope') == {'policy': v4.GOAL_SCOPE}
     add_scope = tiers_on and ledger.get('addScope') == {'policy': v4.ADD_SCOPE}
+    added_tier = add_scope and ledger.get('addedTier') == {'policy': v4.ADDED_TIER}
+    written = [] if added_tier else None   # added-tier/1: the questions the add stage wrote, then the parts split of them
 
     def merge_row(old, new, goal, replaced=()):
         return _merge_row(old, new, goal, replaced, by_evidence=goal_dups)
@@ -616,6 +621,8 @@ def run(packet, out, model, invoke, resume=None):
         bank = visual.render(bank, stimuli, packet, out / 'material')
         start_full_batches()   # the batches this round filled, beside its coverage judgment and the next round
         added = [q['question_id'] for q in value['questions']]
+        if added_tier:
+            written.extend(added)
         # Each chunk judges its own goals from the same bank: side by side in a new run, merged in chunk order
         # (docs/changes/2026-11-11-pipeline-resilience). The stage names and inputs are the ones they always had.
         def judged(part):
@@ -656,7 +663,7 @@ def run(packet, out, model, invoke, resume=None):
     def tiers_now(S):
         """provisional-tier/1: the tier of every question of this bank as the assembly would compute it now."""
         return v4.provisional_tiers(brief, S.bank, [S.rows[did] for did in _goals(brief)], S.basis, profile, presuppositions,
-                                    packet['examDate'], level_on)
+                                    packet['examDate'], level_on, reasons_only=written)
 
     def review_batch(S, stages, name, qids):
         got, todo = {}, []
@@ -854,6 +861,9 @@ def run(packet, out, model, invoke, resume=None):
         split_round(S, batches.BatchStages(st, S))
     bank, conflicts, stimuli, basis, rows = S.bank, S.conflicts, S.stimuli, S.basis, S.rows
     reviews, fixes, attempts, restated = S.reviews, S.fixes, S.attempts, S.restated
+    if added_tier:
+        # a part split of an added question is asked for the same reason (its basis is the original's)
+        written.extend(part for s in ledger.get('splits', []) if s['question_id'] in set(written) for part in s['parts'][1:])
     if excluded:
         gone = {q['question_id'] for q in bank['questions']} & excluded
         if gone:
@@ -946,7 +956,11 @@ def run(packet, out, model, invoke, resume=None):
                                       placement=placement, presuppositions=presuppositions,
                                       discriminations=discriminations, item_reviews=review_rows,
                                       evidence_source=ledger['reviewEvidence']['sourceId'] if evidence_on else None,
-                                      answer_level=level_on)
+                                      answer_level=level_on, reasons_only=written)
+    if added_tier:
+        held = [qid for qid, r in proofs['importanceProjection']['table']['questions'].items() if r.get('reasonKindsNotCounted')]
+        print(f"── 추가 문항 등급: 추가 출제가 쓴 문항 {len(written)}개 중 {len(held)}개의 임상·구조 근거는 넣는 이유로만 쓰고 "
+              f"등급에 세지 않음", flush=True)
     if presuppositions is not None:
         counts = pre.report(presuppositions, doc)
         print(f"── 전제 정리: {counts['presupposed']}개 중 답으로 묻는 과제 있음 {counts['recalledByTask']} · 존재 목표 {counts['existenceGoal']} · "
@@ -1028,6 +1042,7 @@ def run(packet, out, model, invoke, resume=None):
                   **({'goalScope': ledger['goalScope']} if goal_scope else {}),
                   **({'prerequisiteMoves': moves} if moves_on else {}),
                   **({'addScope': ledger['addScope'], 'skippedAdditions': ledger.get('skippedAdditions', [])} if add_scope else {}),
+                  **({'addedTier': ledger['addedTier'], 'addedQuestions': written} if added_tier else {}),
                   **({'fixScope': ledger['fixScope'], 'fixRefusals': ledger.get('fixRefusals', [])} if scope_on else {}),
                   **({'split': ledger['split'], 'splits': ledger.get('splits', [])} if split_on else {}),
                   **({'derivedPacket': map_tree.public(packet), 'auditOpen': packet['frontStages']['openPoints']}

@@ -355,7 +355,7 @@ def test_a_new_run_raises_the_question_a_must_know_question_stands_on(tmp_path):
     tiers = {q['question_id']: q['tier'] for q in result['document']['bank_snapshot']['questions']}
     assert tiers == {'Q1': 'Essential', 'Q2': 'Essential', 'Q003': 'Core'}
     proof = meta['importanceProjection']
-    assert proof['policy'] == 'importance-basis/3' and proof['table']['carries'] == {'Q2': ['Q1']}
+    assert proof['policy'] == 'importance-basis/4' and proof['table']['carries'] == {'Q2': ['Q1']}
     assert meta['importanceWarnings']['carriedFloor'] == ['Q2']
     assert meta['importanceWarnings']['carriedUnplaced'] == []          # Q2 has its task
     assert consume(result, p) == result['document']

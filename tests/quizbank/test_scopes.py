@@ -2,9 +2,15 @@
 
 An existence or a reverse goal is made only where a question that is Important or higher stands on it. The add stage
 runs once and keeps a new question only when its own basis makes it Important or higher, or it was written for an
-existence goal, a reverse goal or a marked page."""
+existence goal, a reverse goal or a marked page.
+
+added-tier/1 (사용자 결정 2026-11-30, measure.md 11-2): a clinical or a structural reason lets an added question into the
+bank and does not raise its tier."""
 import copy
 
+import pytest
+
+from studyez_contracts.bank import importance as imp
 from studyez_contracts.roots import generation_v4 as v4
 from studyez_contracts.roots import presuppose as pre
 from studyez_contracts.roots.automation import validate_result as consume
@@ -91,6 +97,80 @@ def test_an_added_question_with_a_basis_is_kept_and_no_second_round_runs(tmp_pat
     assert consume(result, p) == result['document']
     assert 'Q003' in {q['question_id'] for q in result['document']['bank_snapshot']['questions']}
     assert result['manifest']['skippedAdditions'] == [] and 'v4-add-1' not in model.calls
+
+
+def tiers(table):
+    return {q: r['tier'] for q, r in table['questions'].items()}
+
+
+def test_a_reason_row_of_an_added_question_is_kept_and_does_not_weigh():
+    found = {'Q1': basis('clinical'), 'Q2': basis('clinical'), 'Q3': basis('structural') + basis('slide_emphasis'), 'Q4': []}
+    plain = imp.question_table(found, PROFILE, None, {}, {})
+    assert plain['policy'] == imp.POLICY3 and 'reasonsOnly' not in plain
+    assert tiers(plain) == {'Q1': 'Important', 'Q2': 'Important', 'Q3': 'Core', 'Q4': 'Optional'}
+    table = imp.question_table(found, PROFILE, None, {}, {}, ['Q2', 'Q3', 'Q4'])
+    assert table['policy'] == imp.POLICY4 and table['reasonsOnly'] == ['Q2', 'Q3', 'Q4']
+    assert tiers(table) == {'Q1': 'Important', 'Q2': 'Optional', 'Q3': 'Important', 'Q4': 'Optional'}   # Q1 is not an added one
+    assert table['questions']['Q2']['basis'] == found['Q2'] and table['questions']['Q2']['reasonKindsNotCounted'] == ['clinical']
+    assert table['questions']['Q3']['reasonKindsNotCounted'] == ['structural']
+    assert all('reasonKindsNotCounted' not in table['questions'][q] for q in ('Q1', 'Q4'))
+    # the questions standing on it and a marked page raise it as they raise any question
+    assert tiers(imp.question_table(found, PROFILE, None, {'Q2': ['Q3']}, None, ['Q2']))['Q2'] == 'Core'
+    assert tiers(imp.question_table(found, PROFILE, ['Q2'], None, None, ['Q2']))['Q2'] == 'Core'
+    with pytest.raises(imp.ImportanceError, match='reason-only'):
+        imp.question_table(found, PROFILE, None, None, None, ['Q9'])
+
+
+class ClinicalAdd(Model):
+    def __call__(self, stage, ctx, material, model):
+        value, info = super().__call__(stage, ctx, material, model)
+        if stage.startswith('v4-add'):
+            for row in value['question_importance']:
+                row['importance_basis'] = basis('clinical')
+        return value, info
+
+
+def test_an_added_question_with_only_a_clinical_reason_enters_the_bank_as_optional(tmp_path):
+    p, model, result = run(tmp_path, ClinicalAdd())
+    assert consume(result, p) == result['document']
+    meta = result['manifest']
+    assert meta['addedTier'] == {'policy': v4.ADDED_TIER} and meta['addedQuestions'] == ['Q003'] and meta['skippedAdditions'] == []
+    (added,) = [q for q in result['document']['bank_snapshot']['questions'] if q['question_id'] == 'Q003']
+    assert added['tier'] == 'Optional'
+    table = meta['importanceProjection']['table']
+    assert table['policy'] == imp.POLICY4 and table['reasonsOnly'] == ['Q003']
+    assert table['questions']['Q003']['reasonKindsNotCounted'] == ['clinical']
+    assert [r['kind'] for r in meta['questionImportance']['Q003']] == ['clinical']        # the reason is kept as written
+    # the consumer assembles by the recorded list, and the list cannot name a question of the intake bank
+    wrong = copy.deepcopy(result)
+    wrong['manifest']['addedQuestions'] = []
+    with pytest.raises(ValueError):
+        consume(wrong, p)
+    wrong['manifest']['addedQuestions'] = ['Q003', 'Q1']
+    with pytest.raises(ValueError, match='intake question'):
+        consume(wrong, p)
+
+
+def test_an_added_question_keeps_the_tier_its_other_evidence_gives(tmp_path):
+    p, model, result = run(tmp_path)                                        # the add stage cites a learning objective
+    (added,) = [q for q in result['document']['bank_snapshot']['questions'] if q['question_id'] == 'Q003']
+    assert added['tier'] == 'Core' and result['manifest']['addedQuestions'] == ['Q003']
+
+
+def test_a_ledger_made_before_added_tier_counts_the_reason(tmp_path, monkeypatch):
+    from quizbank import connection_generate_v4 as gen
+    stages = gen.Stages
+
+    class Before(stages):
+        def __init__(self, *a, fresh=None, **kw):
+            super().__init__(*a, fresh={k: v for k, v in (fresh or {}).items() if k != 'addedTier'}, **kw)
+    monkeypatch.setattr(gen, 'Stages', Before)
+    p, model, result = run(tmp_path, ClinicalAdd())
+    assert consume(result, p) == result['document']
+    meta = result['manifest']
+    assert 'addedTier' not in meta and 'addedQuestions' not in meta and meta['importanceProjection']['table']['policy'] == imp.POLICY3
+    (added,) = [q for q in result['document']['bank_snapshot']['questions'] if q['question_id'] == 'Q003']
+    assert added['tier'] == 'Important'
 
 
 def test_a_prerequisite_that_would_be_merged_away_is_moved_to_the_question_kept_for_it():

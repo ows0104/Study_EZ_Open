@@ -292,6 +292,10 @@ SCOPED_FIX_LIMIT = 1
 GOAL_SCOPE = 'goal-scope/1'
 ADD_SCOPE = 'add-scope/1'
 SCOPED_ADD_LIMIT = 1
+# added-tier/1 (사용자 결정 2026-11-30, measure.md 11-2): a clinical or a structural reason is enough for an added question
+# to enter the bank, and it does not raise the question's tier (importance-basis/4). The manifest lists the questions
+# the add stage wrote (`addedQuestions`), the parts a split made of them included.
+ADDED_TIER = 'added-tier/1'
 
 
 def added_to_keep(value, profile, special_points=()):
@@ -364,7 +368,8 @@ def move_prerequisites(bank, moves):
     return {**bank, 'questions': questions}
 
 
-def provisional_tiers(brief, bank, coverage_rows, basis, profile, presuppositions=None, exam_date=None, answer_level=False):
+def provisional_tiers(brief, bank, coverage_rows, basis, profile, presuppositions=None, exam_date=None, answer_level=False,
+                      reasons_only=None):
     """{question_id: tier} as the assembly would compute it now: the question's basis, a marked page (from the goals
     it answers; the review's evidence pages are not there yet) and, for answer-level runs, the trunk raised to the
     questions standing on it. Off-level exam rows are the review's to find, so none is left out here."""
@@ -372,7 +377,7 @@ def provisional_tiers(brief, bank, coverage_rows, basis, profile, presupposition
     pages = marked_pages(profile, exam_date)
     marked = sorted(set(marked_questions(brief, coverage_rows, pages)) & set(ids)) if pages else None
     carries = carried_by(brief, bank, coverage_rows, presuppositions) if answer_level else None
-    table = question_table({q: basis[q] for q in ids}, profile, bank, marked, carries)
+    table = question_table({q: basis[q] for q in ids}, profile, bank, marked, carries, reasons_only=reasons_only)
     return {qid: row['tier'] for qid, row in table['questions'].items()}
 
 
@@ -787,13 +792,17 @@ def check_points(points_doc):
     return points_doc
 
 
-def question_table(basis, profile, bank, marked=None, carries=None, off_level=None):
+def question_table(basis, profile, bank, marked=None, carries=None, off_level=None, reasons_only=None):
     """The importance table of the final bank: every question needs its basis, nothing else is accepted.
     `marked`: question ids answering a marked page (importance-basis/2), None for /1.
-    `carries`, `off_level`: answer-level/1 (importance-basis/3), None for /1 and /2."""
+    `carries`, `off_level`: answer-level/1 (importance-basis/3), None for /1 and /2.
+    `reasons_only`: added-tier/1 (importance-basis/4) — the questions an add stage wrote; the ones still in the bank
+    are the table's."""
     qids = [q['question_id'] for q in bank['questions']]
     require(set(basis) == set(qids), 'v4 importance: every question of the bank needs exactly one basis')
-    return imp.question_table({qid: basis[qid] for qid in qids}, profile, marked, carries, off_level)
+    if reasons_only is not None:
+        reasons_only = [q for q in qids if q in set(reasons_only)]
+    return imp.question_table({qid: basis[qid] for qid in qids}, profile, marked, carries, off_level, reasons_only)
 
 
 def project_importance(bank, table):
@@ -849,7 +858,7 @@ def importance_warnings(table):
     out = {'mustKnow': warn, 'forecastSpread': {k: v for k, v in spread.items() if len(v) > 1}}
     if table['policy'] == imp.POLICY2 or 'marked' in table:
         out['markedFloor'] = sorted(qid for qid, r in rows.items() if r['rule'] == 'marked_page')
-    if table['policy'] == imp.POLICY3:
+    if table['policy'] in (imp.POLICY3, imp.POLICY4):
         out['carriedFloor'] = sorted(qid for qid, r in rows.items() if r['rule'] == 'carries')
         out['offLevelExam'] = table['offLevel']
     return out
@@ -1637,20 +1646,22 @@ def added_profile(original, extended):
 
 def assemble(brief, reviewed, audit, coverage_rows, basis, profile, *, revision, title, exam_date, placement='evidence',
              presuppositions=None, discriminations=None, settled=(), settled_places=None, item_reviews=None,
-             evidence_source=None, answer_level=False):
+             evidence_source=None, answer_level=False, reasons_only=None):
     """Importance from the question basis, container concepts, then the /4 document (one function for the
     generator and the consumer, so both build the same thing).
 
     With marked pages (importance-basis/2) the questions answering them are at least Core.
     `answer_level` (answer-level/1, importance-basis/3): exam rows the item review found off level do not count,
-    and a question asking a link is at least as important as the questions whose stems give that link."""
+    and a question asking a link is at least as important as the questions whose stems give that link.
+    `reasons_only` (added-tier/1, importance-basis/4): the questions an add stage wrote; their clinical and structural
+    rows do not count."""
     pages = marked_pages(profile, exam_date)
     if pages:
         marked = set(marked_questions(brief, coverage_rows, pages, item_reviews, evidence_source))
         marked &= {q['question_id'] for q in reviewed['questions']}
     level = {'carries': carried_by(brief, reviewed, coverage_rows, presuppositions),
              'off_level': off_level_years(item_reviews, basis)} if answer_level else {}
-    table = question_table(basis, profile, reviewed, sorted(marked) if pages else None, **level)
+    table = question_table(basis, profile, reviewed, sorted(marked) if pages else None, **level, reasons_only=reasons_only)
     snapshot, projection = v2.project_container_concepts(reviewed)
     snapshot, proof = project_importance(snapshot, table)
     doc, placed = make_document(brief, reviewed, audit, coverage_rows, revision=revision, title=title, exam_date=exam_date,
@@ -1774,7 +1785,7 @@ def _judgments4(value, packet, brief, reviewed, meta, doc):
                                      discriminations=meta.get('discriminations'), settled=_settled(meta),
                                      settled_places=_settled_places(meta), item_reviews=meta['itemReviews'],
                                      evidence_source=(meta.get('reviewEvidence') or {}).get('sourceId'),
-                                     answer_level=answer_level_on(meta))
+                                     answer_level=answer_level_on(meta), reasons_only=added_questions(meta, packet))
     require(proofs['bankProjection'] == meta.get('bankProjection') and proofs['importanceProjection'] == meta.get('importanceProjection'),
             'result4: projections differ')
     if (meta.get('unplacedOnly') or meta.get('presupposeOnly')) and packet.get('carrySources'):
@@ -1796,6 +1807,24 @@ def _judgments4(value, packet, brief, reviewed, meta, doc):
     for qid, b in meta['questionImportance'].items():
         if qid in intake and qid not in fixed:
             require(b == intake[qid], f'result4: {qid} importance basis differs from the intake bank')
+
+
+def added_questions(meta, packet=None):
+    """added-tier/1 runs name the policy and list the questions their add stage wrote; None for a result without it.
+    With the packet: none of them is a question of the intake bank (a wrong list would lower a question the lecture's
+    own evidence graded)."""
+    if 'addedTier' not in meta:
+        require('addedQuestions' not in meta, 'result4: added questions without the added-tier policy')
+        return None
+    require(meta['addedTier'] == {'policy': ADDED_TIER}, 'result4: unknown added-tier policy')
+    ids = meta.get('addedQuestions')
+    require(type(ids) is list and all(type(q) is str for q in ids) and len(ids) == len(set(ids)),
+            'result4: added questions must be a list of distinct question ids')
+    if packet is not None:
+        gone = {r['question_id'] for r in meta['rejectedAtIntake']}
+        intake = {r['question_id'] for r in packet['intakeBank'].get('question_importance', [])} - gone
+        require(not set(ids) & intake, 'result4: an intake question is listed as written by the add stage')
+    return ids
 
 
 def answer_level_on(meta):
