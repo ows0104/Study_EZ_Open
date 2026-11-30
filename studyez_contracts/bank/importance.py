@@ -18,6 +18,10 @@ POLICY3 = "importance-basis/3"    # answer-level/1: carried floors and off-level
 # `clinical` and `structural` rows say why the gap is worth a question; they do not weigh. Told that a question without a
 # basis is left out, the add stage gave one of these to 69 of its 99 questions (2026-11-30 RA 재생: Optional → Important).
 POLICY4 = "importance-basis/4"
+# /5 (exam-floor/1, 사용자 결정 2026-11-30): an added question on a point that cites this year's professor's exam is at
+# least Important. The citation adds nothing to the score.
+POLICY5 = "importance-basis/5"
+EXAM_POINT_TIER = "Important"
 REASON_KINDS = ("clinical", "structural")
 MARKED_TIER = "Core"
 BANK_IMPORTANCE = {"Essential": 5, "Core": 4, "Important": 3, "Optional": 2}  # bank 3.3
@@ -129,7 +133,7 @@ def _carry(rows, carries):
                 changed = True
 
 
-def question_table(basis_by_question, profile, marked=None, carries=None, off_level=None, reasons_only=None):
+def question_table(basis_by_question, profile, marked=None, carries=None, off_level=None, reasons_only=None, exam_floor=None):
     """Per question (root-generation/4): the question's own basis and computed decision.
 
     From 2026-11-10 the authoring stages write the basis per question and the exam points carry none
@@ -145,7 +149,10 @@ def question_table(basis_by_question, profile, marked=None, carries=None, off_le
 
     /4 (added-tier/1), only when `reasons_only` is given: ids of the questions an add stage wrote. Their `clinical` and
     `structural` rows are kept as written and are not counted (`reasonKindsNotCounted`); a marked page and the
-    questions standing on them raise them as they raise any question."""
+    questions standing on them raise them as they raise any question.
+
+    /5 (exam-floor/1), only when `exam_floor` is given: ids among `reasons_only` whose point cites this year's
+    professor's exam. Their tier is raised to Important when lower (rule `exam_point`); an exclusion stays Optional."""
     _require(type(profile) is dict and profile.get("emphasis_style") in STYLES, "notebook_profile.emphasis_style required")
     _require(type(basis_by_question) is dict, "question basis must map question_id to a basis")
     _require(marked is None or set(marked) <= set(basis_by_question), "marked questions must be questions of the table")
@@ -155,6 +162,10 @@ def question_table(basis_by_question, profile, marked=None, carries=None, off_le
         _require(reasons_only is None or type(reasons_only) is list and len(reasons_only) == len(set(reasons_only))
                  and set(reasons_only) <= known, "reason-only questions must be distinct questions of the table")
         soft = set(reasons_only or ())
+        _require(exam_floor is None or reasons_only is not None and type(exam_floor) is list
+                 and len(exam_floor) == len(set(exam_floor)) and set(exam_floor) <= soft,
+                 "exam-floor questions must be distinct reason-only questions")
+        floored = set(exam_floor or ())
         _require(type(carries) is dict and set(carries) <= known and all(
             type(v) is list and v and len(v) == len(set(v)) and set(v) <= known and k not in v for k, v in carries.items()),
             "carries must map a question to the other questions standing on it")
@@ -171,17 +182,20 @@ def question_table(basis_by_question, profile, marked=None, carries=None, off_le
             reasons = sorted({r["kind"] for r in basis if r["kind"] in REASON_KINDS}) if qid in soft else []
             counted = [r for r in counted if r["kind"] not in reasons]
             rows[qid] = {"basis": basis, **score(counted, profile["emphasis_style"], marked is not None and qid in marked)}
+            if qid in floored and rows[qid]["rule"] != "exclusion" and ORDER[rows[qid]["tier"]] < ORDER[EXAM_POINT_TIER]:
+                rows[qid].update(tier=EXAM_POINT_TIER, importance=BANK_IMPORTANCE[EXAM_POINT_TIER], rule="exam_point")
             if years:
                 rows[qid]["offLevelExamYears"] = sorted(years)
             if reasons:
                 rows[qid]["reasonKindsNotCounted"] = reasons
         _carry(rows, carries)
-        return {"policy": POLICY3 if reasons_only is None else POLICY4, "source": "question",
+        return {"policy": POLICY3 if reasons_only is None else POLICY4 if exam_floor is None else POLICY5, "source": "question",
                 "emphasis_style": profile["emphasis_style"],
                 **({"marked": sorted(marked)} if marked is not None else {}),
                 "carries": {k: list(v) for k, v in sorted(carries.items())},
                 "offLevel": {k: sorted(v) for k, v in sorted(off_level.items())},
-                **({"reasonsOnly": sorted(soft)} if reasons_only is not None else {}), "questions": rows}
+                **({"reasonsOnly": sorted(soft)} if reasons_only is not None else {}),
+                **({"examFloor": sorted(floored)} if exam_floor is not None else {}), "questions": rows}
     rows = {qid: {"basis": basis, **score(basis, profile["emphasis_style"], marked is not None and qid in marked)}
             for qid, basis in basis_by_question.items()}
     if marked is None:

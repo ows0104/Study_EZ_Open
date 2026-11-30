@@ -5,7 +5,10 @@ runs once and keeps a new question only when its own basis makes it Important or
 existence goal, a reverse goal or a marked page.
 
 added-tier/1 (사용자 결정 2026-11-30, measure.md 11-2): a clinical or a structural reason lets an added question into the
-bank and does not raise its tier."""
+bank and does not raise its tier.
+
+exam-floor/1 (사용자 결정 2026-11-30, measure.md 11-5): an added question on a point that cites this year's professor's
+exam enters the bank and is at least Important."""
 import copy
 
 import pytest
@@ -138,7 +141,7 @@ def test_an_added_question_with_only_a_clinical_reason_enters_the_bank_as_option
     (added,) = [q for q in result['document']['bank_snapshot']['questions'] if q['question_id'] == 'Q003']
     assert added['tier'] == 'Optional'
     table = meta['importanceProjection']['table']
-    assert table['policy'] == imp.POLICY4 and table['reasonsOnly'] == ['Q003']
+    assert table['policy'] == imp.POLICY5 and table['reasonsOnly'] == ['Q003'] and table['examFloor'] == []
     assert table['questions']['Q003']['reasonKindsNotCounted'] == ['clinical']
     assert [r['kind'] for r in meta['questionImportance']['Q003']] == ['clinical']        # the reason is kept as written
     # the consumer assembles by the recorded list, and the list cannot name a question of the intake bank
@@ -171,6 +174,79 @@ def test_a_ledger_made_before_added_tier_counts_the_reason(tmp_path, monkeypatch
     assert 'addedTier' not in meta and 'addedQuestions' not in meta and meta['importanceProjection']['table']['policy'] == imp.POLICY3
     (added,) = [q for q in result['document']['bank_snapshot']['questions'] if q['question_id'] == 'Q003']
     assert added['tier'] == 'Important'
+
+
+def test_points_that_cite_this_years_exam():
+    point = lambda pid, *evidence: {'point_id': pid, 'evidence': [{'source_id': s, 'pages': [1], 'locator': loc} for s, loc in evidence]}   # noqa: E731
+    brief = {'sources': [{'source_id': 'S1', 'kind': 'notes'}, {'source_id': 'S2', 'kind': 'exam'}],
+             'points': [point('P1', ('S1', 'PDF 4쪽')),
+                        point('P2', ('S1', 'PDF 4쪽'), ('S2', '이은봉 2025 47번')),
+                        point('P3', ('S2', '송영욱 2020 11번(참고 기출)')),                       # another professor's exam only
+                        point('P4', ('S2', '이은봉 2022 14번; 송영욱 2020 10번(참고 기출)')),
+                        point('P5', ('S2', None)),                                              # no locator: counts
+                        point('P6', ('S1', '참고'))]}
+    assert v4.exam_points(brief) == ['P2', 'P4', 'P5']
+    bank = {'questions': [{'question_id': 'Q1', 'point_ids': ['P2']}, {'question_id': 'Q2', 'point_ids': ['P3', 'P4']},
+                          {'question_id': 'Q3', 'point_ids': ['P1']}, {'question_id': 'Q4', 'point_ids': ['P5']}]}
+    assert v4.exam_floor_questions(brief, bank, ['Q4', 'Q3', 'Q2']) == ['Q2', 'Q4']              # Q1 is not an added one
+
+
+def test_an_added_question_on_an_exam_point_is_at_least_important():
+    found = {'Q1': [], 'Q2': [], 'Q3': basis('clinical'), 'Q4': basis('slide_emphasis') + basis('learning_objective'),
+             'Q5': basis('exam_exclusion', '안 낸다')}
+    table = imp.question_table(found, PROFILE, None, {}, {}, ['Q2', 'Q3', 'Q4', 'Q5'], ['Q2', 'Q3', 'Q4', 'Q5'])
+    assert table['policy'] == imp.POLICY5 and table['examFloor'] == ['Q2', 'Q3', 'Q4', 'Q5']
+    assert tiers(table) == {'Q1': 'Optional', 'Q2': 'Important', 'Q3': 'Important', 'Q4': 'Core', 'Q5': 'Optional'}
+    rows = table['questions']
+    assert [rows[q]['rule'] for q in ('Q2', 'Q3', 'Q4', 'Q5')] == ['exam_point', 'exam_point', 'sum', 'exclusion']
+    assert rows['Q2']['score'] == 0 and rows['Q3']['reasonKindsNotCounted'] == ['clinical']      # the citation adds no score
+    # the question standing on it still raises it, and it raises the question it stands on
+    assert tiers(imp.question_table(found, PROFILE, None, {'Q2': ['Q4']}, None, ['Q2'], ['Q2']))['Q2'] == 'Core'
+    assert tiers(imp.question_table(found, PROFILE, None, {'Q1': ['Q2']}, None, ['Q2'], ['Q2']))['Q1'] == 'Important'
+    assert imp.question_table(found, PROFILE, None, None, None, ['Q2'], [])['policy'] == imp.POLICY5
+    for wrong in (['Q1'], ['Q2', 'Q2']):
+        with pytest.raises(imp.ImportanceError, match='exam-floor'):
+            imp.question_table(found, PROFILE, None, None, None, ['Q2'], wrong)
+    with pytest.raises(imp.ImportanceError, match='exam-floor'):
+        imp.question_table(found, PROFILE, None, {}, None, None, [])
+
+
+def test_an_added_question_without_a_basis_on_an_exam_point_enters_the_bank_as_important(tmp_path, monkeypatch):
+    monkeypatch.setattr(v4, 'exam_points', lambda brief: ['P1'])       # the lecture's only point cites this year's exam
+    p, model, result = run(tmp_path, NoBasisAdd())
+    assert consume(result, p) == result['document']
+    meta = result['manifest']
+    assert meta['examFloor'] == {'policy': v4.EXAM_FLOOR} and meta['skippedAdditions'] == [] and meta['addedQuestions'] == ['Q003']
+    (added,) = [q for q in result['document']['bank_snapshot']['questions'] if q['question_id'] == 'Q003']
+    assert added['point_ids'] == ['P1'] and added['tier'] == 'Important' and meta['questionImportance']['Q003'] == []
+    table = meta['importanceProjection']['table']
+    assert table['policy'] == imp.POLICY5 and table['examFloor'] == ['Q003'] and table['questions']['Q003']['rule'] == 'exam_point'
+    assert meta['importanceWarnings']['examPointFloor'] == ['Q003']
+    assert tiers(table)['Q2'] == 'Optional'                             # an intake question without a basis is not raised
+    # the consumer assembles by the recorded policy
+    wrong = copy.deepcopy(result)
+    del wrong['manifest']['examFloor']
+    with pytest.raises(ValueError):
+        consume(wrong, p)
+    wrong['manifest']['examFloor'] = {'policy': 'exam-floor/9'}
+    with pytest.raises(ValueError, match='exam-floor'):
+        consume(wrong, p)
+
+
+def test_a_ledger_made_before_the_exam_floor_leaves_the_question_out(tmp_path, monkeypatch):
+    from quizbank import connection_generate_v4 as gen
+    stages = gen.Stages
+
+    class Before(stages):
+        def __init__(self, *a, fresh=None, **kw):
+            super().__init__(*a, fresh={k: v for k, v in (fresh or {}).items() if k != 'examFloor'}, **kw)
+    monkeypatch.setattr(gen, 'Stages', Before)
+    monkeypatch.setattr(v4, 'exam_points', lambda brief: ['P1'])
+    p, model, result = run(tmp_path, NoBasisAdd())
+    assert consume(result, p) == result['document']
+    meta = result['manifest']
+    assert 'examFloor' not in meta and meta['importanceProjection']['table']['policy'] == imp.POLICY4
+    assert [r['question_id'] for r in meta['skippedAdditions']] == ['Q003']
 
 
 def test_a_prerequisite_that_would_be_merged_away_is_moved_to_the_question_kept_for_it():

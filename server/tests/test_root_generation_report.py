@@ -69,3 +69,11 @@ graded = result({'coverageFallback': [], 'addedTier': {'policy': 'added-tier/1'}
 graded['document']['bank_snapshot']['questions'][0]['tier'] = 'Optional'
 assert build_report(graded)['reasonAdditions'] == [{'question_id': 'Q2', 'tier': 'Optional', 'question': 'A의 원인은?'}]
 print('PASS a report lists the added questions whose clinical or structural reason was not counted')
+assert 'examPointAdditions' not in build_report(graded)
+
+# exam-floor/1: added questions kept at Important because their point cites this year's professor's exam.
+table = {'questions': {'Q2': {'tier': 'Important', 'rule': 'exam_point'}, 'Q9': {'tier': 'Core', 'rule': 'sum'}}}
+floored = result({'coverageFallback': [], 'addedTier': {'policy': 'added-tier/1'}, 'addedQuestions': ['Q2'],
+                  'examFloor': {'policy': 'exam-floor/1'}, 'importanceProjection': {'table': table}})
+assert build_report(floored)['examPointAdditions'] == [{'question_id': 'Q2', 'question': 'A의 원인은?'}]
+print('PASS a report lists the added questions the exam floor raised')

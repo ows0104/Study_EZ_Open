@@ -164,7 +164,7 @@ def run(packet, out, model, invoke, previous, resume=None):
         audit = v4.compile_assessment(brief, bank, v2.envelope(brief, bank, raw), placement)
         doc, placed, proofs = v4.assemble(brief, bank, audit, coverage_rows(), basis, profile, revision=packet['revision'],
                                           title=packet['title'], exam_date=packet['examDate'], placement=placement, **level,
-                                          reasons_only=v4.added_questions(meta))
+                                          reasons_only=v4.added_questions(meta), exam_floor=v4.exam_floor_on(meta))
         return map_check, raw, audit, doc, placed, proofs
 
     before = len(meta['unplacedQuestions'])

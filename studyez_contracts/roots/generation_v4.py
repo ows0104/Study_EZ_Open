@@ -296,6 +296,34 @@ SCOPED_ADD_LIMIT = 1
 # to enter the bank, and it does not raise the question's tier (importance-basis/4). The manifest lists the questions
 # the add stage wrote (`addedQuestions`), the parts a split made of them included.
 ADDED_TIER = 'added-tier/1'
+# exam-floor/1 (사용자 결정 2026-11-30, measure.md 11-5): an added question on a point that cites this year's professor's
+# exam enters the bank and is at least Important (importance-basis/5). The citation adds nothing to the score: one exam
+# question's citation sits on many questions of its points (RA 261123_05: 20 on one), so the score stays the
+# question's own basis.
+EXAM_FLOOR = 'exam-floor/1'
+REFERENCE_MARK = '참고'   # how a citation names another professor's exam (docs/policies/jokbo-attachments.md: 우선/참고)
+
+
+def exam_points(brief):
+    """exam-floor/1: brief points that cite this year's professor's exam — evidence from an exam source. A citation
+    whose locator marks every part as 참고 (another professor's exam) is not one; a locator of any other shape, or
+    none, counts (the floor errs towards keeping a question)."""
+    exams = {s['source_id'] for s in brief['sources'] if s.get('kind') == 'exam'}
+    out = []
+    for p in brief['points']:
+        for e in p.get('evidence') or []:
+            parts = [x for x in str(e.get('locator') or '').split(';') if x.strip()]
+            if e['source_id'] in exams and not (parts and all(REFERENCE_MARK in x for x in parts)):
+                out.append(p['point_id'])
+                break
+    return out
+
+
+def exam_floor_questions(brief, bank, written):
+    """exam-floor/1: the questions an add stage wrote that stand on such a point, in bank order."""
+    points, written = set(exam_points(brief)), set(written or ())
+    return [q['question_id'] for q in bank['questions']
+            if q['question_id'] in written and points & set(q.get('point_ids') or [])]
 
 
 def added_to_keep(value, profile, special_points=()):
@@ -369,7 +397,7 @@ def move_prerequisites(bank, moves):
 
 
 def provisional_tiers(brief, bank, coverage_rows, basis, profile, presuppositions=None, exam_date=None, answer_level=False,
-                      reasons_only=None):
+                      reasons_only=None, exam_floor=False):
     """{question_id: tier} as the assembly would compute it now: the question's basis, a marked page (from the goals
     it answers; the review's evidence pages are not there yet) and, for answer-level runs, the trunk raised to the
     questions standing on it. Off-level exam rows are the review's to find, so none is left out here."""
@@ -377,7 +405,8 @@ def provisional_tiers(brief, bank, coverage_rows, basis, profile, presupposition
     pages = marked_pages(profile, exam_date)
     marked = sorted(set(marked_questions(brief, coverage_rows, pages)) & set(ids)) if pages else None
     carries = carried_by(brief, bank, coverage_rows, presuppositions) if answer_level else None
-    table = question_table({q: basis[q] for q in ids}, profile, bank, marked, carries, reasons_only=reasons_only)
+    table = question_table({q: basis[q] for q in ids}, profile, bank, marked, carries, reasons_only=reasons_only,
+                           exam_floor=exam_floor_questions(brief, bank, reasons_only) if exam_floor else None)
     return {qid: row['tier'] for qid, row in table['questions'].items()}
 
 
@@ -792,17 +821,18 @@ def check_points(points_doc):
     return points_doc
 
 
-def question_table(basis, profile, bank, marked=None, carries=None, off_level=None, reasons_only=None):
+def question_table(basis, profile, bank, marked=None, carries=None, off_level=None, reasons_only=None, exam_floor=None):
     """The importance table of the final bank: every question needs its basis, nothing else is accepted.
     `marked`: question ids answering a marked page (importance-basis/2), None for /1.
     `carries`, `off_level`: answer-level/1 (importance-basis/3), None for /1 and /2.
     `reasons_only`: added-tier/1 (importance-basis/4) — the questions an add stage wrote; the ones still in the bank
-    are the table's."""
+    are the table's.
+    `exam_floor`: exam-floor/1 (importance-basis/5) — the ones of them on a point that cites this year's exam."""
     qids = [q['question_id'] for q in bank['questions']]
     require(set(basis) == set(qids), 'v4 importance: every question of the bank needs exactly one basis')
     if reasons_only is not None:
         reasons_only = [q for q in qids if q in set(reasons_only)]
-    return imp.question_table({qid: basis[qid] for qid in qids}, profile, marked, carries, off_level, reasons_only)
+    return imp.question_table({qid: basis[qid] for qid in qids}, profile, marked, carries, off_level, reasons_only, exam_floor)
 
 
 def project_importance(bank, table):
@@ -858,9 +888,11 @@ def importance_warnings(table):
     out = {'mustKnow': warn, 'forecastSpread': {k: v for k, v in spread.items() if len(v) > 1}}
     if table['policy'] == imp.POLICY2 or 'marked' in table:
         out['markedFloor'] = sorted(qid for qid, r in rows.items() if r['rule'] == 'marked_page')
-    if table['policy'] in (imp.POLICY3, imp.POLICY4):
+    if table['policy'] in (imp.POLICY3, imp.POLICY4, imp.POLICY5):
         out['carriedFloor'] = sorted(qid for qid, r in rows.items() if r['rule'] == 'carries')
         out['offLevelExam'] = table['offLevel']
+    if 'examFloor' in table:
+        out['examPointFloor'] = sorted(qid for qid, r in rows.items() if r['rule'] == 'exam_point')
     return out
 
 
@@ -1646,7 +1678,7 @@ def added_profile(original, extended):
 
 def assemble(brief, reviewed, audit, coverage_rows, basis, profile, *, revision, title, exam_date, placement='evidence',
              presuppositions=None, discriminations=None, settled=(), settled_places=None, item_reviews=None,
-             evidence_source=None, answer_level=False, reasons_only=None):
+             evidence_source=None, answer_level=False, reasons_only=None, exam_floor=False):
     """Importance from the question basis, container concepts, then the /4 document (one function for the
     generator and the consumer, so both build the same thing).
 
@@ -1654,14 +1686,17 @@ def assemble(brief, reviewed, audit, coverage_rows, basis, profile, *, revision,
     `answer_level` (answer-level/1, importance-basis/3): exam rows the item review found off level do not count,
     and a question asking a link is at least as important as the questions whose stems give that link.
     `reasons_only` (added-tier/1, importance-basis/4): the questions an add stage wrote; their clinical and structural
-    rows do not count."""
+    rows do not count.
+    `exam_floor` (exam-floor/1, importance-basis/5): the ones of them on a point that cites this year's professor's
+    exam are at least Important."""
     pages = marked_pages(profile, exam_date)
     if pages:
         marked = set(marked_questions(brief, coverage_rows, pages, item_reviews, evidence_source))
         marked &= {q['question_id'] for q in reviewed['questions']}
     level = {'carries': carried_by(brief, reviewed, coverage_rows, presuppositions),
              'off_level': off_level_years(item_reviews, basis)} if answer_level else {}
-    table = question_table(basis, profile, reviewed, sorted(marked) if pages else None, **level, reasons_only=reasons_only)
+    table = question_table(basis, profile, reviewed, sorted(marked) if pages else None, **level, reasons_only=reasons_only,
+                           exam_floor=exam_floor_questions(brief, reviewed, reasons_only) if exam_floor else None)
     snapshot, projection = v2.project_container_concepts(reviewed)
     snapshot, proof = project_importance(snapshot, table)
     doc, placed = make_document(brief, reviewed, audit, coverage_rows, revision=revision, title=title, exam_date=exam_date,
@@ -1785,7 +1820,8 @@ def _judgments4(value, packet, brief, reviewed, meta, doc):
                                      discriminations=meta.get('discriminations'), settled=_settled(meta),
                                      settled_places=_settled_places(meta), item_reviews=meta['itemReviews'],
                                      evidence_source=(meta.get('reviewEvidence') or {}).get('sourceId'),
-                                     answer_level=answer_level_on(meta), reasons_only=added_questions(meta, packet))
+                                     answer_level=answer_level_on(meta), reasons_only=added_questions(meta, packet),
+                                     exam_floor=exam_floor_on(meta))
     require(proofs['bankProjection'] == meta.get('bankProjection') and proofs['importanceProjection'] == meta.get('importanceProjection'),
             'result4: projections differ')
     if (meta.get('unplacedOnly') or meta.get('presupposeOnly')) and packet.get('carrySources'):
@@ -1825,6 +1861,14 @@ def added_questions(meta, packet=None):
         intake = {r['question_id'] for r in packet['intakeBank'].get('question_importance', [])} - gone
         require(not set(ids) & intake, 'result4: an intake question is listed as written by the add stage')
     return ids
+
+
+def exam_floor_on(meta):
+    """exam-floor/1 runs name the policy in the manifest; it stands on the list of added questions (added-tier/1)."""
+    if 'examFloor' not in meta:
+        return False
+    require(meta['examFloor'] == {'policy': EXAM_FLOOR} and 'addedTier' in meta, 'result4: unknown exam-floor policy')
+    return True
 
 
 def answer_level_on(meta):

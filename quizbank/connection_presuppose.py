@@ -428,7 +428,7 @@ def run(packet, out, model, invoke, previous, resume=None, fill=None):
                                       presuppositions=presuppositions, discriminations=discriminations,
                                       settled=published, settled_places=settled_places, item_reviews=review_rows,
                                       evidence_source=(evidence or {}).get('sourceId'), answer_level=level_on,
-                                      reasons_only=v4.added_questions(meta))
+                                      reasons_only=v4.added_questions(meta), exam_floor=v4.exam_floor_on(meta))
     report_marked(proofs['importanceWarnings'])
     kept_tasks = {t['question_id'] for t in old['document']['tasks']}
     # Strict: a published task never becomes a duplicate of an added question (its history would stop).

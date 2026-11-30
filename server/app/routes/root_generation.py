@@ -230,6 +230,13 @@ def build_report(result):
                                              'question': str(q.get('question', ''))[:160]}
                                             for q in result['document']['bank_snapshot']['questions']
                                             if rows.get(q['question_id'], {}).get('reasonKindsNotCounted')]
+            if 'examFloor' in meta:
+                # exam-floor/1 (사용자 결정 2026-11-30): added questions kept at Important because their point cites
+                # this year's professor's exam
+                rows = meta['importanceProjection']['table']['questions']
+                extra['examPointAdditions'] = [{'question_id': q['question_id'], 'question': str(q.get('question', ''))[:160]}
+                                               for q in result['document']['bank_snapshot']['questions']
+                                               if rows.get(q['question_id'], {}).get('rule') == 'exam_point']
         return {'repairRounds': 0, **extra, 'taskCount': len(result['document']['tasks']), 'targetCount': len(result['brief']['targets']),
                 'issues': result['validation']['errors'] + result['validation']['warnings'],
                 'questionNotes': [{'source': label, **r} for label, checks in [('원본 대조', result['sourceAudit']['question_checks']), ('의학 검토', result['medical'])]

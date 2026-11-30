@@ -15,6 +15,7 @@ type Generation={id:string;requestId?:string;state:string;stage:string;message:s
     lastResortPlacements?:number;splits?:{question_id:string;parts:string[]}[];
     skippedAdditions?:{question_id:string;question:string;reason:string}[];fixRefusals?:{question_id:string;reason:string}[];
     reasonAdditions?:{question_id:string;tier:string;question:string}[];
+    examPointAdditions?:{question_id:string;question:string}[];
     issues:string[];questionNotes:{source:string;question_id:string;verdict:string;note:string}[];
     coverage:{point_id:string;status:string;reason:string}[]}|null};
 type Props={subject:string;runId:string;onPublished?:()=>void};
@@ -114,6 +115,8 @@ function GenerationPanel({subject,runId,onPublished}:Props) {
           {job.report.skippedAdditions?.map(s=><li key={'a'+s.question_id}>넣지 않음 · {s.question}</li>)}</ul></details>:null}
       {job.report.reasonAdditions?.length?<details><summary>임상·구조 근거로 넣은 추가 문항 {job.report.reasonAdditions.length}개 (그 근거는 등급에 세지 않음)</summary>
         <ul>{job.report.reasonAdditions.map(s=><li key={s.question_id}>{s.question_id} · {s.tier} · {s.question}</li>)}</ul></details>:null}
+      {job.report.examPointAdditions?.length?<details><summary>족보 인용 포인트 위라 Important로 둔 추가 문항 {job.report.examPointAdditions.length}개</summary>
+        <ul>{job.report.examPointAdditions.map(s=><li key={s.question_id}>{s.question_id} · {s.question}</li>)}</ul></details>:null}
       {job.report.unplacedList?.length?<details><summary>지도에 못 붙은 문항 {job.report.unplacedList.length}개 (학생에게 보이지 않음)</summary>
         <ul>{job.report.unplacedList.map(u=><li key={u.question_id}>{u.question_id} · {u.reason} · {u.question}</li>)}</ul></details>:null}
       <ul>{job.report.issues.map((text,i)=><li key={i}>{text}</li>)}{job.report.questionNotes.map((r,i)=><li key={'q'+i}>{r.source} · {r.question_id} · {r.verdict}: {r.note}</li>)}</ul>
