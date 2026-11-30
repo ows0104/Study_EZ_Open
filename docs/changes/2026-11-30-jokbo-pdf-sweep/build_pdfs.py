@@ -173,22 +173,39 @@ class Writer:
         self.page.draw_line((self.M, self.y + 2), (self.W - self.M, self.y + 2), color=(0.7, 0.7, 0.7), width=0.5)
         self.y += 6
 
-    def question(self, header: str, color, book: "Book", parts: list):
-        """머리 줄과 조각들을 한 쪽에 같이 둔다. 한 쪽에 안 들어가면 줄여서라도, 그래도 넘치면 조각 사이에서만 넘긴다."""
-        room = self.H - 2 * self.M
-        width = self.W - 2 * self.M
+    def head(self, top: str, heading: str, label: str, footer: str, color):
+        """감염과 면역 교수우선 PDF와 같은 쪽 머리(docs/changes/2026-11-01-jokbo-professor-priority/build_materials.py).
+        exam-floor/1(`studyez_contracts.roots.generation_v4.own_exam_pages`)이 쪽 글의 첫머리에서
+        「연도 | 교수 | N번」과 「참고 기출」을 읽어 올해 교수 쪽을 가른다 — 머리 글을 쪽에 가장 먼저 쓴다."""
+        self.new_page()
+        self.page.insert_text((42, 40), top, fontname="krb", fontsize=12, color=(0.1, 0.25, 0.55))
+        self.page.insert_text((42, 82), heading, fontname="krb", fontsize=15, color=(0.1, 0.25, 0.55))
+        self.page.insert_text((42, 110), label, fontname="kr", fontsize=9, color=color)
+        self.page.draw_line((42, 121), (553, 121), color=(.78, .82, .86), width=.6)
+        self.page.insert_text((42, 818), footer, fontname="kr", fontsize=8, color=(0.4, 0.4, 0.4))
+        self.page.insert_text((523, 818), str(self.doc.page_count), fontname="kr", fontsize=9, color=(0.4, 0.4, 0.4))
+        self.y = 130
+
+    def question(self, top: str, heading: str, label: str, footer: str, color, book: "Book", parts: list):
+        """한 문항이 한 쪽(넘치면 같은 머리를 단 이어지는 쪽). 한 쪽에 안 들어가면 0.75배까지 줄인다."""
+        bottom = 800
+        width = 553 - 42
         scale = min([1.6] + [width / r.width for _, r in parts])
-        total = 15 + sum(r.height * scale + 4 for _, r in parts)
+        total = sum(r.height * scale + 4 for _, r in parts)
+        room = bottom - 130
         if total > room:
-            shrink = max(0.75, (room - 15) / (total - 15))
-            scale *= shrink
-            total = 15 + sum(r.height * scale + 4 for _, r in parts)
-        if self.page is None or self.y + total > self.H - self.M:
-            self.new_page()
-        self.text(header, size=9, bold=True, color=color)
+            scale *= max(0.75, room / total)
+        self.head(top, heading, label, footer, color)
         for pno, rect in parts:
-            self.clip(book, pno, rect, scale)
-        self.y += 6
+            h = rect.height * scale
+            if self.y + h > bottom and self.y > 131:
+                self.head(top, heading, label + " | 이어서", footer, color)
+            if h > room:
+                h, s = room, room / rect.height
+            else:
+                s = scale
+            self.page.show_pdf_page(fitz.Rect(42, self.y, 42 + rect.width * s, self.y + h), book.doc, pno - 1, clip=rect)
+            self.y += h + 4
 
     def clip(self, book: Book, pno: int, rect: fitz.Rect, scale: float | None = None):
         scale = scale or min(1.6, (self.W - 2 * self.M) / rect.width)
@@ -221,12 +238,10 @@ def build(run_id: str, books: list[Book]) -> dict:
         for ref in stats["professor_filter"].get("reference", []):
             by_year.setdefault(ref["year"][2:], ref["by"])
     out = Writer()
-    out.text(f"족보 · {data['title']}  —  올해 교수 {'·'.join(prof) or '미상'} 기준"
-             f"({stats.get('professor_filter', {}).get('how', '시간표')})", size=12, bold=True)
-    out.text(f"원본: {' · '.join(b.path.name for b in books)}  ·  문항 위 표시: 연도 · 그해 교수 · 번호 · 우선/참고 · 원본 판·쪽 · 정답",
-             size=8, color=(0.35, 0.35, 0.35))
+    how = stats.get("professor_filter", {}).get("how", "")
+    basis = "우선순위: 올해 필기 파일명" if how == "필기 파일명" else "우선순위: 올해 시간표 기준"
+    top = f"{SUBJECT} | {data['title']}"
     rows, unlocated = [], []
-    section = None
     artifacts = []
     for q in data["questions"]:
         ref = bool(q.get("reference"))
@@ -234,12 +249,6 @@ def build(run_id: str, books: list[Book]) -> dict:
             # 절단기가 답 구획의 「① - 36 -」 같은 줄을 문항으로 잡은 것. 원본 문항이 아니다(manifest에 남긴다).
             artifacts.append({"year": q["year"], "no": q["no"], "pages": q["pages"], "stem": q["stem"]})
             continue
-        if section != ref:
-            section = ref
-            out.need(120)
-            out.rule()
-            out.text("참고 — 다른 교수·교수 미상 해(최신 연도부터)" if ref else f"우선 — 올해 교수({'·'.join(prof)})가 낸 해(최신 연도부터)",
-                     size=11, bold=True, color=(0.1, 0.25, 0.55) if not ref else (0.4, 0.4, 0.4))
         hit = None
         for book in books:
             found = book.find(q)
@@ -256,7 +265,8 @@ def build(run_id: str, books: list[Book]) -> dict:
         book, pno, start, group = hit
         parts = (book.region(pno, group) if group else []) + book.region(pno, start)
         pages = sorted({p for p, _ in parts})
-        out.question(f"[{'참고' if ref else '우선'}] {q['year']} · {who} · {q['no']}번 · {book.name} {','.join(map(str, pages))}쪽 · {status}",
+        label = ("참고 기출" if ref else "같은 교수 기출 우선") + f" | 원본 {book.path.name} p.{','.join(map(str, pages))}"
+        out.question(top, f"{q['year']} | {who} | {q['no']}번", label, f"{status} | {basis}",
                      (0.45, 0.45, 0.45) if ref else (0.1, 0.25, 0.55), book, parts)
         rows.append({"year": q["year"], "no": q["no"], "reference": ref, "located": True, "book": book.name,
                      "parts": [{"page": p, "rect": [round(v, 1) for v in rect]} for p, rect in parts],
