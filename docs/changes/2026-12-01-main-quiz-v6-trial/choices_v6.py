@@ -2,8 +2,9 @@
 
     python choices_v6.py <문항 폴더>
 
-대상은 basic·list·cloze·sequence 가운데 Optional이 아닌 문항이다(ox·mcq는 문항이 이미 선지다. Optional의 뒤 단계는 미룬다 — 사용자 2026-12-01).
+대상은 basic·list·cloze·sequence 문항 전부다(ox·mcq는 문항이 이미 선지다). Optional도 한 번에 만든다(사용자 2026-12-01 「optional이 생각보다 많지 않으니」).
 결과는 <문항 폴더>/choices/choices.json(모델이 쓴 그대로)과 <문항 폴더>/choices.json(검사를 거쳐 문항에 붙일 선지).
+의학 검토(review_v6.py)가 이 선지를 같이 보고, 정답으로 볼 수 있는 오답을 뺀다. 그래서 검토보다 먼저 돈다.
 문항은 바꾸지도 빼지도 않는다. 오답이 2개가 안 되거나 검사에 걸린 문항은 선지 없이 주관식으로 남는다.
 """
 import hashlib, json, re, shutil, sys, time, unicodedata
@@ -15,7 +16,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parents[2]))
 from runner.root_front import RECEIPT, SYSTEM, inline_inputs, tree_hashes
 from studyez_llm import codex
-from grade import table
 
 QDIR = Path(sys.argv[1]); OUT = QDIR / 'choices'; FILENAME = 'choices.json'
 FORMATS = ('basic', 'list', 'cloze', 'sequence'); MIN_WRONG = 2; IDS = 'ABCDEFGHIJKLMNOP'
@@ -24,8 +24,7 @@ norm = lambda t: ''.join(c for c in unicodedata.normalize('NFKC', t or '').casef
 questions = read(QDIR / 'questions.json')['questions']
 by = {q['id']: q for q in questions}
 items = {i['item_id']: i for s in read(QDIR / 'exam-items.json')['sources'] for i in s['items']}
-tiers = table(questions, items, 'decay')
-targets = [q['id'] for q in questions if q['format'] in FORMATS and tiers[q['id']]['tier'] != 'Optional']
+targets = [q['id'] for q in questions if q['format'] in FORMATS]
 blanks = lambda q: re.findall(r'\{([^{}]*)\}', q['question'])   # noqa: E731
 
 
@@ -86,7 +85,7 @@ for i in targets:
                  'wrong': {IDS[n]: {k: w[k] for k in ('from', 'exam', 'why_wrong')} for n, (_, w) in enumerate(ordered) if w is not None}}
 (QDIR / 'choices.json').write_text(json.dumps({'choices': result, 'skipped': skipped}, ensure_ascii=False, indent=1), encoding='utf-8')
 extra = sorted(set(rows) - set(targets))
-print(f"문항 {len(questions)} | 대상 {len(targets)} (ox·mcq {sum(q['format'] not in FORMATS for q in questions)}, Optional {sum(1 for q in questions if q['format'] in FORMATS and q['id'] not in targets)} 제외)"
+print(f"문항 {len(questions)} | 대상 {len(targets)} (ox·mcq {sum(q['format'] not in FORMATS for q in questions)} 제외)"
       f" | 선지 붙음 {len(result)} | 선지 없이 남음 {len(skipped)} | 빠진 오답 {len(dropped)} | 대상 밖 줄 {extra}")
 print('오답 수', sorted(Counter(len(r['wrong']) for r in result.values()).items()), '| 출처', dict(source))
 for i, why in skipped.items(): print('  선지 없음', i, by[i]['question'][:50], '—', why[:80])
