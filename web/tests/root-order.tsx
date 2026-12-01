@@ -100,6 +100,15 @@ try {
   press(" "); await tick();
   check(actions.at(-1)?.kind === "reveal" && actions.at(-1)?.response === "순서: o0" && actions.at(-1)?.choicesShown === true,
     "recall mode: reveal sends the order and that it was opened");
+  // 다음 문항으로 넘어가면 순서 맞추기를 편 앞 문항의 본문이 남지 않는다(2026-12-01 사용자 「가끔 이전 문제가 문제 위쪽에 남아있어」:
+  // 문항 본문과 순서 맞추기가 같은 key의 형제여서 React가 앞 본문을 지우지 못했다).
+  const base = view();
+  render({ ...base, version: 2, position: 1, task: { ...base.task!, id: "t2",
+    question: { ...question, question_id: "Q175", question: "다음 문항의 발문", order_items: undefined, mcq_choices: [] } as never } }, "recall");
+  await tick();
+  check(document.querySelectorAll(".mq-card .bank-stem").length === 1, "next question: exactly one stem in the card");
+  check(!document.body.textContent?.includes("폭스바이러스의 복제주기") && document.body.textContent?.includes("다음 문항의 발문"),
+    "next question: the previous ordering question's stem is gone");
   results.push("ALL PASSED");
   document.getElementById("results")!.textContent = results.join("\n");
 } catch (error) { document.getElementById("results")!.textContent = results.join("\n") + `\nFAIL ${String(error)}`; }
