@@ -39,18 +39,19 @@ def basis(question, items):
     return rows
 
 
-def table(questions, items, carry='chain'):
+def table(questions, items, carry='chain', marked=None):
     """v6 가중치로 `_table`을 부른다. 공용 가중치는 부르는 동안만 바꾸고 되돌린다."""
     share = sum(any(e['kind'] == 'slide_emphasis' for e in q.get('emphasis', [])) for q in questions) / max(1, len(questions))
     kept = dict(importance.WEIGHTS)
     importance.WEIGHTS.update(learning_objective=OBJECTIVE_WEIGHT, slide_emphasis=0.0 if share > COMMON_SLIDE_EMPHASIS else kept['slide_emphasis'])
-    try: return _table(questions, items, carry)
+    try: return _table(questions, items, carry, marked)
     finally: importance.WEIGHTS.clear(); importance.WEIGHTS.update(kept)
 
 
-def _table(questions, items, carry='chain'):
+def _table(questions, items, carry='chain', marked=None):
     """carry: 'chain'은 사슬 끝까지(기존), 'step'은 바로 위에 선 문항에서만, 'none'은 물려받지 않음."""
-    own = any(i['own'] for i in items.values())
+    # marked: 족집게형 교수의 짚은 쪽 기록(marked.py). 다른 교수 족보를 올해 것으로 올리지 않고, 짚은 쪽 문항은 Core 이상이다.
+    own = any(i['own'] for i in items.values()) or bool(marked)
     items = items if own else {k: {**v, 'own': True} for k, v in items.items()}   # 올해 교수 문항이 없으면 참고 기출을 올해 것처럼
     by = {q['id']: basis(q, items) for q in questions}
     pre = {q['id']: q['prerequisites'] for q in questions}
@@ -64,6 +65,12 @@ def _table(questions, items, carry='chain'):
     if carry == 'chain':
         return importance.question_table(by, profile, carries=carries)['questions']
     rows = importance.question_table(by, profile, carries={})['questions']
+    if marked:
+        on = {p for row in marked['pages'] if row['source_id'] == 'S1' for p in row['pages']}
+        for q in questions:
+            r = rows[q['id']]
+            if q['learning_page'] in on and r['rule'] != 'exclusion' and importance.ORDER[r['tier']] < importance.ORDER['Core']:
+                r.update(tier='Core', importance=importance.BANK_IMPORTANCE['Core'], rule='marked_page')
     if carry == 'step':
         own_tier = {k: v['tier'] for k, v in rows.items()}
         for trunk, leaves in carries.items():
@@ -89,9 +96,11 @@ if __name__ == '__main__':
     out = Path(sys.argv[1])
     questions = json.loads((out / 'questions.json').read_bytes().decode('utf-8-sig'))['questions']
     items = {i['item_id']: i for s in json.loads((out / 'exam-items.json').read_text(encoding='utf-8'))['sources'] for i in s['items']}
+    import marked as marked_module
+    marked_record = marked_module.of(out)
     result = {}
     for carry in ('none', 'decay', 'step', 'chain'):
-        rows = table(questions, items, carry)
+        rows = table(questions, items, carry, marked_record)
         count = Counter(r['tier'] for r in rows.values())
         print(f"물려받기 {carry:5}:", ' '.join(f'{importance.LABEL[t]}:{count[t]}' for t in TIERS), '| 물려받아 오른 문항', sum(r['rule'] == 'carries' for r in rows.values()))
         result[carry] = {k: {'tier': importance.LABEL[v['tier']], 'rule': v['rule'], 'score': v['score']} for k, v in rows.items()}

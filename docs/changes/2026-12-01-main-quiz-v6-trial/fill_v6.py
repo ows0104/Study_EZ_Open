@@ -31,6 +31,9 @@ if not (OUT / FILENAME).exists():
     task = Template((HERE / 'fill-prompt.md').read_text(encoding='utf-8')).substitute(
         title=title, filename=FILENAME, next='Q%03d' % (len(base) + 1), fields=fields,
         philosophy=part('# 2. 철학', '# 3. 형식'), format=part('# 3. 형식', '# 4. 규칙'), rules=part('# 4. 규칙', '# 5. 계약'))
+    sys.path.insert(0, str(HERE)); import marked
+    if marked.SIGN in (QDIR / 'task.md').read_text(encoding='utf-8'):   # 최초 출제가 족집게 문단을 받았으면 채우기도 받는다
+        task = marked.into(task, marked.paragraph(marked.of(OUT)))
     (OUT / 'task.md').write_text(task, encoding='utf-8')
     frozen = tree_hashes(OUT)
     started = time.time()

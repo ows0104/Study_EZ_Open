@@ -36,6 +36,8 @@ if not (OUT / 'input.json').exists():
 
 title = json.loads((OUT / 'input.json').read_text(encoding='utf-8'))['title']
 task = Template((HERE / PROMPT).read_text(encoding='utf-8')).substitute(title=title, filename=FILENAME)
+sys.path.insert(0, str(HERE)); import marked
+task = marked.into(task, marked.paragraph(marked.of(OUT)))   # 족집게형 교수의 강의에만
 (OUT / 'task.md').write_text(task, encoding='utf-8')
 frozen = tree_hashes(OUT)
 started = time.time()

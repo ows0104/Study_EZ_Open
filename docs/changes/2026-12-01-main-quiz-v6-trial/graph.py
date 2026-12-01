@@ -22,7 +22,8 @@ by = {q['id']: q for q in questions}
 base = {q['id'] for q in read(OUT / 'base-questions.json')['questions']} if (OUT / 'base-questions.json').exists() else set(by)
 items = {i['item_id']: i for s in read(OUT / 'exam-items.json')['sources'] for i in s['items']}
 reviewed = {r['id'] for r in read(OUT / 'review' / 'reviews.json')['reviews']} if (OUT / 'review' / 'reviews.json').exists() else set()
-rows = table(questions, items, 'decay')
+import marked as marked_module
+rows = table(questions, items, 'decay', marked_module.of(OUT))
 ids, skipped = order(questions)
 number = {i: n + 1 for n, i in enumerate(ids)}
 pre = {i: [p for p in by[i]['prerequisites'] if p in by and (i, p) not in skipped] for i in ids}

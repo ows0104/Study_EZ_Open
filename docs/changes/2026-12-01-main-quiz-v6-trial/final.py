@@ -24,9 +24,11 @@ items = {i['item_id']: i for s in read(OUT / 'exam-items.json')['sources'] for i
 reviews = {}
 if (OUT / 'review' / 'reviews.json').exists():
     for r in read(OUT / 'review' / 'reviews.json')['reviews']: reviews.setdefault(r['id'], []).append(r)
-rows = table(questions, items, 'decay')
+import marked as marked_module
+MARKED = marked_module.of(OUT)
+rows = table(questions, items, 'decay', MARKED)
 chosen = read(OUT / 'choices.json')['choices'] if (OUT / 'choices.json').exists() else {}
-plain = table(questions, items, 'none')
+plain = table(questions, items, 'none', MARKED)
 ids, skipped = order(questions)
 by = {q['id']: q for q in questions}
 number = {i: n + 1 for n, i in enumerate(ids)}
