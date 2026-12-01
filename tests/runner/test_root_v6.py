@@ -1,0 +1,187 @@
+"""map-tree/6 (Main-Quiz v6, docs/changes/2026-12-01-main-quiz-v6-runner): 러너 단계. 합성 PDF와 가짜 모델만 쓴다."""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import pytest
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'contracts'))
+from runner import root_v6
+from studyez_contracts.roots import generation_v6 as v6
+from studyez_contracts.roots import map_tree, mcq
+from studyez_contracts.roots.automation import packet_hash, validate_result
+from studyez_contracts.roots.validate import validate_document
+import test_root_front_v3 as t
+
+
+def packet(tmp_path):
+    p = t.server_packet(tmp_path)
+    p.update(pipeline=map_tree.PIPELINE6, sourceAssessmentFormat=map_tree.FORMATS[map_tree.PIPELINE6])
+    p['inputHash'] = packet_hash(p)
+    return p
+
+
+def q(i, form='basic', answers=('답',), page=1, pre=(), **more):
+    return {'id': f'Q{i:03d}', 'format': form, 'question': f'문항 {i}의 발문은?', 'answers': list(answers), 'options': [], 'explanation': '',
+            'learning_page': page, 'prerequisites': [f'Q{p:03d}' for p in pre], 'exam': [], 'forecast': '', 'emphasis': [], 'image': None, **more}
+
+
+AUTHORED = [q(1, page=2), q(2, 'list', ('가', '나'), pre=(1,)), q(3, 'sequence', ('하나', '둘', '셋')), q(4, 'ox', ('O',), explanation='이유.'),
+            q(5, image={'source_id': 'S1', 'page': 1, 'crop': [0.1, 0.1, 0.6, 0.5]})]
+FILLED = [q(6, pre=(2,), forecast='알아 두세요')]
+
+
+class Model:
+    """단계 이름으로 답한다. `fail`: {단계: 실패할 횟수}. `answers`: 단계별 답을 바꿔 끼운다."""
+    def __init__(self, fail=None, answers=None):
+        self.calls, self.fail, self.answers, self.tasks = [], dict(fail or {}), dict(answers or {}), {}
+
+    def __call__(self, task, work, label):
+        name = label[3:]
+        self.calls.append(name)
+        self.tasks[name] = task
+        self.files = sorted(p.name for p in Path(work).iterdir())
+        if self.fail.get(name, 0) > 0:
+            self.fail[name] -= 1
+            raise RuntimeError('synthetic transport failure')
+        value, filename = self.answer(name, Path(work))
+        path = Path(work) / filename
+        path.write_text(json.dumps(value, ensure_ascii=False), encoding='utf-8')
+        return {'text': json.dumps({'path': filename, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}),
+                'session_id': 'session-' + name, 'duration_ms': 1, 'usage': {'input_tokens': 1}}
+
+    def answer(self, name, work):
+        if name in self.answers:
+            return self.answers[name]
+        if name == 'author':
+            return {'questions': json.loads(json.dumps(AUTHORED))}, 'questions.json'
+        if name == 'fill':
+            return {'exam': [], 'remarks': [], 'roots': [], 'questions': json.loads(json.dumps(FILLED))}, 'cover.json'
+        if name == 'choices':
+            targets = json.loads((work / 'targets.json').read_text(encoding='utf-8'))['targets']
+            return {'choices': [{'id': i, 'skip': '', 'wrong': [{'text': f'{i} 오답 {n}', 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}
+                                                                   for n in (1, 2, 3)]} for i in targets if i in ('Q001', 'Q006')]}, 'choices.json'
+        if name == 'review':
+            return {'reviews': [{'id': 'Q001', 'kind': 'current', 'note': '현재 의학: 다르다.', 'where': 'S1 p.2'}],
+                    'choices': [{'id': 'Q006', 'text': 'Q006 오답 1', 'reason': '답으로 볼 수 있다.'}]}, 'reviews.json'
+        if name.startswith('repair-'):
+            wrong = json.loads((work / 'questions.json').read_text(encoding='utf-8'))['questions']
+            for one in wrong:
+                one['answers'] = one['answers'][:1]
+            return {'questions': wrong}, 'repaired.json'
+        raise AssertionError(name)
+
+
+def run(tmp_path, model, p=None):
+    out = tmp_path / 'runs' / '_root-generation' / 'gid'
+    out.mkdir(parents=True, exist_ok=True)
+    p = p or packet(tmp_path)
+    return root_v6.Run(p, out, invoke=model).run(), p, out
+
+
+def test_all_stages_run_once_and_the_result_passes_the_server_check(tmp_path):
+    model = Model()
+    result, p, out = run(tmp_path, model)
+    assert model.calls == ['author', 'fill', 'choices', 'review']                   # 형식 오류가 없으면 수선을 부르지 않는다
+    doc = result['document']
+    assert validate_document(doc) == doc and validate_result(result, p) is result['document']  # 서버가 보는 검사 그대로
+    assert [x['question_id'] for x in doc['bank_snapshot']['questions']] == ['Q001', 'Q002', 'Q003', 'Q004', 'Q005', 'Q006']   # 있는 문항 + 새 문항
+    assert doc['concept_map'] == 'none' and doc['revision'] == p['revision'] and doc['exam_date'] == p.get('examDate')
+    manifest = result['manifest']
+    assert manifest['pipelineVersion'] == 'root-generation/6' and manifest['v6']['authored'] == 5 and manifest['v6']['filled'] == 1
+    assert [s['status'] for s in manifest['stages']] == ['completed'] * 5
+    by = {x['question_id']: x for x in doc['bank_snapshot']['questions']}
+    assert by['Q003']['format'] == 'list' and by['Q006']['tier'] == 'Essential' and by['Q002']['tier'] == 'Core'   # 예고 → 딛고 선 문항은 한 단 아래
+    image = by['Q005']['stimuli'][0]                                                 # 쪽 그림에서 잘라 문항 그림으로
+    assert image['page'] == 1 and image['source_sha256'] == p['sources'][0]['sha256'] and image['width'] > 0 and image['png_base64']
+    # 선지: 검토가 지목한 오답 하나만 빠진다. 자산은 지금 모양이다.
+    asset = json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))
+    mcq.validate_v2(asset, doc)
+    assert sorted(asset['questions']) == ['Q001', 'Q006'] and len(asset['questions']['Q001']['wrong']) == 3 and len(asset['questions']['Q006']['wrong']) == 2
+    assert json.loads((out / 'v6' / 'order.json').read_text(encoding='utf-8'))['questions']['Q003']['order'] == [0, 1, 2]
+    assert result['medical']['reviews'][0]['note'].startswith('[현재 의학과 다름]')
+    # 채우기 과제문은 출제 지시문의 철학·형식·규칙을 그대로 받는다.
+    assert '지식은 정보의 연결이다' in model.tasks['fill'] and 'Q006' in model.tasks['fill'] and '짚은 쪽에서만' not in model.tasks['author']
+    # 다시 부르면 저장된 결과를 읽는다.
+    again = Model()
+    assert root_v6.Run(p, out, invoke=again).run() == result and again.calls == []
+
+
+def test_one_retry_then_optional_stages_are_recorded_and_skipped(tmp_path):
+    model = Model(fail={'author': 1, 'fill': 2, 'choices': 2, 'review': 2})
+    result, p, out = run(tmp_path, model)
+    assert model.calls == ['author', 'author', 'fill', 'fill', 'choices', 'choices', 'review', 'review']
+    stages = {s['name']: s for s in result['manifest']['stages']}
+    assert stages['author']['status'] == 'completed' and stages['author']['attempt'] == 2 and len(stages['author']['failures']) == 1
+    assert [stages[n]['status'] for n in ('fill', 'choices', 'review')] == ['failed'] * 3 and 'synthetic' in stages['fill']['error']
+    assert len(result['document']['tasks']) == 5 and result['manifest']['v6']['filled'] == 0    # 최초 출제 문항은 하나도 안 빠진다
+    assert result['manifest']['v6']['medicalReviewed'] is False and result['medical']['reviews'] == []
+    assert json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))['questions'] == {}
+    assert (out / 'v6' / 'fill.failed-1').exists() and validate_result(result, p) is result['document']
+
+
+def test_author_failing_twice_stops_and_a_rerun_tries_again(tmp_path):
+    p = packet(tmp_path)
+    with pytest.raises(root_v6.StageError):
+        run(tmp_path, Model(fail={'author': 2}), p)
+    out = tmp_path / 'runs' / '_root-generation' / 'gid'
+    assert not (out / 'v6' / 'result.json').exists()
+    result, _, _ = run(tmp_path, Model(), p)                # 같은 요청으로 다시 돌리면 처음부터 다시 해 본다
+    assert len(result['document']['tasks']) == 6
+
+
+def test_format_errors_go_back_once_and_no_question_is_dropped(tmp_path):
+    broken = json.loads(json.dumps(AUTHORED))
+    broken[0]['answers'] = ['답', '덧붙인 말']          # basic에 답 둘
+    broken[1]['forecast'] = None                       # 뜻이 같은 것은 코드가 맞춘다
+    model = Model(answers={'author': ({'questions': broken}, 'questions.json')})
+    result, p, out = run(tmp_path, model)
+    assert model.calls == ['author', 'fill', 'repair-1', 'choices', 'review']
+    check = next(s for s in result['manifest']['stages'] if s['name'] == 'check')
+    assert check['repairs'] == [{'attempt': 1, 'questions': ['Q001'], 'returned': ['Q001']}] and check['normalized'] == {'Q002': ['forecast']}
+    assert len(result['document']['tasks']) == 6
+    assert sorted(p.name for p in (out / 'v6' / 'repair-1').iterdir() if p.is_file()) == ['author-task.md', 'done.json', 'errors.json', 'questions.json', 'repaired.json', 'task.md']
+
+
+def test_two_digit_ids_from_the_fill_are_padded_by_code_without_a_repair_call(tmp_path):
+    filled = json.loads(json.dumps(FILLED))
+    filled[0]['id'] = 'Q6'
+    model = Model(answers={'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': filled}, 'cover.json')})
+    result, p, out = run(tmp_path, model)
+    assert model.calls == ['author', 'fill', 'choices', 'review']          # 수선을 부르지 않는다
+    assert [x['question_id'] for x in result['document']['bank_snapshot']['questions']][-1] == 'Q006'
+    assert next(s for s in result['manifest']['stages'] if s['name'] == 'fill')['paddedIds'] == {'Q6': 'Q006'}
+
+
+def test_format_errors_left_after_two_repairs_stop_the_run(tmp_path):
+    broken = json.loads(json.dumps(AUTHORED))
+    broken[3]['answers'] = ['거짓']                     # 가짜 수선은 이 오류를 못 고친다
+    model = Model(answers={'author': ({'questions': broken}, 'questions.json')})
+    with pytest.raises(root_v6.StageError, match='Q004'):
+        run(tmp_path, model)
+    assert model.calls == ['author', 'fill', 'repair-1', 'repair-2']
+
+
+def test_a_marked_lecture_gets_the_paragraph_in_author_and_fill(tmp_path, monkeypatch):
+    record = {'instruction': {'quote': '별표 쪽에서만 냅니다', 'refs': [], 'year': 2026, 'source': 'admin'}, 'marker': '별표',
+              'pages': [{'source_id': 'S1', 'pages': [2]}], 'tier': 'Essential', 'exclusive': True}
+    monkeypatch.setattr(root_v6.Front, 'admin_marked', lambda self: record)
+    model = Model()
+    result, p, out = run(tmp_path, model)
+    for name in ('author', 'fill'):
+        assert '이 교수는 짚은 쪽에서만 시험을 낸다' in model.tasks[name] and 'S1의 2쪽' in model.tasks[name] and '별표 쪽에서만 냅니다' in model.tasks[name]
+        assert model.tasks[name].index('짚은 쪽에서만') < model.tasks[name].index('# 3. 형식')
+    assert '짚은 쪽에서만' not in model.tasks['choices']
+    by = {x['question_id']: x for x in result['document']['bank_snapshot']['questions']}
+    assert by['Q001']['tier'] == 'Core' and result['manifest']['questionImportance']['Q001']['rule'] == 'marked_page'   # 짚은 쪽(2쪽)은 Core 이상
+    assert result['manifest']['v6']['marked'] == record and validate_result(result, p) is result['document']
+
+
+def test_the_model_changing_an_input_file_fails_the_stage(tmp_path):
+    class Tamper(Model):
+        def answer(self, name, work):
+            if name == 'author':
+                (work / 'input.json').write_text('{}', encoding='utf-8')
+            return super().answer(name, work)
+    with pytest.raises(root_v6.StageError, match='입력 파일'):
+        run(tmp_path, Tamper())

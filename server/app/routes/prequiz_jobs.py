@@ -367,7 +367,7 @@ def claimed_job(db: Session, job: PrequizJob | None):
         if not root.request_id.startswith(AUTO_REQUEST):
             return row
     if (root and not root.result_digest and (root.web_response or (root.packet.get('parallelAuthoring') is True and root.packet.get('authoring')=='cli'and root.packet.get('inputMode')=='source')
-                 or (root.packet.get('pipeline') in ('map-tree/1','map-tree/2','map-tree/3','map-tree/4') and root.packet.get('authoring')=='cli' and root.packet.get('inputMode')=='source'))
+                 or (root.packet.get('pipeline') in ('map-tree/1','map-tree/2','map-tree/3','map-tree/4','map-tree/6') and root.packet.get('authoring')=='cli' and root.packet.get('inputMode')=='source'))
         and (root.subject, root.run_id) == (job.subject, job.run_id)
         and root.packet.get('owner') == root.user_id
         and (root.packet.get('subject'), root.packet.get('runId'), root.packet.get('generationId'))

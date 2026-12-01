@@ -66,7 +66,9 @@ class RequestIn(BaseModel):
     # question; every source-ok question a task (root-generation/4).
     # map-tree/4 (docs/changes/2026-11-30-main-quiz-v5): the same request; the derived packet runs root-generation/5 —
     # each judgment once over the first bank, no add or fix round. Only a request that names it runs it.
-    pipeline: Literal['map-tree/1', 'map-tree/2', 'map-tree/3', 'map-tree/4'] | None = None
+    # map-tree/6 (docs/changes/2026-12-01-main-quiz-v6-runner): Main-Quiz v6. No Map or points: questions only, then tiers,
+    # order and the document by code. Named to match v6 (there is no map-tree/5). Only a request that names it runs it.
+    pipeline: Literal['map-tree/1', 'map-tree/2', 'map-tree/3', 'map-tree/4', 'map-tree/6'] | None = None
     # The administrator's reason to continue a failed/held request; required for map-tree resumes and restarts.
     resumeReason: str = Field(default='', max_length=500)
     # 「새로 출제」(docs/changes/2026-11-11-main-quiz-start-over): a new generation with fresh fix/add budgets instead of
@@ -196,6 +198,22 @@ def build_report(result):
         from app.root_learning.replacement_import import report as replacement_report
         return replacement_report(result)
     meta = result['manifest']
+    if meta.get('pipelineVersion') == 'root-generation/6':
+        # Main-Quiz v6 (docs/changes/2026-12-01-main-quiz-v6-runner): 지도·포인트·검토 원장이 없다. 관리자에게는 문항 수,
+        # 등급 분포, 채우기가 더한 수, 선지 붙은 수, 검토 의견, 오류로 남기고 넘어간 단계를 보인다.
+        v6 = meta['v6']
+        stages = [{'name': s['name'], 'status': s.get('status', ''), 'attempt': s.get('attempt', 0), 'error': str(s.get('error', ''))[:300]}
+                  for s in meta.get('stages', [])]
+        failed = [f"{s['name']} 단계를 오류로 남기고 넘어갔습니다: {s['error']}" for s in stages if s['status'] == 'failed']
+        return {'repairRounds': 0, 'pipelineVersion': meta['pipelineVersion'], 'addRounds': 0, 'fixCount': 0, 'notReady': 0,
+                'taskCount': len(result['document']['tasks']), 'targetCount': len(result['document']['tasks']),
+                'issues': failed + result['validation']['errors'] + result['validation']['warnings'],
+                'questionNotes': [{'source': '의학 검토', **r} for r in result['medical']['reviews'] if r['verdict'] != 'ok'],
+                'coverage': [],
+                'v6': {'authored': v6.get('authored', 0), 'filled': v6.get('filled', 0), 'tiers': meta.get('tiers', {}),
+                       'choices': len(v6.get('choices') or {}), 'reviews': len(result['medical']['reviews']),
+                       'medicalReviewed': bool(v6.get('medicalReviewed')), 'marked': bool(v6.get('markedParagraph')),
+                       'skippedPrerequisites': len(v6.get('skippedPrerequisites') or []), 'stages': stages}}
     if meta.get('pipelineVersion') in ('root-generation/3', 'root-generation/4', 'root-generation/5'):
         # root-generation/3 has no repair rounds: add rounds, per-question fixes and goals left not ready.
         extra = {'pipelineVersion': meta['pipelineVersion'], 'addRounds': meta['addRounds'],

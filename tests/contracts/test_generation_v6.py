@@ -1,0 +1,175 @@
+"""Main-Quiz v6 (`map-tree/6`): 형식 검사·등급·순서·조립·결과 대조. 합성 문항만 쓴다(모델·DB·그림 처리 없음)."""
+import copy
+
+import pytest
+
+from studyez_contracts.roots import generation_v6 as v6
+from studyez_contracts.roots import mcq, order as order_contract
+from studyez_contracts.roots.validate import validate_document
+
+SHA = {'S1': 'a' * 64, 'S2': 'b' * 64}
+SOURCES = [{'source_id': 'S1', 'label': 'notes.pdf', 'sha256': SHA['S1'], 'kind': 'notes', 'page_count': 30},
+           {'source_id': 'S2', 'label': 'jokbo.pdf', 'sha256': SHA['S2'], 'kind': 'exam', 'page_count': 5}]
+ITEMS = {'S2:2025-가-1': {'item_id': 'S2:2025-가-1', 'source_id': 'S2', 'year': '2025', 'professor': '가', 'number': '1', 'pages': [1, 2], 'own': True},
+         'S2:2024-가-3': {'item_id': 'S2:2024-가-3', 'source_id': 'S2', 'year': '2024', 'professor': '가', 'number': '3', 'pages': [3], 'own': True},
+         'S2:2020-나-7': {'item_id': 'S2:2020-나-7', 'source_id': 'S2', 'year': '2020', 'professor': '나', 'number': '7', 'pages': [4], 'own': False}}
+
+
+def q(i, form='basic', question=None, answers=('답',), page=5, pre=(), exam=(), forecast='', emphasis=(), options=(), explanation=''):
+    return {'id': f'Q{i:03d}', 'format': form, 'question': question or f'문항 {i}의 발문은?', 'answers': list(answers), 'options': list(options),
+            'explanation': explanation, 'learning_page': page, 'prerequisites': [f'Q{p:03d}' for p in pre], 'exam': list(exam), 'forecast': forecast,
+            'emphasis': [{'kind': k, 'page': p} for k, p in emphasis], 'image': None}
+
+
+def questions():
+    return [
+        q(1, page=20),                                                        # 뿌리. 쪽은 뒤(20)인데 2·3이 딛는다
+        q(2, 'list', answers=('가', '나'), page=3, pre=(1,), exam=('S2:2025-가-1', 'S2:2024-가-3')),   # 올해 교수 두 해 → Must-Know
+        q(3, 'cloze', question='세포는 {핵}과 {세포질}로 나뉜다', answers=(), page=4, pre=(1,)),
+        q(4, 'ox', answers=('X',), page=6, explanation='이유는 이렇다.', forecast='시험에 냅니다'),
+        q(5, 'sequence', answers=('하나', '둘', '셋'), page=7, pre=(6,)),       # 5 ↔ 6 돌고 도는 선행
+        q(6, 'mcq', answers=('2',), page=8, pre=(5,), options=({'id': '1', 'text': '오답'}, {'id': '2', 'text': '정답'})),
+        q(7, page=None, exam=('S2:2020-나-7',)),                               # 족보에만 있는 문항
+        q(8, page=9, emphasis=(('professor_remark', 9),)),
+    ]
+
+
+def build(qs=None, marked=None, stimuli=None):
+    return v6.assemble(subject='과목', run_id='260101_01', title='합성 강의', revision='auto-' + '0' * 32, sources=SOURCES, scope='S1은 필기다.',
+                       questions=qs or questions(), items=ITEMS, stimuli=stimuli, marked=marked)
+
+
+def test_assembled_document_is_a_valid_roots_document_without_a_concept_map():
+    result = build()
+    doc = result['document']
+    assert validate_document(doc) == doc
+    assert doc['concept_map'] == 'none' and doc['generation_policy'] == 'root-generation/4'
+    assert len(doc['tasks']) == 8 and len(doc['review']['targets']) == 8          # 문항을 빼지 않는다
+    assert v6.bank_errors(doc) == []                                              # 선행이 뒤쪽 쪽에 있는 줄은 오류가 아니다
+    forms = {x['question_id']: x['format'] for x in doc['bank_snapshot']['questions']}
+    assert forms['Q005'] == 'list' and forms['Q006'] == 'mcq' and forms['Q003'] == 'cloze'
+    by = {x['question_id']: x for x in doc['bank_snapshot']['questions']}
+    assert by['Q003']['answer_units'] == ['핵', '세포질'] and by['Q003']['question'].count('{') == 2
+    assert by['Q002']['source_refs'] == [{'source_id': 'S1', 'locator': 'p.3'}, {'source_id': 'S2', 'locator': 'p.1'},
+                                         {'source_id': 'S2', 'locator': 'p.2'}, {'source_id': 'S2', 'locator': 'p.3'}]
+    assert by['Q007']['source_refs'] == [{'source_id': 'S2', 'locator': 'p.4'}] and 'learning_page' not in by['Q007']
+
+
+def test_order_pulls_a_later_page_prerequisite_forward_and_skips_only_the_cyclic_line():
+    ids, skipped = v6.order(questions())
+    assert ids.index('Q001') < ids.index('Q002') < ids.index('Q003')              # 20쪽의 Q001이 3쪽 문항 앞으로 온다
+    assert skipped == [('Q006', 'Q005')] and ids.index('Q006') < ids.index('Q005')  # 쪽이 낮은 Q005부터 놓고 그 한 줄만 건너뛴다
+    assert ids[-1] == 'Q007' and sorted(ids) == sorted(x['id'] for x in questions())
+    doc = build()['document']
+    assert [t['question_id'] for t in doc['tasks']] == ids
+    kept = {x['question_id']: x['prerequisites'] for x in doc['bank_snapshot']['questions']}
+    assert kept['Q005'] == ['Q006'] and kept['Q006'] == []
+
+
+def test_tiers_use_fact_basis_decay_carry_and_marked_pages():
+    rows = v6.tiers(questions(), ITEMS)
+    assert rows['Q002']['tier'] == 'Essential' and rows['Q004']['tier'] == 'Essential'   # 올해 교수 두 해 / 교수의 예고
+    assert rows['Q001']['tier'] == 'Core' and rows['Q001']['rule'] == 'carries'          # Must-Know가 딛고 선 문항은 한 단 아래
+    assert rows['Q007']['tier'] == 'Optional' and rows['Q008']['tier'] == 'Important'    # 다른 교수 족보 0.5 / 교수 설명 1.0
+    assert v6.tiers(questions(), ITEMS, carry=False)['Q001']['tier'] == 'Optional'
+    only_other = {'S2:2020-나-7': ITEMS['S2:2020-나-7']}
+    lone = [q(7, page=None, exam=('S2:2020-나-7',)), q(8, page=9)]
+    assert v6.tiers(lone, only_other)['Q007']['tier'] == 'Core'                          # 올해 교수 문항이 없으면 올해 것처럼
+    marked = {'exclusive': True, 'pages': [{'source_id': 'S1', 'pages': [9]}]}
+    with_mark = v6.tiers(lone, only_other, marked)
+    assert with_mark['Q007']['tier'] == 'Optional' and with_mark['Q008']['tier'] == 'Core' and with_mark['Q008']['rule'] == 'marked_page'
+    assert v6.marked_record({'marked_pages': {**marked, 'exclusive': False}}) is None and v6.marked_pages(marked) == [9]
+
+
+def test_slide_emphasis_is_ignored_when_most_questions_carry_it():
+    few = [q(1, emphasis=(('slide_emphasis', 5),)), q(2), q(3), q(4)]
+    many = [q(i, emphasis=(('slide_emphasis', 5),)) for i in range(1, 5)]
+    assert v6.tiers(few, {})['Q001']['tier'] == 'Important' and v6.tiers(many, {})['Q001']['tier'] == 'Optional'
+    assert v6.tiers([q(1, emphasis=(('learning_objective', 5),))], {})['Q001']['tier'] == 'Important'   # 학습목표는 1.0점
+
+
+@pytest.mark.parametrize('change,word', [
+    (lambda x: x[0].update(answers=['가', '나']), 'basic'),
+    (lambda x: x[1].update(answers=['가, 나']), 'list'),
+    (lambda x: x[2].update(question='빈칸이 없다'), 'cloze'),
+    (lambda x: x[3].update(answers=['거짓']), 'ox'),
+    (lambda x: x[5].update(answers=['정답']), 'mcq'),
+    (lambda x: x[0].update(prerequisites=['Q099']), 'prerequisites'),
+    (lambda x: x[1].update(exam=['S2:없는-문항']), 'exam'),
+    (lambda x: x[0].update(learning_page=31), 'learning_page'),
+    (lambda x: x[7].update(learning_page=None), 'learning_page'),
+    (lambda x: x[0].update(image={'source_id': 'S1', 'page': 2, 'crop': [0.5, 0.1, 0.4, 0.9]}), 'image'),
+    (lambda x: x[0].pop('forecast'), '형식'),
+])
+def test_format_check_names_the_question_and_never_drops_it(change, word):
+    qs = questions()
+    change(qs)
+    found = v6.question_errors(qs, set(ITEMS), {'S1': 30, 'S2': 5})
+    assert len(found) == 1 and word in ' '.join(next(iter(found.values())))
+    with pytest.raises(ValueError):
+        build(qs)
+
+
+def test_normalize_fills_nulls_without_changing_meaning():
+    one = q(1)
+    one.update(forecast=None, emphasis=None, question=' 문항? ')
+    assert sorted(v6.normalize(one)) == ['emphasis', 'forecast', 'question'] and one['forecast'] == '' and one['question'] == '문항?'
+    assert v6.question_errors([one], set(), {'S1': 30}) == {}
+
+
+def test_ids_that_differ_only_in_digits_are_padded_with_their_references():
+    # 2026-12-01 시험: 채우기가 Q65~Q84로 써서 강의 전체가 형식 검사에서 멈췄다.
+    qs = [q(1), q(2), q(3)]
+    qs[1]['id'], qs[2]['id'] = 'Q2', 'Q03'
+    qs[2]['prerequisites'] = ['Q2', 'Q001']
+    assert v6.pad_ids(qs) == {'Q2': 'Q002', 'Q03': 'Q003'}
+    assert [x['id'] for x in qs] == ['Q001', 'Q002', 'Q003'] and qs[2]['prerequisites'] == ['Q002', 'Q001']
+    assert v6.question_errors(qs, set(), {'S1': 30}) == {} and v6.pad_ids(qs) == {}
+    clash = [q(1), q(2)]
+    clash[1]['id'] = 'Q1'                              # 맞추면 Q001과 겹친다: 건드리지 않고 형식 오류로 남긴다
+    assert v6.pad_ids(clash) == {} and 'Q1' in v6.question_errors(clash, set(), {'S1': 30})
+
+
+def result_of(built, qs):
+    return {'brief': {}, 'document': built['document'], 'sourceAudit': {}, 'medical': v6.medical([], set()), 'validation': {},
+            'manifest': {'pipelineVersion': v6.POLICY, 'v6': {'questions': qs, 'examItems': ITEMS, 'marked': None}}}
+
+
+PACKET = {'revision': 'auto-' + '0' * 32, 'subject': '과목', 'runId': '260101_01',
+          'sources': [{'id': 'S1', 'sha256': SHA['S1']}, {'id': 'S2', 'sha256': SHA['S2']}]}
+
+
+def test_server_reassembles_the_document_from_the_submitted_questions():
+    qs = questions()
+    result = result_of(build(qs), qs)
+    assert v6.validate_result(result, PACKET) is result['document']
+    raised = copy.deepcopy(result)                      # 러너가 등급만 올려 보낸 문서는 받지 않는다
+    next(x for x in raised['document']['bank_snapshot']['questions'] if x['question_id'] == 'Q008').update(tier='Essential', importance=5)
+    with pytest.raises(ValueError):
+        v6.validate_result(raised, PACKET)
+    added = copy.deepcopy(result)                       # 보낸 문항과 문서의 문항이 다르면 받지 않는다
+    added['manifest']['v6']['questions'] = added['manifest']['v6']['questions'] + [q(9)]
+    with pytest.raises(ValueError):
+        v6.validate_result(added, PACKET)
+    with pytest.raises(ValueError):
+        v6.validate_result(result, {**PACKET, 'sources': [{'id': 'S1', 'sha256': 'c' * 64}]})
+    with pytest.raises(ValueError):
+        v6.validate_result({**result, 'manifest': {**result['manifest'], 'pipelineVersion': 'root-generation/5'}}, PACKET)
+
+
+def test_choices_order_and_review_notes_become_the_existing_assets():
+    qs = questions()
+    doc = build(qs)['document']
+    choices = {'Q001': {'choices': [{'id': 'A', 'text': '답'}, {'id': 'B', 'text': '다른 것'}, {'id': 'C', 'text': '또 다른 것'}], 'correct_ids': ['A'],
+                        'wrong': {'B': {'from': 'lecture', 'exam': '', 'why_wrong': '다른 자리의 답이다.'},
+                                  'C': {'from': 'made', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}}}}
+    asset = v6.mcq_asset(doc, choices)
+    mcq.validate_v2(asset, doc)
+    assert list(asset['questions']) == ['Q001'] and [w['source'] for w in asset['questions']['Q001']['wrong']] == ['lecture', 'made']
+    ordered = v6.order_asset(doc, qs)
+    order_contract.validate(ordered, doc)
+    assert ordered['questions']['Q005']['order'] == [0, 1, 2]
+    notes = v6.medical([{'id': 'Q001', 'kind': 'current', 'note': '현재 의학: 다르다.', 'where': 'S1 p.5'}, {'id': 'Q099', 'kind': 'wrong', 'note': 'x'},
+                        {'id': 'Q002', 'kind': 'style', 'note': 'x'}], {x['id'] for x in qs})
+    assert notes['reviews'] == [{'question_id': 'Q001', 'verdict': 'doubt', 'kind': 'current',
+                                 'note': '[현재 의학과 다름] 현재 의학: 다르다. (S1 p.5)', 'suggested_answer': ''}]
