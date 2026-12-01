@@ -147,6 +147,10 @@ _UNPROBED = object()
 _pwsh_dir: object = _UNPROBED
 
 
+def _windows() -> bool:
+    return os.name == "nt"
+
+
 def pwsh_candidates() -> list[Path]:
     """`STUDYEZ_PWSH`(pwsh.exe 또는 그 폴더)가 먼저다. winget이 까는 MSIX 별칭(WindowsApps)은 샌드박스
     사용자가 실행하지 못해 CLI가 5.1로 돌아가므로 PATH는 믿지 않는다."""
@@ -169,7 +173,7 @@ def pwsh_dir(run=subprocess.run) -> str | None:
     if _pwsh_dir is not _UNPROBED:
         return _pwsh_dir  # type: ignore[return-value]
     _pwsh_dir = None
-    if os.name != "nt":
+    if not _windows():
         return None
     reason = "STUDYEZ_PWSH나 Program Files에 pwsh.exe가 없다"
     for exe in pwsh_candidates():

@@ -300,7 +300,7 @@ def _pwsh(monkeypatch, tmp_path, name='nt'):
     exe = tmp_path / 'pwsh7' / 'pwsh.exe'
     exe.parent.mkdir()
     exe.write_bytes(b'')
-    monkeypatch.setattr(codex.os, 'name', name)
+    monkeypatch.setattr(codex, '_windows', lambda: name == 'nt')
     monkeypatch.setattr(codex, '_pwsh_dir', codex._UNPROBED)
     monkeypatch.setattr(codex, 'sandbox_command', lambda args: ['codex', 'sandbox', *args])
     monkeypatch.setenv('STUDYEZ_PWSH', str(exe.parent))
@@ -319,7 +319,7 @@ def test_workers_get_a_sandbox_runnable_powershell_7_first_on_path(monkeypatch, 
         return subprocess.CompletedProcess(argv, 0, '7.7.0\n', '')
     assert codex.pwsh_dir(run=run) == str(exe.parent)
     assert calls == [(['codex', 'sandbox', str(exe), '-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()'], 'C:/old')]
-    assert codex.child_env()['PATH'].split(codex.os.pathsep) == [str(exe.parent), 'C:/old']
+    assert codex.child_env()['PATH'] == str(exe.parent) + codex.os.pathsep + 'C:/old'
     assert len(calls) == 1  # once per process
     monkeypatch.setattr(codex, '_pwsh_dir', codex._UNPROBED)
     monkeypatch.setenv('STUDYEZ_PWSH', str(exe))  # the exe itself is accepted too
