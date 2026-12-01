@@ -316,6 +316,7 @@ def test_workers_get_a_sandbox_runnable_powershell_7_first_on_path(monkeypatch, 
 
     def run(argv, **kw):
         calls.append((argv, kw['env']['PATH']))
+        assert Path(kw['cwd']).is_dir() and not list(Path(kw['cwd']).iterdir())  # never the repository root
         return subprocess.CompletedProcess(argv, 0, '7.7.0\n', '')
     assert codex.pwsh_dir(run=run) == str(exe.parent)
     assert calls == [(['codex', 'sandbox', str(exe), '-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()'], 'C:/old')]

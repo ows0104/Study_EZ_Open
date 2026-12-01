@@ -178,9 +178,12 @@ def pwsh_dir(run=subprocess.run) -> str | None:
     reason = "STUDYEZ_PWSH나 Program Files에 pwsh.exe가 없다"
     for exe in pwsh_candidates():
         try:
-            proc = run(sandbox_command([str(exe), "-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]),
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=_base_env())
+            # 빈 임시 폴더에서 띄운다. `codex sandbox`는 cwd를 쓰기 허용 폴더로 준비하느라 그 아래 전체에
+            # 권한을 입힌다 — 저장소 루트에서는 2분 시한을 넘겼다(2026-12-01).
+            with tempfile.TemporaryDirectory(prefix="studyez-pwsh-", ignore_cleanup_errors=True) as tmp:
+                proc = run(sandbox_command([str(exe), "-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]),
+                           cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=_base_env())
             version = tuple(int(part) for part in proc.stdout.strip().split(".")[:2])
         except (OSError, ValueError, subprocess.TimeoutExpired, SessionError) as cause:
             reason = f"{exe}: 샌드박스에서 실행하지 못했다 ({cause})"
