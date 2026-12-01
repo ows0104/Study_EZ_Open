@@ -232,3 +232,66 @@ def test_default_root_follows_sibling_worktree_to_main_repo(tmp_path, monkeypatc
     (wt / ".git").write_text(f"gitdir: {(main / '.git' / 'worktrees' / 'wt').as_posix()}\n", encoding="utf-8")
     monkeypatch.setattr(js, "REPO", wt)
     assert js.default_root() == main.resolve() / "runs" / "_materials" / js.SUBJECT / "jokbo-solve"
+
+
+def test_keyed_edition_attaches_by_events_file(tmp_path):
+    """생식·성장·발달 1(2026-12-01): 시간표 칸 제목이 강의 제목이라 원천의 events.json(run_id → 칸)으로 붙인다.
+    한 세트를 두 칸에 붙이고 assign으로 가른다. 분반 칸(TBL)은 올해 교수 없음. 과목·블럭은 판의 것."""
+    root = tmp_path / "root"
+    src = js.edition_source(root, "repro-1", tmp_path / "amgi")
+    assert src == root / "source"
+    px = src / "data" / "pastexam"
+    sets = [
+        {"id": "rp-L11", "ref": "11", "lectures": ["261130_08", "261202_02"], "title": "유전양식",
+         "groups": [{"professors": ["박찬욱", "고정민"], "years": ["2025"], "from": 0, "count": 2}],
+         "items": [_item("rp_11_2025_1", 2025), _item("rp_11_2025_2", 2025)]},
+        {"id": "rp-LTBL", "ref": "TBL", "lectures": ["261203_01"], "title": "가계도",
+         "groups": [{"professors": [], "years": ["2023"], "from": 0, "count": 1}],
+         "items": [_item("rp_TBL_2023_1", 2023)]},
+    ]
+    for s in sets:
+        _w(px / f"{s['id']}.json", s)
+    _w(px / "index.json", {"sets": [{"file": f"{s['id']}.json"} for s in sets]})
+    _w(src / "data" / "lecture-map.json", {"lectures": []})
+    _w(src / "webapp" / "public" / "pastexam-figures" / "index.json", {})
+    _w(src / "data" / "events.json", {
+        "261130_08": {"eventId": "evI", "title": "유전양식(I) 멘델성", "group": False},
+        "261202_02": {"eventId": "evII", "title": "유전양식(II) 비멘델성", "group": False},
+        "261203_01": {"eventId": "evT", "title": "TBL 가계도", "group": True}})
+    tt = tmp_path / "tt.json"
+    _w(tt, [{"id": "evI", "date": "2026-11-30", "startTime": "16:00", "title": "유전질환의 유전양식(I)",
+             "details": "멘델성 유전질환\n박찬욱", "professor": "박찬욱"},
+            {"id": "evII", "date": "2026-12-02", "startTime": "10:00", "title": "유전질환의 유전양식(II)",
+             "details": "비멘델성 유전질환\n고정민", "professor": "고정민"},
+            {"id": "evT", "date": "2026-12-03", "startTime": "09:00", "title": "TBL",
+             "details": "고정민\n문장섭", "professor": "고정민 문장섭"}])
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    (notes / "[261130_08] 유전질환의 유전양식(I) 멘델성 유전질환(박찬욱)_필기자v1.pdf").write_bytes(b"")
+    _w(root / "assign" / "rp-L11.json", {"rp_11_2025_1": "261130_08", "rp_11_2025_2": "261202_02"})
+    _w(root / "dup-decisions" / "rp-L11.json",
+       [{"ids": ["rp_11_2025_1", "rp_11_2025_2"], "decision": "distinct", "note": "가계도가 다르다"}])
+    summary = js.build(src, root, tt, notes, "repro-1")
+    assert summary["subject"] == "생식성장발달 1" and summary["unattachedSets"] == []
+    assert summary["problems"] == []
+    out = root / "repro-1" / "lectures"
+    one = json.loads((out / "evI.json").read_text(encoding="utf-8"))
+    two = json.loads((out / "evII.json").read_text(encoding="utf-8"))
+    tbl = json.loads((out / "evT.json").read_text(encoding="utf-8"))
+    for doc in (one, two, tbl):
+        validate_lecture(doc)
+    assert one["subject"] == "생식성장발달 1" and one["block"] == "생식·성장·발달 1"
+    assert one["lecture"]["title"] == "유전양식(I) 멘델성"
+    # 파일명 제목의 「(I)」를 교수로 읽지 않는다
+    assert (one["lecture"]["currentProfessors"], one["lecture"]["professorSource"]) == (["박찬욱"], "notes")
+    assert (two["lecture"]["currentProfessors"], two["lecture"]["professorSource"]) == (["고정민"], "timetable")
+    assert [it["id"] for it in one["items"]] == ["rp_11_2025_1"]
+    assert [it["id"] for it in two["items"]] == ["rp_11_2025_2"]
+    assert (tbl["lecture"]["professorSource"], [s["kind"] for s in tbl["sections"]]) == ("none", ["unknown"])
+
+
+def test_note_professor_skips_title_parentheses():
+    assert js._note_professor_text("[261130_08] 유전양식(I) 멘델성(박찬욱)_필기자v1.pdf", "I") == "박찬욱"
+    assert js._note_professor_text("[261109_01]헤모필루스(방예지)_필기자v1.pdf", "방예지") == "방예지"
+    assert js._note_professor_text("[261109_02]공동(김현제, 조남혁)_필기자.pdf", "김현제, 조남혁") == "김현제, 조남혁"
+    assert js._note_professor_text("[261109_03] 무명(TBA)_필기자.pdf", "TBA") == "TBA"
