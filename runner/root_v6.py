@@ -12,6 +12,7 @@
 실패(사용자 2026-12-01 「재시도 1회 후 오류로 남기고 넘어가자」):
 - 모델 단계는 한 번 더 해 본다. 최초 출제와 형식 검사는 그래도 안 되면 멈춘다.
 - 채우기·선지·의학 검토는 오류를 기록에 남기고 그 단계 없이 넘어간다. 어느 단계도 문항을 빼지 않는다.
+  족집게형 강의의 짚지 않은 쪽 문항도 빼지 않는다(사용자 2026-12-01 「탈락의 구멍은 만들고 싶지 않아」). 등급이 Optional로 내릴 뿐이다.
 
 재개: 끝난 단계는 `<실행>/v6/<단계>/done.json`이 있고 다시 부르지 않는다. 실패한 시도의 폴더는 `<단계>.failed-N`으로 남긴다.
 게시·자산 올리기는 `runner.connection_generation`이 한다. 이 모듈은 서버를 부르지 않는다.
@@ -44,6 +45,7 @@ CHOICE_FORMATS = ('basic', 'list', 'cloze', 'sequence')   # ox·mcq는 문항이
 IDS = 'ABCDEFGHIJKLMNOP'
 MAX_IMAGE_BYTES, MAX_IMAGE_SIDE = 1_000_000, 4096
 MARKED_SIGN = '짚은 쪽에서만 시험을 낸다'
+MARK_MIN_COUNT = 3                 # 같은 도장을 이만큼 찍었으면 필기자의 표시다. 한두 번은 붙여넣은 그림이다(quizgen.prep과 같은 선)
 STAGES = ('author', 'fill', 'check', 'choices', 'review', 'assemble')
 LABELS = {'author': '최초 출제', 'fill': '채우기', 'check': '형식 검사', 'choices': '선지', 'review': '의학 검토', 'assemble': '조립'}
 
@@ -60,6 +62,37 @@ def _norm(text) -> str:
     return ''.join(c for c in unicodedata.normalize('NFKC', text or '').casefold() if c.isalnum())
 
 
+def writer_marks(pdf) -> list[dict]:
+    """필기자가 되풀이해 찍은 도장(PDF의 Stamp 주석)의 자리. 도장의 글자·모양은 필기자마다 달라서 뜻은 읽지 않는다.
+
+    [{id, stamp, label, page, box}] — stamp는 같은 도장끼리 같은 글자(A, B, …), label은 도장에 글자가 있으면 그 글자,
+    box는 그 쪽 그림에서의 [left, top, right, bottom] 비율. 파일을 못 읽으면 []."""
+    import pymupdf
+    try:
+        doc = pymupdf.open(str(pdf))
+    except Exception:
+        return []
+    found = []
+    with doc:
+        for page in doc:
+            w, h = page.rect.width, page.rect.height
+            for a in page.annots() or []:
+                name = a.info.get('name', '')
+                if a.type[1] != 'Stamp' or name.startswith('clipboard.image') or not (w and h):
+                    continue
+                r = a.rect
+                lines = [x.strip() for x in page.get_textbox(r).splitlines() if x.strip()]
+                found.append({'name': name, 'label': ' '.join(dict.fromkeys(lines))[:40], 'page': page.number + 1,
+                              'box': [round(max(0.0, min(1.0, v)), 3) for v in (r.x0 / w, r.y0 / h, r.x1 / w, r.y1 / h)]})
+    from collections import Counter
+    counts = Counter(m['name'] for m in found)
+    letters = {name: IDS[i % len(IDS)] for i, name in enumerate(n for n, c in counts.items() if c >= MARK_MIN_COUNT)}
+    kept = [m for m in found if m['name'] in letters]
+    labels = {name: Counter(m['label'] for m in kept if m['name'] == name).most_common(1)[0][0] for name in letters}
+    return [{'id': 'M%02d' % (i + 1), 'stamp': letters[m['name']], 'label': labels[m['name']], 'page': m['page'], 'box': m['box']}
+            for i, m in enumerate(kept)]
+
+
 def marked_paragraph(record) -> str:
     """족집게형 교수의 강의에만 붙는 문단(marked.md). 기록이 없으면 ''."""
     if not record:
@@ -69,10 +102,19 @@ def marked_paragraph(record) -> str:
         quote=' '.join(record['instruction']['quote'].split())).rstrip()
 
 
+NO_OWN_RULE = '- exam-items.json에 올해 담당 교수의 문항(own=true)이 하나도 없으면 다른 교수의 문항을 올해 것처럼 다룬다.\n'
+
+
 def with_marked(task: str, paragraph: str) -> str:
-    """과제문의 철학 칸 끝(형식 칸 바로 앞)에 문단을 넣는다."""
+    """과제문의 철학 칸 끝(형식 칸 바로 앞)에 문단을 넣는다.
+
+    족집게형 강의에서는 「올해 교수 문항이 없으면 다른 교수의 문항을 올해 것처럼」 규칙을 뺀다(사용자 2026-12-01):
+    문단의 「다른 교수의 족보 문항은 참고로만 본다」와 부딪쳐, 생식자 발생에서 다른 교수 족보로 14문항이 더 나왔다."""
     if not paragraph:
         return task
+    if task.count(NO_OWN_RULE) != 1:
+        raise StageError('과제문에 올해 교수 문항이 없을 때의 규칙이 하나여야 한다')
+    task = task.replace(NO_OWN_RULE, '')
     head = '# 3. 형식'
     if task.count(head) != 1:
         raise StageError('과제문에 형식 칸이 하나여야 한다')
@@ -176,6 +218,7 @@ class Run:
         self.items = {i['item_id']: i for s in self.exam_index['sources'] for i in s['items']}
         self.marked = v6.marked_record(info)
         self.paragraph = marked_paragraph(self.marked)
+        self.marks = writer_marks(self.front / 'material' / 'S1.pdf')
         self.common = {'input.json': self.info, EXAM_ITEMS: self.exam_index}
 
     # ------------------------------------------------------------ 단계
@@ -211,9 +254,14 @@ class Run:
             ids = [q.get('id') for q in new]
             if len(set(ids)) != len(ids) or taken & set(ids):
                 raise StageError('새 문항의 id가 있는 문항과 겹친다')
-        value = self.call('fill', task, 'cover.json', {**self.common, 'questions.json': {'questions': base},
+        value = self.call('fill', task, 'cover.json', {**self.common, 'questions.json': {'questions': base}, 'marks.json': self.marks,
                                                        'questions.schema.json': read(PROMPTS / 'questions.schema.json')}, check)
-        self.cover = {k: value.get(k, []) for k in ('exam', 'remarks', 'roots')}
+        self.cover = {k: value.get(k, []) for k in ('exam', 'remarks', 'roots', 'marks')}
+        # 도장이 붙은 내용인데 묻는 문항이 없는 것을 센다. 막지 않고 보고만 한다.
+        seen = {m.get('id'): m for m in self.cover['marks'] if isinstance(m, dict)}
+        self.stages['fill']['marks'] = {
+            'found': len(self.marks), 'missing': [m['id'] for m in self.marks if m['id'] not in seen],
+            'unasked': [m['id'] for m in self.marks if m['id'] in seen and seen[m['id']].get('what') and not seen[m['id']].get('asked_by')]}
         renamed = {**padded, **v6.pad_ids(value['questions'])}   # 끝난 단계를 다시 읽을 때도 같은 결과가 되게
         if renamed:
             self.stages['fill']['paddedIds'] = renamed
@@ -398,7 +446,7 @@ class Run:
             'v6': {'questions': questions, 'examItems': self.items, 'marked': self.marked, 'order': built['order'], 'skippedPrerequisites': built['skipped'],
                    'authored': len(base), 'filled': len(new), 'cover': self.cover, 'choices': chosen,
                    'reviews': reviews if reviews is not None else [], 'medicalReviewed': reviews is not None,
-                   'markedParagraph': bool(self.paragraph)},
+                   'markedParagraph': bool(self.paragraph), 'writerMarks': self.marks},
             'questionImportance': {k: {'tier': r['tier'], 'score': r['score'], 'rule': r['rule'], 'basis': r['basis']} for k, r in table.items()},
             'tiers': dict(Counter(r['tier'] for r in table.values())),
         }
