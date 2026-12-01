@@ -37,17 +37,13 @@ _ID = re.compile(r'^Q[0-9]{3}$')
 # - 물려받기: max(원래 등급, 위에 선 문항의 등급 - 1).
 # - 족집게형 강의(marked): 짚은 쪽 문항은 Core 이상, 다른 교수 족보는 참고로만.
 #
-# 바닥(사용자 2026-12-01 「근본적으로 고쳐줘」):
-# - 보통 강의에는 Optional이 없다. 가장 낮은 등급은 Important다.
-#   출제의 미션이 「풀 값을 하는 것만 쓴다 — 학생은 전부 푼다」인데, 강조 표시가 안 붙었다는 이유만으로 Optional(안 푸는 보관함)로
-#   내리면 뼈대가 빠진다. 유전양식 I에서 「Dd × dd 자녀의 이환 확률 50%」「XD 남자 환자의 딸과 아들」이 그렇게 빠졌다.
-#   Optional로 남는 것은 교수가 시험에 안 낸다고 한 것(exclusion)뿐이다.
+# 족집게형 강의의 짚지 않은 쪽(사용자 2026-12-01):
+# - 보통 강의의 Optional은 그대로 둔다. v6는 문항 수가 줄어 Optional도 풀 만하다(사용자 2026-12-01).
 # - 족집게형 강의에서는 Optional에 뜻이 있다: 교수가 짚지 않은 쪽이다. 짚지 않은 쪽 문항은 Optional이 기본이고,
 #   오르는 길은 셋뿐이다 — 교수가 따로 시험에 낸다고 했거나 강조한 말(forecast), 올해 담당 교수가 실제로 낸 족보,
 #   짚은 쪽 문항이 딛고 선 문항(물려받기). 슬라이드 강조·필기자 표시·학습목표로는 오르지 않는다.
 #   「다른 쪽에서는 정말 알아야 할 것만」을 문항 수가 아니라 등급으로 지킨다: 생식자 발생에서 짚지 않은 쪽 41문항 중 11개가 Core였다.
 OBJECTIVE_WEIGHT, COMMON_SLIDE_EMPHASIS, MARKED_FLOOR = 1.0, 0.30, 'Core'
-FLOOR = 'Important'
 
 
 def blanks(question: dict) -> list[str]:
@@ -236,9 +232,8 @@ def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True) -
         if row['rule'] == 'exclusion':
             continue
         if not marked:
-            if imp.ORDER[row['tier']] < imp.ORDER[FLOOR]:
-                row.update(tier=FLOOR, importance=imp.BANK_IMPORTANCE[FLOOR], rule='floor_all')
-        elif q['learning_page'] in on:
+            continue
+        if q['learning_page'] in on:
             if imp.ORDER[row['tier']] < imp.ORDER[MARKED_FLOOR]:
                 row.update(tier=MARKED_FLOOR, importance=imp.BANK_IMPORTANCE[MARKED_FLOOR], rule='marked_page')
         elif row['rule'] != 'forecast' and not any(b['kind'] == 'current_exam' for b in row['basis']):

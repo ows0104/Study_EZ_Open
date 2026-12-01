@@ -70,11 +70,8 @@ def test_tiers_use_fact_basis_decay_carry_and_marked_pages():
     rows = v6.tiers(questions(), ITEMS)
     assert rows['Q002']['tier'] == 'Essential' and rows['Q004']['tier'] == 'Essential'   # 올해 교수 두 해 / 교수의 예고
     assert rows['Q001']['tier'] == 'Core' and rows['Q001']['rule'] == 'carries'          # Must-Know가 딛고 선 문항은 한 단 아래
-    assert rows['Q007']['tier'] == 'Important' and rows['Q007']['rule'] == 'floor_all'   # 다른 교수 족보 0.5점뿐이어도 바닥은 Important
-    assert rows['Q007']['score'] == 0.5 and rows['Q008']['tier'] == 'Important' and rows['Q008']['rule'] == 'sum'   # 교수 설명 1.0
-    plain = v6.tiers(questions(), ITEMS, carry=False)['Q001']
-    assert plain['tier'] == 'Important' and plain['rule'] == 'floor_all'                 # 근거가 하나도 없는 뿌리 문항도 보관함으로 가지 않는다
-    assert not [r for r in rows.values() if r['tier'] == 'Optional']                     # 보통 강의에는 Optional이 없다
+    assert rows['Q007']['tier'] == 'Optional' and rows['Q008']['tier'] == 'Important'    # 다른 교수 족보 0.5 / 교수 설명 1.0
+    assert v6.tiers(questions(), ITEMS, carry=False)['Q001']['tier'] == 'Optional'       # 보통 강의의 Optional은 그대로 둔다
     only_other = {'S2:2020-나-7': ITEMS['S2:2020-나-7']}
     lone = [q(7, page=None, exam=('S2:2020-나-7',)), q(8, page=9)]
     assert v6.tiers(lone, only_other)['Q007']['tier'] == 'Core'                          # 올해 교수 문항이 없으면 올해 것처럼
@@ -96,8 +93,7 @@ def test_tiers_use_fact_basis_decay_carry_and_marked_pages():
 def test_slide_emphasis_is_ignored_when_most_questions_carry_it():
     few = [q(1, emphasis=(('slide_emphasis', 5),)), q(2), q(3), q(4)]
     many = [q(i, emphasis=(('slide_emphasis', 5),)) for i in range(1, 5)]
-    assert v6.tiers(few, {})['Q001']['score'] == 1.0 and v6.tiers(many, {})['Q001']['score'] == 0.0
-    assert v6.tiers(many, {})['Q001']['tier'] == 'Important'                             # 점수는 0이어도 바닥이 받친다
+    assert v6.tiers(few, {})['Q001']['tier'] == 'Important' and v6.tiers(many, {})['Q001']['tier'] == 'Optional'
     assert v6.tiers([q(1, emphasis=(('learning_objective', 5),))], {})['Q001']['tier'] == 'Important'   # 학습목표는 1.0점
 
 
