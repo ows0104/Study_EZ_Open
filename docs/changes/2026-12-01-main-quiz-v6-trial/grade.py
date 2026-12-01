@@ -2,6 +2,10 @@
 
     python grade.py <v6 out 폴더>
 
+사용자 결정(2026-12-01 밤): 유전양식 I에서 Core가 78문항 중 49개로 부풀어, v6에서는 두 가지를 바꾼다(공용 importance.py는 그대로).
+- 학습목표·Summary는 1.5점이 아니라 1.0점: Summary 한 쪽에 18문항이 걸려 그것만으로 Core가 됐다.
+- 슬라이드 강조가 문항의 30% 넘게 붙은 강의에서는 슬라이드 강조를 세지 않는다: 슬라이드 대부분에 색을 쓰는 교수면 가르는 힘이 없다(30%는 임시 선).
+
 사용자 결정(2026-12-01): 이전 계산 방식을 쓴다. 다만 모델은 사실 근거만 적고(clinical·structural 없음),
 구조 근거는 코드가 선행 문항에서 계산한다 — 다른 문항이 딛고 선 문항은 그 문항들 가운데 가장 높은 등급을 물려받는다
 (기존 `_carry`, 11-26 「줄기 문항은 위에 선 문항과 같은 등급」). Optional은 있어도 된다.
@@ -15,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from studyez_contracts.bank import importance
 
 TIERS = ('Essential', 'Core', 'Important', 'Optional')
+OBJECTIVE_WEIGHT, COMMON_SLIDE_EMPHASIS = 1.0, 0.30
 
 
 def basis(question, items):
@@ -35,6 +40,15 @@ def basis(question, items):
 
 
 def table(questions, items, carry='chain'):
+    """v6 가중치로 `_table`을 부른다. 공용 가중치는 부르는 동안만 바꾸고 되돌린다."""
+    share = sum(any(e['kind'] == 'slide_emphasis' for e in q.get('emphasis', [])) for q in questions) / max(1, len(questions))
+    kept = dict(importance.WEIGHTS)
+    importance.WEIGHTS.update(learning_objective=OBJECTIVE_WEIGHT, slide_emphasis=0.0 if share > COMMON_SLIDE_EMPHASIS else kept['slide_emphasis'])
+    try: return _table(questions, items, carry)
+    finally: importance.WEIGHTS.clear(); importance.WEIGHTS.update(kept)
+
+
+def _table(questions, items, carry='chain'):
     """carry: 'chain'은 사슬 끝까지(기존), 'step'은 바로 위에 선 문항에서만, 'none'은 물려받지 않음."""
     own = any(i['own'] for i in items.values())
     items = items if own else {k: {**v, 'own': True} for k, v in items.items()}   # 올해 교수 문항이 없으면 참고 기출을 올해 것처럼

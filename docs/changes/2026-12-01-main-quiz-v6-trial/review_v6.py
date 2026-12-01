@@ -23,7 +23,8 @@ if not (OUT / FILENAME).exists():
     if not (OUT / 'material').exists(): shutil.copytree(QDIR / 'material', OUT / 'material')
     for name in ('exam-items.json', 'input.json'): shutil.copyfile(QDIR / name, OUT / name)
     keep = ('id', 'format', 'question', 'answers', 'options', 'explanation', 'learning_page', 'exam', 'image')
-    chosen = read(QDIR / 'choices.json')['choices'] if (QDIR / 'choices.json').exists() else {}
+    before = QDIR / 'choices.before-review.json'   # 다시 검토할 때도 검토 전 선지를 보여 준다
+    chosen = read(before if before.exists() else QDIR / 'choices.json')['choices'] if (QDIR / 'choices.json').exists() else {}
     (OUT / 'choices.json').write_text(json.dumps({'choices': {i: {'choices': c['choices'], 'correct_ids': c['correct_ids']} for i, c in chosen.items()}}, ensure_ascii=False, indent=1), encoding='utf-8')   # 오답을 쓴 쪽의 이유는 주지 않는다
     (OUT / 'questions.json').write_text(json.dumps({'questions': [{k: q[k] for k in keep} for q in questions]}, ensure_ascii=False, indent=1), encoding='utf-8')
     task = Template((HERE / 'review-prompt.md').read_text(encoding='utf-8')).substitute(title=read(OUT / 'input.json')['title'], filename=FILENAME)

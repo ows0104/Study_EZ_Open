@@ -25,6 +25,7 @@ reviews = {}
 if (OUT / 'review' / 'reviews.json').exists():
     for r in read(OUT / 'review' / 'reviews.json')['reviews']: reviews.setdefault(r['id'], []).append(r)
 rows = table(questions, items, 'decay')
+chosen = read(OUT / 'choices.json')['choices'] if (OUT / 'choices.json').exists() else {}
 plain = table(questions, items, 'none')
 ids, skipped = order(questions)
 by = {q['id']: q for q in questions}
@@ -51,6 +52,7 @@ lines = [f"# {read(OUT / 'input.json')['title']} — v6 결과 {len(ids)}문항"
          f"- 등급: " + ' · '.join(f'{importance.LABEL[t]} {count[importance.LABEL[t]]}' for t in TIERS),
          f"- 최초 출제 {len(base & set(ids))}문항 + 채우기 {len(ids) - len(base & set(ids))}문항(➕ 표시)",
          f"- 의학 검토 의견 {sum(map(len, reviews.values()))}개(⚠ 표시) | 이미지 문항 {sum(1 for q in questions if q['image'])}개 | 순서에서 건너뛴 선행 {len(skipped)}줄",
+         f"- 객관식 선지가 붙은 문항 {len(chosen)}개(의학 검토가 본 뒤)",
          '- 번호는 학습 순서다(쪽이 낮은 것부터, 선행 문항 먼저). 「선행」의 번호도 이 순서 번호다.', '']
 for i in ids:
     q = by[i]; r = rows[i]
@@ -63,6 +65,7 @@ for i in ids:
     elif q['format'] == 'sequence': lines += ['**답:** ' + ' → '.join(map(one, q['answers'])), '']
     elif q['format'] != 'cloze': lines += ['**답:** ' + ' / '.join(map(one, q['answers'])), '']
     if q['explanation']: lines += [f"해설: {one(q['explanation'])}", '']
+    if i in chosen: lines += ['선지: ' + ' · '.join(('**' + one(o['text']) + '** ✔') if o['id'] in chosen[i]['correct_ids'] else one(o['text']) for o in chosen[i]['choices']), '']
     meta = [f"`{i}` {q['format']} · {page}"]
     if q['prerequisites']: meta.append('선행 ' + ', '.join(str(number[p]) for p in q['prerequisites'] if p in number))
     if q['exam']: meta.append('족보 ' + ', '.join(e.split(':', 1)[1] + ('' if items.get(e, {}).get('own') else '(참고)') for e in q['exam']))
