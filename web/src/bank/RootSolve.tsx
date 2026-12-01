@@ -239,7 +239,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       </span>
       <button type="button" role="switch" aria-checked={mode==='mcq'} className="mq-timer-switch mq-mode-switch"
         disabled={!!task?.answer} onClick={toggleMode}>객관식<i aria-hidden="true"/></button>
-      {onMap&&<button className="pill-button" disabled={disabled||advancing} onClick={onMap}>개념 지도</button>}
+      {onMap&&<button className="pill-button" disabled={disabled||advancing} onClick={onMap}>문항 지도</button>}
       <details ref={menu} className="main-quiz-menu"><summary className="pill-button">더 보기</summary>
         <div className="mq-menu-pop" onClick={e=>{if((e.target as HTMLElement).closest('button'))menu.current?.removeAttribute('open');}}>
           {!task?.answer&&<button disabled={locked} onClick={()=>reveal(false)}>답만 보기</button>}

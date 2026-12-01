@@ -50,6 +50,13 @@ assert client.post(BASE + '/sessions', json={'requestId': 'day1-again'}).status_
 r = lecture_map('m1'); assert r.status_code == 200, r.text
 data = r.json()
 assert data['currentConceptIds'] == [] and data['concepts'] and data['targets']
+# 문항 지도(2026-12-01-question-map-split): 같은 응답에 준비된 문항과 선행이 실린다. 기록은 개념 지도와 하나다.
+from tests.root_support import document
+tasks = list(dict.fromkeys(t['question_id'] for t in document()['tasks']))
+assert data['conceptMap'] is True and overview()['conceptMap'] is True
+assert [q['questionId'] for q in data['questionMap']] == tasks
+assert all(q['question'] and q['tier'] and set(q['prerequisites']) <= set(tasks) - {q['questionId']} for q in data['questionMap'])
+assert all(type(q['answer']) is str for q in data['questionMap'])
 with SessionLocal() as db:
     sessions_before = db.scalars(select(RootSession)).all()
 assert len(sessions_before) == 1  # the map made no session

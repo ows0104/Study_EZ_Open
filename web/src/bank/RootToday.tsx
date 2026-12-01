@@ -88,7 +88,7 @@ export function RootToday({info,onStart,onExtra,disabled,mapDisabled=disabled,st
         <h1>{info.title}</h1>
       </div>
       <div className="mq-head-actions">
-        {onMap&&<button type="button" className="pill-button mq-map-button" disabled={mapDisabled} onClick={onMap}>개념 지도</button>}
+        {onMap&&<button type="button" className="pill-button mq-map-button" disabled={mapDisabled} onClick={onMap}>문항 지도</button>}
         {questionsLink&&<Link className="pill-button mq-list-button" to={questionsLink}>전체 문항</Link>}
       </div>
     </header>

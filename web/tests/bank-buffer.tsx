@@ -103,7 +103,7 @@ try {
   await reveal(); await rate(4);
   check(rateCalls === 0 && nextCalls === 1, "three cached questions remain usable while the first reveal write is held");
   check(!document.querySelector(".quiz-answer"), "previous answers stay hidden on each new question");
-  check(Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(b => b.textContent === "개념 지도")?.disabled,
+  check(Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(b => b.textContent === "문항 지도")?.disabled,
     "management actions wait for pending saves");
   const leaving = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(leaving);
   check(leaving.defaultPrevented, "leaving the page warns while writes are pending");

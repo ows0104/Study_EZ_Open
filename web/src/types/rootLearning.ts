@@ -49,7 +49,9 @@ export type RootOverview = {revision:string; title:string; policyReady:boolean; 
   todayDone?:number;
   /** 사진 반입 판(2026-11-15): 시작 화면에 「순서대로/랜덤」을 보인다. order는 진행 중 회차의 지금 순서(없으면 null). */
   orderChoice?:boolean; order?:'ordered'|'random'|null;
-  scope?:{label:string; limitations:string[]; included:string[]; excluded:string[]}};
+  scope?:{label:string; limitations:string[]; included:string[]; excluded:string[]};
+  /** 개념 지도가 없는 판이면 false(2026-12-01-question-map-split). 옛 서버는 보내지 않는다(있음). */
+  conceptMap?:boolean};
 export type RootView = {sessionId:string; revision:string; version:number; day:string; policy:RootPolicy;
   position:number; count:number; finished:boolean; blocked:string|null; canUndo:boolean; mapSeen:boolean; summary:RootSummary;
   /** 이 판에서 내 문제를 만들 수 있다(root-generation/4, 2026-11-15). 옛 서버는 보내지 않는다. */
@@ -73,7 +75,13 @@ export type RootFrame = {position:number; taskId:string; blocked:string|null;
 export type RootAction = {kind:'reveal'|'rate'|'skip'|'exclude'|'map'|'undo'; attempted?:boolean; response?:string; helped?:boolean;stimulusHashes?:string[];
   choicesShown?:boolean;
   grade?:'missed'|'partial'|'independent';selfRating?:BankRating};
-export type RootMapData = {concepts:{concept_id:string;label:string;parent_ids:string[]}[];
+/** 문항 지도의 한 문항(2026-12-01-question-map-split). 순서는 학습 순서, 선행은 지도에 있는 문항만. */
+export type RootQuestionMapRow = {questionId:string; tier:string; format:string; question:string; answer:string; figures:number;
+  page:number|null; prerequisites:string[]};
+export type RootMapData = {
+  /** 옛 서버는 보내지 않는다: questionMap이 없으면 화면은 개념 지도만 연다. conceptMap이 false면 개념 지도가 없는 판이다. */
+  questionMap?:RootQuestionMapRow[]; conceptMap?:boolean;
+  concepts:{concept_id:string;label:string;parent_ids:string[]}[];
   currentConceptIds?:string[];
   readyDirectionIds?:string[];
   relations:{relation_id:string;from_id:string;to_id:string;kind:string;reason:string}[];
