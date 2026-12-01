@@ -292,12 +292,13 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
         setEditNote(reset?'원본으로 되돌렸습니다.':(result.highlighted?'강조 제보를 보냈습니다.':'관리자에게 전달했습니다.')+(result.question.personalEdited?' 내 수정본을 저장했습니다.':''));
       }}/>}
     {advancing&&<p className="bank-note" role="status">불러오는 중…</p>}
-    {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}`}><QuestionBody key={task.id} question={task.question} answer={task.answer} picked={picked}
+    {/* 카드 안 형제의 key는 서로 달라야 한다 — 같으면 React가 앞 문항 본문을 지우지 못해 다음 문항 위에 남는다(2026-12-01). */}
+    {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}`}><QuestionBody key={`question:${task.id}`} question={task.question} answer={task.answer} picked={picked}
       onStimuliReady={ready=>setImageState({taskId:task.id,ready})} photoViewer onPick={pick} disabled={locked}
       showOptions={mcq?true:recall?choices||!!task.answer&&choicesSeen:!hiddenChoices} showChoiceScore={false} markChoices
       recallChoices={mcq?.choices??recall??undefined} choiceCorrectIds={mcq?mcq.correct:recallSet?.correct} choiceHint={!mcq}
       choiceNotes={task.answer?.mcqWrongNotes} choiceGroups={(mcq??recallSet)?.groups}/>
-      {orderShown&&orderItems&&<RootOrder key={task.id} items={orderItems} placed={placed} disabled={locked}
+      {orderShown&&orderItems&&<RootOrder key={`order:${task.id}`} items={orderItems} placed={placed} disabled={locked}
         correct={task.answer?.orderCorrectIds} onToggle={place}/>}
       {/* 예습 퀴즈와 같은 알약 버튼(2026-11-15 사용자). 문항마다 접힌 채로 시작하고 H로도 편다. */}
       {clue&&<div className="quiz-hint mq-clue"><button type="button" className="quiz-hint-toggle" disabled={locked} onClick={toggleClue}
@@ -311,10 +312,10 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       {recallOpen&&<button className="is-quiet" disabled={locked} onClick={hideChoices} aria-keyshortcuts="V Z Control+Z Meta+Z">{orderRecall?'순서 맞추기 접기':'선지 접기'} <kbd>V</kbd></button>}
       {hiddenChoices&&<button className="is-quiet" disabled={locked} onClick={showChoices}>선지 보기</button>}
       {task.answer&&<><hr className="quiz-line"/><AnswerBody question={task.question} answer={task.answer} reviewInline={false}/>
-        {mineBase&&task.answer.memo!==undefined&&<MemoBox key={task.id} value={task.answer.memo} disabled={disabled||advancing}
+        {mineBase&&task.answer.memo!==undefined&&<MemoBox key={`memo:${task.id}`} value={task.answer.memo} disabled={disabled||advancing}
           path={`${mineBase}/questions/${encodeURIComponent(task.question.question_id)}/memo`} onEditing={setMemoEditing} onError={onError}
           onSaved={memo=>onMemo?.(task.question.question_id,memo)}/>}
-        <AnswerSlides key={task.id} answer={task.answer}/>
+        <AnswerSlides key={`slides:${task.id}`} answer={task.answer}/>
         <AnswerRecords task={task}/>
       </>}
     </div>}
