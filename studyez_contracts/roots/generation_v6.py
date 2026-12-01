@@ -1,0 +1,456 @@
+"""Main-Quiz v6 (`map-tree/6`, `root-generation/6`; docs/changes/2026-12-01-main-quiz-v6-runner).
+
+모델은 문항만 쓴다(출제 → 채우기). 등급·학습 순서·공개 문서의 뼈대는 이 모듈의 코드가 만든다.
+개념 지도는 없다: 문항마다 개념·관계·목표·방향·대응·포인트·범위 결과를 하나씩 만들어 `roots/1` 문서를 조립하고
+`concept_map: "none"`으로 표시한다. 모델 판정이 들어가는 칸은 없다.
+
+공개 문서의 `generation_policy`는 `root-generation/4`다 — 서버의 과제별 학습 상태·기록 승계가 그 값에 걸려 있다.
+판 이름 `/6`은 packet과 manifest에만 쓴다(/5와 같은 방식).
+
+DB·서버·모델 실행·그림 처리에 의존하지 않는다. 그림은 러너가 잘라 `stimuli`로 넘긴다.
+"""
+from __future__ import annotations
+
+import re
+
+from studyez_contracts.bank import importance as imp
+from studyez_contracts.learning_links.validate import require
+
+PIPELINE = 'map-tree/6'
+POLICY = 'root-generation/6'
+DOCUMENT_POLICY = 'root-generation/4'
+METHOD = 'question-set/6'
+RESULT_KEYS = {'brief', 'document', 'sourceAudit', 'medical', 'validation', 'manifest'}
+
+FORMATS = ('basic', 'list', 'cloze', 'ox', 'sequence', 'mcq')
+EMPHASIS = ('learning_objective', 'slide_emphasis', 'professor_remark', 'writer_stamp', 'writer_mark', 'last_year_emphasis')
+QUESTION_KEYS = ('id', 'format', 'question', 'answers', 'options', 'explanation', 'learning_page', 'prerequisites', 'exam',
+                 'forecast', 'emphasis', 'image')
+REVIEW_KINDS = {'wrong': '자료를 잘못 옮김', 'conflict': '자료끼리 다름', 'current': '현재 의학과 다름'}
+_BLANK = re.compile(r'\{([^{}]*)\}')
+_ID = re.compile(r'^Q[0-9]{3}$')
+
+# ── 등급 (사용자 2026-12-01) ─────────────────────────────────────────────────
+# 기존 계산(bank.importance)에 사실 근거만 넣는다. v6에서 다른 것:
+# - 학습목표·Summary는 1.0점(한 쪽에 18문항이 걸려 그것만으로 Core가 됐다).
+# - 슬라이드 강조가 문항의 30% 넘게 붙은 강의에서는 슬라이드 강조를 세지 않는다.
+# - 물려받기: max(원래 등급, 위에 선 문항의 등급 - 1).
+# - 족집게형 강의(marked): 짚은 쪽 문항은 Core 이상, 다른 교수 족보는 참고로만.
+OBJECTIVE_WEIGHT, COMMON_SLIDE_EMPHASIS, MARKED_FLOOR = 1.0, 0.30, 'Core'
+
+
+def blanks(question: dict) -> list[str]:
+    return [m.strip() for m in _BLANK.findall(question.get('question') or '')]
+
+
+def normalize(question: dict) -> list[str]:
+    """뜻이 같은 채로 모양만 맞춘다(빈 칸 null → 빈 값, 앞뒤 공백). 바꾼 칸의 이름."""
+    changed = []
+    for key, empty in (('forecast', ''), ('explanation', ''), ('answers', []), ('options', []), ('prerequisites', []), ('exam', []), ('emphasis', [])):
+        if question.get(key) is None:
+            question[key] = empty
+            changed.append(key)
+    for key in ('question', 'explanation', 'forecast'):
+        if isinstance(question.get(key), str) and question[key] != question[key].strip():
+            question[key] = question[key].strip()
+            changed.append(key)
+    return changed
+
+
+def _shape(q) -> str:
+    """한 문항의 칸 모양 오류(첫 번째 것). 없으면 ''."""
+    if type(q) is not dict or set(q) != set(QUESTION_KEYS):
+        return '칸이 빠졌거나 모르는 칸이 있다'
+    text = lambda v: type(v) is str   # noqa: E731
+    texts = lambda v: type(v) is list and all(text(x) for x in v)   # noqa: E731
+    if not (text(q['id']) and _ID.match(q['id'])): return 'id는 Q001 꼴이다'
+    if q['format'] not in FORMATS: return 'format을 모른다'
+    if not (text(q['question']) and q['question'].strip()): return 'question이 비었다'
+    if not (texts(q['answers']) and texts(q['prerequisites']) and texts(q['exam']) and text(q['explanation']) and text(q['forecast'])):
+        return 'answers·prerequisites·exam은 글의 목록, explanation·forecast는 글이다'
+    if not (type(q['options']) is list and all(type(o) is dict and set(o) == {'id', 'text'} and text(o['id']) and text(o['text']) for o in q['options'])):
+        return 'options는 {id, text}의 목록이다'
+    page = q['learning_page']
+    if not (page is None or (type(page) is int and page >= 1)): return 'learning_page는 1 이상의 쪽이거나 null이다'
+    if not (type(q['emphasis']) is list and all(type(e) is dict and set(e) == {'kind', 'page'} and e['kind'] in EMPHASIS
+                                                 and type(e['page']) is int and e['page'] >= 1 for e in q['emphasis'])):
+        return 'emphasis는 {kind, page}의 목록이다'
+    image = q['image']
+    if image is not None:
+        number = lambda v: type(v) in (int, float)   # noqa: E731
+        if not (type(image) is dict and set(image) == {'source_id', 'page', 'crop'} and text(image['source_id']) and type(image['page']) is int
+                and image['page'] >= 1 and type(image['crop']) is list and len(image['crop']) == 4 and all(number(v) for v in image['crop'])):
+            return 'image는 {source_id, page, crop[4]}이거나 null이다'
+    return ''
+
+
+def question_errors(questions: list, item_ids, page_counts: dict) -> dict[str, list[str]]:
+    """형식 검사: {문항 id: [오류 문장]}. 코드가 먼저 보고, 걸린 문항만 모델이 고친다. 문항을 빼지 않는다."""
+    out: dict[str, list[str]] = {}
+    add = lambda i, m: out.setdefault(i, []).append(m)   # noqa: E731
+    ids = [q.get('id') if type(q) is dict else None for q in questions]
+    pages = page_counts.get('S1', 0)
+    for q in questions:
+        i = q.get('id') if type(q) is dict else None
+        shape = _shape(q)
+        if shape:
+            add(i, '형식: ' + shape)
+            continue
+        if ids.count(i) > 1: add(i, 'id가 겹친다')
+        text = q['question'] + ' '.join(q['answers']) + ' '.join(o['text'] for o in q['options'])
+        if '�' in text or re.search(r'\?{2,}', text): add(i, '글자가 깨졌다')
+        found = blanks(q)
+        if q['format'] == 'cloze':
+            if not found or any(not b for b in found): add(i, 'cloze: question에 {정답}이 있어야 한다')
+            if q['answers']: add(i, 'cloze: answers는 비운다')
+        elif not q['answers'] or any(not a.strip() for a in q['answers']): add(i, 'answers가 비었다')
+        if q['format'] == 'basic' and len(q['answers']) != 1: add(i, 'basic: answers는 하나다')
+        if q['format'] in ('list', 'sequence') and len(q['answers']) < 2: add(i, q['format'] + ': answers가 둘 이상이어야 한다')
+        if q['format'] == 'ox':
+            if q['answers'] not in (['O'], ['X']): add(i, 'ox: answers는 ["O"] 또는 ["X"]다')
+            if not q['explanation']: add(i, 'ox: explanation 첫 문장에 이유를 쓴다')
+        if q['format'] == 'mcq':
+            option_ids = [o['id'] for o in q['options']]
+            if len(option_ids) < 2 or len(option_ids) != len(set(option_ids)): add(i, 'mcq: 선지가 둘 이상이고 id가 서로 달라야 한다')
+            if not q['answers'] or any(a not in option_ids for a in q['answers']): add(i, 'mcq: answers는 선지 id다')
+        elif q['options']: add(i, q['format'] + ': options는 mcq에만 쓴다')
+        for p in q['prerequisites']:
+            if p not in ids or p == i: add(i, f'prerequisites: {p}는 다른 문항의 id여야 한다')
+        for e in q['exam']:
+            if e not in item_ids: add(i, f'exam: {e}는 족보 색인에 없다')
+        if q['learning_page'] is not None and q['learning_page'] > pages: add(i, f"learning_page {q['learning_page']}가 S1 쪽수 {pages}를 넘는다")
+        if q['learning_page'] is None and not q['exam']: add(i, 'learning_page도 exam도 없다: 이 내용이 있는 쪽을 적는다')
+        for e in q['emphasis']:
+            if e['page'] > pages: add(i, f"emphasis 쪽 {e['page']}가 S1 쪽수 {pages}를 넘는다")
+        image = q['image']
+        if image:
+            left, top, right, bottom = image['crop']
+            if image['page'] > page_counts.get(image['source_id'], 0): add(i, 'image: 없는 자료나 쪽이다')
+            if not (0 <= left < right <= 1 and 0 <= top < bottom <= 1): add(i, 'image: crop은 0~1 비율이고 left<right, top<bottom이다')
+    return out
+
+
+# ── 족집게형 교수 ────────────────────────────────────────────────────────────
+
+def marked_record(info: dict):
+    """관리자가 「짚은 쪽에서만 낸다」고 적은 강의의 기록(input.json의 marked_pages). 아니면 None."""
+    record = (info or {}).get('marked_pages')
+    return record if record and record.get('exclusive') else None
+
+
+def marked_pages(record) -> list[int]:
+    return sorted({p for row in (record or {}).get('pages', []) if row.get('source_id') == 'S1' for p in row.get('pages', [])})
+
+
+# ── 등급 ────────────────────────────────────────────────────────────────────
+
+def basis(question: dict, items: dict) -> list[dict]:
+    """문항이 적은 사실 근거 → 기존 importance_basis 줄. 족보는 색인에서 연도·올해 교수 여부를 읽는다."""
+    page = [{'source_id': 'S1', 'pages': [question['learning_page'] or 1]}]
+    rows = []
+    quote = (question.get('forecast') or '').strip()
+    if quote:
+        rows.append({'kind': 'exam_forecast', 'refs': page, 'quote': quote, 'reason': 'forecast', 'year': None})
+    for item_id in question['exam']:
+        item = items.get(item_id)
+        if item is None:
+            continue
+        ref = [{'source_id': item['source_id'], 'pages': item['pages']}]
+        if item['own']:
+            rows.append({'kind': 'current_exam', 'refs': ref, 'quote': '', 'reason': item_id, 'year': int(str(item['year'])[:4])})
+        else:
+            rows.append({'kind': 'other_exam', 'refs': ref, 'quote': '', 'reason': item_id, 'year': None})
+    for e in question.get('emphasis', []):
+        rows.append({'kind': e['kind'], 'refs': [{'source_id': 'S1', 'pages': [e['page']]}], 'quote': '', 'reason': e['kind'], 'year': None})
+    return rows
+
+
+def _score(rows: list[dict], weights: dict) -> dict:
+    """bank.importance.score와 같은 규칙을 v6 가중치로(공용 가중치를 건드리지 않는다)."""
+    imp.validate_basis(rows)
+    kinds = {r['kind'] for r in rows}
+    if 'exam_exclusion' in kinds:
+        return {'tier': 'Optional', 'importance': imp.BANK_IMPORTANCE['Optional'], 'score': 0.0, 'rule': 'exclusion'}
+    if 'exam_forecast' in kinds:
+        return {'tier': 'Essential', 'importance': imp.BANK_IMPORTANCE['Essential'], 'score': None, 'rule': 'forecast'}
+    total = sum(weights[k] for k in kinds if k in weights and k != 'current_exam')
+    total += weights['current_exam'] * len({r['year'] for r in rows if r['kind'] == 'current_exam'})
+    tier = ('Essential' if total >= imp.MUST_KNOW_SCORE else 'Core' if total >= imp.CORE_SCORE
+            else 'Important' if total >= imp.IMPORTANT_SCORE else 'Optional')
+    rule = 'sum'
+    if imp.FLOOR in kinds and tier == 'Optional':
+        tier, rule = 'Important', 'floor'
+    return {'tier': tier, 'importance': imp.BANK_IMPORTANCE[tier], 'score': total, 'rule': rule}
+
+
+def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True) -> dict[str, dict]:
+    """{문항 id: {tier, importance, score, rule, basis}}. `carry=False`는 물려받기 전 값(비교용)."""
+    own = any(i['own'] for i in items.values()) or bool(marked)
+    # 올해 교수 문항이 하나도 없으면 다른 교수 문항을 올해 것처럼 센다. 족집게형 강의는 그러지 않는다.
+    items = items if own else {k: {**v, 'own': True} for k, v in items.items()}
+    share = sum(any(e['kind'] == 'slide_emphasis' for e in q.get('emphasis', [])) for q in questions) / max(1, len(questions))
+    weights = {**imp.WEIGHTS, 'learning_objective': OBJECTIVE_WEIGHT,
+               'slide_emphasis': 0.0 if share > COMMON_SLIDE_EMPHASIS else imp.WEIGHTS['slide_emphasis']}
+    rows = {}
+    for q in questions:
+        found = basis(q, items)
+        rows[q['id']] = {**_score(found, weights), 'basis': found}
+    on = set(marked_pages(marked))
+    for q in questions:
+        row = rows[q['id']]
+        if q['learning_page'] in on and row['rule'] != 'exclusion' and imp.ORDER[row['tier']] < imp.ORDER[MARKED_FLOOR]:
+            row.update(tier=MARKED_FLOOR, importance=imp.BANK_IMPORTANCE[MARKED_FLOOR], rule='marked_page')
+    if not carry:
+        return rows
+    above: dict[str, list[str]] = {}
+    for q in questions:
+        for p in q['prerequisites']:
+            if p in rows and p != q['id']:
+                above.setdefault(p, []).append(q['id'])
+    name = {v: k for k, v in imp.ORDER.items()}
+    changed = True
+    while changed:   # 등급은 오르기만 하고 네 단계뿐이라 돌고 도는 선행이 있어도 끝난다
+        changed = False
+        for trunk, leaves in above.items():
+            if rows[trunk]['rule'] == 'exclusion':
+                continue
+            level = max(imp.ORDER[rows[leaf]['tier']] for leaf in leaves) - 1
+            if level > imp.ORDER[rows[trunk]['tier']]:
+                rows[trunk].update(tier=name[level], importance=imp.BANK_IMPORTANCE[name[level]], rule='carries')
+                changed = True
+    return rows
+
+
+# ── 학습 순서 ────────────────────────────────────────────────────────────────
+
+def order(questions: list[dict]) -> tuple[list[str], list[tuple[str, str]]]:
+    """(순서대로의 문항 id, 건너뛴 선행 [(문항, 선행)]). 쪽이 낮은 문항부터, 선행 문항 먼저.
+
+    선행이 뒤쪽 쪽에 있으면 앞으로 당겨 온다. 돌고 도는 선행은 멈추지 않고 그 한 줄만 건너뛴다
+    (사용자 2026-12-01 「슬라이드 번호가 가장 낮은 것에서 시작」)."""
+    by = {q['id']: q for q in questions}
+    number = {q['id']: n for n, q in enumerate(questions)}
+    key = lambda i: (by[i]['learning_page'] if by[i]['learning_page'] is not None else 10 ** 9, number[i])   # noqa: E731
+    placed, opened, out, skipped = set(), set(), [], []
+
+    def place(i):
+        if i in placed:
+            return
+        opened.add(i)
+        for p in sorted({p for p in by[i]['prerequisites'] if p in by and p != i}, key=key):
+            if p in opened:
+                skipped.append((i, p))
+            else:
+                place(p)
+        opened.discard(i)
+        placed.add(i)
+        out.append(i)
+
+    for i in sorted(by, key=key):
+        place(i)
+    return out, skipped
+
+
+# ── 공개 문서 조립 ───────────────────────────────────────────────────────────
+
+def _number(question_id: str) -> str:
+    return question_id[1:]
+
+
+def bank_question(q: dict, row: dict, items: dict, known: set, skipped: set, stimuli: list) -> dict:
+    """v6 문항 → 공개 문서의 문항. sequence는 list로 싣고 순서는 순서 맞추기 자산이 가진다."""
+    form, answers, options, correct = q['format'], q['answers'], [], []
+    if form == 'cloze':
+        units = blanks(q)
+        answer = _BLANK.sub(lambda m: m[1].strip(), q['question'])
+    elif form == 'mcq':
+        options, correct = [dict(o) for o in q['options']], list(answers)
+        text = {o['id']: o['text'] for o in options}
+        units = [text[i] for i in answers]
+        answer = ' / '.join(units)
+        form = 'mcq' if len(answers) == 1 else 'multi_select'
+    elif form == 'sequence':
+        units, answer, form = list(answers), ' → '.join(answers), 'list'
+    elif form == 'list':
+        units, answer = list(answers), ' / '.join(answers)
+    else:
+        units, answer = [answers[0]], answers[0]
+    page = q['learning_page']
+    refs = [{'source_id': 'S1', 'locator': f'p.{page}'}] if page else []
+    for item_id in q['exam']:
+        item = items.get(item_id)
+        for p in (item or {}).get('pages', []):
+            ref = {'source_id': item['source_id'], 'locator': f'p.{p}'}
+            if ref not in refs:
+                refs.append(ref)
+    n = _number(q['id'])
+    out = {'question_id': q['id'], 'concept_id': 'C' + n, 'tier': row['tier'], 'importance': row['importance'], 'advanced': False,
+           'item_difficulty': 2, 'format': form, 'retrieval_direction': 'direct', 'mcq_mode': 'recall_first' if options else 'none',
+           'question': q['question'], 'answer': answer, 'answer_units': units,
+           'prerequisites': [p for p in dict.fromkeys(q['prerequisites']) if p in known and p != q['id'] and (q['id'], p) not in skipped],
+           'explanation': q['explanation'], 'source_refs': refs, 'exam_rationale': '', 'conflict_id': '', 'options': options,
+           'correct_option_ids': correct, 'matching_left': [], 'matching_right': [], 'answer_pairs': [], 'sequence_items': [],
+           'correct_order': [], 'option_explanations': [], 'option_pools': [], 'point_ids': ['P' + n]}
+    if page:
+        out['learning_page'] = page
+    if stimuli:
+        out['stimuli'] = stimuli
+    return out
+
+
+def assemble(*, subject: str, run_id: str, title: str, revision: str, sources: list[dict], scope: str, questions: list[dict],
+             items: dict, stimuli: dict | None = None, marked=None, exam_date=None) -> dict:
+    """v6 문항 묶음 → `{document, table, order, skipped}`. 같은 입력이면 늘 같은 문서다(서버가 다시 조립해 대조한다).
+
+    `sources`: `[{source_id, label, sha256, kind: 'notes'|'exam', page_count}]`.
+    `stimuli`: `{문항 id: [그림]}` — 러너가 쪽 그림에서 잘라 만든 것."""
+    from studyez_contracts.learning_links.validate import question_hash
+    from studyez_contracts.roots.validate import document_hash
+    stimuli = stimuli or {}
+    page_counts = {s['source_id']: s['page_count'] for s in sources}
+    found = question_errors(questions, set(items), page_counts)
+    require(not found, 'v6: 형식 오류가 남은 문항이 있다: ' + ', '.join(sorted(str(k) for k in found)))
+    rows = tiers(questions, items, marked)
+    ids, skipped = order(questions)
+    by, skip = {q['id']: q for q in questions}, set(skipped)
+    bank_questions = [bank_question(q, rows[q['id']], items, set(by), skip, stimuli.get(q['id']) or []) for q in questions]
+    concepts = [{'concept_id': q['concept_id'], 'title': q['question'][:80], 'graph_title': '', 'core_facts': [q['answer'][:200]],
+                 'source_refs': q['source_refs'], 'importance': q['importance'], 'importance_rationale': POLICY,
+                 'concept_difficulty': 2, 'tier': q['tier'], 'exam_signal_strength': 'medium', 'related_concepts': []} for q in bank_questions]
+    bank = {'build_meta': {'schema_version': '3.3', 'lecture_title': title}, 'source_summary': [], 'source_conflicts': [],
+            'concepts': concepts,
+            'retrieval_plan': [{'concept_id': c['concept_id'], 'directions': ['direct'], 'repetition_budget': 1, 'target_mastery': 0.85} for c in concepts],
+            'questions': bank_questions, 'audit_summary': {'summary': POLICY, 'rejected_candidate_count': 0, 'changes': []}, 'warnings': []}
+    table = {'policy': POLICY, 'source': 'question', 'questions': rows}
+    relations, targets, mappings, points, coverage = [], [], [], [], []
+    for q in bank_questions:
+        n, page = _number(q['question_id']), by[q['question_id']]['learning_page']
+        first = q['source_refs'][0]
+        evidence = [{'source_id': first['source_id'], 'locator': first['locator'], 'pages': [page if page else int(first['locator'][2:])]}]
+        reason = f'{POLICY}: 문항 하나가 연결 하나를 묻는다'
+        relations.append({'relation_id': 'R' + n, 'from_id': 'C' + n, 'to_id': 'C' + n, 'kind': 'association', 'condition': q['answer'][:300],
+                          'evidence': evidence, 'review_status': 'reviewed', 'reason': reason})
+        targets.append({'target_id': 'T' + n, 'title': q['question'][:120], 'concept_ids': ['C' + n], 'relation_ids': ['R' + n], 'role': 'leaf',
+                        'reason': reason, 'evidence': evidence,
+                        'directions': [{'direction_id': 'D' + n, 'cue': q['question'], 'answer_scope': q['answer'][:500], 'requirement': 'required',
+                                        'relation_ids': ['R' + n], 'components': [{'component_id': f'K{n}_1', 'text': q['answer'][:500]}],
+                                        'requires_visual': bool(q.get('stimuli'))}],
+                        'importance': imp.target_axes(table, [q['question_id']], page_counts)})
+        mappings.append({'question_id': q['question_id'], 'question_sha256': question_hash(q, bank), 'target_id': 'T' + n, 'direction_id': 'D' + n,
+                         'tested_relation_ids': ['R' + n], 'provided_relation_ids': [], 'explanation_relation_ids': [], 'reason': reason})
+        points.append({'point_id': 'P' + n, 'text': q['question'][:200], 'evidence': evidence, 'target_ids': ['T' + n],
+                       'scope_status': 'included', 'reason': reason})
+        coverage.append({'point_id': 'P' + n, 'status': 'covered', 'confirmed_direction_ids': ['D' + n], 'partial_direction_ids': [],
+                         'missing_direction_ids': [], 'unknown_direction_ids': [], 'reason': reason, 'exclusion_basis': None})
+    review = {'schema_version': 'learning-links/2', 'hash_policy': 'learning-links-question/1', 'bank_sha256': document_hash(bank),
+              'lecture_id': f'{subject}/{run_id}',
+              'scope': {'label': title, 'included': [scope], 'excluded': [], 'reviewed': [], 'limitations': [], 'outside_list_review': 'none'},
+              'provenance': {'status': 'reviewed', 'method': METHOD, 'reviewer': 'code', 'independent_points': 'derived',
+                             'notes': '개념 지도 없이 문항마다 뼈대를 코드가 만들었다'},
+              'sources': [{'source_id': s['source_id'], 'label': s['label'], 'sha256': s['sha256'], 'kind': s['kind'], 'professor': None,
+                           'year': None, 'page_count': s['page_count']} for s in sources],
+              'concepts': [{'concept_id': c['concept_id'], 'label': c['title'], 'parent_ids': []} for c in concepts],
+              'relations': relations, 'targets': targets, 'points': points, 'mappings': mappings, 'coverage': coverage}
+    document = {'schema_version': 'roots/1', 'generation_policy': DOCUMENT_POLICY, 'concept_map': 'none', 'revision': revision, 'title': title,
+                'review': review, 'bank_snapshot': bank, 'bank_source': 'standalone', 'bank_build_id': None,
+                'adopted_target_ids': [t['target_id'] for t in targets],
+                'tasks': [{'task_id': 'task-' + document_hash([i, 'D' + _number(i)])[:24], 'question_id': i, 'direction_id': 'D' + _number(i)} for i in ids],
+                'exam_date': exam_date, 'equivalences': [], 'prerequisites': []}
+    return {'document': document, 'table': table, 'order': ids, 'skipped': [list(pair) for pair in skipped]}
+
+
+def bank_errors(document: dict) -> list[str]:
+    """은행 검사(품질 규칙 제외)에서 「선행은 같은 쪽이거나 앞쪽」 한 줄만 뺀 것.
+
+    v6는 선행 문항이 뒤쪽 쪽에 있을 수 있다. 학습 순서가 그 문항을 앞으로 당겨 온다(spec R5)."""
+    from studyez_contracts.bank.validate import validate_bank
+    sources = [s['source_id'] for s in document['review']['sources']]
+    report = validate_bank(document['bank_snapshot'], sources, check_quality=False)
+    return [e for e in report['errors'] if '학습 위치가 선행 문항' not in e]
+
+
+# ── 자산과 검토 의견 ─────────────────────────────────────────────────────────
+
+def mcq_asset(document: dict, choices: dict) -> dict:
+    """v6 선지(`{문항 id: {choices, correct_ids, wrong}}`) → 선지 자산(`root-mcq/2`). 모델을 다시 부르지 않는다.
+
+    지금 자산 검사에 맞는 문항만 싣고 나머지는 이유와 함께 `skipped`에 둔다(그 문항은 주관식으로 남는다)."""
+    from studyez_contracts.bank.slide_focus import authored_hash
+    from studyez_contracts.roots import mcq
+    questions = {q['question_id']: q for q in document['bank_snapshot']['questions']}
+    rows, skipped = {}, {}
+    for qid, row in (choices or {}).items():
+        q = questions.get(qid)
+        if q is None:
+            continue
+        if not mcq.eligible(q) or mcq.groups(q):
+            skipped[qid] = '묶음 문항이거나 선지를 붙일 수 없는 형식'
+            continue
+        wrong = [{'id': mcq.choice_id(qid, c['text']), 'text': c['text'], 'source': row['wrong'][c['id']].get('from') or 'made',
+                  'why_wrong': row['wrong'][c['id']]['why_wrong']} for c in row['choices'] if c['id'] in row['wrong']]
+        entry = {'question_hash': authored_hash(q), 'wrong': wrong}
+        errors = mcq.entry_errors_v2(q, entry)
+        if errors:
+            skipped[qid] = '; '.join(errors)[:300]
+        else:
+            rows[qid] = entry
+    return {'schema': 'root-mcq/2', 'revision': document['revision'], 'questions': rows, 'skipped': skipped}
+
+
+def order_asset(document: dict, questions: list[dict]) -> dict:
+    """v6의 sequence 문항 → 순서 맞추기 자산(`root-order/1`). 답을 바른 순서대로 적었으므로 순열은 0..n-1이다."""
+    from studyez_contracts.roots import order as contract
+    bank = {q['question_id']: q for q in document['bank_snapshot']['questions']}
+    rows, rest = {}, {}
+    for q in questions:
+        if q['format'] != 'sequence':
+            continue
+        target = bank[q['id']]
+        if contract.eligible(target):
+            rows[q['id']] = contract.entry(target, list(range(len(target['answer_units']))), f'{POLICY}: 출제가 순서 문항으로 썼다')
+        else:
+            rest[q['id']] = '단계가 3개 미만이거나 묶음 문항'
+    return {'schema': contract.SCHEMA, 'revision': document['revision'], 'questions': rows, 'not_ordered': rest}
+
+
+def medical(reviews: list[dict], known: set) -> dict:
+    """v6 검토 의견 → 결과 기록의 의학 검토 칸(학생 화면 「검토 의견」이 읽는 모양). 종류는 note 앞에 붙인다."""
+    rows = []
+    for r in reviews or []:
+        if r.get('id') in known and r.get('kind') in REVIEW_KINDS and str(r.get('note') or '').strip():
+            where = f" ({r['where'].strip()})" if str(r.get('where') or '').strip() else ''
+            rows.append({'question_id': r['id'], 'verdict': 'doubt', 'kind': r['kind'],
+                         'note': f"[{REVIEW_KINDS[r['kind']]}] {r['note'].strip()}{where}", 'suggested_answer': ''})
+    return {'policy': 'v6-medical/1', 'reviews': rows}
+
+
+# ── 결과 검사 ────────────────────────────────────────────────────────────────
+
+def validate_result(result, packet) -> dict:
+    """러너가 보낸 결과를 서버가 다시 본다: 받은 문항으로 문서를 다시 조립해 보낸 문서와 같은지 대조한다."""
+    from studyez_contracts.roots.validate import validate_document
+    require(type(result) is dict and set(result) == RESULT_KEYS, 'result: missing or unknown artifacts')
+    document, manifest = result['document'], result['manifest']
+    require(type(document) is dict and type(manifest) is dict, 'result: malformed document/manifest')
+    require(manifest.get('pipelineVersion') == POLICY, 'result: not a root-generation/6 result')
+    v6 = manifest.get('v6')
+    require(type(v6) is dict and type(v6.get('questions')) is list and type(v6.get('examItems')) is dict, 'result: v6 questions required')
+    require(document.get('revision') == packet.get('revision'), 'result: different revision')
+    sources = {s['source_id']: s for s in document.get('review', {}).get('sources', [])}
+    for s in packet.get('sources', []):
+        sid = s.get('source_id') or s.get('sourceId')
+        if sid in sources:
+            require(sources[sid]['sha256'] == s['sha256'], 'result: different source file')
+    validate_document(document)
+    require(document.get('concept_map') == 'none', 'result: v6 has no concept map')
+    stimuli = {q['question_id']: q['stimuli'] for q in document['bank_snapshot']['questions'] if q.get('stimuli')}
+    again = assemble(subject=packet['subject'], run_id=packet['runId'], title=document['title'], revision=document['revision'],
+                     sources=[{k: s[k] for k in ('source_id', 'label', 'sha256', 'kind', 'page_count')} for s in document['review']['sources']],
+                     scope=document['review']['scope']['included'][0], questions=v6['questions'], items=v6['examItems'], stimuli=stimuli,
+                     marked=v6.get('marked'), exam_date=document.get('exam_date'))
+    require(again['document'] == document, 'result: document is not the assembly of the submitted questions')
+    errors = bank_errors(document)
+    require(not errors, 'result: bank errors: ' + '; '.join(errors[:3]))
+    known = {q['id'] for q in v6['questions']}
+    require(all(r.get('question_id') in known for r in (result['medical'] or {}).get('reviews', [])), 'result: review of an unknown question')
+    return result
