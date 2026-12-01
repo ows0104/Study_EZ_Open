@@ -36,7 +36,7 @@ A → B → C로 이어지면 A → B를 먼저 묻고, 그다음에 B → C를 
 |---|---|---|
 | basic | 답 하나 | answers에 하나 |
 | list | 항목 나열 | answers에 항목마다 하나 |
-| cloze | 문장 속 빈칸 | question에 {정답}, answers는 비움 |
+| cloze | 문장의 핵심 개념의 의미 있는 덩어리 전체를 {정답}으로 가린다 (예: 「강한 {독소}로 {염증세포}가 모이기 전에 급격한 {조직괴사}가 일어난다」, 「Moxifloxacin은 {K⁺ 통로}를 막아 {재분극}을 늦추고 {QT 간격}을 늘린다」) | question에 {정답}, answers는 비움 |
 | ox | 명제의 참·거짓 | answers는 ["O"] 또는 ["X"], explanation 첫 문장이 이유 |
 | sequence | 순서 | answers에 바른 순서대로 |
 | mcq | 선지 판별 (예: 「다음 중 적절하지 않은 것은?」) | options에 선지, answers에 정답 선지 id |
