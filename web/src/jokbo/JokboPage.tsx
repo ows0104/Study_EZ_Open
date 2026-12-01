@@ -6,11 +6,16 @@ import { useNoteLecture } from "../notes/noteLecture";
 import { Icon } from "../shell/icons";
 import type { JokboBand, JokboDoc, JokboItem, JokboMark, JokboResponse } from "../types/jokbo";
 import { JokboBody } from "./JokboBody";
+import { FigureProvider, useFreshFigures } from "./figures";
 import { RATINGS, shownBand, useMarkWriter, type Shown } from "./marks";
 import {
   changedChoices, defaultScope, grade, needed, otherYears, pickItems, professorsOf, sameItemIds, yearsOf,
   type JokboOrder, type JokboScope, type Verdict,
 } from "./selection";
+import {
+  clearRun, eventRun, readRun, restoreRun, runPosition, toSaved, writeRun, type Restored, type RunResult,
+} from "./resume";
+import { useRunHistory } from "./runHistory";
 import "../bank/main-quiz.css";
 import "../lecture/prequiz.css";
 import "./jokbo.css";
@@ -63,26 +68,58 @@ export function JokboPage() {
   useNoteLecture(data ? lectureTitle(data.doc) : null);
 
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate("/"));
-  const start = (items: JokboItem[]) => { setQueue(items); setRound(r => r + 1); };
+  // 이어풀기(2026-12-01-jokbo-resume): 이 강의의 끝나지 않은 판. 풀이 중이면 새로고침 뒤 바로 그 판으로.
+  const runKey = eventRun(eventId);
+  const [saved, setSaved] = useState(() => readRun(runKey));
+  const [initial, setInitial] = useState<Restored | null>(null);
+  const run = useRunHistory();
+  const start = (items: JokboItem[], from: Restored | null = null) => {
+    setInitial(from); setQueue(items); setRound(r => r + 1); run.mark();
+  };
   const startRange = (items: JokboItem[]) => { range.current = items; start(items); };
   const finished = useCallback(() => {
     api(`/api/jokbo/events/${encodeURIComponent(eventId)}/rounds`, { method: "POST" })
       .catch(() => { /* 회독 기록 실패는 끝 화면을 막지 않는다 */ });
   }, [eventId]);
+  const figures = useFreshFigures(useCallback(
+    () => api<JokboResponse>(`/api/jokbo/events/${encodeURIComponent(eventId)}`).then(got => [got.doc]), [eventId]));
+
+  function resume() {
+    if (!data || !saved) return;
+    const byId = new Map(data.doc.items.map(it => [it.id, it]));
+    const got = restoreRun(saved, id => byId.get(id));
+    if (!got) { clearRun(runKey); setSaved(null); return; }
+    if (saved.full) range.current = got.items;
+    start(got.items, got);
+  }
+  useEffect(() => {
+    if (data && run.wanted()) resume();
+  }); // eslint-disable-line react-hooks/exhaustive-deps -- 문서를 받은 뒤 한 번(wanted가 한 번만 참)
+
+  const progress = (p: RunProgress) => {
+    if (!queue) return;
+    if (p.done) clearRun(runKey);
+    else writeRun(runKey, toSaved([eventId], queue, p.results, p.shown, queue === range.current));
+  };
+  const exit = () => { setQueue(null); run.clear(); setSaved(readRun(runKey)); };
 
   if (error) return <main className="main-quiz-learning jokbo-learning"><p className="notice is-error">{error}</p></main>;
   if (!data) return <main className="main-quiz-learning jokbo-learning"><p className="event-panel-loading">불러오는 중…</p></main>;
   return (
     <main className={`main-quiz-learning jokbo-learning${queue ? "" : " is-start"}`}>
-      {queue
-        ? <JokboSolve key={round} items={queue} bands={bands}
-            titleOf={() => lectureTitle(data.doc)} whoOf={it => professorsOf(data.doc, it.id)}
-            onExit={() => setQueue(null)} onLeave={back} onRetry={start} onAnswered={answered} onRate={rate}
-            onUnanswer={unanswer} onFinish={queue === range.current ? finished : undefined} />
-        : <JokboStart data={data} onBack={back} onStart={startRange} />}
+      <FigureProvider value={figures}>
+        {queue
+          ? <JokboSolve key={round} items={queue} bands={bands} initial={initial} onProgress={progress}
+              titleOf={() => lectureTitle(data.doc)} whoOf={it => professorsOf(data.doc, it.id)}
+              onExit={exit} onLeave={back} onRetry={items => start(items)} onAnswered={answered} onRate={rate}
+              onUnanswer={unanswer} onFinish={queue === range.current ? finished : undefined} />
+          : <JokboStart data={data} onBack={back} onStart={startRange}
+              resume={saved ? { ...runPosition(saved), onClick: resume } : undefined} />}
+      </FigureProvider>
     </main>
   );
 }
+
 
 /** 시간표 제목 앞의 분야 머리(「미생물학) 」)를 뗀다 — 강의 패널 제목과 같게. */
 export function lectureTitle(doc: JokboDoc): string {
@@ -105,7 +142,20 @@ function loadChoice(doc: JokboDoc): { scope: JokboScope; years: string[] | null;
   return { scope: defaultScope(doc), years: null, order: "new" };
 }
 
-function JokboStart({ data, onBack, onStart }: { data: JokboResponse; onBack: () => void; onStart: (items: JokboItem[]) => void }) {
+/** 「이어풀기 k / N」. 끝나지 않은 판이 있을 때만. */
+export type ResumeOffer = { at: number; total: number; onClick: () => void };
+
+export function ResumeButton({ offer }: { offer: ResumeOffer }) {
+  return (
+    <button className="mq-start-button jokbo-resume" onClick={offer.onClick}>
+      <Icon.play />이어풀기<span className="mq-card-count" aria-label={`${offer.total}문제 중 ${offer.at}번째`}>{offer.at} / {offer.total}</span>
+    </button>
+  );
+}
+
+function JokboStart({ data, onBack, onStart, resume }: {
+  data: JokboResponse; onBack: () => void; onStart: (items: JokboItem[]) => void; resume?: ResumeOffer;
+}) {
   const doc = data.doc;
   const others = useMemo(() => otherYears(doc), [doc]);
   const sameCount = sameItemIds(doc).length;
@@ -189,9 +239,12 @@ function JokboStart({ data, onBack, onStart }: { data: JokboResponse; onBack: ()
             ))}
           </div>
         </div>
-        <button className="mq-start-button" disabled={!items.length} onClick={() => onStart(items)}>
-          <Icon.play />시작<span className="mq-card-count" aria-label={`문제 ${items.length}개`}>{items.length}</span>
-        </button>
+        <div className="jokbo-start-actions">
+          {resume ? <ResumeButton offer={resume} /> : null}
+          <button className={`mq-start-button${resume ? " is-quiet" : ""}`} disabled={!items.length} onClick={() => onStart(items)}>
+            <Icon.play />시작<span className="mq-card-count" aria-label={`문제 ${items.length}개`}>{items.length}</span>
+          </button>
+        </div>
       </section>
     </section>
   );
@@ -200,7 +253,10 @@ function JokboStart({ data, onBack, onStart }: { data: JokboResponse; onBack: ()
 // ─────────────────────────────────────────────── 풀이
 
 /** `before`: 표시를 고르기 직전의 값(틀리면 서버가 붙인 high 포함). z로 되돌리면 이 값으로 돌린다. */
-type Result = { item: JokboItem; verdict: Verdict; picked: number[]; band?: Shown; before?: JokboBand | null };
+type Result = RunResult;
+
+/** 판 진행(이어풀기 저장용). `done`: 끝 화면. */
+export type RunProgress = { results: Result[]; shown: boolean; done: boolean };
 
 const BACK_ICON = (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
@@ -210,8 +266,12 @@ const BACK_ICON = (
  * 풀이·끝 화면. 강의 하나 족보와 족보 모아풀기(`JokboMix`)가 같이 쓴다(2026-11-18).
  * `titleOf`: 머리줄 강의 제목(문항이 없으면 끝 화면), `whoOf`: 그 문항의 출제 구획·교수.
  */
-export function JokboSolve({ items, titleOf, hideableTitle, whoOf, bands, onExit, onLeave, onRetry, onAnswered, onRate, onUnanswer, onFinish }: {
+export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle, whoOf, bands, onExit, onLeave, onRetry, onAnswered, onRate, onUnanswer, onFinish }: {
   items: JokboItem[];
+  /** 이어풀기로 되살린 판(2026-12-01-jokbo-resume). 없으면 처음부터. */
+  initial?: Restored | null;
+  /** 첫 답 뒤로 답·표시·되돌리기마다. 새 판은 첫 답 전에는 부르지 않는다(저장된 판을 덮지 않게). */
+  onProgress?: (progress: RunProgress) => void;
   titleOf: (item?: JokboItem) => string;
   /** 족보 모아풀기(2026-11-24): 우상단 「강의명 숨기기」 스위치를 그린다. */
   hideableTitle?: boolean;
@@ -225,10 +285,12 @@ export function JokboSolve({ items, titleOf, hideableTitle, whoOf, bands, onExit
   /** 고른 범위 전부를 푸는 판이면 있다. 끝 화면에 닿을 때 한 번 부른다(회독 1). */
   onFinish?: () => void;
 }) {
-  const [index, setIndex] = useState(0);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [shown, setShown] = useState(false);
-  const [results, setResults] = useState<Result[]>([]);
+  const [results, setResults] = useState<Result[]>(() => initial?.results ?? []);
+  const [index, setIndex] = useState(() => results.filter(r => r.band !== undefined).length);
+  const [shown, setShown] = useState(() => Boolean(initial?.shown));
+  const [picked, setPicked] = useState<number[]>(() => (initial?.shown ? results[results.length - 1].picked : []));
+  // 되살린 답은 Z로 답 선택까지 취소하지 않는다 — 답 취소에 쓰는 서버 이전 값이 새로고침 전 메모리에만 있었다.
+  const floor = initial?.results.length ?? 0;
   const [titleHidden, toggleTitleHidden] = useLectureNameHidden();
   const item = items[index] as JokboItem | undefined;
   const verdict = shown ? results[results.length - 1]?.verdict : undefined;
@@ -265,6 +327,7 @@ export function JokboSolve({ items, titleOf, hideableTitle, whoOf, bands, onExit
     const last = results[results.length - 1];
     if (!last) return;
     if (shown) {
+      if (results.length <= floor) return;
       onUnanswer(last.item.id, last.verdict);
       setResults(prev => prev.slice(0, -1));
       setPicked([]);
@@ -278,7 +341,7 @@ export function JokboSolve({ items, titleOf, hideableTitle, whoOf, bands, onExit
       setShown(true);
     }
     window.scrollTo({ top: 0 });
-  }, [shown, results, onRate, onUnanswer]);
+  }, [shown, results, floor, onRate, onUnanswer]);
 
   const pick = useCallback((n: number) => {
     if (!item || shown) return;
@@ -316,6 +379,16 @@ export function JokboSolve({ items, titleOf, hideableTitle, whoOf, bands, onExit
   // 끝 화면에 닿으면 한 번만. 판마다 새로 마운트된다(key=round).
   const counted = useRef(false);
   const done = !item;
+
+  // 이어풀기 저장: 이 판이 첫 답을 고른 뒤부터(되살린 판은 처음부터).
+  const owned = useRef(Boolean(initial));
+  const progressRef = useRef(onProgress);
+  progressRef.current = onProgress;
+  useEffect(() => {
+    if (!owned.current && !results.length) return;
+    owned.current = true;
+    progressRef.current?.({ results, shown, done });
+  }, [results, shown, done]);
   useEffect(() => {
     if (!done || counted.current || !onFinish) return;
     counted.current = true;

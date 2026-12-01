@@ -125,3 +125,9 @@
   .jokbo-kept-card,.jokbo-note{padding:18px 14px}
   .main-quiz-learning .jokbo-show-all{margin-left:0}
 }
+
+/* 이어풀기(2026-12-01-jokbo-resume): 끝나지 않은 판이 있으면 「이어풀기」가 앞, 「시작」은 한 단계 낮춘다. */
+.jokbo-start-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;flex:none}
+.main-quiz-learning .mq-start-button.is-quiet{background:var(--surface);color:var(--accent-ink,var(--accent));border:1px solid var(--accent-line);box-shadow:none}
+.main-quiz-learning .mq-start-button.is-quiet:hover:not(:disabled){background:var(--hover)}
+@media(max-width:640px){.jokbo-start-actions{width:100%}.jokbo-start-actions .mq-start-button{flex:1 1 auto}}
