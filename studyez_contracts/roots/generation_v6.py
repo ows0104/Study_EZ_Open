@@ -173,6 +173,29 @@ def marked_pages(record) -> list[int]:
     return sorted({p for row in (record or {}).get('pages', []) if row.get('source_id') == 'S1' for p in row.get('pages', [])})
 
 
+def marked_keep(questions: list[dict], items: dict, marked) -> tuple[list[dict], list[dict]]:
+    """족집게형 강의에서 짚지 않은 쪽 문항을 거른다(사용자 2026-12-01 「이것만 내도 될듯」). → (남긴 것, 뺀 것).
+
+    짚지 않은 쪽 문항은 셋 중 하나일 때만 남는다: 교수의 말(forecast)이 있다, 올해 담당 교수의 족보가 냈다,
+    남은 문항이 딛고 선 문항이다(선행 문항으로 이어져 있다). 지시문만으로는 두 번 줄지 않았다 —
+    생식자 발생에서 짚지 않은 쪽 54문항 중 조건에 맞는 것은 7개였다. 짚은 쪽 기록이 없으면 아무것도 빼지 않는다.
+    뺀 문항을 가리키던 선행 문항 칸은 지운다."""
+    if not marked:
+        return list(questions), []
+    on = set(marked_pages(marked))
+    by = {q['id']: q for q in questions}
+    keep = {q['id'] for q in questions if q['learning_page'] in on or (q.get('forecast') or '').strip()
+            or any((items.get(e) or {}).get('own') for e in q['exam'])}
+    todo = list(keep)
+    while todo:
+        for p in by[todo.pop()]['prerequisites']:
+            if p in by and p not in keep:
+                keep.add(p)
+                todo.append(p)
+    kept = [{**q, 'prerequisites': [p for p in q['prerequisites'] if p in keep or p not in by]} for q in questions if q['id'] in keep]
+    return kept, [q for q in questions if q['id'] not in keep]
+
+
 # ── 등급 ────────────────────────────────────────────────────────────────────
 
 def basis(question: dict, items: dict) -> list[dict]:
