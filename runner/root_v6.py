@@ -202,22 +202,30 @@ class Run:
             philosophy=part('# 2. 철학', '# 3. 형식'), format=part('# 3. 형식', '# 4. 규칙'), rules=part('# 4. 규칙', '# 5. 계약'))
         task = with_marked(task, self.paragraph)
         taken = {q.get('id') for q in base}
+        padded: dict = {}
 
         def check(value):
             new = value.get('questions') if isinstance(value, dict) else None
             if not isinstance(new, list) or any(not isinstance(q, dict) for q in new):
                 raise StageError('questions가 없다')
+            padded.update(v6.pad_ids(new))        # Q65 → Q065: 자릿수만 다른 id는 코드가 맞춘다
             ids = [q.get('id') for q in new]
             if len(set(ids)) != len(ids) or taken & set(ids):
                 raise StageError('새 문항의 id가 있는 문항과 겹친다')
         value = self.call('fill', task, 'cover.json', {**self.common, 'questions.json': {'questions': base},
                                                        'questions.schema.json': read(PROMPTS / 'questions.schema.json')}, check)
         self.cover = {k: value.get(k, []) for k in ('exam', 'remarks', 'roots')}
+        renamed = {**padded, **v6.pad_ids(value['questions'])}   # 끝난 단계를 다시 읽을 때도 같은 결과가 되게
+        if renamed:
+            self.stages['fill']['paddedIds'] = renamed
         return value['questions']
 
     def check(self, questions: list[dict]) -> list[dict]:
         """코드가 먼저 보고 걸린 문항만 모델이 고친다. 두 번 고쳐도 남으면 멈춘다. 문항을 빼지 않는다."""
         record = {'normalized': {}, 'repairs': []}
+        renamed = v6.pad_ids(questions)
+        if renamed:
+            record['paddedIds'] = renamed
         for attempt in range(3):
             for q in questions:
                 changed = v6.normalize(q) if isinstance(q, dict) else []

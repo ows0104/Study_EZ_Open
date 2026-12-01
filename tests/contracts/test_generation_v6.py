@@ -117,6 +117,19 @@ def test_normalize_fills_nulls_without_changing_meaning():
     assert v6.question_errors([one], set(), {'S1': 30}) == {}
 
 
+def test_ids_that_differ_only_in_digits_are_padded_with_their_references():
+    # 2026-12-01 시험: 채우기가 Q65~Q84로 써서 강의 전체가 형식 검사에서 멈췄다.
+    qs = [q(1), q(2), q(3)]
+    qs[1]['id'], qs[2]['id'] = 'Q2', 'Q03'
+    qs[2]['prerequisites'] = ['Q2', 'Q001']
+    assert v6.pad_ids(qs) == {'Q2': 'Q002', 'Q03': 'Q003'}
+    assert [x['id'] for x in qs] == ['Q001', 'Q002', 'Q003'] and qs[2]['prerequisites'] == ['Q002', 'Q001']
+    assert v6.question_errors(qs, set(), {'S1': 30}) == {} and v6.pad_ids(qs) == {}
+    clash = [q(1), q(2)]
+    clash[1]['id'] = 'Q1'                              # 맞추면 Q001과 겹친다: 건드리지 않고 형식 오류로 남긴다
+    assert v6.pad_ids(clash) == {} and 'Q1' in v6.question_errors(clash, set(), {'S1': 30})
+
+
 def result_of(built, qs):
     return {'brief': {}, 'document': built['document'], 'sourceAudit': {}, 'medical': v6.medical([], set()), 'validation': {},
             'manifest': {'pipelineVersion': v6.POLICY, 'v6': {'questions': qs, 'examItems': ITEMS, 'marked': None}}}

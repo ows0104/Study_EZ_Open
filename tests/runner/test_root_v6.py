@@ -143,6 +143,16 @@ def test_format_errors_go_back_once_and_no_question_is_dropped(tmp_path):
     assert sorted(p.name for p in (out / 'v6' / 'repair-1').iterdir() if p.is_file()) == ['author-task.md', 'done.json', 'errors.json', 'questions.json', 'repaired.json', 'task.md']
 
 
+def test_two_digit_ids_from_the_fill_are_padded_by_code_without_a_repair_call(tmp_path):
+    filled = json.loads(json.dumps(FILLED))
+    filled[0]['id'] = 'Q6'
+    model = Model(answers={'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': filled}, 'cover.json')})
+    result, p, out = run(tmp_path, model)
+    assert model.calls == ['author', 'fill', 'choices', 'review']          # 수선을 부르지 않는다
+    assert [x['question_id'] for x in result['document']['bank_snapshot']['questions']][-1] == 'Q006'
+    assert next(s for s in result['manifest']['stages'] if s['name'] == 'fill')['paddedIds'] == {'Q6': 'Q006'}
+
+
 def test_format_errors_left_after_two_repairs_stop_the_run(tmp_path):
     broken = json.loads(json.dumps(AUTHORED))
     broken[3]['answers'] = ['거짓']                     # 가짜 수선은 이 오류를 못 고친다

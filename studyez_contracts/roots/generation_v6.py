@@ -43,6 +43,30 @@ def blanks(question: dict) -> list[str]:
     return [m.strip() for m in _BLANK.findall(question.get('question') or '')]
 
 
+def pad_ids(questions: list) -> dict[str, str]:
+    """`Q65`처럼 자릿수만 다른 id를 `Q065`로 맞춘다. 선행 문항이 가리키는 곳도 같이 바꾼다. {옛 id: 새 id}.
+
+    2026-12-01 시험(발생 1~2주): 채우기가 새 문항 20개를 Q65~Q84로 썼다. 수선은 id를 그대로 두라는 지시라 고치지 못했고
+    그 강의 전체가 형식 검사에서 멈췄다. 뜻이 같은 것은 코드가 맞춘다. 맞춘 id가 다른 문항과 겹치면 건드리지 않는다(형식 오류로 남는다)."""
+    ids = [q.get('id') for q in questions if type(q) is dict]
+    renamed = {}
+    for i in ids:
+        if type(i) is str and re.fullmatch(r'Q[0-9]{1,2}', i):
+            padded = 'Q' + i[1:].zfill(3)
+            if padded not in ids and padded not in renamed.values():
+                renamed[i] = padded
+    if renamed:
+        for q in questions:
+            if type(q) is not dict:
+                continue
+            if q.get('id') in renamed:
+                q['id'] = renamed[q['id']]
+            if type(q.get('prerequisites')) is list:
+                # 세 자리 id가 따로 있는 문항을 가리키던 것은 그대로 둔다(ids에 없던 것만 바꾼 것이므로 겹치지 않는다).
+                q['prerequisites'] = [renamed.get(p, p) for p in q['prerequisites']]
+    return renamed
+
+
 def normalize(question: dict) -> list[str]:
     """뜻이 같은 채로 모양만 맞춘다(빈 칸 null → 빈 값, 앞뒤 공백). 바꾼 칸의 이름."""
     changed = []
