@@ -74,10 +74,13 @@ def replaced_files(doc):
 
 
 def validate_document(doc):
-    require(type(doc) is dict and set(doc)-{'generation_policy', 'replaced_sources'} == {
+    require(type(doc) is dict and set(doc)-{'generation_policy', 'replaced_sources', 'concept_map'} == {
         'schema_version', 'revision', 'title', 'review', 'bank_snapshot', 'bank_source',
         'bank_build_id', 'adopted_target_ids', 'tasks', 'exam_date', 'equivalences', 'prerequisites'}, 'roots: missing or unknown fields')
     require(doc['schema_version'] == 'roots/1', 'roots: unsupported schema')
+    # 개념 지도는 필수가 아니다(docs/changes/2026-12-01-question-map-split R4). 칸이 없으면 지도가 있는 판이다.
+    # "none"인 판도 개념·목표·방향 뼈대는 그대로 검증한다 — 화면만 개념 지도를 내지 않는다.
+    require(doc.get('concept_map', 'none') == 'none', 'roots: concept_map is "none" when present')
     replaced = replaced_files(doc)
     if 'generation_policy'in doc:
         require(doc['generation_policy']in('root-generation/2','root-generation/4')and doc['review']['schema_version']=='learning-links/2','roots: invalid generation policy')

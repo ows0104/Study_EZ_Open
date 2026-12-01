@@ -154,6 +154,8 @@ def overview_data(db, row, user, when):
     progress = state.question_progress(document, events, available, when, configured, counted, skip)
     return {'revision': row.revision, 'title': row.document['title'], 'policyReady': True, 'policy': configured,
             'scope': content.learner_scope(row.document),
+            # 개념 지도가 없는 판이면 강의 패널이 버튼을 그리지 않는다(2026-12-01-question-map-split R4).
+            'conceptMap': row.document.get('concept_map') != 'none',
             'summary': state.summary(document, events, available, when, configured, skip, cards=progress),
             'plan': planned,
             'focus': {'tiers': chosen, 'prereqs': prereqs, 'counts': {name: sum(tiers[t] == name for t in available) for name in policy.TIERS}},
@@ -1188,11 +1190,20 @@ def read_map(session_id: str, user: CurrentUser = Depends(require_approved_user)
     task = row.tasks[row.state['index']] if row.state['index'] < len(row.tasks) else None
     current = next((t['concept_ids'] for t in state.targets(doc.document) if task and
                     any(d['direction_id'] == task['direction_id'] for d in t['directions'])), [])
-    return map_payload(doc, current)
+    return map_payload(doc, current, learner_question(db, doc, user.id))
 
 
-def map_payload(doc, current):
-    return {'concepts': doc.document['review']['concepts'], 'relations': doc.document['review']['relations'], 'currentConceptIds': current,
+def learner_question(db, doc, user_id):
+    """문항 → 이 학습자에게 보이는 문항(개인 수정·내 중요도). 문항 목록과 같은 규칙."""
+    edits, tiers = personal_edits(db, doc, user_id), content.tiers_for(db, doc, user_id)
+    return lambda q: content.with_tier(with_personal(q, edits), tiers)
+
+
+def map_payload(doc, current, shown=lambda q: q):
+    # 문항 지도(2026-12-01-question-map-split): 같은 응답에 싣는다. 그래서 열람 기록은 개념 지도와 한 경로다.
+    from app.root_learning import question_map
+    return {'conceptMap': question_map.has_concept_map(doc.document), 'questionMap': question_map.rows(doc.document, shown),
+            'concepts': doc.document['review']['concepts'], 'relations': doc.document['review']['relations'], 'currentConceptIds': current,
             'targets': state.targets(doc.document), 'scope': content.learner_scope(doc.document),
             'readyDirectionIds':sorted({t['direction_id']for t in doc.document['tasks']}),
             'points': doc.document['review']['points'], 'coverage': doc.document['review']['coverage']}
@@ -1224,7 +1235,7 @@ def lecture_map(subject: str, run_id: str, payload: Start, user: CurrentUser = D
             db.commit()
         except IntegrityError:
             db.rollback()  # A concurrent view stored the same record.
-    return map_payload(doc, [])
+    return map_payload(doc, [], learner_question(db, doc, user.id))
 
 
 # ── 모아풀기 시작 화면 선택지 (2026-11-18, docs/changes/2026-11-18-mix-options) ─────────────────

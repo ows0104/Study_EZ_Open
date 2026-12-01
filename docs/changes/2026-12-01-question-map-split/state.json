@@ -8,9 +8,15 @@
     "server",
     "web"
   ],
-  "approvals": {},
+  "approvals": {
+    "build": {
+      "at": "2026-12-01",
+      "evidence": "사용자 2026-12-01 이 세션: 지도 분리·개념 지도 선택화·열람 기록·패널 표시에 「이거 모두 적용해줘」 → 계획 제시 뒤 「구현시작. 문항 지도에 Optional 문항도 그리자. 지금 네가 만든 그래프 느낌 좋아.」",
+      "scope": "studyez_contracts/roots/validate.py(concept_map 칸), server question_map·map 응답·overview, web 문항 지도 화면·버튼 자리·강의 패널·안내, 관련 검사. DB 변경 없음"
+    }
+  },
   "deploy": {
     "approved": false,
-    "note": "구현 계획 승인 대기. master 병합(=API·웹 배포)은 따로 승인"
+    "note": "master 병합(=API·웹 배포)은 사용자 승인 대기"
   }
 }

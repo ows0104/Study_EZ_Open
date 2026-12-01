@@ -30,6 +30,15 @@ def test_invalid_or_unconfirmed_task_cannot_become_a_ready_direction(change):
         validate_document(doc)
 
 
+def test_concept_map_is_optional_and_only_none_is_a_value():
+    # docs/changes/2026-12-01-question-map-split R4: 칸이 없으면 지도가 있는 판, 있으면 "none"뿐이다.
+    doc = fixture.document()
+    assert validate_document({**doc, 'concept_map': 'none'})['concept_map'] == 'none'
+    for value in ('tree', '', None, False):
+        with pytest.raises(ValueError):
+            validate_document({**doc, 'concept_map': value})
+
+
 def test_identity_includes_answer_scope_question_and_source_but_not_layout_or_revision():
     doc=fixture.document(); modified=copy.deepcopy(doc)
     modified.update(revision='v2',title='Layout only')

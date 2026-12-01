@@ -46,6 +46,10 @@ test('actual API: no textbox, preserved drafts/retries/conflicts, four ratings, 
    await page.getByText('Synthetic question 1?',{exact:true}).waitFor();await allRatings(page);await page.keyboard.press('3');
    await page.getByText('Synthetic question 2?',{exact:true}).waitFor();await page.getByText('더 보기',{exact:true}).click();
    await page.getByRole('button',{name:'답만 보기',exact:true}).click();await allRatings(page);
+   // 풀이 화면의 버튼은 문항 지도다(2026-12-01-question-map-split). 준비된 문항이 전부 그려지고, 고르면 옆에 전문이 나온다.
+   await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();
+   assert.equal(await page.locator('.mq-qmap-node').count(),3);await page.locator('.mq-qmap-node').first().click();
+   await page.locator('.mq-qmap-panel').waitFor();await page.locator('.mq-qmap-panel').getByRole('button',{name:'닫기'}).click();
    await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();
    // Lane view: every topic is on screen at a readable scale before any click; questions are status dots.
    // B has no question of its own but is in the hierarchy (A → B/C/D), so it is a topic too (2026-11-09).
@@ -93,7 +97,7 @@ test('map from start, PDF failure and modal do not block four self-ratings',asyn
      map.concepts.push(...Array.from({length:126},(_,i)=>({concept_id:'large-'+i,label:'Synthetic concept '+i,parent_ids:[]})));
      map.currentConceptIds=['A'];return route.fulfill({json:map});
    });
-   await page.goto(url);await page.getByRole('button',{name:'개념 지도',exact:true}).click();
+   await page.goto(url);await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();await page.getByRole('button',{name:'개념 지도',exact:true}).click();
    // From the start screen the map opens without drawing the question screen on the way (2026-11-09).
    const sawQuestion=page.waitForSelector('text=Synthetic question',{timeout:4000}).then(()=>true,()=>false);
    await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();
@@ -135,7 +139,7 @@ test('stored conflict from an earlier refused start does not keep the map closed
    await context.route('**/api/root-learning/lectures/test/demo/sessions',route=>{if(route.request().method()==='POST')starts++;return route.continue();});
    const page=await context.newPage();await page.goto(url);
    await page.getByRole('button',{name:'보관 응답 확인 후 서버 기록 불러오기'}).waitFor();
-   await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();
+   await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();
    assert.equal(starts,0);
  }finally{await browser.close();}
 });
@@ -221,7 +225,7 @@ test('clicked toggles stay the default after reload: menu collapse and map quest
  const browser=await chromium.launch({headless:true,channel:'chrome'});const context=await contextFor(browser,{extraHTTPHeaders:{'X-Root-Test-User':'prefs-user'}});
  await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin:false}}));
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- const openMap=async()=>{await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();};
+ const openMap=async()=>{await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();};
  try{
    await page.goto(url);await page.getByRole('button',{name:'오늘 학습 시작'}).click();await enabled(page,'답 보기');
    await page.getByRole('button',{name:'메뉴 접기'}).click();await openMap();

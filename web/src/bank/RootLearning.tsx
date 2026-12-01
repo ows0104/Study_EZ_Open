@@ -10,6 +10,7 @@ import { useRootStudyWrites } from './useRootStudyWrites';
 import { useRootFrames } from './useRootFrames';
 import { RootToday } from './RootToday';
 import { RootMap } from './RootMap';
+import { QuestionMap } from './QuestionMap';
 import { RootSolve } from './RootSolve';
 import { RootGenerationPanel } from './RootGenerationPanel';
 import { useBankLink } from './bankBridge';
@@ -46,6 +47,9 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const [map,setMap]=useState<RootMapData|null>(null);
   const [error,setError]=useState('');
   const [tab,setTab]=useState<'learn'|'map'>('learn');
+  // 지도 둘(2026-12-01-question-map-split): 강의 패널(?map=1)은 개념 지도, 시작·풀이 화면의 버튼은 문항 지도.
+  // 같은 응답·같은 열람 기록이고, 어느 것을 그릴지만 다르다.
+  const [mapKind,setMapKind]=useState<'concept'|'question'>('concept');
   // ?map=1 (강의 패널 「개념 지도」, 2026-11-14): 지도부터 열고, 뒤로는 연 곳으로 돌아간다.
   const [search]=useSearchParams();
   const mapEntry=useRef(search.get('map')==='1');
@@ -179,8 +183,9 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   // The map tab is chosen at once (2026-11-09). Without a session the map is read per lecture and no
   // session is opened: with nothing left today that start was refused and blocked every write (2026-11-12).
   // The lecture map does not use the write queue, so stored conflicts do not keep it closed.
-  async function showMap() {
+  async function showMap(kind:'concept'|'question'='question') {
     if(advancing)return;
+    setMapKind(kind);
     let current=viewRef.current;
     // An open session today (start screen after 「뒤로」): the map goes through it so it is marked mapSeen.
     if(!current&&info?.sessionId){
@@ -211,7 +216,11 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     }catch(e){if(!(e instanceof ApiError&&e.status===409))setError((e as Error).message);}
     finally{setAdvancing(false);if(!shown)setTab('learn');}
   }
-  useEffect(()=>{if(info&&mapPending.current){mapPending.current=false;void showMap();}},[info]);
+  useEffect(()=>{if(info&&mapPending.current){mapPending.current=false;void showMap('concept');}},[info]);
+  // 문항 지도 재료가 없으면(옛 서버) 개념 지도를, 개념 지도가 없는 판이면 문항 지도를 그린다.
+  const drawQuestions=(data:RootMapData)=>data.questionMap!==undefined&&(mapKind==='question'||data.conceptMap===false);
+  const mapLabel=mapKind==='question'?'문항 지도':'개념 지도';
+  const toConcept=(data:RootMapData)=>data.conceptMap===false?undefined:()=>setMapKind('concept');
   const mapBack=()=>{if(mapEntry.current)leave();else setTab('learn');};
   useEffect(()=>{document.title='Main-Quiz · Study_EZ';},[]);
   useNoteLecture(info?.title);
@@ -254,7 +263,8 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     {notice&&<p role="status">{notice}</p>}
     {writes.slow&&<p className="bank-note main-quiz-save-status" role="status">저장 확인 중…</p>}
     {view?<>
-      {view.finished&&(writes.blocked||writes.queued>0)?<p role="status">마지막 저장과 미확인 요청을 확인 중입니다. 완료 현황은 확인 뒤 표시합니다.</p>:tab==='map'?map?<RootMap map={map} summary={view.summary} title={info?.title} backTo={mapEntry.current?'back':'question'} onBack={mapBack}/>:<p className="notice" role="status">개념 지도를 불러오는 중…</p>:
+      {view.finished&&(writes.blocked||writes.queued>0)?<p role="status">마지막 저장과 미확인 요청을 확인 중입니다. 완료 현황은 확인 뒤 표시합니다.</p>:tab==='map'?map?drawQuestions(map)?<QuestionMap map={map} title={info?.title} backTo={mapEntry.current?'back':'question'} onBack={mapBack} onConcept={toConcept(map)}/>
+        :<RootMap map={map} summary={view.summary} title={info?.title} backTo={mapEntry.current?'back':'question'} onBack={mapBack}/>:<p className="notice" role="status">{mapLabel}를 불러오는 중…</p>:
         <RootSolve view={view} title={info?.title} scope={scope} disabled={writes.blocked}
           onExtra={()=>void extra()} doneTitle={view.sessionId===extraId?'추가 학습 완료!':undefined}
           editPath={qid=>`${base}/questions/${encodeURIComponent(qid)}/personal`}
@@ -275,7 +285,8 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
             viewRef.current=next;setView(next);if(!current.finished)ensure(current.position,current.count);}} advancing={advancing} onAction={act} onError={setError} onMap={()=>void showMap()}
           onToday={()=>{setView(null);setMap(null);setTab('learn');void refresh().catch(e=>setError(e.message));}}/>}
       {view.blocked?.includes('학습일')&&<button disabled={writes.blocked} onClick={()=>{setView(null);void refresh().catch(e=>setError(e.message));}}>오늘 학습 다시 계획</button>}
-    </>:info&&tab==='map'?map&&info.summary?<RootMap map={map} summary={info.summary} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack}/>:<p className="notice" role="status">개념 지도를 불러오는 중…</p>
+    </>:info&&tab==='map'?map&&info.summary?drawQuestions(map)?<QuestionMap map={map} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack} onConcept={toConcept(map)}/>
+      :<RootMap map={map} summary={info.summary} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack}/>:<p className="notice" role="status">{mapLabel}를 불러오는 중…</p>
     :info?<RootToday info={info} disabled={writes.blocked||advancing} mapDisabled={advancing||writes.blocked&&!!info.sessionId} starting={advancing} onStart={order=>{if(!focusing)void begin(order);}} onExtra={()=>void extra()} onMap={()=>void showMap()}
       onFocus={(tiers,prereqs)=>void changeFocus(tiers,prereqs)} focusing={focusing} lectureLink={lectureHref({subject,runId})} questionsLink={`${href(subject,runId)}/roots/questions`} admin={adminTools}
       resumeCount={info.sessionId&&openLeft?.id===info.sessionId?openLeft.left:undefined} onBack={leave}/>:!error&&<><p className="notice" role="status">Main-Quiz를 불러오는 중…</p>{adminTools}</>}
