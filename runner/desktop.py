@@ -281,6 +281,7 @@ def running_cards(snapshot: Snapshot, value: dict, phase_info: dict, typical: di
         elif info:
             result, _ = info
             card['phase'] = result.phase
+            card['names'] = getattr(result, 'names', ()) or ()
             # The step in time-sized pieces (검토·수정 one batch at a time), the same words the site shows.
             name = (f'{result.label} ({result.index}/{result.total}단계)' if result.total else
                     result.label or phases.PHASES[result.phase])
@@ -1118,7 +1119,7 @@ class DesktopWindow:
             if card['phase'] is None:
                 widgets['stage'].configure(text=card['stage'])
             else:
-                for index, (chip, name) in enumerate(zip(widgets['chips'], phases.PHASES)):
+                for index, (chip, name) in enumerate(zip(widgets['chips'], card.get('names') or phases.PHASES)):
                     done, current = index < card['phase'], index == card['phase']
                     chip.configure(text=('✓ ' if done else '● ' if current else '') + name,
                                    fg=ui.ACCENT if current else ui.SUB if done else ui.FAINT,

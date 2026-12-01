@@ -123,7 +123,7 @@ def result_of(built, qs):
 
 
 PACKET = {'revision': 'auto-' + '0' * 32, 'subject': '과목', 'runId': '260101_01',
-          'sources': [{'source_id': 'S1', 'sha256': SHA['S1']}, {'source_id': 'S2', 'sha256': SHA['S2']}]}
+          'sources': [{'id': 'S1', 'sha256': SHA['S1']}, {'id': 'S2', 'sha256': SHA['S2']}]}
 
 
 def test_server_reassembles_the_document_from_the_submitted_questions():
@@ -139,7 +139,7 @@ def test_server_reassembles_the_document_from_the_submitted_questions():
     with pytest.raises(ValueError):
         v6.validate_result(added, PACKET)
     with pytest.raises(ValueError):
-        v6.validate_result(result, {**PACKET, 'sources': [{'source_id': 'S1', 'sha256': 'c' * 64}]})
+        v6.validate_result(result, {**PACKET, 'sources': [{'id': 'S1', 'sha256': 'c' * 64}]})
     with pytest.raises(ValueError):
         v6.validate_result({**result, 'manifest': {**result['manifest'], 'pipelineVersion': 'root-generation/5'}}, PACKET)
 

@@ -211,7 +211,47 @@ def run_generation(client, subject, run_id, runs_dir, generation_id, *, model=No
         if len(reasons) > used: used_path.write_text(json.dumps({'used': len(reasons)}), encoding='utf-8')
 
 
+def _generate_v6(client, subject, run_id, base, packet, packet_path, out, *, model=None, withheld=None):
+    """map-tree/6 (Main-Quiz v6, docs/changes/2026-12-01-main-quiz-v6-runner): 지도·포인트 단계 없이 `runner.root_v6`가 끝까지 돈다.
+
+    결과 검사는 서버와 같은 것(받은 문항으로 문서를 다시 조립해 대조)이다. 선지·순서 자산은 그 실행이 이미 만들어 둔 것을
+    올리기만 한다 — 게시 뒤에 모델을 다시 부르지 않는다. 자산 올리기가 실패해도 게시 결과는 그대로다."""
+    result_path = out / 'v6' / 'result.json'
+    if not result_path.exists():
+        args = [sys.executable, '-m', 'runner.root_v6', '--packet', str(packet_path.resolve()), '--out', str(out.resolve())]
+        if model: args += ['--model', model]
+        result = run_forwarded(args, cwd=Path(__file__).resolve().parents[1])
+        if result.returncode: return result.returncode
+    payload = json.loads(result_path.read_text(encoding='utf-8'))
+    validate_result(payload, packet)
+    if withheld:
+        from .page_exclusions import cited
+        hits = cited(payload.get('document'), withheld)
+        (out / 'withheld-citations.json').write_text(json.dumps(hits, ensure_ascii=False, indent=2), encoding='utf-8')
+        if hits: print(f'Quiz Bank {run_id}: 경고 — 제외 쪽을 가리키는 인용 {len(hits)}곳 (withheld-citations.json)', flush=True)
+    posted = client.call('PUT', base + '/result', payload)
+    if posted.get('status') != 'ready': raise ValueError('게시 완료 응답을 받지 못했습니다.')
+    (out / 'published.json').write_text(json.dumps(posted, ensure_ascii=False), encoding='utf-8')
+    print(f'Quiz Bank {run_id}: v6 문항 → 뿌리 학습 게시 완료', flush=True)
+    revision = payload['document']['revision']
+    from . import root_mcq, root_order
+    for module, name, label in ((root_mcq, 'mcq.json', '선지'), (root_order, 'order.json', '순서 맞추기')):
+        try:
+            folder = out / module.FOLDER
+            folder.mkdir(exist_ok=True)
+            path = folder / f'{revision}.json'
+            path.write_bytes((out / 'v6' / name).read_bytes())
+            module.upload(client, subject, run_id, path)
+            module._mark(path, revision)
+            print(f'Quiz Bank {run_id}: {label} 업로드 완료 ({path.name})', flush=True)
+        except Exception as error:  # noqa: BLE001 — 게시를 되돌리지 않는다
+            print(f'Quiz Bank {run_id}: {label} 업로드 실패 — {error}', flush=True)
+    return 0
+
+
 def _generate(client, subject, run_id, base, packet, packet_path, out, *, model=None, resume=None, withheld=None):
+    if packet.get('pipeline') == 'map-tree/6':
+        return _generate_v6(client, subject, run_id, base, packet, packet_path, out, model=model, withheld=withheld)
     # map-tree/1 runs the front stages first; the generator then works in <run>/generation on the derived packet.
     gen_out, gen_packet, gen_packet_path = out, packet, packet_path
     # duplicates-only/1, unplaced-only/1 (docs/changes/2026-11-15-unplaced-replace) and presuppose-only/1

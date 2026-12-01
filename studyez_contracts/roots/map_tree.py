@@ -36,7 +36,11 @@ FORMAT3 = 'source-assessment/2-map-tree/3'
 # exam questions (exam-items.json) and its task asks each of them as an answer. The derived packet runs root-generation/5.
 PIPELINE4 = 'map-tree/4'
 FORMAT4 = 'source-assessment/2-map-tree/4'
-FORMATS = {PIPELINE: FORMAT, PIPELINE2: FORMAT2, PIPELINE3: FORMAT3, PIPELINE4: FORMAT4}
+# map-tree/6 (docs/changes/2026-12-01-main-quiz-v6-runner): 지도·포인트 단계가 없다. 출제 → 채우기 → 형식 검사 → 선지 → 의학 검토,
+# 등급·순서·공개 문서는 코드(generation_v6). 이름은 v6와 숫자를 맞췄다 — map-tree/5는 없다. 유도 packet도 없다(derive_packet을 거치지 않는다).
+PIPELINE6 = 'map-tree/6'
+FORMAT6 = 'source-assessment/2-map-tree/6'
+FORMATS = {PIPELINE: FORMAT, PIPELINE2: FORMAT2, PIPELINE3: FORMAT3, PIPELINE4: FORMAT4, PIPELINE6: FORMAT6}
 GENERATION_POLICY2 = 'root-generation/3'
 GENERATION_POLICY3 = 'root-generation/4'
 GENERATION_POLICY4 = 'root-generation/5'

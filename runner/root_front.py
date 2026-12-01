@@ -372,7 +372,7 @@ class Front:
         ctx = {'subject': self.packet['subject'], 'runId': self.packet['runId'], 'title': self.title,
                'scope': map_tree.lecture_scope(self.title, pages, self.packet.get('scope', '')), 'sources': inventory}
         # The administrator's marked pages (docs/changes/2026-11-25-professor-marked-pages), frozen with the material.
-        marked = self.admin_marked() if self.v4 else None
+        marked = self.admin_marked() if self.v4 or self.packet['pipeline'] == map_tree.PIPELINE6 else None
         if marked is not None:
             marked_ok(marked, pages)
             ctx['marked_pages'] = marked

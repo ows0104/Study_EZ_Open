@@ -126,6 +126,11 @@ def validate_result(result, packet):
         # docs/changes/2026-11-30-main-quiz-v5: the /4 judgments once each, no add or fix round.
         from .generation_v5 import validate_result as check5
         return check5(result, packet)
+    if packet.get('pipeline') == 'map-tree/6':
+        # docs/changes/2026-12-01-main-quiz-v6-runner: no Map, no points, no derived packet. The document is re-assembled
+        # from the submitted questions and compared.
+        from .generation_v6 import validate_result as check6
+        return check6(result, packet)
     if packet.get('pipeline') is not None:
         # map-tree/1: the run used a generation packet derived from this request; re-derive it first.
         from .map_tree import FORMATS, resolve

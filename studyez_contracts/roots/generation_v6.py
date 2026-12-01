@@ -438,7 +438,7 @@ def validate_result(result, packet) -> dict:
     require(document.get('revision') == packet.get('revision'), 'result: different revision')
     sources = {s['source_id']: s for s in document.get('review', {}).get('sources', [])}
     for s in packet.get('sources', []):
-        sid = s.get('source_id') or s.get('sourceId')
+        sid = s.get('id') or s.get('source_id')
         if sid in sources:
             require(sources[sid]['sha256'] == s['sha256'], 'result: different source file')
     validate_document(document)

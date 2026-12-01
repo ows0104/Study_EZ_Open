@@ -14,6 +14,10 @@ from pathlib import Path
 
 PHASES = ('지도·포인트', '커버 확인', '추가 출제', '검토·수정', '의학 검토', '게시')
 SAMPLE_RUNS = 12
+# Main-Quiz v6 (map-tree/6, docs/changes/2026-12-01-main-quiz-v6-runner): 단계가 다르다. 실행 폴더에 `v6/`가 있으면 이 이름으로 보인다.
+# 각 단계는 시작할 때 `v6/<단계>/task.md`를 쓴다. 형식 검사는 걸린 문항이 있을 때만 흔적(repair-1)이 남는다.
+V6_PHASES = ('최초 출제', '채우기', '형식 검사', '선지', '의학 검토', '조립·게시')
+V6_MARKS = ('author', 'fill', 'repair-1', 'choices', 'review')
 
 
 def phase_of(relative: str) -> int | None:
@@ -151,19 +155,74 @@ def durations(root: Path, exclude: set[str] = frozenset()) -> dict:
                          key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError:
         return {}
-    rows = []
+    rows, v6_rows = [], []
     for folder in folders:
+        if is_v6(folder):
+            # v6는 v6끼리만 견준다(단계가 달라 /4·/5 표본과 섞지 않는다).
+            row = _v6_run(folder) if len(v6_rows) < SAMPLE_RUNS else None
+            if row:
+                v6_rows.append(row)
+            continue
+        if len(rows) >= SAMPLE_RUNS:
+            continue
         row = _full_run(folder)
         if row:
             rows.append(row)
-            if len(rows) >= SAMPLE_RUNS:
-                break
     typical = {}
+    if v6_rows:
+        typical['v6'] = {i: statistics.median(row[i] for row in v6_rows) for i in range(len(V6_PHASES))}
     for key in (0, 1, 2, 'review', 'batch', 'parallel', 'batches', 'late', 4, 5):
         values = [row[key] for row in rows if key in row]
         if values:
             typical[key] = statistics.median(values)
     return typical
+
+
+def is_v6(folder: Path) -> bool:
+    return (folder / 'v6').is_dir()
+
+
+def v6_starts(folder: Path, since: float = 0.0) -> dict[int, float]:
+    """v6 실행에서 단계마다 처음 시작한 시각. 다시 해 본 시도(`<단계>.failed-N`)가 있으면 그 처음 것이다."""
+    first: dict[int, float] = {}
+    for index, name in enumerate(V6_MARKS):
+        stamps = [s for s in (_mtime(p, since) for p in (folder / 'v6').glob(name + '*/task.md')) if s is not None]
+        if stamps:
+            first[index] = min(stamps)
+    done = _mtime(folder / 'v6/result.json', since)
+    if done is not None:
+        first[5] = done
+    ordered, floor = {}, 0.0
+    for index in sorted(first):
+        floor = max(floor, first[index])
+        ordered[index] = floor
+    return ordered
+
+
+def _v6_run(folder: Path) -> dict | None:
+    """끝까지 간 v6 실행 한 편의 단계별 길이(초). 형식 검사처럼 흔적이 없는 단계는 0이다."""
+    begun, published = v6_starts(folder), _mtime(folder / 'published.json')
+    if published is None or 0 not in begun or 5 not in begun:
+        return None
+    edges = [begun.get(i) for i in range(6)] + [published]
+    for i in range(5, -1, -1):          # 흔적이 없는 단계는 다음 단계의 시작과 같다
+        if edges[i] is None:
+            edges[i] = edges[i + 1]
+    row = {i: edges[i + 1] - edges[i] for i in range(6)}
+    return None if any(v < 0 or v > OUTLIER for v in row.values()) else row
+
+
+def _v6_progress(folder: Path, started_at: float, now: float, typical: dict) -> 'Progress':
+    begun = v6_starts(folder, started_at - 60) or {0: started_at}
+    phase = max(begun)
+    usual_all = typical.get('v6') or {}
+    usual = usual_all.get(phase)
+    later = [usual_all.get(i) for i in range(phase + 1, len(V6_PHASES))]
+    in_step = max(0.0, now - max(begun[phase], started_at))
+    if usual is None or any(value is None for value in later):
+        return Progress(phase, in_step, None, False, V6_PHASES[phase], phase + 1, len(V6_PHASES), usual or 0.0, V6_PHASES)
+    return Progress(phase, in_step, max(0.0, usual - in_step) + sum(later), in_step > usual, V6_PHASES[phase], phase + 1,
+                    len(V6_PHASES), usual, V6_PHASES)
 
 
 @dataclass(frozen=True)
@@ -176,6 +235,7 @@ class Progress:
     index: int = 0             # 1-based step number …
     total: int = 0             # … out of this many steps
     usual: float = 0.0         # usual length of the current step
+    names: tuple = ()          # chip names when they are not PHASES (v6)
 
 
 def progress(folder: Path, started_at: float, now: float, typical: dict) -> Progress | None:
@@ -185,6 +245,8 @@ def progress(folder: Path, started_at: float, now: float, typical: dict) -> Prog
     map/points · coverage check · added questions · review — one step per batch when batches run one after
     another (~13 min each), one step when they run side by side — · closing supplement · medical · publish.
     Before review starts the batch count is unknown; the usual count stands in for the step total."""
+    if is_v6(folder):
+        return _v6_progress(folder, started_at, now, typical)
     since = started_at - 60
     begun = starts(folder, since=since)
     if not begun:
