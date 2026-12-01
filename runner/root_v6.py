@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
-import io
 import json
 import re
 import shutil
@@ -337,29 +336,36 @@ class Run:
         return [r for r in value['reviews'] if isinstance(r, dict)]
 
     def stimuli(self, questions: list[dict]) -> dict:
-        """이미지 문항: 쪽 그림에서 영역을 잘라 문항 그림으로. 1MB를 넘으면 줄인다."""
-        from PIL import Image
+        """이미지 문항: 쪽 그림에서 영역을 잘라 문항 그림으로. 1MB를 넘으면 줄인다.
+
+        그림은 PyMuPDF로 다룬다 — 앞 단계가 쪽 그림을 만들 때 쓰는 것이라 러너에 늘 있다(Pillow는 설치 목록에 없다)."""
+        import pymupdf
         sources = {s['id']: s for s in self.packet['sources']}
         out = {}
         for q in questions:
             image = q['image']
             if not image:
                 continue
-            with Image.open(self.front / 'material' / f"{image['source_id']}-{image['page']:04d}.png") as page:
-                w, h = page.size
-                left, top, right, bottom = image['crop']
-                cut = page.crop((int(left * w), int(top * h), max(int(right * w), int(left * w) + 1), max(int(bottom * h), int(top * h) + 1))).convert('RGB')
+            page = pymupdf.Pixmap(str(self.front / 'material' / f"{image['source_id']}-{image['page']:04d}.png"))
+            if page.alpha:
+                page = pymupdf.Pixmap(page, 0)
+            w, h = page.width, page.height
+            left, top, right, bottom = image['crop']
+            x0, y0 = int(left * w), int(top * h)
+            box = pymupdf.IRect(x0, y0, min(w, max(int(right * w), x0 + 1)), min(h, max(int(bottom * h), y0 + 1)))
+            cut = pymupdf.Pixmap(page.colorspace, box, False)
+            cut.copy(page, box)
+            cut.set_origin(0, 0)
             while True:
-                if max(cut.size) > MAX_IMAGE_SIDE:
-                    cut.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
-                buffer = io.BytesIO()
-                cut.save(buffer, 'PNG', optimize=True)
-                body = buffer.getvalue()
-                if len(body) <= MAX_IMAGE_BYTES or min(cut.size) < 64:
+                side = max(cut.width, cut.height)
+                if side > MAX_IMAGE_SIDE:
+                    cut = pymupdf.Pixmap(cut, max(1, cut.width * MAX_IMAGE_SIDE // side), max(1, cut.height * MAX_IMAGE_SIDE // side))
+                body = cut.tobytes('png')
+                if len(body) <= MAX_IMAGE_BYTES or min(cut.width, cut.height) < 64:
                     break
-                cut = cut.resize((max(1, int(cut.size[0] * 0.8)), max(1, int(cut.size[1] * 0.8))))
+                cut = pymupdf.Pixmap(cut, max(1, int(cut.width * 0.8)), max(1, int(cut.height * 0.8)))
             out[q['id']] = [{'source_id': image['source_id'], 'source_sha256': sources[image['source_id']]['sha256'], 'page': image['page'],
-                             'crop': image['crop'], 'sha256': hashlib.sha256(body).hexdigest(), 'width': cut.size[0], 'height': cut.size[1],
+                             'crop': image['crop'], 'sha256': hashlib.sha256(body).hexdigest(), 'width': cut.width, 'height': cut.height,
                              'png_base64': base64.b64encode(body).decode()}]
         return out
 
