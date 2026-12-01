@@ -84,7 +84,7 @@ def test_all_stages_run_once_and_the_result_passes_the_server_check(tmp_path):
     result, p, out = run(tmp_path, model)
     assert model.calls == ['author', 'fill', 'choices', 'review']                   # 형식 오류가 없으면 수선을 부르지 않는다
     doc = result['document']
-    assert validate_document(doc) == doc and validate_result(result, p) is result  # 서버가 보는 검사 그대로
+    assert validate_document(doc) == doc and validate_result(result, p) is result['document']  # 서버가 보는 검사 그대로
     assert [x['question_id'] for x in doc['bank_snapshot']['questions']] == ['Q001', 'Q002', 'Q003', 'Q004', 'Q005', 'Q006']   # 있는 문항 + 새 문항
     assert doc['concept_map'] == 'none' and doc['revision'] == p['revision'] and doc['exam_date'] == p.get('examDate')
     manifest = result['manifest']
@@ -117,7 +117,7 @@ def test_one_retry_then_optional_stages_are_recorded_and_skipped(tmp_path):
     assert len(result['document']['tasks']) == 5 and result['manifest']['v6']['filled'] == 0    # 최초 출제 문항은 하나도 안 빠진다
     assert result['manifest']['v6']['medicalReviewed'] is False and result['medical']['reviews'] == []
     assert json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))['questions'] == {}
-    assert (out / 'v6' / 'fill.failed-1').exists() and validate_result(result, p) is result
+    assert (out / 'v6' / 'fill.failed-1').exists() and validate_result(result, p) is result['document']
 
 
 def test_author_failing_twice_stops_and_a_rerun_tries_again(tmp_path):
@@ -164,7 +164,7 @@ def test_a_marked_lecture_gets_the_paragraph_in_author_and_fill(tmp_path, monkey
     assert '짚은 쪽에서만' not in model.tasks['choices']
     by = {x['question_id']: x for x in result['document']['bank_snapshot']['questions']}
     assert by['Q001']['tier'] == 'Core' and result['manifest']['questionImportance']['Q001']['rule'] == 'marked_page'   # 짚은 쪽(2쪽)은 Core 이상
-    assert result['manifest']['v6']['marked'] == record and validate_result(result, p) is result
+    assert result['manifest']['v6']['marked'] == record and validate_result(result, p) is result['document']
 
 
 def test_the_model_changing_an_input_file_fails_the_stage(tmp_path):

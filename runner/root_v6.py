@@ -388,7 +388,11 @@ class Run:
             'questionImportance': {k: {'tier': r['tier'], 'score': r['score'], 'rule': r['rule'], 'basis': r['basis']} for k, r in table.items()},
             'tiers': dict(Counter(r['tier'] for r in table.values())),
         }
-        result = {'brief': {}, 'document': document, 'sourceAudit': {}, 'medical': v6.medical(reviews or [], ids),
+        # 기존 읽는 쪽(학생 화면의 검토 의견·관리자 보고)이 찾는 칸은 빈 값으로라도 둔다.
+        manifest['medicalFinal'] = reviews is not None
+        result = {'brief': {'targets': []}, 'document': document,
+                  'sourceAudit': {'input_issues': [], 'question_checks': {'reviews': []}, 'review': {'coverage': []}},
+                  'medical': v6.medical(reviews or [], ids),
                   'validation': {'pass': True, 'errors': v6.bank_errors(document), 'warnings': []}, 'manifest': manifest}
         v6.validate_result(result, self.packet)
         write(self.work / 'mcq.json', v6.mcq_asset(document, chosen))

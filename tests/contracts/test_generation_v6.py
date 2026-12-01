@@ -129,7 +129,7 @@ PACKET = {'revision': 'auto-' + '0' * 32, 'subject': '과목', 'runId': '260101_
 def test_server_reassembles_the_document_from_the_submitted_questions():
     qs = questions()
     result = result_of(build(qs), qs)
-    assert v6.validate_result(result, PACKET) is result
+    assert v6.validate_result(result, PACKET) is result['document']
     raised = copy.deepcopy(result)                      # 러너가 등급만 올려 보낸 문서는 받지 않는다
     next(x for x in raised['document']['bank_snapshot']['questions'] if x['question_id'] == 'Q008').update(tier='Essential', importance=5)
     with pytest.raises(ValueError):

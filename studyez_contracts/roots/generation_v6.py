@@ -427,7 +427,7 @@ def medical(reviews: list[dict], known: set) -> dict:
 # ── 결과 검사 ────────────────────────────────────────────────────────────────
 
 def validate_result(result, packet) -> dict:
-    """러너가 보낸 결과를 서버가 다시 본다: 받은 문항으로 문서를 다시 조립해 보낸 문서와 같은지 대조한다."""
+    """러너가 보낸 결과를 서버가 다시 본다: 받은 문항으로 문서를 다시 조립해 보낸 문서와 같은지 대조한다. 문서를 돌려준다."""
     from studyez_contracts.roots.validate import validate_document
     require(type(result) is dict and set(result) == RESULT_KEYS, 'result: missing or unknown artifacts')
     document, manifest = result['document'], result['manifest']
@@ -453,4 +453,4 @@ def validate_result(result, packet) -> dict:
     require(not errors, 'result: bank errors: ' + '; '.join(errors[:3]))
     known = {q['id'] for q in v6['questions']}
     require(all(r.get('question_id') in known for r in (result['medical'] or {}).get('reviews', [])), 'result: review of an unknown question')
-    return result
+    return document

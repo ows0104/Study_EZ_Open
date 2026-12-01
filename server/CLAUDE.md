@@ -28,6 +28,7 @@
 
 ## 계약
 - Main-Quiz 요청 `pipeline`은 `map-tree/1`~`map-tree/4`다. `map-tree/4`는 이름을 준 요청에만 열리고 유도 packet이 root-generation/5를 돈다(`docs/changes/2026-11-30-main-quiz-v5/`). 그 결과의 문서는 `generation_policy: root-generation/4`라 학습 상태·승계·검증이 /4와 같고, `build_report`는 /5 manifest를 /4 키로 읽는다. 자동 요청(`auto_request`)은 `map-tree/3`이다.
+- `map-tree/6`(Main-Quiz v6, `docs/changes/2026-12-01-main-quiz-v6-runner/`)도 이름을 준 요청에만 열린다(`map-tree/5`는 없다). 유도 packet이 없고, 결과 접수는 `generation_v6.validate_result`가 받은 문항으로 문서를 다시 조립해 대조한다. 문서는 `concept_map: "none"`이고 `generation_policy`는 `root-generation/4`다. 관리자 보고는 `build_report`의 `/6` 갈래(`report.v6`), 학생의 검토 의견은 `result.medical.reviews`(종류가 note 앞에 붙는다).
 
 - `lecture.preview_source`는 교수 기준 예습 자료의 선택적 JSON이다. 운영 배포 전 nullable 칼럼 준비가 필요하다.
   구형 입력 생략은 기존 값을 보존한다. 학생용 요약에는 내부 보존본·대화 연결·로컬 경로를 넣지 않는다.
