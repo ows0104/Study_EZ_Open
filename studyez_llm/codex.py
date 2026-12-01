@@ -123,11 +123,71 @@ def child_env() -> dict[str, str]:
     AppData/Roaming/uv. Inherited by Codex, it makes every Python the model starts in the sandbox
     look there; the sandbox user cannot read it, so even a runnable Python dies with "No module named
     'encodings'" (26110901). It only describes the launcher itself, so children do not need it."""
+    env = _base_env()
+    folder = pwsh_dir()
+    if folder:
+        env["PATH"] = folder + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def _base_env() -> dict[str, str]:
     env = dict(os.environ)
     home = env.pop("UV_INTERNAL__PYTHONHOME", None)
     if home is not None and env.get("PYTHONHOME") == home:
         env.pop("PYTHONHOME")
     return env
+
+
+# Windows PowerShell 5.1은 파이프로 넘기는 글을 ASCII로 바꾼다(`$OutputEncoding`, 설정·환경 변수로 못 바꾸고
+# CLI가 `-NoProfile`로 띄워 프로필도 안 읽는다). 일꾼이 `@'…'@ | python -`로 고친 한글이 `?`가 된다
+# (docs/changes/2026-12-01-codex-pwsh7). CLI는 PATH에서 `pwsh`를 먼저 찾고, 7은 파이프가 UTF-8이다.
+# 7.7 미만은 샌드박스에서 루트 드라이브 읽기 권한을 요구한다(CLI 안내문).
+PWSH_MIN = (7, 7)
+_UNPROBED = object()
+_pwsh_dir: object = _UNPROBED
+
+
+def pwsh_candidates() -> list[Path]:
+    """`STUDYEZ_PWSH`(pwsh.exe 또는 그 폴더)가 먼저다. winget이 까는 MSIX 별칭(WindowsApps)은 샌드박스
+    사용자가 실행하지 못해 CLI가 5.1로 돌아가므로 PATH는 믿지 않는다."""
+    found = []
+    chosen = os.environ.get("STUDYEZ_PWSH")
+    if chosen:
+        path = Path(chosen)
+        found.append(path / "pwsh.exe" if path.is_dir() else path)
+    if os.environ.get("PROGRAMFILES"):
+        found.append(Path(os.environ["PROGRAMFILES"]) / "PowerShell" / "7" / "pwsh.exe")
+    return [path for path in found if path.is_file()]
+
+
+def pwsh_dir(run=subprocess.run) -> str | None:
+    """샌드박스 사용자가 실제로 실행할 수 있는 PowerShell 7.7+의 폴더. 프로세스마다 한 번 확인한다.
+
+    **샌드박스 안에서 띄워 본다.** 일꾼이 못 여는 pwsh를 PATH 앞에 두면 CLI가 5.1로 돌아가지 않고
+    모든 명령이 「액세스가 거부되었습니다」로 죽는다(사용자 폴더 아래에 푼 것이 그랬다)."""
+    global _pwsh_dir
+    if _pwsh_dir is not _UNPROBED:
+        return _pwsh_dir  # type: ignore[return-value]
+    _pwsh_dir = None
+    if os.name != "nt":
+        return None
+    reason = "STUDYEZ_PWSH나 Program Files에 pwsh.exe가 없다"
+    for exe in pwsh_candidates():
+        try:
+            proc = run(sandbox_command([str(exe), "-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=_base_env())
+            version = tuple(int(part) for part in proc.stdout.strip().split(".")[:2])
+        except (OSError, ValueError, subprocess.TimeoutExpired, SessionError) as cause:
+            reason = f"{exe}: 샌드박스에서 실행하지 못했다 ({cause})"
+            continue
+        if proc.returncode == 0 and version >= PWSH_MIN:
+            _pwsh_dir = str(exe.parent)
+            return _pwsh_dir
+        reason = f"{exe}: 샌드박스 실행 결과 {proc.returncode}, 버전 {proc.stdout.strip() or '?'} (7.7 이상이어야 한다)"
+    print(f"⚠ Codex 일꾼이 Windows PowerShell 5.1을 쓴다 — 파이프(`… | python -`)가 한글을 ?로 바꾼다. {reason}. "
+          "docs/commands.md 「러너 기계 준비물」", flush=True)
+    return None
 
 
 def sandbox_command(args: list[str]) -> list[str]:

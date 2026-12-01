@@ -294,3 +294,64 @@ def test_a_new_session_or_another_failure_is_not_run_again_under_the_built_in_pr
     with pytest.raises(codex.SessionError, match="usage limit"):   # a resume that fails for another reason
         session.run_agent("continue", cwd=tmp_path, resume="previous", previous_usage=old)
     assert len(seen) == 2
+
+
+def _pwsh(monkeypatch, tmp_path, name='nt'):
+    exe = tmp_path / 'pwsh7' / 'pwsh.exe'
+    exe.parent.mkdir()
+    exe.write_bytes(b'')
+    monkeypatch.setattr(codex.os, 'name', name)
+    monkeypatch.setattr(codex, '_pwsh_dir', codex._UNPROBED)
+    monkeypatch.setattr(codex, 'sandbox_command', lambda args: ['codex', 'sandbox', *args])
+    monkeypatch.setenv('STUDYEZ_PWSH', str(exe.parent))
+    monkeypatch.delenv('PROGRAMFILES', raising=False)
+    monkeypatch.setenv('PATH', 'C:/old')
+    return exe
+
+
+def test_workers_get_a_sandbox_runnable_powershell_7_first_on_path(monkeypatch, tmp_path):
+    """Windows PowerShell 5.1 turns piped Hangul into `?` (261202_06); the CLI takes the first `pwsh` on PATH."""
+    exe = _pwsh(monkeypatch, tmp_path)
+    calls = []
+
+    def run(argv, **kw):
+        calls.append((argv, kw['env']['PATH']))
+        return subprocess.CompletedProcess(argv, 0, '7.7.0\n', '')
+    assert codex.pwsh_dir(run=run) == str(exe.parent)
+    assert calls == [(['codex', 'sandbox', str(exe), '-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()'], 'C:/old')]
+    assert codex.child_env()['PATH'].split(codex.os.pathsep) == [str(exe.parent), 'C:/old']
+    assert len(calls) == 1  # once per process
+    monkeypatch.setattr(codex, '_pwsh_dir', codex._UNPROBED)
+    monkeypatch.setenv('STUDYEZ_PWSH', str(exe))  # the exe itself is accepted too
+    assert codex.pwsh_dir(run=run) == str(exe.parent)
+
+
+@pytest.mark.parametrize('result', [
+    subprocess.CompletedProcess([], 0, '7.6.10\n', ''),   # needs root-drive read access in the sandbox
+    subprocess.CompletedProcess([], 0, '5.1.26100.9818\n', ''),
+    subprocess.CompletedProcess([], 1, '', 'CreateProcessAsUserW failed: 5'),
+    OSError('codex missing'),
+    subprocess.TimeoutExpired('codex', 120),
+])
+def test_a_powershell_the_sandbox_cannot_run_is_never_put_on_path(monkeypatch, tmp_path, capsys, result):
+    """One the sandbox user cannot start does not fall back to 5.1: every worker command dies with access denied."""
+    _pwsh(monkeypatch, tmp_path)
+
+    def run(argv, **kw):
+        if isinstance(result, Exception):
+            raise result
+        return result
+    assert codex.pwsh_dir(run=run) is None
+    assert codex.child_env()['PATH'] == 'C:/old'
+    out = capsys.readouterr().out
+    assert out.count('PowerShell 5.1') == 1 and 'pwsh.exe' in out
+
+
+def test_no_powershell_7_warns_once_and_other_systems_do_not_look(monkeypatch, tmp_path, capsys):
+    _pwsh(monkeypatch, tmp_path)
+    monkeypatch.setenv('STUDYEZ_PWSH', str(tmp_path / 'missing'))
+    never = lambda *a, **kw: pytest.fail('nothing to probe')
+    assert codex.pwsh_dir(run=never) is None and codex.pwsh_dir(run=never) is None
+    assert capsys.readouterr().out.count('STUDYEZ_PWSH') == 1
+    _pwsh(monkeypatch, tmp_path / 'posix' if (tmp_path / 'posix').mkdir() is None else tmp_path, name='posix')
+    assert codex.pwsh_dir(run=never) is None and capsys.readouterr().out == ''
