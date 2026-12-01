@@ -39,6 +39,18 @@ def build(qs=None, marked=None, stimuli=None):
                        questions=qs or questions(), items=ITEMS, stimuli=stimuli, marked=marked)
 
 
+def test_a_case_question_takes_the_tier_of_the_question_it_stands_on():
+    rule, case, plain = q(1, page=3, forecast='이건 꼭 냅니다'), {**q(2, page=3, pre=(1,)), 'case': True}, q(3, page=3, pre=(1,))
+    rows = v6.tiers([rule, case, plain], ITEMS)
+    assert rows['Q001']['tier'] == 'Essential' and (rows['Q002']['tier'], rows['Q002']['rule']) == ('Essential', 'case')
+    assert rows['Q003']['tier'] == 'Optional'                                             # 증례가 아니면 위에서 내려받지 않는다
+    assert not v6.question_errors([rule, case, plain], set(ITEMS), {'S1': 20})
+    assert v6.question_errors([{**plain, 'case': 'yes'}], set(ITEMS), {'S1': 20})
+    marked = {'pages': [{'source_id': 'S1', 'pages': [9]}], 'instruction': {'quote': '별표만'}}
+    off = v6.tiers([q(1, page=9), {**q(2, page=3, pre=(1,)), 'case': True}], ITEMS, marked)
+    assert off['Q001']['tier'] == 'Core' and off['Q002']['tier'] == 'Optional'            # 족집게형 강의의 짚지 않은 쪽은 오르지 않는다
+
+
 def test_assembled_document_is_a_valid_roots_document_without_a_concept_map():
     result = build()
     doc = result['document']

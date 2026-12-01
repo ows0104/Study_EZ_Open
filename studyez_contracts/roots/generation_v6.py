@@ -90,8 +90,9 @@ def normalize(question: dict) -> list[str]:
 
 def _shape(q) -> str:
     """한 문항의 칸 모양 오류(첫 번째 것). 없으면 ''."""
-    if type(q) is not dict or set(q) != set(QUESTION_KEYS):
+    if type(q) is not dict or set(q) - {'case'} != set(QUESTION_KEYS):   # case는 없어도 된다(없으면 증례 문제가 아니다)
         return '칸이 빠졌거나 모르는 칸이 있다'
+    if type(q.get('case', False)) is not bool: return 'case는 true 또는 false다'
     text = lambda v: type(v) is str   # noqa: E731
     texts = lambda v: type(v) is list and all(text(x) for x in v)   # noqa: E731
     if not (text(q['id']) and _ID.match(q['id'])): return 'id는 Q001 꼴이다'
@@ -255,6 +256,17 @@ def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True) -
             level = max(imp.ORDER[rows[leaf]['tier']] for leaf in leaves) - 1
             if level > imp.ORDER[rows[trunk]['tier']]:
                 rows[trunk].update(tier=name[level], importance=imp.BANK_IMPORTANCE[name[level]], rule='carries')
+                changed = True
+        # 증례 문제는 자기가 딛고 선 기준 문항의 등급을 그대로 받는다(사용자 2026-12-01 「그렇게 등급을 손봐줘」).
+        # 증례는 새로 쓴 발문이라 강조·족보 근거가 붙지 않는다: 소아의 신체 발달에서 증례 8문항 중 6개가 Optional이었다.
+        # 교수가 안 낸다고 한 것과 족집게형 강의의 짚지 않은 쪽은 오르지 않는다.
+        for q in questions:
+            row = rows[q['id']]
+            if q.get('case') is not True or row['rule'] in ('exclusion', 'off_marked'):
+                continue
+            level = max((imp.ORDER[rows[p]['tier']] for p in q['prerequisites'] if p in rows and p != q['id']), default=0)
+            if level > imp.ORDER[row['tier']]:
+                row.update(tier=name[level], importance=imp.BANK_IMPORTANCE[name[level]], rule='case')
                 changed = True
     return rows
 
