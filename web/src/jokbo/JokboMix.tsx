@@ -51,7 +51,7 @@ function Mix({ eventIds }: { eventIds: string[] }) {
   const run = useRunHistory();
   const figures = useFreshFigures(useCallback(() => Promise.all(eventIds.map(id =>
     api<JokboResponse>(`/api/jokbo/events/${encodeURIComponent(id)}`).then(got => got.doc).catch(() => null)))
-    .then(docs => docs.filter(d => d !== null)), [eventIds]));
+    .then(docs => docs.flatMap(d => d?.items ?? [])), [eventIds]));
 
   useEffect(() => { document.title = "족보 모아풀기 · Study_EZ"; }, []);
 

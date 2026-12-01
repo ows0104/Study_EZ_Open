@@ -82,7 +82,7 @@ export function JokboPage() {
       .catch(() => { /* 회독 기록 실패는 끝 화면을 막지 않는다 */ });
   }, [eventId]);
   const figures = useFreshFigures(useCallback(
-    () => api<JokboResponse>(`/api/jokbo/events/${encodeURIComponent(eventId)}`).then(got => [got.doc]), [eventId]));
+    () => api<JokboResponse>(`/api/jokbo/events/${encodeURIComponent(eventId)}`).then(got => got.doc.items), [eventId]));
 
   function resume() {
     if (!data || !saved) return;

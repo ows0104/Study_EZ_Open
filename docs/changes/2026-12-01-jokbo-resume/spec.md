@@ -12,15 +12,16 @@
 - R4 새로고침: 풀이 중에는 history state에 표시를 두어 새로고침 뒤 저장된 판으로 바로 복원한다. 시작 화면으로 나가면 표시를 지운다.
 - R5 끝: 끝 화면에 닿으면 저장된 판을 지운다. 회독은 전체 범위 판일 때 지금처럼 한 번.
 - R6 Z: 복원된 결과의 답 선택은 취소하지 않는다(표시 되돌리기는 된다).
-- R7 그림: 그림 `error`면 화면이 족보 문서를 다시 받아 파일 이름 → 새 주소 표로 덮는다. 마지막 갱신 뒤 60초 안에는 다시 받지 않는다.
+- R7 그림: 그림 `error`면 화면이 문항을 다시 받아(족보 화면은 족보 문서, 오답노트는 `GET /api/jokbo/wrong-notes`) 파일 이름 → 새 주소 표로 덮는다.
+  마지막 갱신 뒤 60초 안에는 다시 받지 않는다. 오답노트 목록·표시 상태는 그대로 두고 그림 주소만 바꾼다.
 - R8 화면 문구는 라벨·숫자만.
 
 ## 책임·입출력 계약·오류 상태
 
 - 새 `web/src/jokbo/resume.ts`: 읽기·쓰기·지우기·복원(순수 함수). 저장소가 막혀 있으면 조용히 저장 없이 동작.
-- 새 `web/src/jokbo/figures.tsx`: 그림 주소 갱신 훅·context. `JokboBody`는 context가 없으면 지금 그대로.
+- 새 `web/src/jokbo/figures.tsx`: 그림 주소 갱신 훅·context. `JokboBody`는 context가 없으면 지금 그대로. 족보 풀이·모아풀기·오답노트가 context를 준다.
 - `JokboSolve`: `initial`(복원 상태), `onProgress`(결과·답 화면 여부·끝 여부) props.
-- 서버 API는 기존 `GET /api/jokbo/events/{id}`만 다시 부른다.
+- 서버 API는 기존 `GET /api/jokbo/events/{id}`·`GET /api/jokbo/wrong-notes`만 다시 부른다.
 
 ## 호환성과 데이터 보존
 

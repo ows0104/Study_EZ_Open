@@ -8,12 +8,12 @@
   ],
   "approvals": {
     "build": {
-      "at": "2026-12-01T12:53:15.116748+00:00",
-      "evidence": "사용자(2026-12-01 채팅): 「족보 모아풀기를 하다가 나가면 족보 풀던 기록이 다 사라져서 진짜 문제야. 이 문제를 어떻게 해결할 수 있을까? 1시간 지나면 사진이 로딩이 안 돼서 새로고침을 하고 싶은데 이러면 데이터가 다 날라가」 → 「근데 같은 모아풀기 조합을 실수로 설정을 안 할 수도 있잖아 그러면 어떻게 돼?」 → 마지막 판 하나 저장·첫 답에서 교체·그림 자동 갱신 제안에 「네, 진행해」",
-      "scope": "웹만: 족보 풀이 판 저장·복원(강의 하나·모아풀기), 목록 막대·시작 화면 이어풀기, 그림 주소 갱신, 이용방법 한 줄, 테스트. 서버·DB 변경 없음",
+      "at": "2026-12-01T13:04:14.264356+00:00",
+      "evidence": "사용자(2026-12-01 채팅): 「네, 진행해」(족보 이어풀기·그림 자동 갱신) 뒤 「오답노트 사진 만료도 고쳐 줘」",
+      "scope": "웹만: 족보 풀이 판 저장·복원, 이어풀기 버튼, 족보 풀이·모아풀기·오답노트 그림 주소 갱신, 이용방법 한 줄, 테스트. 서버·DB 변경 없음",
       "evidence_version": 2,
-      "source_hash": "486e1afb86bdbb1e6dd9c25b6aa989c705fa9733c8e1345bf59ef4fa4c32d9bc",
-      "plan_hash": "376cc0d674ceec384b58421505d0cb9d04c4515d15535957f48763982d136b8b",
+      "source_hash": "b902db8900c685dcc7cfdd2094fb4eada42ce70468b733908c83a05ea57904a4",
+      "plan_hash": "2186a75c5602d2b2b2f0d16b6c7e8ad79d5e02ab6f129a8275ffff1ce9be6141",
       "inputs": [
         ".github",
         "bridge",
@@ -31,7 +31,7 @@
         "uv.lock",
         "web"
       ],
-      "release_hash": "76c7f0aae1da56b59bdb44ebd6452ae3b0762f302c238866611b1f48bc787270"
+      "release_hash": "b16b9eee01eddca3aef016a3dd1e76670a166ffc8a73a9c758378e9ba18675cf"
     }
   },
   "checks": [
@@ -98,14 +98,47 @@
       "log": "runs/_development/2026-12-01-jokbo-resume/1796129653216703100-web.log",
       "web_artifact": "6e54962d2b106eaa1da1ffc06a103a015d8c520b727e4c802bf54763922753a3",
       "web_environment": "508ac568315d056ba7d1efed62c09fc2b2f8f7056c8f17f54890d4e25084cbb2"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-01T13:04:58.502679+00:00",
+      "command": [
+        "node",
+        "-e",
+        "const {execSync}=require('child_process');process.chdir('web');execSync('npm run typecheck',{stdio:'inherit'});execSync('npm run build',{stdio:'inherit'});execSync('node --test tests/jokbo-resume.test.cjs tests/jokbo-selection.test.cjs',{stdio:'inherit'})"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "b902db8900c685dcc7cfdd2094fb4eada42ce70468b733908c83a05ea57904a4",
+      "plan_hash": "2186a75c5602d2b2b2f0d16b6c7e8ad79d5e02ab6f129a8275ffff1ce9be6141",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-01-jokbo-resume/1796130255680515100-web.log",
+      "web_artifact": "66d52b1b73823c0bd3e438b4ff24129edfd62401e71d6269f3911b41b4badf4f",
+      "web_environment": "508ac568315d056ba7d1efed62c09fc2b2f8f7056c8f17f54890d4e25084cbb2"
     }
   ],
   "review": {
-    "at": "2026-12-01T12:55:11.689931+00:00",
-    "summary": "저장 시점(첫 답 전 새 판은 덮지 않음)·복원 정합(없는 문항·순서 어긋남·표시 전 결과)·Z 하한(복원된 답은 서버 before가 없어 답 취소 막음)·회독(전체 범위 판만, 끝 도달 1회)·그림 갱신 루프 방지(60초)·목록 막대 폭을 실제 앱으로 확인. 무관한 기존 실패 bank-links(MainQuizWatch)는 범위 밖. 남은 위험: 오답노트 그림 만료, 기기 간 이어풀기 없음",
+    "at": "2026-12-01T13:05:02.856789+00:00",
+    "summary": "추가분: 그림 갱신 훅을 문항 목록 기준으로 일반화, 오답노트는 목록을 다시 받아 그림 주소만 교체(목록·표시 상태 유지). 404 그림에서 재요청 1회·반복 없음을 격리 고정물로 확인. 이전 검토(저장 시점·복원 정합·Z 하한·회독·막대 폭) 유지. 무관한 기존 실패 bank-links(MainQuizWatch)는 범위 밖",
     "evidence_version": 2,
-    "source_hash": "6a9bd4aff94405bd829b9fae24ee9387b17c5dfc936f4ea5d83258f837b9bc69",
-    "plan_hash": "376cc0d674ceec384b58421505d0cb9d04c4515d15535957f48763982d136b8b",
+    "source_hash": "b902db8900c685dcc7cfdd2094fb4eada42ce70468b733908c83a05ea57904a4",
+    "plan_hash": "2186a75c5602d2b2b2f0d16b6c7e8ad79d5e02ab6f129a8275ffff1ce9be6141",
     "inputs": [
       ".github",
       "bridge",
@@ -129,5 +162,5 @@
     "events": [],
     "links": []
   },
-  "updated_at": "2026-12-01T12:55:12.007958+00:00"
+  "updated_at": "2026-12-01T13:05:03.127674+00:00"
 }

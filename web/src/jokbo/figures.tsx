@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-import type { JokboDoc } from "../types/jokbo";
+import type { JokboItem } from "../types/jokbo";
 
 /**
  * 족보 그림 주소 갱신(docs/changes/2026-12-01-jokbo-resume, 사용자 「1시간 지나면 사진이 로딩이 안 돼」).
  *
- * 그림은 족보를 열 때 받은 R2 서명 주소(기본 1시간)다. 그림이 안 뜨면 족보 문서를 다시 받아
+ * 그림은 족보·오답노트를 열 때 받은 R2 서명 주소(기본 1시간)다. 그림이 안 뜨면 그 화면의 문항을 다시 받아
  * 파일 이름 → 새 주소 표로 덮는다. 갱신 뒤 1분 안의 실패는 다시 받지 않는다(없는 그림에서 돌지 않게).
  */
 export type FigureFix = { src: (file: string, url: string) => string; failed: (file: string) => void };
@@ -15,16 +15,15 @@ export const useFigureFix = () => useContext(FigureContext);
 
 export const FIGURE_RETRY_MS = 60_000;
 
-export function figureUrls(docs: JokboDoc[]): Map<string, string> {
+export function figureUrls(items: JokboItem[]): Map<string, string> {
   const out = new Map<string, string>();
-  for (const doc of docs)
-    for (const item of doc.items)
-      for (const fig of item.figures ?? []) if (fig.url) out.set(fig.file, fig.url);
+  for (const item of items)
+    for (const fig of item.figures ?? []) if (fig.url) out.set(fig.file, fig.url);
   return out;
 }
 
-/** `load`: 이 화면이 보여 주는 족보 문서를 새로 받는다. */
-export function useFreshFigures(load: () => Promise<JokboDoc[]>): FigureFix {
+/** `load`: 이 화면이 보여 주는 문항을 새로 받는다(새 서명 주소가 붙어 온다). */
+export function useFreshFigures(load: () => Promise<JokboItem[]>): FigureFix {
   const [urls, setUrls] = useState<Map<string, string>>(() => new Map());
   const last = useRef(0);
   const busy = useRef(false);
@@ -37,7 +36,7 @@ export function useFreshFigures(load: () => Promise<JokboDoc[]>): FigureFix {
     busy.current = true;
     last.current = Date.now();
     loadRef.current()
-      .then(docs => setUrls(figureUrls(docs)))
+      .then(items => setUrls(figureUrls(items)))
       .catch(() => { /* 다음 실패에서 다시 */ })
       .finally(() => { busy.current = false; last.current = Date.now(); });
   }, []);

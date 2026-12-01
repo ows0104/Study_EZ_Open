@@ -5,7 +5,7 @@
 1. `web/src/jokbo/resume.ts`(저장·복원), `web/src/jokbo/figures.tsx`(그림 갱신).
 2. `JokboPage.tsx`: JokboSolve initial/onProgress·Z 하한, 강의 하나 저장·복원·버튼.
 3. `JokboMix.tsx`: 모아풀기 저장·복원·버튼, 다른 조합 이동.
-4. `JokboBody.tsx`: 그림 주소·error.
+4. `JokboBody.tsx`: 그림 주소·error. `WrongNotePage.tsx`: 그림 갱신 context.
 5. `bank/StudyOverview.tsx`·`BankBatch.tsx`: 막대 「이어풀기」. `jokbo.css`·`overview.css`.
 6. `notices/GuidePage.tsx` 한 줄.
 7. 새 `web/tests/jokbo-resume.test.cjs`(복원 순수 함수).
