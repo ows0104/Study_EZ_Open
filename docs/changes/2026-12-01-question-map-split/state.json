@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-01-question-map-split",
+  "title": "Main-Quiz 지도 분리: 개념 지도와 문항 지도",
+  "area": "site",
+  "created_at": "2026-12-01T00:00:00+09:00",
+  "required_checks": [
+    "contracts",
+    "server",
+    "web"
+  ],
+  "approvals": {},
+  "deploy": {
+    "approved": false,
+    "note": "구현 계획 승인 대기. master 병합(=API·웹 배포)은 따로 승인"
+  }
+}
