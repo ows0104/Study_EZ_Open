@@ -78,7 +78,8 @@ A → B → C로 이어지면 A → B를 먼저 묻고, 그다음에 B → C를 
   "exam": ["S2:2025-강은하-1"],
   "forecast": "교수의 말 원문",
   "emphasis": [{"kind": "learning_objective", "page": 4}],
-  "image": {"source_id": "S1", "page": 12, "crop": [0.1, 0.2, 0.9, 0.7]}
+  "image": {"source_id": "S1", "page": 12, "crop": [0.1, 0.2, 0.9, 0.7]},
+  "case": false
 }]}
 
 - learning_page: 그 내용이 있는 S1의 쪽. 족보에만 있으면 null.
@@ -93,3 +94,4 @@ A → B → C로 이어지면 A → B를 먼저 묻고, 그다음에 B → C를 
   - writer_mark: 필기자의 형광펜·밑줄.
   - last_year_emphasis: 작년 필기의 강조.
 - image: 이미지 문제가 아니면 null.
+- case: 증례 문제이면 true, 아니면 false.
