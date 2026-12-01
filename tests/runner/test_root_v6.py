@@ -185,3 +185,22 @@ def test_the_model_changing_an_input_file_fails_the_stage(tmp_path):
             return super().answer(name, work)
     with pytest.raises(root_v6.StageError, match='입력 파일'):
         run(tmp_path, Tamper())
+
+
+def test_writer_marks_finds_repeated_stamps_only(tmp_path):
+    import pymupdf
+
+    doc = pymupdf.open()
+    for n in range(4):
+        page = doc.new_page(width=800, height=400)
+        if n < 3:                                         # 같은 도장을 세 쪽에
+            page.add_stamp_annot(pymupdf.Rect(400, 100, 480, 180), stamp=0)
+        if n == 3:                                        # 한 번만 찍은 다른 도장은 붙여넣은 그림으로 본다
+            page.add_stamp_annot(pymupdf.Rect(0, 0, 80, 80), stamp=3)
+    path = tmp_path / 'S1.pdf'
+    doc.save(str(path))
+    marks = root_v6.writer_marks(path)
+    assert [(m['id'], m['stamp'], m['page']) for m in marks] == [('M01', 'A', 1), ('M02', 'A', 2), ('M03', 'A', 3)]
+    left, top, right, bottom = marks[0]['box']                 # 쪽 그림에서의 비율
+    assert 0.49 < left < right < 0.61 and 0.2 < top < bottom < 0.5
+    assert root_v6.writer_marks(tmp_path / 'none.pdf') == []
