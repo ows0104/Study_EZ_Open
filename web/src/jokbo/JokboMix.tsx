@@ -3,9 +3,12 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { Icon } from "../shell/icons";
 import type { JokboItem, JokboMark, JokboResponse } from "../types/jokbo";
-import { readJokboMix } from "../bank/mixLinks";
+import { jokboMixHref, readJokboMix } from "../bank/mixLinks";
 import { useMarkWriter } from "./marks";
-import { JokboSolve, lectureTitle } from "./JokboPage";
+import { JokboSolve, lectureTitle, ResumeButton, type RunProgress } from "./JokboPage";
+import { useRunHistory } from "./runHistory";
+import { FigureProvider, useFreshFigures } from "./figures";
+import { clearRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, toSaved, writeRun, type Restored } from "./resume";
 import { professorsOf, defaultScope, type JokboScope } from "./selection";
 import { canSame, effectiveScope, laneItems, mixKey, shuffle, splitKey, spread, tagItems, type MixOrder } from "./mixOrder";
 import "../bank/main-quiz.css";
@@ -18,6 +21,9 @@ import "./jokbo.css";
  *
  * 시작 화면: 같은 교수만/다른 교수까지(전체 + 강의별), 모아풀기(강의 수에 맞춰 고르게 배분)/섞어풀기.
  * 풀이·끝 화면은 강의 하나 족보(`JokboSolve`)를 그대로 쓴다. 채점·오답노트 표시·회독은 그 문항의 시간표 칸으로 간다.
+ *
+ * 이어풀기(2026-12-01-jokbo-resume): 끝나지 않은 판 하나를 고른 강의 조합과 무관하게 저장한다(`MIX_RUN`).
+ * 새 판은 첫 답을 고를 때 이전 판을 대신한다. 조합이 다른 화면의 「이어풀기」는 저장된 조합의 주소로 옮겨 간다.
  */
 
 type Lane = { eventId: string; data?: JokboResponse; error?: string };
@@ -40,6 +46,12 @@ function Mix({ eventIds }: { eventIds: string[] }) {
   // 시작 화면에서 고른 범위 전부. 이것을 통째로 푼 판만 회독으로 센다(강의마다 1).
   const range = useRef<{ items: JokboItem[]; events: string[] } | null>(null);
   const { bands, setBands, answered, rate, unanswer } = useMarkWriter(splitKey);
+  const [saved, setSaved] = useState(() => readRun(MIX_RUN));
+  const [initial, setInitial] = useState<Restored | null>(null);
+  const run = useRunHistory();
+  const figures = useFreshFigures(useCallback(() => Promise.all(eventIds.map(id =>
+    api<JokboResponse>(`/api/jokbo/events/${encodeURIComponent(id)}`).then(got => got.doc).catch(() => null)))
+    .then(docs => docs.flatMap(d => d?.items ?? [])), [eventIds]));
 
   useEffect(() => { document.title = "족보 모아풀기 · Study_EZ"; }, []);
 
@@ -86,14 +98,42 @@ function Mix({ eventIds }: { eventIds: string[] }) {
     return doc ? professorsOf(doc, itemId) : { kind: "unknown", professors: [] };
   }, [lookup]);
 
+  const play = (items: JokboItem[], from: Restored | null = null) => {
+    setInitial(from); setQueue(items); setRound(r => r + 1); run.mark();
+  };
   function begin() {
     const parts = live.map(l => tagItems(l.eventId, itemsOf(l)));
     const items = order === "spread" ? spread(parts) : shuffle(parts);
     if (!items.length) return;
     range.current = { items, events: live.filter((_, i) => parts[i].length).map(l => l.eventId) };
-    setQueue(items); setRound(r => r + 1);
+    play(items);
   }
-  const retry = (items: JokboItem[]) => { setQueue(items); setRound(r => r + 1); };
+  const retry = (items: JokboItem[]) => play(items);
+
+  /** 저장된 판으로. 고른 강의가 다르면 저장된 조합의 화면으로 옮겨 가서 거기서 되살린다. */
+  function resume() {
+    if (!saved) return;
+    if (!sameEvents(saved.eventIds, eventIds)) {
+      navigate(jokboMixHref(saved.eventIds), { state: { [RUN_STATE]: true } });
+      return;
+    }
+    if (loading) return; // 문서를 다 받기 전에 되살리면 문항이 없어 보여 저장된 판을 지우게 된다
+    const byKey = new Map(live.flatMap(l => tagItems(l.eventId, l.data.doc.items).map(it => [it.id, it] as const)));
+    const got = restoreRun(saved, key => byKey.get(key));
+    if (!got) { clearRun(MIX_RUN); setSaved(null); return; }
+    if (saved.full) range.current = { items: got.items, events: [...new Set(got.items.map(it => splitKey(it.id).eventId))] };
+    play(got.items, got);
+  }
+  useEffect(() => {
+    if (!loading && run.wanted()) resume();
+  }); // eslint-disable-line react-hooks/exhaustive-deps -- 강의를 다 받은 뒤 한 번(wanted가 한 번만 참)
+
+  const progress = (p: RunProgress) => {
+    if (!queue) return;
+    if (p.done) clearRun(MIX_RUN);
+    else writeRun(MIX_RUN, toSaved(eventIds, queue, p.results, p.shown, queue === range.current?.items));
+  };
+  const exit = () => { setQueue(null); run.clear(); setSaved(readRun(MIX_RUN)); };
   const finished = useCallback(() => {
     for (const eventId of range.current?.events ?? [])
       api(`/api/jokbo/events/${encodeURIComponent(eventId)}/rounds`, { method: "POST" }).catch(() => { /* 회독 기록 실패는 끝 화면을 막지 않는다 */ });
@@ -108,9 +148,12 @@ function Mix({ eventIds }: { eventIds: string[] }) {
 
   if (queue) return (
     <main className="main-quiz-learning jokbo-learning">
-      <JokboSolve key={round} items={queue} bands={bands} titleOf={titleOf} hideableTitle whoOf={whoOf}
-        onExit={() => setQueue(null)} onLeave={back} onRetry={retry} onAnswered={answered} onRate={rate} onUnanswer={unanswer}
-        onFinish={queue === range.current?.items ? finished : undefined} />
+      <FigureProvider value={figures}>
+        <JokboSolve key={round} items={queue} bands={bands} titleOf={titleOf} hideableTitle whoOf={whoOf}
+          initial={initial} onProgress={progress}
+          onExit={exit} onLeave={back} onRetry={retry} onAnswered={answered} onRate={rate} onUnanswer={unanswer}
+          onFinish={queue === range.current?.items ? finished : undefined} />
+      </FigureProvider>
     </main>
   );
 
@@ -147,9 +190,12 @@ function Mix({ eventIds }: { eventIds: string[] }) {
                 </div>
               </div>
             </div>
-            <button className="mq-start-button" disabled={loading || !total} onClick={begin}>
-              <Icon.play />시작<span className="mq-card-count" aria-label={`문제 ${total}개`}>{loading ? "…" : count(total)}</span>
-            </button>
+            <div className="jokbo-start-actions">
+              {saved ? <ResumeButton offer={{ ...runPosition(saved), onClick: resume }} /> : null}
+              <button className={`mq-start-button${saved ? " is-quiet" : ""}`} disabled={loading || !total} onClick={begin}>
+                <Icon.play />시작<span className="mq-card-count" aria-label={`문제 ${total}개`}>{loading ? "…" : count(total)}</span>
+              </button>
+            </div>
           </section>
           <ul className="mq-mix-list" id="jokbo-mix-lectures" aria-label="고른 강의">
             {lanes.map(l => {

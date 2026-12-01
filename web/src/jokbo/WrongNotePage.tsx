@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { jokboHref } from "../links";
 import type { JokboBand, JokboNoteEntry, JokboNotes } from "../types/jokbo";
 import { JokboBody } from "./JokboBody";
+import { FigureProvider, useFreshFigures } from "./figures";
 import { RATINGS, RatingButtons, postAnswer, putBand, shownBand, type Shown } from "./marks";
 import { grade, needed, type Verdict } from "./selection";
 import "../bank/main-quiz.css";
@@ -36,6 +37,10 @@ export function WrongNotePage() {
   const [on, setOn] = useState<{ high: boolean; mid: boolean }>({ high: true, mid: true });
   const [showAll, setShowAll] = useState(false);
   const pending = useRef<Record<string, Promise<unknown>>>({});
+  // 그림 서명 주소가 만료되면(오래 열어 둔 오답노트) 목록을 다시 받아 새 주소로(2026-12-01-jokbo-resume).
+  // 목록·표시는 그대로 두고 그림 주소만 바꾼다.
+  const figures = useFreshFigures(useCallback(
+    () => api<JokboNotes>("/api/jokbo/wrong-notes").then(got => got.items.map(e => e.item)), []));
 
   useEffect(() => {
     let alive = true;
@@ -93,6 +98,7 @@ export function WrongNotePage() {
   let index = 0;
   return (
     <main className="main-quiz-learning jokbo-learning jokbo-notes">
+      <FigureProvider value={figures}>
       <header className="page-head mq-head">
         <div>
           <p className="mq-kicker"><span className="mq-badge jokbo-badge">족보</span></p>
@@ -146,6 +152,7 @@ export function WrongNotePage() {
           </ol>
         </section>
       )) : (entries.length ? null : <p className="jokbo-notes-empty">비어 있음</p>)}
+      </FigureProvider>
     </main>
   );
 }

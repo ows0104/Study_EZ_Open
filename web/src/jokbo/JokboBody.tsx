@@ -1,5 +1,6 @@
 import type { JokboItem } from "../types/jokbo";
 import type { Verdict } from "./selection";
+import { useFigureFix } from "./figures";
 
 /**
  * 족보 문항 한 개의 본문 — 공통 지문·문제·그림·선지, 펴면 정답·선지별 해설·해설.
@@ -18,6 +19,8 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, ea
   onPick?: (n: number) => void;
   eagerImages?: boolean;
 }) {
+  // 그림 서명 주소가 만료되면 새 주소로(2026-12-01-jokbo-resume). 오답노트처럼 context가 없으면 받은 주소 그대로.
+  const fix = useFigureFix();
   const x = item.explanation;
   const word = verdict === "correct" ? "맞음" : verdict === "wrong" ? "틀림"
     : verdict === "ungraded" || (revealed && item.answerStatus === "missing") ? "답안지에 답 없음" : null;
@@ -31,7 +34,8 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, ea
       {item.figures?.length ? (
         <div className="jokbo-figures">
           {item.figures.map(f => (f.url
-            ? <img key={f.file} src={f.url} alt="" width={f.w} height={f.h} loading={eagerImages ? "eager" : "lazy"} />
+            ? <img key={f.file} src={fix ? fix.src(f.file, f.url) : f.url} alt="" width={f.w} height={f.h}
+                loading={eagerImages ? "eager" : "lazy"} onError={fix ? () => fix.failed(f.file) : undefined} />
             : null))}
         </div>
       ) : null}
