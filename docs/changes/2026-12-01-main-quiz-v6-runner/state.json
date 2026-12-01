@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-01-main-quiz-v6-runner",
+  "title": "Main-Quiz v6를 러너의 출제 길로",
+  "area": "generation+site",
+  "created_at": "2026-12-01T00:00:00+09:00",
+  "required_checks": ["contracts", "runner", "server", "web"],
+  "approvals": {},
+  "deploy": {"approved": false, "note": "구현 계획 승인 대기. master 병합(=API·웹 배포)과 러너 설치본 교체는 각각 따로 승인"}
+}
