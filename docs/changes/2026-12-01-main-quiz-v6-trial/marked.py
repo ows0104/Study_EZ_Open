@@ -10,10 +10,7 @@ from string import Template
 
 HERE = Path(__file__).resolve().parent
 SIGN = '짚은 쪽에서만 시험을 낸다'
-# 그림에서도 내는 교수인가(기록의 figures). 사용자 2026-12-01: 「빠짐없이」만 쓰면 이지연 교수 강의록에서 그림의 작은 글씨를 냈다.
-# 최정연 교수는 그림에서도 내야 한다. 교수마다 다르므로 관리자 기록이 정한다. 없으면 글만이다.
-COVERAGE = {False: '그 쪽의 글이 가르치는 연결은 정말 빠짐없이 묻는다. 그림에만 작게 적힌 이름은 묻지 않는다.',
-            True: '그 쪽의 글과 그림이 가르치는 연결은 정말 빠짐없이 묻는다. 이 교수는 그림에서도 낸다.'}
+# 사용자 2026-12-01: 「그 쪽이 가르치는 연결은 빠짐없이 묻는다」 한 문장으로 둔다. 그림의 작은 글씨를 냈는지는 사람이 보고 판단한다.
 
 
 def of(folder):
@@ -30,7 +27,7 @@ def pages(record):
 def paragraph(record):
     if not record: return ''
     return Template((HERE / 'marked-prompt.md').read_text(encoding='utf-8')).substitute(
-        coverage=COVERAGE[bool(record.get('figures'))], pages=', '.join(map(str, pages(record))), marker=record.get('marker') or '교수가 짚은 쪽', quote=' '.join(record['instruction']['quote'].split())).rstrip()
+        pages=', '.join(map(str, pages(record))), marker=record.get('marker') or '교수가 짚은 쪽', quote=' '.join(record['instruction']['quote'].split())).rstrip()
 
 
 def into(task, text):
