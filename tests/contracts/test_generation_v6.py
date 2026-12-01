@@ -87,13 +87,6 @@ def test_tiers_use_fact_basis_decay_carry_and_marked_pages():
     assert got['Q002']['tier'] == 'Essential' and got['Q003']['tier'] == 'Core'           # 교수의 말 / 올해 담당 교수의 족보
     assert got['Q005']['tier'] == 'Core' and (got['Q004']['tier'], got['Q004']['rule']) == ('Important', 'carries')   # 짚은 쪽이 딛고 선 문항
     assert got['Q006']['tier'] == 'Optional'                                              # 다른 교수의 족보는 참고로만
-    # 그리고 코드가 거른다: 교수의 말·올해 교수 족보·남은 문항이 딛고 선 것만 남는다. 뺀 문항을 가리키던 선행 칸은 지운다.
-    off.append(q(7, page=9, pre=(6,)))
-    off.append(q(8, page=3, pre=(1,)))
-    kept, dropped = v6.marked_keep(off, ITEMS, marked)
-    assert [x['id'] for x in kept] == ['Q002', 'Q003', 'Q004', 'Q005', 'Q006', 'Q007']   # Q006은 짚은 쪽 Q007이 딛고 서서 남는다
-    assert [x['id'] for x in dropped] == ['Q001', 'Q008']
-    assert v6.marked_keep(off, ITEMS, None) == (off, [])                                  # 보통 강의에서는 아무것도 빼지 않는다
     assert v6.marked_record({'marked_pages': {**marked, 'exclusive': False}}) is None and v6.marked_pages(marked) == [9]
 
 

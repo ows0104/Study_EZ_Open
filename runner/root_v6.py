@@ -12,7 +12,7 @@
 실패(사용자 2026-12-01 「재시도 1회 후 오류로 남기고 넘어가자」):
 - 모델 단계는 한 번 더 해 본다. 최초 출제와 형식 검사는 그래도 안 되면 멈춘다.
 - 채우기·선지·의학 검토는 오류를 기록에 남기고 그 단계 없이 넘어간다. 어느 단계도 문항을 빼지 않는다.
-  하나만 예외다: 족집게형 강의에서 짚지 않은 쪽 문항은 형식 검사 뒤에 코드가 거른다(`generation_v6.marked_keep`, 뺀 것은 `off-marked.json`).
+  족집게형 강의의 짚지 않은 쪽 문항도 빼지 않는다(사용자 2026-12-01 「탈락의 구멍은 만들고 싶지 않아」). 등급이 Optional로 내릴 뿐이다.
 
 재개: 끝난 단계는 `<실행>/v6/<단계>/done.json`이 있고 다시 부르지 않는다. 실패한 시도의 폴더는 `<단계>.failed-N`으로 남긴다.
 게시·자산 올리기는 `runner.connection_generation`이 한다. 이 모듈은 서버를 부르지 않는다.
@@ -428,9 +428,6 @@ class Run:
         self.cover = {}
         new = self.optional('fill', lambda: self.fill(base)) or []
         questions = self.check(base + new)                         # 실패하면 멈춘다
-        questions, dropped = v6.marked_keep(questions, self.items, self.marked)   # 족집게형 강의의 짚지 않은 쪽만. 그 밖에는 빼지 않는다
-        if dropped:
-            write(self.work / 'off-marked.json', {'questions': dropped})
         chosen = self.optional('choices', lambda: self.choices(questions)) or {}
         reviews = self.optional('review', lambda: self.review(questions, chosen))
         print(json.dumps({'stage': 'v6-assemble', 'status': 'started'}, ensure_ascii=False), flush=True)
@@ -449,8 +446,7 @@ class Run:
             'v6': {'questions': questions, 'examItems': self.items, 'marked': self.marked, 'order': built['order'], 'skippedPrerequisites': built['skipped'],
                    'authored': len(base), 'filled': len(new), 'cover': self.cover, 'choices': chosen,
                    'reviews': reviews if reviews is not None else [], 'medicalReviewed': reviews is not None,
-                   'markedParagraph': bool(self.paragraph), 'writerMarks': self.marks,
-                   'offMarkedDropped': [q['id'] for q in dropped]},
+                   'markedParagraph': bool(self.paragraph), 'writerMarks': self.marks},
             'questionImportance': {k: {'tier': r['tier'], 'score': r['score'], 'rule': r['rule'], 'basis': r['basis']} for k, r in table.items()},
             'tiers': dict(Counter(r['tier'] for r in table.values())),
         }
