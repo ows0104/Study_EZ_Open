@@ -25,3 +25,14 @@ def before_scopes(monkeypatch):
         def __init__(self, *a, fresh=None, **kw):
             super().__init__(*a, fresh={k: v for k, v in (fresh or {}).items() if k not in ('goalScope', 'addScope')}, **kw)
     monkeypatch.setattr(gen, 'Stages', Before)
+
+
+@pytest.fixture(autouse=True)
+def no_real_pwsh_probe(monkeypatch):
+    """`codex.child_env()` would start a real `codex sandbox` to look for PowerShell 7 on a Windows machine
+    that has one. Tests start from "none found"; tests of the probe reset it (tests/studyez_llm/test_codex.py)."""
+    try:
+        from studyez_llm import codex
+    except Exception:
+        return
+    monkeypatch.setattr(codex, '_pwsh_dir', None)

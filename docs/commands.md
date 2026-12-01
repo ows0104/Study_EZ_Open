@@ -111,3 +111,14 @@ Main-Quiz 한 요청만 다른 모델(예: Claude Code CLI)로 돌릴 때는 `ru
 ```
 
 러너 동시성·대기·재시도 정책은 [runner 안내](../runner/CLAUDE.md)를 본다.
+
+### 러너 기계 준비물: PowerShell 7.7+
+
+Codex 일꾼은 Windows PowerShell 5.1에서 파이프(`… | python -`)로 넘긴 한글을 `?`로 바꾼다.
+러너 기계에는 샌드박스 사용자가 실행할 수 있는 PowerShell 7.7 이상을 두고 `STUDYEZ_PWSH`로 알려 준다
+([근거](changes/2026-12-01-codex-pwsh7/spec.md)).
+
+- zip(`PowerShell-7.x-win-x64.zip`, 릴리스의 `hashes.sha256`과 대조)을 `Users`가 읽는 폴더에 푼다. 예: `C:\sez\pwsh7`.
+  winget이 까는 MSIX와 사용자 폴더(`%LOCALAPPDATA%`) 아래는 샌드박스가 실행하지 못한다.
+- 사용자 환경 변수 `STUDYEZ_PWSH=C:\sez\pwsh7`을 두고 러너를 다시 띄운다.
+- 못 찾으면 러너 로그에 「⚠ Codex 일꾼이 Windows PowerShell 5.1을 쓴다」가 찍히고 예전대로 돈다.
