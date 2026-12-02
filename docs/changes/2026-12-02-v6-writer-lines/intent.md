@@ -50,7 +50,7 @@ Claude의 실수: 처음에 「근거 없는 Optional 45개 중 22개가 밑줄�
 - `studyez_contracts/roots/generation_v6.py` `cover_rows`: `cover.lines[].asked_by`의 문항에 writer_mark를 더한다.
   문항이 이미 적었으면 그대로. 코드가 찾지 않은 쪽은 건너뛴다. 서버 대조는 `writerLines`로 다시 조립한다.
   `lines`가 없는 cover(앞선 결과 전부)는 계산이 같다 — `coverBasis` 이름은 그대로 `cover-basis/1`.
-- `content/prompts/learning-links/v6/fill.md`: 찾을 것 다섯째와 `lines` 칸. **문장은 사용자 확인 대기.**
+- `content/prompts/learning-links/v6/fill.md`: 찾을 것 다섯째와 `lines` 칸. 문장은 Claude가 쓰고 사용자가 보고 「이대로」(2026-12-02).
 - 족집게형 강의의 짚지 않은 쪽은 이것으로 오르지 않는다(앞선 `off_marked` 규칙 그대로).
 
 ## 배포 순서
