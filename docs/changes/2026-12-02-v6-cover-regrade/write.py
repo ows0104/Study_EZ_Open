@@ -15,7 +15,6 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 load_dotenv(r'C:\Users\ows01\Documents\Python Scripts\Study_EZ_Open\server\.env')
-from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.models.lectures import Asset

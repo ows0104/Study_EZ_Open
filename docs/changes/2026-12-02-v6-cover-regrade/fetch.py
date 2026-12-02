@@ -1,5 +1,5 @@
 """운영에서 읽기만: 공개판 문서·생성 기록·선지/순서/근거 asset을 받아 runs/_development/...에 둔다(백업 겸 작업 원본)."""
-import json, os, sys
+import json, sys
 from pathlib import Path
 from dotenv import load_dotenv
 load_dotenv(r'C:\Users\ows01\Documents\Python Scripts\Study_EZ_Open\server\.env')

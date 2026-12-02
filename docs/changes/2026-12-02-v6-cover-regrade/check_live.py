@@ -1,5 +1,4 @@
 """운영 쓰기 뒤 확인(읽기만): DB·R2가 after/ 사본과 같고, 운영 문서로 계산한 기록이 옛 문서와 같은지."""
-import hashlib
 import json
 import sys
 from datetime import datetime, timezone
