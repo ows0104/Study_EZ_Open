@@ -6,6 +6,7 @@
 문항·판·등급·학습 기록은 읽기만 한다. 있는 선지는 그대로 둔다. `fetch.py before`가 먼저다."""
 import hashlib
 import json
+import os
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +18,8 @@ from studyez_contracts.roots import generation_v6 as v6
 from studyez_contracts.roots import mcq
 
 RUNS = Path(r'C:\Users\ows01\Documents\Python Scripts\Study_EZ_Open\runs')
-DEV = RUNS / '_development' / '2026-12-03-v6-choices-refill'
+DEV = RUNS / '_development' / os.environ.get('REFILL_NAME', '2026-12-03-v6-choices-refill')
+GROUPED = DEV.name.endswith('-groups')   # 둘째 회차: 나눠 묻는 문항만
 
 
 def build(rid: str) -> dict:
@@ -38,7 +40,7 @@ def build(rid: str) -> dict:
     run.prepare()
     run.work = base / 'work'
     run.work.mkdir(parents=True, exist_ok=True)
-    chosen = run.choices(questions, only=set(meta['missing']))
+    chosen = run.choices(questions, only=set(meta['groupedMissing'] if GROUPED else meta['missing']))
     stage = dict(run.stages['choices'])
     wrote = {i: [o['text'] for o in c['choices'] if o['id'] in c['wrong']] for i, c in chosen.items()}
     run.review([q for q in questions if q['id'] in chosen], chosen)      # 실패하면 이 편은 멈춘다(검토 없는 선지는 올리지 않는다)
@@ -57,7 +59,7 @@ def build(rid: str) -> dict:
     after.mkdir(exist_ok=True)
     body = json.dumps(merged, ensure_ascii=False).encode('utf-8')
     (after / 'root_mcq.json').write_bytes(body)
-    able = [q for q in now.values() if mcq.eligible(q) and not mcq.groups(q)]
+    able = [q for q in now.values() if mcq.eligible(q) and (GROUPED or not mcq.groups(q))]
     summary = {
         'runId': rid, 'title': document.get('title', ''), 'eligible': len(able), 'before': meta['attached'], 'targets': stage['targets'],
         'wrote': len(wrote), 'afterReview': len(chosen), 'added': len(new['questions']), 'assetSkipped': new['skipped'],

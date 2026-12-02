@@ -10,6 +10,7 @@ asset 행의 키·크기만 바꾼다. 옛 R2 파일은 지우지 않는다(되�
 import hashlib
 import io
 import json
+import os
 import shutil
 import sys
 from datetime import UTC, datetime
@@ -25,8 +26,8 @@ from app.storage import ObjectStorage  # noqa: E402
 from studyez_contracts.roots import mcq  # noqa: E402
 
 RUNS = Path(r'C:\Users\ows01\Documents\Python Scripts\Study_EZ_Open\runs')
-DEV = RUNS / '_development' / '2026-12-03-v6-choices-refill'
-SUFFIX = '.refill-20261203.json'
+DEV = RUNS / '_development' / os.environ.get('REFILL_NAME', '2026-12-03-v6-choices-refill')
+SUFFIX = '.refill-groups-20261203.json' if DEV.name.endswith('-groups') else '.refill-20261203.json'
 
 
 def load(path):
@@ -55,7 +56,7 @@ def one(rid: str, store) -> dict:
         db.commit()
     # 로컬 실행 폴더의 선지 파일도 운영 값으로 맞춘다(옛 파일은 옆에 둔다)
     folder = RUNS / '_root-generation' / revision.removeprefix('auto-') / 'mcq'
-    named, keep = folder / f'{revision}.json', folder / f'before-refill-20261203-{revision}.json'
+    named, keep = folder / f'{revision}.json', folder / f'before-{SUFFIX[1:-5]}-{revision}.json'
     if named.exists() and not keep.exists():
         shutil.copyfile(named, keep)
     named.write_bytes(body)

@@ -325,3 +325,31 @@ def test_choices_can_be_limited_to_the_questions_without_options(tmp_path):
     assert json.loads((work / 'targets.json').read_text(encoding='utf-8')) == {'targets': ['Q006']}
     assert len(json.loads((work / 'questions.json').read_text(encoding='utf-8'))['questions']) == len(questions)
     assert list(chosen) == ['Q006'] and r.stages['choices']['targets'] == 1
+
+
+def test_questions_that_ask_several_things_get_options_per_group(tmp_path):
+    """나눠 묻는 문항(빈칸이 여럿인 cloze, 「이름: 값」 나열): 묶음마다 오답을 받고 선지 자산에 묶음 번호가 실린다."""
+    authored = [q(1, 'cloze', (), question='접합자는 {완전한 염색체 세트}를 갖춘 {단일 세포}이다.'),
+                q(2, 'list', ('A: 오디배', 'B: 주머니배')), q(3)]
+    wrong = lambda g, t: {'group': g, 'text': t, 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': '이 묶음의 답이 아니다.'}   # noqa: E731
+    answers = {'author': ({'questions': authored}, 'questions.json'),
+               'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': []}, 'cover.json'),
+               'choices': ({'choices': [
+                   {'id': 'Q001', 'skip': '', 'wrong': [wrong(0, '절반의 염색체 세트'), wrong(0, '두 벌의 핵'), wrong(1, '세포 덩이'), wrong(1, '단일 세포'), wrong(1, '두 세포'), wrong(1, '세 세포')]},
+                   {'id': 'Q002', 'skip': '', 'wrong': [wrong(0, '주머니배'), wrong(0, '접합자'), wrong(1, '오디배')]},      # B 묶음은 오답이 하나뿐
+                   {'id': 'Q003', 'skip': '', 'wrong': [{**wrong(-1, '다른 것'), 'why_wrong': '답이 아니다.'}, wrong(-1, '또 다른 것')]}]}, 'choices.json'),
+               'review': ({'reviews': [], 'choices': [{'id': 'Q001', 'group': 1, 'text': '세포 덩이', 'reason': '답으로 볼 수 있다.'}]}, 'reviews.json')}
+    model = Model(answers=answers)
+    result, p, out = run(tmp_path, model)
+    groups = json.loads((out / 'v6' / 'choices' / 'groups.json').read_text(encoding='utf-8'))['groups']
+    assert [g['correct'] for g in groups['Q001']] == ['완전한 염색체 세트', '단일 세포'] and [g['label'] for g in groups['Q002']] == ['A', 'B']
+    stage = next(s for s in result['manifest']['stages'] if s['name'] == 'choices')
+    assert stage['grouped'] == 2 and stage['groupedAttached'] == 1 and 'B' in stage['skipped']['Q002']
+    assert ['Q001', '단일 세포', '정답과 같다'] in stage['dropped']
+    asset = json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))
+    mcq.validate_v2(asset, result['document'])
+    assert sorted(asset['questions']) == ['Q001', 'Q003']
+    assert sorted((w['group'], w['text']) for w in asset['questions']['Q001']['wrong']) == [(0, '두 벌의 핵'), (0, '절반의 염색체 세트'), (1, '두 세포'), (1, '세 세포')]
+    assert 'group' not in asset['questions']['Q003']['wrong'][0]
+    review = next(s for s in result['manifest']['stages'] if s['name'] == 'review')
+    assert review['removedChoices'][0][:2] == ['Q001', '세포 덩이'] and review['lostChoices'] == []          # 검토가 뺀 것은 그 묶음의 그 오답뿐

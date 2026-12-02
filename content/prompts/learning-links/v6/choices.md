@@ -30,11 +30,18 @@
 |---|---|
 | basic | text에 선지 글 하나 |
 | list | text에 그 목록에 속하지 않는 항목 하나. 학생은 맞는 항목을 모두 고른다 |
-| cloze | 빈칸이 하나면 text에 그 빈칸의 오답. 여럿이면 parts에 빈칸 순서대로 |
+| cloze | 빈칸이 하나면 text에 그 빈칸의 오답. 여럿이면 나눠 묻는 문항이다 |
 | sequence | parts에 같은 항목들을 틀린 순서로 |
 
 - from: jokbo(족보의 실제 선지), lecture(이 강의의 다른 내용), block(같은 과목 다른 강의의 내용), made(직접 만든 것) 가운데 하나. jokbo면 exam에 그 족보 문항의 item_id를 쓴다.
 - why_wrong: 이 질문의 답이 아닌 이유 한 문장. 학생이 답을 본 뒤 읽는다.
+
+**나눠 묻는 문항** (groups.json에 있는 문항)
+질문이 여러 가지를 묻는다(빈칸이 여럿인 cloze, 「A: …」「B: …」처럼 항목별로 답하는 문항).
+화면은 묶음마다 제목(label)을 달고 그 묶음의 선지만 따로 보인다. 학생은 묶음마다 하나를 고른다.
+- 오답마다 group에 그 묶음 번호를 쓰고, text에는 그 묶음의 값만 쓴다(label을 붙이지 않는다). parts는 [].
+- 오답은 그 묶음의 정답(correct)과 같은 범주·같은 모양이어야 한다. 묶음마다 괜찮은 오답을 3개쯤 찾는다(억지로 채우지 않는다).
+- 다른 묶음의 정답을 그 묶음의 오답으로 쓰는 것도 좋다(둘을 헷갈리는 학생이 많다).
 
 # 4. 규칙
 
@@ -48,11 +55,13 @@
 
 # 5. 계약
 
-입력: input.json, material/*.md, material/*.png, exam-items.json, questions.json, targets.json, block.json
+입력: input.json, material/*.md, material/*.png, exam-items.json, questions.json, targets.json, block.json, groups.json
 출력: $filename 에 아래 모양으로 쓴다. targets.json의 문항마다 한 줄. 마지막 응답은 {"path": "$filename", "sha256": "그 파일의 소문자 SHA256"}만.
 
-{"choices": [{"id": "Q001", "wrong": [{"text": "", "parts": [], "from": "jokbo", "exam": "S2:2025-강은하-1", "why_wrong": ""}], "skip": ""}]}
+{"choices": [{"id": "Q001", "wrong": [{"group": -1, "text": "", "parts": [], "from": "jokbo", "exam": "S2:2025-강은하-1", "why_wrong": ""}], "skip": ""}]}
 
 - exam: from이 jokbo가 아니면 "".
 - parts: 쓰지 않는 형식이면 [].
+- group: 나눠 묻는 문항이면 그 묶음 번호(groups.json의 group), 아니면 -1.
+- groups.json: 나눠 묻는 문항마다 묶음의 group·label·correct(그 묶음의 정답).
 - block.json: 같은 과목의 다른 강의마다 title과 facts(그 강의 문항의 짧은 정답들). 비어 있을 수 있다.

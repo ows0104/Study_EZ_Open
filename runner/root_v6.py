@@ -396,15 +396,24 @@ class Run:
             if not (isinstance(value, dict) and isinstance(value.get('choices'), list)):
                 raise StageError('choices가 없다')
         block = self.block_pool()
-        value = self.call('choices', task, 'choices.json', {**self.common, 'questions.json': {'questions': [{k: q[k] for k in keep} for q in questions]},
-                                                            'targets.json': {'targets': targets}, 'block.json': block}, check)
-        rows = {r.get('id'): r for r in value['choices'] if isinstance(r, dict)}
         by = {q['id']: q for q in questions}
+        grouped = {i: g for i in targets if (g := v6.choice_groups(by[i]))}
+        value = self.call('choices', task, 'choices.json', {**self.common, 'questions.json': {'questions': [{k: q[k] for k in keep} for q in questions]},
+                                                            'targets.json': {'targets': targets}, 'block.json': block,
+                                                            'groups.json': {'groups': {i: [{'group': n, **g} for n, g in enumerate(found)] for i, found in grouped.items()}}}, check)
+        rows = {r.get('id'): r for r in value['choices'] if isinstance(r, dict)}
         result, skipped, dropped = {}, {}, []
         for i in targets:
             q, row = by[i], rows.get(i)
             if row is None:
                 skipped[i] = '모델이 줄을 쓰지 않았다'
+                continue
+            if i in grouped:
+                made = self._grouped(i, grouped[i], row, dropped)
+                if isinstance(made, str):
+                    skipped[i] = made
+                else:
+                    result[i] = made
                 continue
             right = self._correct(q)
             taken, stem, good = {_norm(t) for t in right}, _norm(q['question']), []
@@ -428,8 +437,42 @@ class Run:
             result[i] = {'choices': [{'id': IDS[n], 'text': t} for n, (t, _) in enumerate(ordered)],
                          'correct_ids': [IDS[n] for n, (_, w) in enumerate(ordered) if w is None],
                          'wrong': {IDS[n]: {k: w[k] for k in ('from', 'exam', 'why_wrong')} for n, (_, w) in enumerate(ordered) if w is not None}}
-        self.stages['choices'].update(targets=len(targets), attached=len(result), skipped=skipped, dropped=dropped, blockLectures=len(block['lectures']))
+        self.stages['choices'].update(targets=len(targets), attached=len(result), skipped=skipped, dropped=dropped, blockLectures=len(block['lectures']),
+                                      grouped=len(grouped), groupedAttached=sum(1 for i in result if i in grouped))
         return result
+
+    def _grouped(self, i: str, found: list[dict], row: dict, dropped: list):
+        """나눠 묻는 문항의 선지 칸, 또는 선지 없이 두는 이유. 묶음마다 오답이 MIN_WRONG개는 있어야 한다."""
+        from studyez_contracts.roots import mcq
+        taken = [{_norm(g['correct'])} for g in found]
+        good: list[list[dict]] = [[] for _ in found]
+        for w in row.get('wrong') or []:
+            n = w.get('group') if isinstance(w, dict) else None
+            text = (w.get('text') or '').strip() if isinstance(w, dict) and isinstance(w.get('text'), str) else ''
+            why = ('묶음 번호가 없다' if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n < len(found) else '글이 없다' if not text
+                   else '정답과 같다' if _norm(text) in taken[n] else '이유가 없다' if not str(w.get('why_wrong') or '').strip()
+                   else '족보 id가 색인에 없다' if w.get('from') == 'jokbo' and w.get('exam') not in self.items else '')
+            if why:
+                dropped.append([i, text, why])
+                continue
+            taken[n].add(_norm(text))
+            good[n].append({'text': text, 'from': w.get('from') if w.get('from') in ('jokbo', 'lecture', 'block', 'made') else 'made',
+                            'exam': w.get('exam') or '', 'why_wrong': str(w['why_wrong']).strip()})
+        short = [g['label'] for g, rows in zip(found, good, strict=True) if len(rows) < MIN_WRONG]
+        if short:
+            return str(row.get('skip') or '').strip() or f"오답이 {MIN_WRONG}개 미만인 묶음: {', '.join(short)}"
+        choices, correct, wrong = [], [], {}
+        for n, (g, rows) in enumerate(zip(found, good, strict=True)):
+            ordered = sorted([(g['correct'], None), *((w['text'], w) for w in rows)],
+                             key=lambda p, n=n: hashlib.sha256(f'{i}|{n}|{_norm(p[0])}'.encode()).hexdigest())
+            for text, w in ordered:
+                cid = mcq.choice_id(i, text, n)
+                choices.append({'id': cid, 'text': text, 'group': n})
+                if w is None:
+                    correct.append(cid)
+                else:
+                    wrong[cid] = {k: w[k] for k in ('from', 'exam', 'why_wrong')}
+        return {'groups': found, 'choices': choices, 'correct_ids': correct, 'wrong': wrong}
 
     def review(self, questions: list[dict], chosen: dict) -> list[dict]:
         """표시만 한다. 문항을 고치거나 빼지 않는다. 선지는 검토가 지목한 오답만 뺀다."""
@@ -442,17 +485,23 @@ class Run:
         value = self.call('review', task, 'reviews.json', {
             **self.common, 'questions.json': {'questions': [{k: q[k] for k in keep} for q in questions]},
             # 오답을 쓴 쪽의 이유는 주지 않는다
-            'choices.json': {'choices': {i: {'choices': c['choices'], 'correct_ids': c['correct_ids']} for i, c in chosen.items()}}}, check)
+            'choices.json': {'choices': {i: {'choices': c['choices'], 'correct_ids': c['correct_ids'],
+                                             **({'groups': [g['label'] for g in c['groups']]} if c.get('groups') else {})} for i, c in chosen.items()}}}, check)
         removed, lost = [], []
         for c in value.get('choices') or []:
             row = chosen.get(c.get('id')) if isinstance(c, dict) else None
-            hit = next((o for o in row['choices'] if _norm(o['text']) == _norm(c.get('text')) and o['id'] not in row['correct_ids']), None) if row else None
+            hit = next((o for o in row['choices'] if _norm(o['text']) == _norm(c.get('text')) and o['id'] not in row['correct_ids']
+                        and (not row.get('groups') or c.get('group') in (None, o['group']))), None) if row else None
             if hit is None:
                 continue
             row['choices'].remove(hit)
             row['wrong'].pop(hit['id'], None)
             removed.append([c['id'], hit['text'], str(c.get('reason') or '')[:300]])
-        for i in [i for i, row in chosen.items() if len(row['wrong']) < MIN_WRONG]:
+        def short(row):
+            if not row.get('groups'):
+                return len(row['wrong']) < MIN_WRONG
+            return any(sum(1 for o in row['choices'] if o['group'] == n and o['id'] in row['wrong']) < MIN_WRONG for n in range(len(row['groups'])))
+        for i in [i for i, row in chosen.items() if short(row)]:
             lost.append(i)
             del chosen[i]
         self.stages['review'].update(removedChoices=removed, lostChoices=lost)
