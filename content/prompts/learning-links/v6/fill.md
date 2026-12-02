@@ -7,7 +7,7 @@
 찾는 것과 쓰는 것은 다르다. 찾은 것은 모두 적고, 쓰는 것은 고른다.
 학생은 문항을 전부 푼다. 이미 당연하게 아는 것을 문항으로 만들면 정작 약한 고리에 쓸 시간이 준다.
 
-찾을 것은 네 가지다.
+찾을 것은 다섯 가지다.
 
 1. **족보 문항마다.** 올해 담당 교수의 문항(exam-items.json의 own=true)을 하나씩 본다.
    정답이 말한 연결을 답 자리에서 묻는 문항이 있는가.
@@ -23,6 +23,8 @@
    그 연결을 답 자리에서 묻는 문항이 있는가.
 4. **필기자의 도장마다.** marks.json은 필기자가 필기에 되풀이해 찍은 도장의 자리다. 쪽 그림에서 하나씩 본다.
    그 도장이 붙은 내용을 답 자리에서 묻는 문항이 있는가. 없으면 쓴다.
+5. **필기자의 밑줄·형광펜마다.** lines.json은 필기자가 필기에 그은 밑줄과 형광펜을 쪽마다 모은 것이다. 쪽마다 본다.
+   표시가 붙은 내용을 답 자리에서 묻는 문항이 있는가. 있는 문항만 적는다. 없어도 새로 쓰지 않는다.
 
 $philosophy
 
@@ -34,7 +36,7 @@ $rules
 
 # 5. 계약
 
-입력: input.json, material/*.md, material/*.png, exam-items.json, questions.json, marks.json
+입력: input.json, material/*.md, material/*.png, exam-items.json, questions.json, marks.json, lines.json
 출력: $filename 에 아래 모양으로 쓴다. 마지막 응답은 {"path": "$filename", "sha256": "그 파일의 소문자 SHA256"}만.
 
 {"exam": [{"item_id": "S2:2025-강은하-1", "link": "정답이 말한 연결", "asked_by": ["Q012"], "outside": "",
@@ -44,6 +46,7 @@ $rules
  "remarks": [{"quote": "교수의 말 원문", "page": 12, "asked_by": ["Q020"]}],
  "roots": [{"link": "딛고 선 연결", "given_by": ["Q030"], "asked_by": ["Q052"]}],
  "marks": [{"id": "M01", "what": "도장이 붙은 내용", "asked_by": ["Q053"]}],
+ "lines": [{"id": "L01", "asked_by": ["Q014", "Q015"]}],
  "questions": []}
 
 - exam: 올해 담당 교수의 족보 문항 전부. asked_by는 정답의 연결을 답 자리에서 묻는 문항이다.
@@ -53,6 +56,8 @@ $rules
 - roots: 답 자리에서 묻는 문항이 없던 것만 적는다.
 - marks: marks.json의 도장 전부. box는 그 쪽 그림에서의 영역 [left, top, right, bottom](0~1 비율)이다.
   내용에 붙은 도장이 아니면(도장의 뜻풀이, 꾸밈) what을 ""로 둔다.
+- lines: lines.json의 쪽 전부. texts는 그 쪽에서 밑줄·형광펜이 덮은 글자다.
+  그 글자가 문항의 답에 들어 있을 때만 asked_by에 적는다. 발문에만 있거나 쪽의 제목일 뿐이면 적지 않는다.
 - asked_by에는 있는 문항의 id나 새로 쓴 문항의 id를 적는다. 문항으로 쓰지 않기로 한 것은 []로 둔다.
 - questions: 새로 쓴 문항만. 모양은 questions.json의 문항과 같고 id는 $next 부터 잇는다.
 $fields
