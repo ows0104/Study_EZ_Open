@@ -163,6 +163,17 @@ test('OX shows the reason on the answer line as "X: reason", not in a separate e
   assert.ok(!mine.includes('bank-ox-answer') && !plainText(mine).includes('원래 이유') && plainText(mine).includes('X 내 설명'));
 });
 
+// 2026-12-02 사용자: 「정답을 수정하면 파란색이 안돼. 강조표시도 안되는듯」 — 서버는 고친 답의 채점 단위를 비운다.
+test('a personally edited answer stays blue, and **marks** color only the marked part', () => {
+  const mine = body({ format: 'basic', personalEdited: true }, { answer: '내가 고친 답', answerUnits: [], personalAnswer: true });
+  assert.ok(mine.includes('<p class="quiz-answer bank-answer-point">내가 고친 답</p>'));
+  const marked = body({ format: 'basic', personalEdited: true }, { answer: '앞 **핵심** 뒤', answerUnits: [], personalAnswer: true });
+  assert.ok(marked.includes('<p class="quiz-answer">앞 <strong class="bank-answer-point">핵심</strong> 뒤</p>'));
+  // 공용 답은 그대로: 단위가 없다고 전체를 칠하지 않는다.
+  const shared = body({ format: 'list' }, { answer: '가; 나', answerUnits: [] });
+  assert.ok(!shared.includes('quiz-answer bank-answer-point'));
+});
+
 const { clozeDraft, clozeAnswer, editorQuestion, saveQuestion } = load(path.join(__dirname, '../src/bank/authoring.ts'));
 test('cloze edits derive ordered repeated answers and transport only hidden markers', () => {
   assert.equal(clozeDraft('앞 {{c1}} 뒤 {{c2}} 반복 {{c1}}', ['A', '**B**', 'A']), '앞 {A} 뒤 {**B**} 반복 {A}');
