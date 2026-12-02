@@ -9,8 +9,8 @@ import { JokboSolve, lectureTitle, ResumeButton, type RunProgress } from "./Jokb
 import { useRunHistory } from "./runHistory";
 import { FigureProvider, useFreshFigures } from "./figures";
 import { clearRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, toSaved, writeRun, type Restored } from "./resume";
-import { professorsOf, defaultScope, type JokboScope } from "./selection";
-import { canSame, effectiveScope, laneItems, mixKey, shuffle, splitKey, spread, tagItems, type MixOrder } from "./mixOrder";
+import { professorsOf, type JokboScope } from "./selection";
+import { canSame, laneItems, mixKey, shuffle, splitKey, spread, tagItems, type MixOrder } from "./mixOrder";
 import "../bank/main-quiz.css";
 import "../bank/root-batch.css";
 import "../lecture/prequiz.css";
@@ -72,19 +72,20 @@ function Mix({ eventIds }: { eventIds: string[] }) {
   }, [eventIds]);
 
   const live = lanes.filter((l): l is Lane & { data: JokboResponse } => Boolean(l.data));
-  const scopeOf = (l: Lane & { data: JokboResponse }): JokboScope => scopes[l.eventId] ?? defaultScope(l.data.doc);
+  // 같은 교수 문항이 없는 강의도 「같은 교수만」이면 0문항이다(다른 교수 문항으로 채우지 않는다).
+  // 고른 강의 어디에도 같은 교수 문항이 없을 때만 처음부터 「다른 교수까지」.
+  const fallback: JokboScope = live.some(l => canSame(l.data.doc)) ? "same" : "more";
+  const scopeOf = (l: Lane & { data: JokboResponse }): JokboScope => scopes[l.eventId] ?? fallback;
   // 2026-11-24 「5시간 안에 푼 문제 빼기」 제거(사용자 지시): 고른 범위 전부를 낸다.
   const itemsOf = (l: Lane & { data: JokboResponse }, scope = scopeOf(l)) => laneItems(l.data.doc, scope);
   const total = live.reduce((n, l) => n + itemsOf(l).length, 0);
-  // 전체 칩: 「같은 교수만」을 고를 수 있는 강의들 기준. 같은 교수 문항이 없는 강의는 늘 「다른 교수까지」라 세지 않는다.
   const choosable = live.filter(l => canSame(l.data.doc));
-  const sameOn = choosable.filter(l => scopeOf(l) === "same").length;
+  const sameOn = live.filter(l => scopeOf(l) === "same").length;
   const state = (scope: JokboScope): boolean | "mixed" => {
-    if (!choosable.length) return scope === "more";
-    const n = scope === "same" ? sameOn : choosable.length - sameOn;
-    return n === choosable.length ? true : n ? "mixed" : false;
+    const n = scope === "same" ? sameOn : live.length - sameOn;
+    return n === live.length ? true : n ? "mixed" : false;
   };
-  const setEverywhere = (scope: JokboScope) => setScopes(old => ({ ...old, ...Object.fromEntries(choosable.map(l => [l.eventId, scope])) }));
+  const setEverywhere = (scope: JokboScope) => setScopes(old => ({ ...old, ...Object.fromEntries(live.map(l => [l.eventId, scope])) }));
 
   const lookup = useMemo(() => new Map(live.map(l => [l.eventId, l.data.doc])), [live]);
   const titleOf = useCallback((item?: JokboItem) => {
@@ -207,11 +208,8 @@ function Mix({ eventIds }: { eventIds: string[] }) {
                 {perLecture && l.data && doc ? <div className="mq-focus mq-mix-lane-tiers" role="group" aria-label={`${lectureTitle(doc)} 교수`}>
                   {(["same", "more"] as JokboScope[]).map(scope => {
                     const lane = l as Lane & { data: JokboResponse };
-                    // 같은 교수 문항이 없는 강의의 「같은 교수만」은 0이고 꺼져 있다(늘 「다른 교수까지」).
                     return chip(scope, scope === "same" ? "같은 교수만" : "다른 교수까지",
-                      scope === "same" && !canSame(doc) ? 0 : itemsOf(lane, scope).length,
-                      effectiveScope(doc, scopeOf(lane)) === scope,
-                      scope === "same" && !canSame(doc),
+                      itemsOf(lane, scope).length, scopeOf(lane) === scope, false,
                       () => setScopes(old => ({ ...old, [l.eventId]: scope })));
                   })}
                 </div> : null}

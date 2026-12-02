@@ -37,44 +37,45 @@ test('족보 모아풀기: 범위 칩(전체·강의별·같은 교수 없는 �
     await page.goto(url+'?e=evA&e=evB&e=evC&e=nope');
     await page.getByRole('heading',{name:'족보 모아풀기 · 4개 강의'}).waitFor();
     await counted(page);
-    assert.match(await rows(page).innerText(),/Lecture A[\s\S]*6문항[\s\S]*Lecture B[\s\S]*2문항[\s\S]*Lecture C[\s\S]*1문항[\s\S]*nope[\s\S]*족보 없음/);
-    assert.equal(await startCount(page),'9');
+    assert.match(await rows(page).innerText(),/Lecture A[\s\S]*6문항[\s\S]*Lecture B[\s\S]*2문항[\s\S]*Lecture C[\s\S]*0문항[\s\S]*nope[\s\S]*족보 없음/);
+    assert.equal(await startCount(page),'8');
     assert.equal(await globalChip(page,'같은 교수만').getAttribute('aria-pressed'),'true');
-    assert.match(await globalChip(page,'같은 교수만').innerText(),/9/);
+    assert.match(await globalChip(page,'같은 교수만').innerText(),/8/);
     assert.match(await globalChip(page,'다른 교수까지').innerText(),/12/);
 
-    // 강의별: C has no same-professor items. Switching B alone makes both overall chips 「일부」.
+    // 강의별: C has no same-professor items, so 「같은 교수만」 gives it 0 (no fallback to other professors).
+    // Switching B alone makes both overall chips 「일부」.
     await page.getByRole('button',{name:'강의별'}).click();
-    assert.equal(await laneChip(page,'Lecture C','같은 교수만').isDisabled(),true);
     assert.match(await laneChip(page,'Lecture C','같은 교수만').innerText(),/같은 교수만\s*0/);
-    assert.equal(await laneChip(page,'Lecture C','다른 교수까지').getAttribute('aria-pressed'),'true');
+    assert.equal(await laneChip(page,'Lecture C','같은 교수만').getAttribute('aria-pressed'),'true');
+    assert.equal(await laneChip(page,'Lecture C','다른 교수까지').getAttribute('aria-pressed'),'false');
     await laneChip(page,'Lecture B','다른 교수까지').click();
-    assert.equal(await startCount(page),'10');
+    assert.equal(await startCount(page),'9');
     assert.equal(await globalChip(page,'같은 교수만').getAttribute('aria-pressed'),'mixed');
     assert.equal(await globalChip(page,'다른 교수까지').getAttribute('aria-pressed'),'mixed');
     await shot(page,'start-per-lecture');
     await globalChip(page,'다른 교수까지').click();
     assert.equal(await startCount(page),'12');
     await globalChip(page,'같은 교수만').click();
-    assert.equal(await startCount(page),'9');
+    assert.equal(await startCount(page),'8');
 
     // 모아풀기: each lecture keeps its order and is spread by its size (k+½)/n — not round-robin.
     await page.getByRole('button',{name:/^시작/}).click();
     const seen=[];
-    const expected=['A question 1?','A question 2?','B question 1?','A question 3?','C question 1?',
+    const expected=['A question 1?','A question 2?','B question 1?','A question 3?',
       'A question 4?','A question 5?','B question 2?','A question 6?'];
     for(let i=0;i<expected.length;i++){
-      assert.equal(await step(page),`족보 ${i+1} / 9`);
+      assert.equal(await step(page),`족보 ${i+1} / 8`);
       const s=await stem(page);seen.push(s);
       const lecture=s[0];
       assert.equal(await page.locator('.pq-title').innerText(),`Lecture ${lecture}`);
       if(i===0){
         // Z after rating goes back to the answer screen of that question.
         await solve(page,'2');
-        assert.equal(await step(page),'족보 2 / 9');
+        assert.equal(await step(page),'족보 2 / 8');
         await page.keyboard.press('z');
         await page.locator('.jokbo-rate').first().waitFor();
-        assert.equal(await step(page),'족보 1 / 9');
+        assert.equal(await step(page),'족보 1 / 8');
         await page.keyboard.press('Enter');
         continue;
       }
@@ -87,11 +88,11 @@ test('족보 모아풀기: 범위 칩(전체·강의별·같은 교수 없는 �
     // Each answer went to its own cell with the original item ID; one round per lecture in the range.
     await new Promise(r=>setTimeout(r,500));
     const answers=writes.filter(w=>w.endsWith('/answer'));
-    assert.equal(answers.length,9);
-    assert.ok(answers.includes('POST /api/jokbo/events/evC/items/c1/answer'),answers.join('\n'));
+    assert.equal(answers.length,8);
+    assert.ok(!answers.some(a=>a.includes('/evC/')),answers.join('\n'));
     assert.ok(answers.includes('POST /api/jokbo/events/evB/items/b2/answer'));
     assert.deepEqual(writes.filter(w=>w.endsWith('/rounds')).sort(),
-      ['POST /api/jokbo/events/evA/rounds','POST /api/jokbo/events/evB/rounds','POST /api/jokbo/events/evC/rounds']);
+      ['POST /api/jokbo/events/evA/rounds','POST /api/jokbo/events/evB/rounds']);
     // The first question was wrong: it is in the wrong-note list on the done screen.
     assert.match(await page.locator('.jokbo-kept').innerText(),/A question 1\?/);
 
@@ -131,7 +132,7 @@ test('족보 모아풀기: 「5시간 안에 푼 문제 빼기」 없음, 강의
     await page.goto(url+'?e=evA&e=evB&e=evC');
     await counted(page);
     assert.equal(await page.getByRole('button',{name:'5시간 안에 푼 문제 빼기'}).count(),0);
-    await page.locator('.mq-start-button').click();
+    await page.getByRole('button',{name:/^시작/}).click();
     await page.locator('.jokbo-reveal').waitFor();
     const title=page.locator('.pq-head .pq-title');
     const hide=page.getByRole('switch',{name:'강의명 숨기기'});
@@ -145,7 +146,7 @@ test('족보 모아풀기: 「5시간 안에 푼 문제 빼기」 없음, 강의
     await shot(page,'hide-lecture');
     await page.reload();
     await counted(page);
-    await page.locator('.mq-start-button').click();
+    await page.getByRole('button',{name:/^시작/}).click();
     await page.locator('.jokbo-reveal').waitFor();
     assert.equal(await page.getByRole('switch',{name:'강의명 숨기기'}).getAttribute('aria-checked'),'true');
     assert.equal(await title.count(),0);

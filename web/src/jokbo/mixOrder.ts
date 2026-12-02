@@ -10,19 +10,17 @@ export type MixOrder = "spread" | "shuffle";
 
 export type MixLane = { eventId: string; doc: JokboDoc };
 
-/** 같은 교수 문항이 없는 강의는 「같은 교수만」을 고를 수 없다(강의 하나 화면과 같다). */
 export function canSame(doc: JokboDoc): boolean {
   return sameItemIds(doc).length > 0;
 }
 
-export function effectiveScope(doc: JokboDoc, scope: JokboScope): JokboScope {
-  return scope === "same" && canSame(doc) ? "same" : "more";
-}
-
-/** 강의 하나의 고른 범위. 「다른 교수까지」는 다른 교수 연도 전부. 강의 하나 화면의 pickItems 순서 그대로. */
+/**
+ * 강의 하나의 고른 범위. 「다른 교수까지」는 다른 교수 연도 전부. 강의 하나 화면의 pickItems 순서 그대로.
+ * 「같은 교수만」은 같은 교수 문항만: 없는 강의는 0문항이다(2026-12-02 사용자 「없으면 안 나오게」).
+ */
 export function laneItems(doc: JokboDoc, scope: JokboScope): JokboItem[] {
   const all = new Set(otherYears(doc).map(y => y.key));
-  return pickItems(doc, effectiveScope(doc, scope), all);
+  return pickItems(doc, scope, all);
 }
 
 export const mixKey = (eventId: string, itemId: string) => `${eventId}~${itemId}`;
