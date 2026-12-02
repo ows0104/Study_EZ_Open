@@ -259,6 +259,11 @@ export function AnswerBody({ question: q, answer, preload, reviewInline = true }
   const shortExplanation = conciseAnswer && answer.answer.trim().length > 0
     && answerPoints(answer.answer, []).text.trim() !== shortUnits.map((unit) => answerPoints(unit, []).text.trim()).join("\n");
   const choice = ["mcq", "multi_select"].includes(q.format) && !answer.personalAnswer;
+  // 내가 고친 답·내가 쓴 문제는 채점 단위가 없어 파란 표시가 사라졌다(2026-12-02 사용자 「정답을 수정하면
+  // 파란색이 안돼. 강조표시도 안되는듯」). `**강조**`를 썼으면 그 부분만, 안 썼으면 답 전체를 파란 정답으로 보인다.
+  const ownAnswer = Boolean(answer.personalAnswer || answer.personalEdited || q.personalEdited)
+    && !answer.answerUnits.some(unit => unit.trim());
+  const ownMarked = ownAnswer && /\*\*[^*]+\*\*/.test(answer.answer);
   const choiceUnits = new Map<string, string[]>();
   const linkedUnits = new Set<string>();
   if (choice) for (const unit of answer.answerUnits) {
@@ -298,8 +303,8 @@ export function AnswerBody({ question: q, answer, preload, reviewInline = true }
         </p>
       ) : null}
       {oxReason || conciseAnswer || (q.format === "cloze" && !answer.personalAnswer) || (q.format === "matching" && answer.answerPairs.length) ? null : (
-        <p className="quiz-answer">
-          <AnswerPoints text={label(answer.answer)} units={q.format === "ox" || layered ? [] : answer.answerUnits.map(label)} readable list={q.format === "list"} />
+        <p className={`quiz-answer${ownAnswer && !ownMarked ? " bank-answer-point" : ""}`}>
+          <AnswerPoints text={label(answer.answer)} units={q.format === "ox" || layered ? [] : answer.answerUnits.map(label)} readable list={q.format === "list"} blueBold={ownMarked} />
         </p>
       )}
       {answer.explanation?.trim() && !answer.personalAnswer && !oxReason ? (
