@@ -3,7 +3,7 @@ local storage with three synthetic jokbo cells of different sizes.
 
 - evA: same professor 6 items (2025) + other professor 2 items (2020)
 - evB: same professor 2 items (2024) + other professor 1 item (2019)
-- evC: other professor only, 1 item (2018) — 「같은 교수만」 cannot apply
+- evC: other professor only, 1 item (2018) — 「같은 교수만」 gives it 0 items
 """
 import os
 import tempfile
