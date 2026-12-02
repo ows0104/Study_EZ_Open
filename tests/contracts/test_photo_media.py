@@ -69,3 +69,23 @@ def test_public_url_names_the_real_media_type():
     q = {'stimuli': [stim(jpeg(), 3, 2), stim(png(), 2, 1)]}
     urls = [i['url'] for i in media.public_images(q)]
     assert urls[0].startswith('data:image/jpeg;base64,') and urls[1].startswith('data:image/png;base64,')
+
+
+def test_masks_are_optional_boxes_over_the_cropped_picture():
+    """가림 칸(docs/changes/2026-12-02-figure-label-masks): 없어도 되고, 있으면 화면으로 box·label만 나간다."""
+    plain = stim(png(), 2, 1)
+    media.validate_images(bank(plain))
+    assert 'masks' not in media.public_images({'stimuli': [plain]})[0]
+    masked = {**plain, 'masks': [{'box': [0.1, 0.1, 0.4, 0.3], 'label': 'A'}, {'box': [0.5, 0.1, 0.9, 0.3], 'label': '6'},
+                                 {'box': [0, 0.6, 1, 1], 'label': ''}, {'box': [0, 0, 0.2, 0.05], 'label': ''}]}
+    media.validate_images(bank(masked))
+    shown = media.public_images({'stimuli': [masked]})[0]
+    assert shown['masks'] == masked['masks'] and shown['url'].startswith('data:image/png;base64,')
+    from studyez_contracts.bank import schema
+    import jsonschema
+    jsonschema.validate([masked], schema.QUESTION['properties']['stimuli'])
+    for bad in ([{'box': [0.4, 0.1, 0.1, 0.3], 'label': 'A'}], [{'box': [0.1, 0.1, 0.4, 1.2], 'label': 'A'}], [{'box': [0.1, 0.1, 0.4, 0.3]}],
+                [{'box': [0.1, 0.1, 0.4, 0.3], 'label': 'A'}, {'box': [0.5, 0.1, 0.9, 0.3], 'label': 'A'}],
+                [{'box': [0.1, 0.1, 0.4, 0.3], 'label': 'ABCD'}], [{'box': [0.1, 0.1, 0.4, 0.3], 'label': 'A', 'answer': '양막'}]):
+        with pytest.raises(ValueError):
+            media.validate_images(bank({**plain, 'masks': bad}))

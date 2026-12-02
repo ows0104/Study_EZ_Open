@@ -14,20 +14,37 @@ export { shuffled } from "./presentation";
 
 const letter = (index: number) => String.fromCharCode(65 + index);
 
-function QuestionStimulus({image,onReady}:{image:NonNullable<BankQuestion['stimuli']>[number];onReady:(loaded:boolean)=>void}) {
+/**
+ * 가림 칸이 있는 그림(2026-12-02 사용자 「그림에서 라벨을 가리고 이게 뭐게? 하는 문제가 많아」·「라벨을 클릭하면 열리게」).
+ * 그림은 가리지 않은 원본이고 덮개는 화면이 그린다. 글자(A, B …)가 적힌 덮개는 누르면 그 칸만 열리고 다시 누르면 닫힌다.
+ * 글자 없는 덮개는 답을 드러내는 메모를 가린 것이라 누를 수 없다. 답 화면(revealed)에서는 전부 열린다.
+ * 누른 뒤에는 초점을 놓는다 — 초점이 덮개에 남으면 Space(답 보기)가 덮개를 다시 누른다.
+ */
+function QuestionStimulus({image,onReady,revealed=false}:{image:NonNullable<BankQuestion['stimuli']>[number];onReady:(loaded:boolean)=>void;revealed?:boolean}) {
   const [failed,setFailed]=useState(false);
-  return failed?<p role="alert">문항 그림을 불러오지 못했습니다. 그림을 확인하기 전에는 회상 완료로 평가하지 마세요.</p>
-    :<img src={image.url} alt={image.alt} width={image.width} height={image.height} onLoad={()=>onReady(true)} onError={()=>{setFailed(true);onReady(false);}}/>;
+  const [opened,setOpened]=useState<ReadonlySet<number>>(new Set());
+  if(failed)return <p role="alert">문항 그림을 불러오지 못했습니다. 그림을 확인하기 전에는 회상 완료로 평가하지 마세요.</p>;
+  const img=<img src={image.url} alt={image.alt} width={image.width} height={image.height} onLoad={()=>onReady(true)} onError={()=>{setFailed(true);onReady(false);}}/>;
+  const masks=image.masks??[];
+  if(!masks.length)return img;
+  const toggle=(i:number)=>setOpened(prev=>{const next=new Set(prev);if(!next.delete(i))next.add(i);return next;});
+  return <span className="stimulus-masked">{img}{masks.map((m,i)=>{
+    const [left,top,right,bottom]=m.box;const open=revealed||opened.has(i);
+    const style={left:`${left*100}%`,top:`${top*100}%`,width:`${(right-left)*100}%`,height:`${(bottom-top)*100}%`};
+    if(!m.label)return open?null:<span key={i} className="stimulus-mask is-plain" style={style} aria-hidden="true"/>;
+    return <button key={i} type="button" className={`stimulus-mask${open?' is-open':''}`} style={style} disabled={revealed} aria-pressed={open}
+      aria-label={open?`${m.label} 가리기`:`${m.label} 열기`} onClick={event=>{toggle(i);event.currentTarget.blur();}}><b>{m.label}</b></button>;
+  })}</span>;
 }
 
-function QuestionStimuli({images,onReady,viewer=false}:{images:NonNullable<BankQuestion['stimuli']>;onReady?:(ready:boolean)=>void;viewer?:boolean}) {
+function QuestionStimuli({images,onReady,viewer=false,revealed=false}:{images:NonNullable<BankQuestion['stimuli']>;onReady?:(ready:boolean)=>void;viewer?:boolean;revealed?:boolean}) {
   const loaded=useRef(new Set<number>());const failed=useRef(false);
   const ready=(i:number)=>(ok:boolean)=>{
     if(ok)loaded.current.add(i);else failed.current=true;
     onReady?.(!failed.current&&loaded.current.size===images.length);
   };
-  if(viewer&&images.length>1)return <StimulusViewer images={images} ready={ready}/>;
-  return <div className="bank-stimuli">{images.map((s,i)=><figure key={s.sha256+':'+i}><QuestionStimulus image={s} onReady={ready(i)}/></figure>)}</div>;
+  if(viewer&&images.length>1)return <StimulusViewer images={images} ready={ready} revealed={revealed}/>;
+  return <div className="bank-stimuli">{images.map((s,i)=><figure key={s.sha256+':'+i}><QuestionStimulus image={s} onReady={ready(i)} revealed={revealed}/></figure>)}</div>;
 }
 
 /**
@@ -35,7 +52,7 @@ function QuestionStimuli({images,onReady,viewer=false}:{images:NonNullable<BankQ
  * 큰 자리에 한 장, 아래에 A·B·C 썸네일. 발문이 「A는 저배율, B는 고배율」처럼 사진을 글자로 부르므로 글자를 붙인다.
  * 모든 사진은 처음부터 불러 둔다(숨긴 장도) — 다 떠야 답 보기가 열리는 규칙은 그대로다. ←·→로도 넘긴다.
  */
-function StimulusViewer({images,ready}:{images:NonNullable<BankQuestion['stimuli']>;ready:(i:number)=>(ok:boolean)=>void}) {
+function StimulusViewer({images,ready,revealed=false}:{images:NonNullable<BankQuestion['stimuli']>;ready:(i:number)=>(ok:boolean)=>void;revealed?:boolean}) {
   const [at,setAt]=useState(0);
   const count=images.length;
   useEffect(()=>{
@@ -51,7 +68,7 @@ function StimulusViewer({images,ready}:{images:NonNullable<BankQuestion['stimuli
   return <div className="bank-stimuli is-viewer">
     <div className="stimulus-stage">{images.map((s,i)=><figure key={s.sha256+':'+i} hidden={i!==at} aria-label={`사진 ${letter(i)} (${i+1}/${count})`}>
       <span className="stimulus-label" aria-hidden="true">{letter(i)}</span>
-      <QuestionStimulus image={s} onReady={ready(i)}/>
+      <QuestionStimulus image={s} onReady={ready(i)} revealed={revealed}/>
     </figure>)}</div>
     <div className="stimulus-strip" role="group" aria-label="사진 고르기 (← →)" aria-keyshortcuts="ArrowLeft ArrowRight">
       {images.map((s,i)=><button key={s.sha256+':'+i} type="button" className={i===at?'is-current':''} aria-pressed={i===at}
@@ -150,7 +167,7 @@ export function QuestionBody({ question: q, answer, picked, onPick, matching, se
   return (
     <>
       <BankStem text={q.question} list={q.format === "list"} cloze={q.format === "cloze"} answerUnits={answer?.answerUnits} />
-      {!!q.stimuli?.length&&<QuestionStimuli key={q.question_id+q.stimuli.map(s=>s.sha256).join('')} images={q.stimuli} onReady={onStimuliReady} viewer={photoViewer}/>}
+      {!!q.stimuli?.length&&<QuestionStimuli key={q.question_id+q.stimuli.map(s=>s.sha256).join('')} images={q.stimuli} onReady={onStimuliReady} viewer={photoViewer} revealed={Boolean(answer)}/>}
       {q.format === "ox" && !answer ? <p className="bank-note">O 인가 X 인가, 그리고 왜인가</p> : null}
       {q.mcq_mode === "recall_first" && !showOptions ? <p className="bank-note">기억 확인형 · 먼저 답을 떠올린 뒤 선지를 공개하세요.</p> : null}
       {recallChoices && choiceHint && showOptions && !answer ? <p className="bank-note">{

@@ -73,7 +73,9 @@ export type BankTier = "Essential" | "Core" | "Important" | "Optional";
 
 /** 답이 빠진 문항. 답·채점 단위는 `reveal` 로만 온다. */
 export type BankQuestion = {
-  stimuli?: {sha256:string; width:number; height:number; url:string; alt:string}[];
+  stimuli?: {sha256:string; width:number; height:number; url:string; alt:string;
+    /** 가림 칸: 잘라 낸 그림에 대한 0~1 비율 [left, top, right, bottom]과 덮개 글자. 빈 글자는 누를 수 없는 덮개다. */
+    masks?: {box:[number,number,number,number]; label:string}[]}[];
   /** 사진 반입 문항의 힌트(발문에서 뺀 부위·염색·임상 단서). 답 보기 전에 펼쳐 볼 수 있다. */
   clue?: string;
   personalAdded?: boolean;
