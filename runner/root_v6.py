@@ -93,6 +93,45 @@ def writer_marks(pdf) -> list[dict]:
             for i, m in enumerate(kept)]
 
 
+LINE_KINDS = ('Highlight', 'Underline')
+LINE_TEXT_MAX, LINE_WORD_SHARE = 200, 0.5
+
+
+def writer_lines(pdf) -> list[dict]:
+    """필기자가 그은 밑줄·형광펜(PDF의 Underline·Highlight 주석)을 쪽마다 모은다 (writer-lines/1).
+
+    [{id, page, texts}] — texts는 그 쪽에서 표시가 덮은 글자(표시마다 한 줄, 같은 글자는 한 번). 글자를 못 읽은 표시는 뺀다.
+    네모·선·손그림(Ink)은 읽지 않는다: 무엇을 가리키는지 글자로 알 수 없다. 파일을 못 읽으면 []."""
+    import pymupdf
+    try:
+        doc = pymupdf.open(str(pdf))
+    except Exception:
+        return []
+    found = []
+    with doc:
+        for page in doc:
+            words, texts = None, []
+            for a in page.annots() or []:
+                if a.type[1] not in LINE_KINDS:
+                    continue
+                if words is None:
+                    words = page.get_text('words')
+                points = a.vertices or []
+                areas = [pymupdf.Quad(points[i:i + 4]).rect for i in range(0, len(points) - 3, 4)] or [a.rect]
+                hit = []
+                for w in words:
+                    box = pymupdf.Rect(w[:4])
+                    size = box.get_area()
+                    if size and any((box & area).get_area() / size >= LINE_WORD_SHARE for area in areas):
+                        hit.append(w)
+                text = ' '.join(w[4] for w in sorted(hit, key=lambda w: (w[5], w[6], w[7])))[:LINE_TEXT_MAX].strip()
+                if len(text) >= 2 and text not in texts:
+                    texts.append(text)
+            if texts:
+                found.append({'page': page.number + 1, 'texts': texts})
+    return [{'id': 'L%02d' % (i + 1), **row} for i, row in enumerate(found)]
+
+
 def marked_paragraph(record) -> str:
     """족집게형 교수의 강의에만 붙는 문단(marked.md). 기록이 없으면 ''."""
     if not record:
@@ -221,6 +260,7 @@ class Run:
         self.marked = v6.marked_record(info)
         self.paragraph = marked_paragraph(self.marked)
         self.marks = writer_marks(self.front / 'material' / 'S1.pdf')
+        self.lines = writer_lines(self.front / 'material' / 'S1.pdf')
         self.common = {'input.json': self.info, EXAM_ITEMS: self.exam_index}
 
     # ------------------------------------------------------------ 단계
@@ -256,14 +296,17 @@ class Run:
             ids = [q.get('id') for q in new]
             if len(set(ids)) != len(ids) or taken & set(ids):
                 raise StageError('새 문항의 id가 있는 문항과 겹친다')
-        value = self.call('fill', task, 'cover.json', {**self.common, 'questions.json': {'questions': base}, 'marks.json': self.marks,
+        value = self.call('fill', task, 'cover.json', {**self.common, 'questions.json': {'questions': base}, 'marks.json': self.marks, 'lines.json': self.lines,
                                                        'questions.schema.json': read(PROMPTS / 'questions.schema.json')}, check)
-        self.cover = {k: value.get(k, []) for k in ('exam', 'others', 'remarks', 'roots', 'marks')}
+        self.cover = {k: value.get(k, []) for k in ('exam', 'others', 'remarks', 'roots', 'marks', 'lines')}
         # 도장이 붙은 내용인데 묻는 문항이 없는 것을 센다. 막지 않고 보고만 한다.
         seen = {m.get('id'): m for m in self.cover['marks'] if isinstance(m, dict)}
         self.stages['fill']['marks'] = {
             'found': len(self.marks), 'missing': [m['id'] for m in self.marks if m['id'] not in seen],
             'unasked': [m['id'] for m in self.marks if m['id'] in seen and seen[m['id']].get('what') and not seen[m['id']].get('asked_by')]}
+        drawn = {m.get('id'): m for m in self.cover['lines'] if isinstance(m, dict)}
+        self.stages['fill']['lines'] = {'found': len(self.lines), 'missing': [m['id'] for m in self.lines if m['id'] not in drawn],
+                                        'asked': sum(1 for m in self.lines if (drawn.get(m['id']) or {}).get('asked_by'))}
         renamed = {**padded, **v6.pad_ids(value['questions'])}   # 끝난 단계를 다시 읽을 때도 같은 결과가 되게
         if renamed:
             self.stages['fill']['paddedIds'] = renamed
@@ -437,7 +480,7 @@ class Run:
                     'kind': 'exam' if s['kind'] == 'jokbo' else 'notes', 'page_count': s['page_count']} for s in self.info['sources']]
         built = v6.assemble(subject=self.packet['subject'], run_id=self.packet['runId'], title=self.packet['title'], revision=self.packet['revision'],
                             sources=sources, scope=self.info['scope'], questions=questions, items=self.items, stimuli=self.stimuli(questions),
-                            marked=self.marked, exam_date=self.packet.get('examDate'), cover=self.cover, marks=self.marks)
+                            marked=self.marked, exam_date=self.packet.get('examDate'), cover=self.cover, marks=self.marks, lines=self.lines)
         document = built['document']
         table = built['table']['questions']
         from collections import Counter
@@ -448,7 +491,7 @@ class Run:
             'v6': {'questions': questions, 'examItems': self.items, 'marked': self.marked, 'order': built['order'], 'skippedPrerequisites': built['skipped'],
                    'authored': len(base), 'filled': len(new), 'cover': self.cover, 'coverBasis': v6.COVER_BASIS, 'choices': chosen,
                    'reviews': reviews if reviews is not None else [], 'medicalReviewed': reviews is not None,
-                   'markedParagraph': bool(self.paragraph), 'writerMarks': self.marks},
+                   'markedParagraph': bool(self.paragraph), 'writerMarks': self.marks, 'writerLines': self.lines},
             'questionImportance': {k: {'tier': r['tier'], 'score': r['score'], 'rule': r['rule'], 'basis': r['basis']} for k, r in table.items()},
             'tiers': dict(Counter(r['tier'] for r in table.values())),
         }

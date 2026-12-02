@@ -226,3 +226,43 @@ def test_writer_marks_finds_repeated_stamps_only(tmp_path):
     left, top, right, bottom = marks[0]['box']                 # 쪽 그림에서의 비율
     assert 0.49 < left < right < 0.61 and 0.2 < top < bottom < 0.5
     assert root_v6.writer_marks(tmp_path / 'none.pdf') == []
+
+
+def test_writer_lines_reads_the_text_under_highlights_and_underlines_by_page(tmp_path):
+    """writer-lines/1: 밑줄·형광펜이 덮은 글자를 쪽마다 모은다. 네모·글 상자는 읽지 않는다."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    for n in range(3):
+        page = doc.new_page(width=600, height=400)
+        page.insert_text((50, 100), 'alpha beta gamma', fontsize=20)
+        page.insert_text((50, 200), 'delta epsilon', fontsize=20)
+        if n == 0:
+            page.add_highlight_annot(page.search_for('beta'))
+            page.add_underline_annot(page.search_for('delta epsilon'))
+            page.add_highlight_annot(page.search_for('beta'))            # 같은 글자는 한 번만
+        if n == 1:
+            page.add_rect_annot(pymupdf.Rect(40, 80, 300, 110))          # 네모는 읽지 않는다
+            page.add_freetext_annot(pymupdf.Rect(300, 300, 500, 340), 'note')
+        if n == 2:
+            page.add_underline_annot(page.search_for('gamma'))
+    path = tmp_path / 'S1.pdf'
+    doc.save(str(path))
+    assert root_v6.writer_lines(path) == [{'id': 'L01', 'page': 1, 'texts': ['beta', 'delta epsilon']}, {'id': 'L02', 'page': 3, 'texts': ['gamma']}]
+    assert root_v6.writer_lines(tmp_path / 'none.pdf') == []
+
+
+def test_the_lines_reach_the_fill_and_the_tiers(tmp_path, monkeypatch):
+    """writer-lines/1: 쪽 목록은 채우기의 입력(lines.json)과 결과(writerLines)에 실리고, 채우기가 이은 문항이 writer_mark를 받는다."""
+    lines = [{'id': 'L01', 'page': 1, 'texts': ['밑줄']}]
+    monkeypatch.setattr(root_v6, 'writer_lines', lambda pdf: lines)
+    cover = {'exam': [], 'others': [], 'remarks': [], 'roots': [], 'marks': [], 'lines': [{'id': 'L01', 'asked_by': ['Q003']}], 'questions': json.loads(json.dumps(FILLED))}
+    model = Model(answers={'fill': (cover, 'cover.json')})
+    result, p, out = run(tmp_path, model)
+    assert json.loads((out / 'v6' / 'fill' / 'lines.json').read_text(encoding='utf-8')) == lines and 'lines.json' in model.tasks['fill']
+    v = result['manifest']['v6']
+    assert v['writerLines'] == lines and v['cover']['lines'] == cover['lines']
+    table = result['manifest']['questionImportance']
+    assert [b['kind'] for b in table['Q003']['basis']] == ['writer_mark'] and table['Q003']['tier'] == 'Important'
+    assert next(s for s in result['manifest']['stages'] if s['name'] == 'fill')['lines'] == {'found': 1, 'missing': [], 'asked': 1}
+    assert validate_result(result, p) is result['document']

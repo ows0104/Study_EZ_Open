@@ -286,3 +286,29 @@ def test_choices_order_and_review_notes_become_the_existing_assets():
                         {'id': 'Q002', 'kind': 'style', 'note': 'x'}], {x['id'] for x in qs})
     assert notes['reviews'] == [{'question_id': 'Q001', 'verdict': 'doubt', 'kind': 'current',
                                  'note': '[현재 의학과 다름] 현재 의학: 다르다. (S1 p.5)', 'suggested_answer': ''}]
+
+
+def test_writer_lines_named_by_the_fill_count_as_writer_marks():
+    """writer-lines/1 (docs/changes/2026-12-02-v6-writer-lines): 코드가 찾은 밑줄·형광펜 쪽을 채우기가 문항에 이으면 writer_mark(바닥 Important)다."""
+    qs = questions() + [q(9, page=11, emphasis=(('writer_mark', 11),))]
+    lines = [{'id': 'L01', 'page': 20, 'texts': ['밑줄 친 글자']}, {'id': 'L02', 'page': 11, 'texts': ['형광펜']}]
+    cover = {'lines': [{'id': 'L01', 'asked_by': ['Q1', 'Q099']}, {'id': 'L02', 'asked_by': ['Q009']}, {'id': 'L09', 'asked_by': ['Q003']}, 'x']}
+    before, after = v6.tiers(qs, ITEMS, carry=False, cover={}), v6.tiers(qs, ITEMS, carry=False, cover=cover, lines=lines)
+    assert (before['Q001']['tier'], after['Q001']['tier'], after['Q001']['rule']) == ('Optional', 'Important', 'floor')
+    assert after['Q001']['basis'] == [{'kind': 'writer_mark', 'refs': [{'source_id': 'S1', 'pages': [20]}], 'quote': '', 'reason': 'writer_mark', 'year': None}]
+    assert after['Q009'] == before['Q009']                                   # 문항이 이미 적은 표시는 다시 더하지 않는다
+    assert after['Q003'] == before['Q003'] and 'Q099' not in after           # 코드가 찾지 않은 쪽(L09)·없는 문항은 건너뛴다
+    assert v6.tiers(qs, ITEMS, carry=False, cover=cover) == before           # 쪽 목록 없이는 더하지 않는다
+    # 족집게형 강의의 짚지 않은 쪽은 밑줄·형광펜으로 오르지 않는다.
+    marked = {'pages': [{'source_id': 'S1', 'pages': [9]}], 'instruction': {'quote': '별표만'}}
+    assert v6.tiers(qs, ITEMS, marked, carry=False, cover=cover, lines=lines)['Q001']['tier'] == 'Optional'
+    # 서버는 결과에 실린 쪽 목록(writerLines)으로 다시 조립해 대조한다.
+    built = v6.assemble(subject='과목', run_id='260101_01', title='합성 강의', revision='auto-' + '0' * 32, sources=SOURCES, scope='S1은 필기다.',
+                        questions=qs, items=ITEMS, cover=cover, lines=lines)
+    result = result_of(built, qs)
+    result['manifest']['v6'].update(cover=cover, writerLines=lines, coverBasis=v6.COVER_BASIS)
+    assert v6.validate_result(result, PACKET) is result['document']
+    dropped = copy.deepcopy(result)
+    del dropped['manifest']['v6']['writerLines']
+    with pytest.raises(ValueError):
+        v6.validate_result(dropped, PACKET)

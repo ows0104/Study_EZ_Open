@@ -65,6 +65,11 @@ OBJECTIVE_WEIGHT, COMMON_SLIDE_EMPHASIS, MARKED_FLOOR = 1.0, 0.30, 'Core'
 #     족집게형 강의에는 도장 점수를 더하지 않는다(짚은 쪽은 이미 Core 이상이고 짚지 않은 쪽은 도장으로 오르지 않는다).
 #   다른 교수의 족보는 0.5점 그대로다. 올해 교수 문항이 하나도 없는 편은 앞선 규칙 그대로다(다른 교수의 문항을 올해 것처럼).
 # 족집게형 강의의 짚지 않은 쪽은 그대로다: 올해 교수가 정답으로 낸 족보와 예고로만 오른다.
+# 필기자의 밑줄·형광펜(writer-lines/1, 사용자 2026-12-02 「05가 이상하네」→「진행」; docs/changes/2026-12-02-v6-writer-lines):
+# writer_mark(필기자의 형광펜·밑줄, 바닥 Important)는 문항이 스스로 적을 때만 붙었고 편마다 적는 정도가 달랐다 —
+# 261202_05는 표시 88개에 1문항, 같은 날 07은 87개에 26문항. 표시의 자리와 글자는 코드가 PDF에서 읽어 채우기에 쪽마다 주고(lines.json),
+# 채우기는 그 내용을 답 자리에서 묻는 문항을 cover.json의 lines에 적는다. 등급은 그 문항에 writer_mark를 더한다(문항이 이미 적었으면 그대로).
+# 점수는 그대로다(바닥 Important). 족집게형 강의의 짚지 않은 쪽은 이것으로 오르지 않는다(앞선 규칙 그대로). lines가 없는 cover는 앞선 계산과 같다.
 COVER_BASIS = 'cover-basis/1'
 TWIST_WEIGHTS = {'exam_twist': 1.0, 'other_exam_twist': 0.5, 'exam_stamp': 0.5}     # v6만의 근거 종류(공용 종류에 없다)
 SHOWN_AS = {'exam_twist': 'other_exam', 'other_exam_twist': 'other_exam', 'exam_stamp': 'writer_stamp'}   # 목표의 시험 축에 보일 때
@@ -240,7 +245,7 @@ def _askers(row) -> list:
     return [_full_id(i) for i in asked] if type(asked) is list else []
 
 
-def cover_rows(questions: list[dict], items: dict, cover, marks=None) -> dict[str, list[dict]]:
+def cover_rows(questions: list[dict], items: dict, cover, marks=None, lines=None) -> dict[str, list[dict]]:
     """채우기가 cover.json에 적은 이음 → {문항 id: 더할 근거 줄} (cover-basis/1).
 
     모델이 쓴 파일이라 모양이 다른 줄·모르는 문항·모르는 족보 문항은 건너뛴다. 문항이 이미 적은 근거는 다시 더하지 않는다."""
@@ -289,6 +294,14 @@ def cover_rows(questions: list[dict], items: dict, cover, marks=None) -> dict[st
                     and not any(e['kind'] == 'professor_remark' for e in by[qid].get('emphasis', [])):
                 add(qid, {'kind': 'professor_remark', 'refs': [{'source_id': 'S1', 'pages': [page]}],
                           'quote': str(remark.get('quote') or '').strip()[:300], 'reason': 'professor_remark', 'year': None})
+    drawn = {m.get('id'): m for m in lines or [] if type(m) is dict}
+    for line in rows_of('lines'):                                            # writer-lines/1: 필기자의 밑줄·형광펜이 붙은 내용을 묻는 문항
+        page = (drawn.get(line.get('id')) or {}).get('page')
+        if type(page) is not int or page < 1:
+            continue                                                         # 코드가 찾지 않은 쪽
+        for qid in _askers(line):
+            if qid in by and not any(e['kind'] == 'writer_mark' for e in by[qid].get('emphasis', [])):
+                add(qid, {'kind': 'writer_mark', 'refs': [{'source_id': 'S1', 'pages': [page]}], 'quote': '', 'reason': 'writer_mark', 'year': None})
     return out
 
 
@@ -311,7 +324,7 @@ def _score(rows: list[dict], weights: dict, years_cap=None) -> dict:
     return {'tier': tier, 'importance': imp.BANK_IMPORTANCE[tier], 'score': total, 'rule': rule}
 
 
-def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, cover=None, marks=None) -> dict[str, dict]:
+def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, cover=None, marks=None, lines=None) -> dict[str, dict]:
     """{문항 id: {tier, importance, score, rule, basis}}. `carry=False`는 물려받기 전 값(비교용).
 
     `cover`(cover-basis/1): 채우기가 적은 이음. 주면 꺾은 선지·도장·교수의 말을 근거로 더한다. None이면 앞선 계산 그대로다."""
@@ -333,7 +346,7 @@ def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, c
                'exam_stamp': TWIST_WEIGHTS['exam_stamp'] if few and not marked else 0.0,
                'other_exam': older or imp.WEIGHTS['other_exam'],
                'slide_emphasis': 0.0 if share > COMMON_SLIDE_EMPHASIS else imp.WEIGHTS['slide_emphasis']}
-    extra = cover_rows(questions, items, cover, marks) if cover is not None else {}
+    extra = cover_rows(questions, items, cover, marks, lines) if cover is not None else {}
     rows = {}
     for q in questions:
         found = basis(q, items) + extra.get(q['id'], [])
@@ -460,19 +473,20 @@ def bank_question(q: dict, row: dict, items: dict, known: set, skipped: set, sti
 
 
 def assemble(*, subject: str, run_id: str, title: str, revision: str, sources: list[dict], scope: str, questions: list[dict],
-             items: dict, stimuli: dict | None = None, marked=None, exam_date=None, cover=None, marks=None) -> dict:
+             items: dict, stimuli: dict | None = None, marked=None, exam_date=None, cover=None, marks=None, lines=None) -> dict:
     """v6 문항 묶음 → `{document, table, order, skipped}`. 같은 입력이면 늘 같은 문서다(서버가 다시 조립해 대조한다).
 
     `sources`: `[{source_id, label, sha256, kind: 'notes'|'exam', page_count}]`.
     `stimuli`: `{문항 id: [그림]}` — 러너가 쪽 그림에서 잘라 만든 것.
-    `cover`·`marks`(cover-basis/1): 채우기의 cover.json과 도장 자리. `cover`가 None이면 등급에 쓰지 않는다(앞선 판과 같은 문서)."""
+    `cover`·`marks`(cover-basis/1): 채우기의 cover.json과 도장 자리. `cover`가 None이면 등급에 쓰지 않는다(앞선 판과 같은 문서).
+    `lines`(writer-lines/1): 필기자의 밑줄·형광펜이 있는 쪽(코드가 PDF에서 읽은 것)."""
     from studyez_contracts.learning_links.validate import question_hash
     from studyez_contracts.roots.validate import document_hash
     stimuli = stimuli or {}
     page_counts = {s['source_id']: s['page_count'] for s in sources}
     found = question_errors(questions, set(items), page_counts)
     require(not found, 'v6: 형식 오류가 남은 문항이 있다: ' + ', '.join(sorted(str(k) for k in found)))
-    rows = tiers(questions, items, marked, cover=cover, marks=marks)
+    rows = tiers(questions, items, marked, cover=cover, marks=marks, lines=lines)
     ids, skipped = order(questions)
     by, skip = {q['id']: q for q in questions}, set(skipped)
     bank_questions = [bank_question(q, rows[q['id']], items, set(by), skip, stimuli.get(q['id']) or []) for q in questions]
@@ -611,7 +625,7 @@ def validate_result(result, packet) -> dict:
     stimuli = {q['question_id']: q['stimuli'] for q in document['bank_snapshot']['questions'] if q.get('stimuli')}
     # cover-basis/1로 조립한 결과만 채우기의 이음을 넣어 다시 조립한다. 표시가 없는 결과는 앞선 계산 그대로 대조한다.
     require(v6.get('coverBasis') in (None, COVER_BASIS), 'result: unknown cover basis')
-    cover = {'cover': v6.get('cover') or {}, 'marks': v6.get('writerMarks') or []} if v6.get('coverBasis') else {}
+    cover = {'cover': v6.get('cover') or {}, 'marks': v6.get('writerMarks') or [], 'lines': v6.get('writerLines') or []} if v6.get('coverBasis') else {}
     again = assemble(subject=packet['subject'], run_id=packet['runId'], title=document['title'], revision=document['revision'],
                      sources=[{k: s[k] for k in ('source_id', 'label', 'sha256', 'kind', 'page_count')} for s in document['review']['sources']],
                      scope=document['review']['scope']['included'][0], questions=v6['questions'], items=v6['examItems'], stimuli=stimuli,
