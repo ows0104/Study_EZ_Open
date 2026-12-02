@@ -33,7 +33,32 @@ def existence_links(doc, records):
     return {q: sorted(ys) for q, ys in sorted(links.items()) if ys}
 
 
-def plan(doc, events, available, now, policy, focus=None, new_goals=None, links=None, prereqs=True):
+def plan(doc, events, available, now, policy, focus=None, new_goals=None, links=None, prereqs=True, unseen_first=False):
+    """오늘 계획. 미열람 먼저(docs/changes/2026-12-02-mix-unseen-first)면 본 적 없는 과제를 모두 앞에 둔다(unseen_ahead).
+    나머지는 _plan과 같다."""
+    planned = _plan(doc, events, available, now, policy, focus, new_goals, links, prereqs)
+    if unseen_first:
+        planned = {**planned, 'tasks': unseen_ahead(doc, events, now, policy, planned['tasks'])}
+    return planned
+
+
+def unseen_ahead(doc, events, now, policy, tasks):
+    """본 적 없는 과제(시도·평가 기록 없음, 강의 목록 「미열람」) → 본 과제. 각 묶음 안의 순서는 그대로다.
+
+    선행으로 앞당겨진 복습(복습 확인·명시적 선행 연결)과 답만 연 과제(미평가 과제)도 뒤로 간다 — 어제 본 앞쪽 슬라이드의
+    과제가 오늘 새 과제 앞을 통째로 차지하던 것을 사용자가 고를 수 있게(사용자 2026-12-02 「계속 복습 문항만 나오는데」).
+    본 선행이 뒤 과제보다 늦어지는 것은 이 선택의 뜻이다. 안 본 선행 사이의 순서는 지킨다."""
+    if per_task(doc):
+        _, _, values = replay_tasks(doc, events, now, policy)
+        value_of = lambda task: values.get(task['task_id'], {})
+    else:
+        _, values = replay(doc, events, now, policy)
+        value_of = lambda task: values.get(task['direction_id'], {})
+    seen = lambda task: bool(value_of(task).get('learned')) or value_of(task).get('rating') is not None
+    return [t for t in tasks if not seen(t)] + [t for t in tasks if seen(t)]
+
+
+def _plan(doc, events, available, now, policy, focus=None, new_goals=None, links=None, prereqs=True):
     """`focus`, a subset of `available`, narrows the candidates only (오늘 학습 중요도 필터). An unassessed question
     prerequisite of a planned task is brought forward by order_plan even outside the focus; one that is not available
     is passed over. A target prerequisite brings in (「명시적 선행 연결」) an existence goal from `available` and any other

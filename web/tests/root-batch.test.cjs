@@ -210,6 +210,37 @@ test('모아풀기 묶음: 강의를 건너 미열람을 먼저, 복습 주기 �
   finally{await browser.close();}
 });
 
+test('모아풀기 미열람 먼저: 미열람 문항 보기를 켜야 보이고, 강의를 건너 미열람 → 복습 대상 순(2026-12-02-mix-unseen-first)',async()=>{
+  const {browser,page}=await launch('f');const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  try{
+    await page.goto(url+'?l=test/demo&l=test/demo2');
+    await counted(page);
+    assert.equal(await page.getByLabel('미열람 먼저').count(),0);
+    await page.getByLabel('미열람 문항 보기').check();
+    await page.getByLabel('미열람 먼저').check();
+    const sent=[];page.on('request',r=>{if(r.url().endsWith('/mix-sessions'))sent.push(JSON.parse(r.postData()||'{}'));});
+    await page.getByRole('button',{name:/^모아풀기 시작/}).click();
+    assert.equal((await where(page)).question,'Synthetic question 1?');
+    assert.equal(sent.length,2);assert.ok(sent.every(b=>b.unseen===true&&b.unseenFirst===true),JSON.stringify(sent));
+    // 강의를 건넌 순서(nextLane): 두 강의의 미열람이 다 끝나야 복습 대상. 복습 대상이 생기려면 날이 지나야 해 함수로 본다.
+    const order=await page.evaluate(async()=>{
+      const {nextLane}=await import('/src/bank/RootBatch.tsx');
+      const run=first=>{
+        const lanes=[{key:'A',phases:{due:1,unseen:2,urgency:[],...(first?{unseenFirst:true}:{})},view:{position:0,count:3,finished:false}},
+                     {key:'B',phases:{due:2,unseen:1,urgency:[],...(first?{unseenFirst:true}:{})},view:{position:0,count:3,finished:false}}];
+        const out=[];
+        for(let key=nextLane(lanes);key;key=nextLane(lanes)){out.push(key);lanes.find(l=>l.key===key).view.position++;}
+        return out.join('');
+      };
+      return {first:run(true),before:run(false)};
+    });
+    // 미열람 먼저: A의 미열람 2 → B의 미열람 1 → A의 복습 대상 1 → B의 복습 대상 2. 예전: 복습 대상 A1·B2 → 미열람 A2·B1.
+    assert.deepEqual(order,{first:'AABABB',before:'ABBAAB'});
+    assert.deepEqual(errors,[]);
+  }catch(error){await shot(page,'failure-unseen-first');console.error((await page.locator('body').innerText()).slice(0,3000));throw error;}
+  finally{await browser.close();}
+});
+
 test('모아풀기 강의별 중요도: 강의 화면에 저장한 중요도가 기본값, 고른 적 없는 강의는 전부(2026-11-27-mix-lane-focus)',async()=>{
   const {browser,page}=await launch('d');const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try{

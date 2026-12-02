@@ -122,16 +122,21 @@ def _question_dependencies(doc):
 
 
 GROUPS = {'due': 0, 'unseen': 1, 'later': 2}
+# 미열람 먼저(2026-12-02-mix-unseen-first): ① 미열람 ② 복습 대상 ③ 나중.
+UNSEEN_FIRST = {'unseen': 0, 'due': 1, 'later': 2}
 
 
-def arrange(doc, tasks, classes, urgency, order, seed):
+def arrange(doc, tasks, classes, urgency, order, seed, unseen_first=False):
     """모아풀기 회차의 과제 순서와 묶음(2026-11-19-mix-urgency-order R2).
 
     ① 복습 대상 ② 미열람: 순서대로 = 판 순서, 섞어서 = seed 무작위(선행 지킴). ③ 나중(복습 주기 이전): 급한 순.
+    unseen_first면 ①② 자리가 바뀐다(미열람 → 복습 대상, 2026-12-02-mix-unseen-first).
     함께 골린 선행 문항은 묶음을 넘어서도 뒤 문항보다 앞이다. 앞으로 끌려온 선행은 그 자리의 묶음으로 센다(뒤에서부터 가장 이른 묶음).
-    반환: (과제 목록, {'due': ①칸 수, 'unseen': ②칸 수, 'urgency': ③칸마다 급함 값})."""
+    반환: (과제 목록, {'due': 복습 대상 칸 수, 'unseen': 미열람 칸 수, 'urgency': ③칸마다 급함 값[, 'unseenFirst': True]}).
+    칸은 앞 묶음부터 이어진다: unseenFirst가 없으면 복습 대상 → 미열람, 있으면 미열람 → 복습 대상."""
     position = {t['task_id']: i for i, t in enumerate(doc['tasks'])}
-    group = lambda t: GROUPS.get(classes.get(t['task_id']), 0)
+    ranks = UNSEEN_FIRST if unseen_first else GROUPS
+    group = lambda t: ranks.get(classes.get(t['task_id']), 0)
     parts = [[t for t in tasks if group(t) == g] for g in range(3)]
     for g in (0, 1):
         parts[g] = shuffled(doc, parts[g], seed) if order == 'random' else sorted(parts[g], key=lambda t: position.get(t['task_id'], 0))
@@ -142,8 +147,10 @@ def arrange(doc, tasks, classes, urgency, order, seed):
     for i in range(len(listed) - 1, -1, -1):
         lowest = min(lowest, groups[i])
         phase[i] = lowest
-    return listed, {'due': phase.count(0), 'unseen': phase.count(1),
-                    'urgency': [round(urgency.get(t['task_id'], 0), 6) for t, p in zip(listed, phase) if p == 2]}
+    first, second = ('unseen', 'due') if unseen_first else ('due', 'unseen')
+    return listed, {first: phase.count(0), second: phase.count(1),
+                    'urgency': [round(urgency.get(t['task_id'], 0), 6) for t, p in zip(listed, phase) if p == 2],
+                    **({'unseenFirst': True} if unseen_first else {})}
 
 
 def _prerequisites_first(doc, tasks):

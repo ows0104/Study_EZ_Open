@@ -3,6 +3,7 @@
  * 서버 없이 RootToday만 그린다. 범위: 선분 4개·점 5개, 손잡이 둘은 점 위, 놓을 때 한 번 저장, 늘 한 선분 이상,
  * 선분 이름을 누르면 가까운 손잡이가 와서 그 선분을 넣는다.
  * 선행 문항: 범위 옆, 기본 켜짐, 누르면 지금 범위와 반대 값을 넘기며, 모두 고르면 끌 수 없다.
+ * 미열람 먼저(2026-12-02-mix-unseen-first): 기본 꺼짐, 누르면 지금 범위와 반대 값을 넘기며, 모두 골라도 누를 수 있다.
  */
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -18,12 +19,13 @@ const check = (value: unknown, message: string) => { if (!value) throw new Error
 const counts = { Essential: 0, Core: 5, Important: 3, Optional: 4 };
 const ALL: RootTierName[] = ["Essential", "Core", "Important", "Optional"];
 const NARROW: RootTierName[] = ["Essential", "Core", "Important"];
-const info = (tiers: RootTierName[], prereqs?: boolean): RootOverview => ({ revision: "r", title: "감염 병리 통합실습", policyReady: true,
+const info = (tiers: RootTierName[], prereqs?: boolean, unseenFirst?: boolean): RootOverview => ({ revision: "r", title: "감염 병리 통합실습", policyReady: true,
   summary: null, sessionId: null, plan: { tasks: [{ task_id: "K1" }], newGoalQuota: 1, days: null, deadline: null,
   habitualTasks: null, preparedUnseen: 1, unpreparedGoals: 0, scopeNote: "" } as never,
-  focus: { tiers, counts, ...(prereqs === undefined ? {} : { prereqs }) } });
+  focus: { tiers, counts, ...(prereqs === undefined ? {} : { prereqs }), ...(unseenFirst === undefined ? {} : { unseenFirst }) } });
 const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('[aria-label="중요도"] button')];
 const toggle = () => buttons().find(b => b.textContent === "선행 문항")!;
+const first = () => buttons().find(b => b.textContent === "미열람 먼저")!;
 const stop = (tier: string) => buttons().find(b => b.textContent?.startsWith(tier))!;
 const thumb = (which: "시작" | "끝") => document.querySelector<HTMLInputElement>(`input[aria-label="중요도 ${which}"]`)!;
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -39,7 +41,7 @@ const inside = () => buttons().filter(b => b.classList.contains("is-in")).map(b 
     const root = createRoot(document.getElementById("root")!);
     let sent: unknown[] | null = null, renders = 0;
     const render = (i: RootOverview) => { sent = null; flushSync(() => root.render(<MemoryRouter><main className="root-learning main-quiz-learning">
-      <RootToday key={++renders} info={i} disabled={false} onStart={() => {}} onFocus={(tiers, prereqs) => { sent = [tiers, prereqs]; }} /></main></MemoryRouter>)); };
+      <RootToday key={++renders} info={i} disabled={false} onStart={() => {}} onFocus={(tiers, prereqs, unseenFirst) => { sent = unseenFirst === undefined ? [tiers, prereqs] : [tiers, prereqs, unseenFirst]; }} /></main></MemoryRouter>)); };
 
     // ── 범위 ──
     render(info(NARROW));
@@ -87,6 +89,16 @@ const inside = () => buttons().filter(b => b.classList.contains("is-in")).map(b 
     check(JSON.stringify(sent) === JSON.stringify([NARROW, false]), "click sends the same tiers and off");
     render(info(NARROW, false));
     check(toggle().getAttribute("aria-pressed") === "false", "off is shown");
+
+    // ── 미열람 먼저 ──
+    render(info(ALL));
+    check(first().getAttribute("aria-pressed") === "false" && !first().disabled, "unseen-first: off by default, usable with every tier");
+    flushSync(() => first().click());
+    check(JSON.stringify(sent) === JSON.stringify([ALL, null, true]), "click sends the same tiers, prereqs left alone, and on");
+    render(info(NARROW, false, true));
+    check(first().getAttribute("aria-pressed") === "true", "on is shown");
+    flushSync(() => first().click());
+    check(JSON.stringify(sent) === JSON.stringify([NARROW, null, false]), "click again sends off");
     results.push("ALL PASSED"); out();
   } catch (error) { results.push(`FAIL ${String(error)}`); out(); }
 })();
