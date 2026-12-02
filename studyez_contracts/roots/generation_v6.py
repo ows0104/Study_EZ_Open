@@ -73,6 +73,10 @@ FEW_OWN_YEARS, FEW_OWN_FACTOR = 1, 1.5
 # 올해 교수의 족보는 두 해까지만 센다(사용자 2026-12-02 「중첩에 제한을 두어야할듯. 최대 2번?」): 소아의 신체 발달 Q029가
 # 정답 이음으로 일곱 해가 붙어 16점이 됐다. 두 해면 이미 4점(Must-Know)이라 등급은 달라지지 않고 점수만 멈춘다.
 EXAM_YEARS_CAP = 2
+# 올해 교수 문항이 하나도 없는 편(no-own/2, 사용자 2026-12-02 「올해 교수가 없는 편은 그 바로 전년도만 2점, 1점, 나머지는 1점 0.5점」):
+# 족보의 가장 최근 해만 올해 교수의 것처럼 세고(정답 2점, 꺾은 선지 1점), 그 앞의 해들은 정답 1점·꺾은 선지 0.5점으로 센다.
+# 아홉 해를 전부 올해 것처럼 세면 소아의 신체 발달의 Must-Know가 24 → 41이 됐다. cover-basis/1로 조립할 때만 본다.
+NO_OWN_OLDER_EXAM = 1.0
 
 
 def blanks(question: dict) -> list[str]:
@@ -316,11 +320,18 @@ def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, c
     few = cover is not None and len({str(i['year'])[:4] for i in items.values() if i['own']}) == FEW_OWN_YEARS
     times = FEW_OWN_FACTOR if few else 1.0
     # 올해 교수 문항이 하나도 없으면 다른 교수 문항을 올해 것처럼 센다. 족집게형 강의는 그러지 않는다.
-    items = items if own else {k: {**v, 'own': True} for k, v in items.items()}
+    # no-own/2(cover-basis/1로 조립할 때): 가장 최근 해만 올해 것처럼, 그 앞의 해들은 정답 1점·꺾은 선지 0.5점.
+    older = None
+    if not own and cover is not None and items:
+        latest = max(str(i['year'])[:4] for i in items.values())
+        items, older = {k: {**v, 'own': str(v['year'])[:4] == latest} for k, v in items.items()}, NO_OWN_OLDER_EXAM
+    elif not own:
+        items = {k: {**v, 'own': True} for k, v in items.items()}
     share = sum(any(e['kind'] == 'slide_emphasis' for e in q.get('emphasis', [])) for q in questions) / max(1, len(questions))
     weights = {**imp.WEIGHTS, **TWIST_WEIGHTS, 'learning_objective': OBJECTIVE_WEIGHT,
                'current_exam': imp.WEIGHTS['current_exam'] * times, 'exam_twist': TWIST_WEIGHTS['exam_twist'] * times,
                'exam_stamp': TWIST_WEIGHTS['exam_stamp'] if few and not marked else 0.0,
+               'other_exam': older or imp.WEIGHTS['other_exam'],
                'slide_emphasis': 0.0 if share > COMMON_SLIDE_EMPHASIS else imp.WEIGHTS['slide_emphasis']}
     extra = cover_rows(questions, items, cover, marks) if cover is not None else {}
     rows = {}

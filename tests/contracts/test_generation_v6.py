@@ -235,9 +235,15 @@ def test_cover_links_count_as_basis_only_when_the_cover_is_given():
     # 족집게형 강의의 짚지 않은 쪽은 꺾은 선지로 오르지 않는다.
     marked = {'pages': [{'source_id': 'S1', 'pages': [9]}], 'instruction': {'quote': '별표만'}}
     assert v6.tiers(qs, ITEMS, marked, carry=False, cover=COVER, marks=MARKS)['Q001']['tier'] == 'Optional'
-    # 올해 교수 문항이 하나도 없으면 다른 교수의 꺾은 선지를 올해 것처럼 센다.
-    only_other = {k: v for k, v in ITEMS.items() if not v['own']}
-    assert v6.tiers([q(3, page=4)], only_other, cover=COVER)['Q003']['score'] == 1.0
+    # no-own/2: 올해 교수 문항이 하나도 없으면 가장 최근 해만 올해 것처럼(정답 2·꺾은 선지 1), 그 앞의 해들은 정답 1·꺾은 선지 0.5.
+    none_own = {'S2:2025-나-1': {**ITEMS['S2:2020-나-7'], 'item_id': 'S2:2025-나-1', 'year': '2025'}, 'S2:2020-나-7': ITEMS['S2:2020-나-7'],
+                'S2:2019-나-2': {**ITEMS['S2:2020-나-7'], 'item_id': 'S2:2019-나-2', 'year': '2019'}}
+    asked = [q(1, exam=('S2:2025-나-1',)), q(2, exam=('S2:2020-나-7', 'S2:2019-나-2')), q(3), q(4), q(5, exam=('S2:2025-나-1', 'S2:2020-나-7'))]
+    twists = {'others': [{'item_ids': ['S2:2025-나-1'], 'asked_by': [], 'twists': [{'option': '①', 'link': '', 'asked_by': ['Q003']}]},
+                         {'item_ids': ['S2:2020-나-7', 'S2:2019-나-2'], 'asked_by': [], 'twists': [{'option': '②', 'link': '', 'asked_by': ['Q004']}]}]}
+    got = v6.tiers(asked, none_own, carry=False, cover=twists)
+    assert [got[f'Q00{n}']['score'] for n in (1, 2, 3, 4, 5)] == [2.0, 1.0, 1.0, 0.5, 3.0]   # 앞의 해들은 몇 해여도 한 번만 센다
+    assert [x['score'] for x in v6.tiers(asked, none_own, carry=False).values()] == [2.0, 4.0, 0.0, 0.0, 4.0]   # cover 없이는 앞선 계산(전부 올해 것처럼)
 
 
 def test_server_reassembles_with_the_cover_only_when_the_result_says_so():
