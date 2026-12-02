@@ -1,7 +1,9 @@
 """v6 선지 단계만 다시 돌려 건너뜀을 센다. 공개판·원본 실행 폴더는 읽기만 한다."""
-import json, sys
+import json
+import sys
 from collections import Counter
 from pathlib import Path
+
 from runner import root_v6
 from runner.root_front import read
 
@@ -9,7 +11,8 @@ src, out = Path(sys.argv[1]), Path(sys.argv[2])
 packet = read(out / 'packet.json')
 r = root_v6.Run(packet, out)
 r.prepare()
-base = r.author(); r.cover = {}
+base = r.author()
+r.cover = {}
 new = r.fill(base) or []
 qs = r.check(base + new)
 block = root_v6.Run(packet, src).block_pool()          # 재료는 실제 runs에서
