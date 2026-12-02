@@ -221,6 +221,10 @@ def test_cover_links_count_as_basis_only_when_the_cover_is_given():
     assert (few['Q005']['score'], many['Q005']['score']) == (3.0, 2.0)                   # 정답으로 낸 연결: 3점
     assert (few['Q006']['score'], few['Q006']['tier'], many['Q006']['score']) == (1.5, 'Core', 1.0)   # 꺾은 선지: 1.5점
     assert (few['Q002']['score'], many['Q002']['score']) == (3.0, 4.0)                   # 문항이 exam에 적은 것도 같은 값(한 해 3점 / 두 해 4점)
+    # 올해 교수의 족보는 두 해까지만 센다: 세 해를 내도 4점에서 멈춘다. cover 없이 조립하면 앞선 계산(해마다 2점) 그대로.
+    three = {**ITEMS, 'S2:2023-가-9': {**ITEMS['S2:2024-가-3'], 'item_id': 'S2:2023-가-9', 'year': '2023'}}
+    cited = [q(1, exam=('S2:2025-가-1', 'S2:2024-가-3', 'S2:2023-가-9'))]
+    assert (v6.tiers(cited, three, cover={})['Q001']['score'], v6.tiers(cited, three)['Q001']['score']) == (4.0, 6.0)
     assert (few['Q001']['tier'], few['Q001']['score'], kinds(few['Q001'])) == ('Important', 1.0, ['exam_stamp', 'writer_stamp'])
     assert (many['Q001']['tier'], many['Q001']['score']) == ('Optional', 0.5)           # 두 해 이상 낸 교수의 편에서는 도장에 더하지 않는다
     assert (few['Q003']['score'], few['Q007']['score']) == (1.0, 0.5)                   # 다른 교수의 꺾은 선지(0.5)+「중요!」 도장(0.5), 다른 교수의 정답 0.5 그대로

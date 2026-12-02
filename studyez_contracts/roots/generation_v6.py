@@ -70,6 +70,9 @@ TWIST_WEIGHTS = {'exam_twist': 1.0, 'other_exam_twist': 0.5, 'exam_stamp': 0.5} 
 SHOWN_AS = {'exam_twist': 'other_exam', 'other_exam_twist': 'other_exam', 'exam_stamp': 'writer_stamp'}   # 목표의 시험 축에 보일 때
 EXAM_STAMP_WORD = '족보'
 FEW_OWN_YEARS, FEW_OWN_FACTOR = 1, 1.5
+# 올해 교수의 족보는 두 해까지만 센다(사용자 2026-12-02 「중첩에 제한을 두어야할듯. 최대 2번?」): 소아의 신체 발달 Q029가
+# 정답 이음으로 일곱 해가 붙어 16점이 됐다. 두 해면 이미 4점(Must-Know)이라 등급은 달라지지 않고 점수만 멈춘다.
+EXAM_YEARS_CAP = 2
 
 
 def blanks(question: dict) -> list[str]:
@@ -285,7 +288,7 @@ def cover_rows(questions: list[dict], items: dict, cover, marks=None) -> dict[st
     return out
 
 
-def _score(rows: list[dict], weights: dict) -> dict:
+def _score(rows: list[dict], weights: dict, years_cap=None) -> dict:
     """bank.importance.score와 같은 규칙을 v6 가중치로(공용 가중치를 건드리지 않는다)."""
     imp.validate_basis([r for r in rows if r['kind'] not in TWIST_WEIGHTS])   # 꺾은 선지는 v6만의 근거라 공용 종류에 없다
     kinds = {r['kind'] for r in rows}
@@ -294,7 +297,8 @@ def _score(rows: list[dict], weights: dict) -> dict:
     if 'exam_forecast' in kinds:
         return {'tier': 'Essential', 'importance': imp.BANK_IMPORTANCE['Essential'], 'score': None, 'rule': 'forecast'}
     total = sum(weights[k] for k in kinds if k in weights and k != 'current_exam')
-    total += weights['current_exam'] * len({r['year'] for r in rows if r['kind'] == 'current_exam'})
+    years = len({r['year'] for r in rows if r['kind'] == 'current_exam'})
+    total += weights['current_exam'] * (years if years_cap is None else min(years, years_cap))
     tier = ('Essential' if total >= imp.MUST_KNOW_SCORE else 'Core' if total >= imp.CORE_SCORE
             else 'Important' if total >= imp.IMPORTANT_SCORE else 'Optional')
     rule = 'sum'
@@ -322,7 +326,7 @@ def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, c
     rows = {}
     for q in questions:
         found = basis(q, items) + extra.get(q['id'], [])
-        rows[q['id']] = {**_score(found, weights), 'basis': found}
+        rows[q['id']] = {**_score(found, weights, EXAM_YEARS_CAP if cover is not None else None), 'basis': found}
     on = set(marked_pages(marked))
     for q in questions:
         row = rows[q['id']]
