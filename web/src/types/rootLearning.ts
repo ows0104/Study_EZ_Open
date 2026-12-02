@@ -22,14 +22,18 @@ export const ROOT_TIERS=['Essential','Core','Important','Optional'] as const;
 export type RootTierName=typeof ROOT_TIERS[number];
 export type RootFocus={tiers:RootTierName[]; counts:Record<RootTierName,number>;
   /** 선행 문항 포함/미포함(2026-11-18-prereq-toggle). 없으면 포함. */
-  prereqs?:boolean};
+  prereqs?:boolean;
+  /** 미열람 먼저(2026-12-02-mix-unseen-first). 없으면 꺼짐. */
+  unseenFirst?:boolean};
 /** 모아풀기 시작 화면(2026-11-18-mix-options). 미열람·복습 대상·나중 — 강의 목록 칸과 같은 단위. */
 export type RootMixKind='unseen'|'due'|'later';
 export type RootMixOrder='ordered'|'random';
-export type RootMixOptions={tiers:RootTierName[]; unseen:boolean; ignoreSchedule:boolean; order:RootMixOrder; prereqs?:boolean};
+export type RootMixOptions={tiers:RootTierName[]; unseen:boolean; ignoreSchedule:boolean; order:RootMixOrder; prereqs?:boolean; unseenFirst?:boolean};
 /** 모아풀기 회차의 묶음(2026-11-19-mix-urgency-order): 앞 due칸은 복습 대상, 다음 unseen칸은 미열람, 나머지는 복습 주기 이전.
  *  urgency는 그 나머지 칸마다 급함 값(작을수록 급함). 옛 회차는 없다. */
-export type RootMixPhases={due:number; unseen:number; urgency:number[]};
+export type RootMixPhases={due:number; unseen:number; urgency:number[];
+  /** 미열람 먼저(2026-12-02-mix-unseen-first): 칸이 미열람 → 복습 대상 순이다. */
+  unseenFirst?:boolean};
 export type RootMixInfo={revision:string; title:string; counts:Record<RootTierName,Record<RootMixKind,number>>;
   /** 이 강의에 저장한 오늘 학습 중요도(2026-11-27-mix-lane-focus). 시작 화면 강의별 기본값. 고른 적 없으면 null, 옛 서버는 없다. */
   focus?:RootTierName[]|null;

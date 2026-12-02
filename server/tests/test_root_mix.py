@@ -82,11 +82,23 @@ assert later['counts']['Core'] == {'unseen': 2, 'due': 1, 'later': 0}, later
 assert later['open'] == [] and later['closed'] == []   # 어제 회차는 이어 풀지 않는다
 r = begin('m5'); assert r.status_code == 200, r.text
 assert task_ids(r.json()['sessionId']) == ['task1']
+m5 = r.json()['sessionId']
 r = begin('m6', unseen=True, ignore=True); assert r.status_code == 200
 assert r.json()['count'] == 3
 # 묶음(2026-11-19-mix-urgency-order): 복습 대상 → 미열람 → 복습 주기 이전.
 assert task_ids(r.json()['sessionId']) == ['task1', 'task2', 'task3']
 assert r.json()['phases'] == {'due': 1, 'unseen': 2, 'urgency': []}, r.json()
+m6 = r.json()['sessionId']
+# 미열람 먼저(2026-12-02-mix-unseen-first): 미열람 → 복습 대상. 조건이 달라 m6를 잇지 않는다.
+r = client.post(SESSIONS, json={'requestId': 'm6f', 'tiers': ALL, 'unseen': True, 'ignoreSchedule': True,
+                                'order': 'ordered', 'unseenFirst': True}); assert r.status_code == 200, r.text
+assert r.json()['sessionId'] != m6 and task_ids(r.json()['sessionId']) == ['task2', 'task3', 'task1']
+assert r.json()['phases'] == {'unseen': 2, 'due': 1, 'urgency': [], 'unseenFirst': True}, r.json()
+assert [o['options'].get('unseenFirst') for o in counts()['open']].count(True) == 1
+# 미열람을 안 보면 미열람 먼저는 뜻이 없다: 예전 조건 그대로라 m5를 잇는다.
+r = client.post(SESSIONS, json={'requestId': 'm5f', 'tiers': ALL, 'unseen': False, 'ignoreSchedule': False,
+                                'order': 'ordered', 'unseenFirst': True}); assert r.status_code == 200, r.text
+assert r.json()['sessionId'] == m5 and 'unseenFirst' not in r.json()['phases']
 
 # A task seen but not rated is due, unless touched today.
 root_learning.now = lambda: NOW + timedelta(days=61)
@@ -148,6 +160,16 @@ listed, ph = mix.arrange(doc8, doc8['tasks'], cls, urg, 'random', 'x')
 assert [t['task_id'] for t in listed][-3:] == ['t5', 't3', 't2'] and ph['urgency'] == [1.2, 1.9, 5.4]
 order = [t['task_id'] for t in listed]
 assert order.index('t4') < order.index('t0')
+# 미열람 먼저: ① 미열람 ② 복습 대상 ③ 급한 순. t0(due)의 선행 t4(unseen)는 이미 앞이다.
+listed, ph = mix.arrange(doc8, doc8['tasks'], cls, urg, 'ordered', 's', unseen_first=True)
+assert [t['task_id'] for t in listed] == ['t4', 't0', 't1', 't5', 't3', 't2'], listed
+assert ph == {'unseen': 1, 'due': 2, 'urgency': [1.2, 1.9, 5.4], 'unseenFirst': True}, ph
+# 미열람(t0)의 선행이 복습 대상(t1)이면 그 선행은 앞으로 와 첫 묶음으로 센다.
+doc2 = {'tasks': [{'task_id': f't{i}', 'question_id': f'q{i}', 'direction_id': f'd{i}'} for i in range(3)],
+        'bank_snapshot': {'questions': [{'question_id': f'q{i}', **({'prerequisites': ['q1']} if i == 0 else {})} for i in range(3)]}}
+listed, ph = mix.arrange(doc2, doc2['tasks'], {'t0': 'unseen', 't1': 'due', 't2': 'due'}, {}, 'ordered', 's', unseen_first=True)
+assert [t['task_id'] for t in listed] == ['t1', 't0', 't2'], listed
+assert ph == {'unseen': 2, 'due': 1, 'urgency': [], 'unseenFirst': True}, ph
 assert mix.urgency_of({'effectiveDue': '2026-11-25', 'mastery': 0.8, 'lastAt': '2026-11-20T00:00:00+00:00', 'ratingDays': 3},
                       __import__('datetime').date(2026, 11, 20), NOW) >= 5
 

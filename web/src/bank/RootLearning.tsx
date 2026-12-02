@@ -165,15 +165,16 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const focusSeq=useRef(0);
   // Start waits for the newest choice: the server plans from what it has stored.
   const [focusing,setFocusing]=useState(false);
-  async function changeFocus(tiers:RootTierName[],prereqs?:boolean) {
+  async function changeFocus(tiers:RootTierName[],prereqs?:boolean,unseenFirst?:boolean) {
     const current=info;
     if(!current?.focus)return;
     const seq=++focusSeq.current;
     // 선행 문항(2026-11-18-prereq-toggle)도 같은 저장값이다. 생략하면 서버가 지난 선택을 둔다.
-    setInfo({...current,focus:{...current.focus,tiers,...(prereqs===undefined?{}:{prereqs})}});setFocusing(true);
+    // 미열람 먼저(2026-12-02-mix-unseen-first)도 같다.
+    const extra={...(prereqs===undefined?{}:{prereqs}),...(unseenFirst===undefined?{}:{unseenFirst})};
+    setInfo({...current,focus:{...current.focus,tiers,...extra}});setFocusing(true);
     try{
-      const next=await api<RootOverview>(base+'/focus',{method:'PUT',body:JSON.stringify({requestId:crypto.randomUUID(),tiers,
-        ...(prereqs===undefined?{}:{prereqs})})});
+      const next=await api<RootOverview>(base+'/focus',{method:'PUT',body:JSON.stringify({requestId:crypto.randomUUID(),tiers,...extra})});
       // 미리 받은 문항은 옛 뒷부분이다. 비우고 남은 수를 다시 읽는다.
       forget();
       if(seq===focusSeq.current){setInfo(next);setRefocused(v=>v+1);}
@@ -288,7 +289,7 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     </>:info&&tab==='map'?map&&info.summary?drawQuestions(map)?<QuestionMap map={map} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack} onConcept={toConcept(map)}/>
       :<RootMap map={map} summary={info.summary} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack}/>:<p className="notice" role="status">{mapLabel}를 불러오는 중…</p>
     :info?<RootToday info={info} disabled={writes.blocked||advancing} mapDisabled={advancing||writes.blocked&&!!info.sessionId} starting={advancing} onStart={order=>{if(!focusing)void begin(order);}} onExtra={()=>void extra()} onMap={()=>void showMap()}
-      onFocus={(tiers,prereqs)=>void changeFocus(tiers,prereqs)} focusing={focusing} lectureLink={lectureHref({subject,runId})} questionsLink={`${href(subject,runId)}/roots/questions`} admin={adminTools}
+      onFocus={(tiers,prereqs,unseenFirst)=>void changeFocus(tiers,prereqs,unseenFirst)} focusing={focusing} lectureLink={lectureHref({subject,runId})} questionsLink={`${href(subject,runId)}/roots/questions`} admin={adminTools}
       resumeCount={info.sessionId&&openLeft?.id===info.sessionId?openLeft.left:undefined} onBack={leave}/>:!error&&<><p className="notice" role="status">Main-Quiz를 불러오는 중…</p>{adminTools}</>}
   </main>;
 }

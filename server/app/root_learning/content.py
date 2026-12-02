@@ -256,6 +256,12 @@ def focus_prereqs(db, subject, run_id, user_id):
     return bool(row.payload.get('prereqs', True)) if row else True
 
 
+def focus_unseen_first(db, subject, run_id, user_id):
+    """미열람 먼저(2026-12-02-mix-unseen-first): the same last choice. Off until chosen."""
+    row = _last_focus(db, subject, run_id, user_id)
+    return bool(row and row.payload.get('unseenFirst', False))
+
+
 def _last_focus(db, subject, run_id, user_id):
     # `seq` orders choices saved at the same instant (request IDs are random), as 「내 중요도」 does.
     return max(focus_events(db, subject, run_id, user_id), key=lambda e: (e.payload.get('seq', 0), e.created_at), default=None)

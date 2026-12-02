@@ -45,13 +45,16 @@ function Stat({label,value,total,tone}:{label:string;value:number;total?:number;
  * 선분 이름을 누르면 가까운 손잡이가 와서 그 선분을 넣는다.
  * 옛 비연속 선택은 가장 낮은 것~가장 높은 것으로 보이고, 처음 움직일 때 연속 구간으로 저장된다.
  */
-function FocusRange({focus,disabled,onChange}:{focus:RootFocus;disabled:boolean;onChange:(tiers:RootTierName[],prereqs?:boolean)=>void}) {
+function FocusRange({focus,disabled,onChange}:{focus:RootFocus;disabled:boolean;onChange:(tiers:RootTierName[],prereqs?:boolean,unseenFirst?:boolean)=>void}) {
   // 선행 문항(2026-11-18-prereq-toggle): 고른 중요도 밖의 선행 문항을 끌어올지. 모두 고르면 밖이 없다.
   const prereqs=focus.prereqs!==false,narrowed=focus.tiers.length<ROOT_TIERS.length;
   return <div className="mq-focus" role="group" aria-label="중요도">
     <TierRange tiers={focus.tiers} counts={focus.counts} disabled={disabled} onChange={tiers=>onChange(tiers)}/>
     <button type="button" className="mq-focus-prereqs" aria-pressed={prereqs} disabled={disabled||!narrowed}
       onClick={()=>onChange(focus.tiers,!prereqs)}>{prereqs&&<Icon.check/>}선행 문항</button>
+    {/* 미열람 먼저(2026-12-02-mix-unseen-first): 본 적 없는 문항을 모두 앞에. 서버가 오늘 남은 순서를 다시 놓는다. */}
+    <button type="button" className="mq-focus-prereqs" aria-pressed={!!focus.unseenFirst} disabled={disabled}
+      onClick={()=>onChange(focus.tiers,undefined,!focus.unseenFirst)}>{focus.unseenFirst&&<Icon.check/>}미열람 먼저</button>
   </div>;
 }
 
@@ -59,7 +62,7 @@ export function RootToday({info,onStart,onExtra,disabled,mapDisabled=disabled,st
   /** 추가 학습(2026-12-01): 오늘 몫을 마친 뒤 본 카드를 기억이 약한 것부터 다시 푼다. */
   onExtra?:()=>void;
   /** 개념 지도는 회차가 없으면 쓰기 큐를 쓰지 않아, 보관된 충돌이 있어도 열린다(2026-11-12). */
-  mapDisabled?:boolean;starting?:boolean;onMap?:()=>void;onFocus?:(tiers:RootTierName[],prereqs?:boolean)=>void;
+  mapDisabled?:boolean;starting?:boolean;onMap?:()=>void;onFocus?:(tiers:RootTierName[],prereqs?:boolean,unseenFirst?:boolean)=>void;
   /** 진행 중 회차의 남은 문항 수. 읽는 동안은 undefined. */
   resumeCount?:number;onBack?:()=>void;
   /** 중요도 저장·재계획 응답 대기 중: 카드 수를 흐리게 둔다. */

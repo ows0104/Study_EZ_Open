@@ -1,0 +1,384 @@
+{
+  "id": "2026-12-02-mix-unseen-first",
+  "title": "미열람 먼저(오늘 학습·모아풀기)",
+  "area": "site",
+  "created_at": "2026-12-02T01:37:59.994808+00:00",
+  "required_checks": [
+    "web",
+    "server"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-12-02T01:38:27.002871+00:00",
+      "evidence": "2026-12-02 채팅: 「복습 문항 말고 미열람 문항 먼저 볼 수 있는 기능이 있었으면 좋겠어. 지금은 기본으로 미열람보다 복습 문항이 먼저 나오지?」 / 화면 질문에 「강의 하나 오늘 학습」 / 「선행 문제라 그런거면 적어도 몇 문제 풀면 미열람 문항이 나와야 하는 거 아니야? 계속 풀어도 계속 복습 문항만 나오는데?」",
+      "scope": "plan.md 범위: 오늘 학습·모아풀기 「미열람 먼저」 선택, 서버 planning·mix·routes focus/mix-sessions 구역, 웹 RootToday·RootLearning·RootBatch, 검사. 구현·검사·PR·병합(되돌릴 수 있는 코드 배포)",
+      "evidence_version": 2,
+      "source_hash": "c36e38460ec99ede9295d5a084d4fb8fd5aa2cc3d259d18780bc18442c4d8212",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "release_hash": "71c1e56881d7724ec7ac438f0f441516429bb821badb6fbf7ac85d509f73d5c3"
+    }
+  },
+  "checks": [
+    {
+      "name": "server",
+      "at": "2026-12-02T01:39:24.599049+00:00",
+      "command": [
+        "python",
+        "-c",
+        "import subprocess,sys,os;sys.exit(subprocess.run([os.environ['STUDYEZ_SERVER_PYTHON'],'-m','tests','root_unseen'],cwd='server',env={**os.environ,'PYTHONPATH':os.getcwd(),'PYTHONIOENCODING':'utf-8'}).returncode)"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175561076678300-server.log"
+    },
+    {
+      "name": "server",
+      "at": "2026-12-02T01:39:31.534639+00:00",
+      "command": [
+        "python",
+        "-c",
+        "import subprocess,sys,os;sys.exit(subprocess.run([os.environ['STUDYEZ_SERVER_PYTHON'],'-m','tests','root_mix'],cwd='server',env={**os.environ,'PYTHONPATH':os.getcwd(),'PYTHONIOENCODING':'utf-8'}).returncode)"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175564914320300-server.log"
+    },
+    {
+      "name": "server",
+      "at": "2026-12-02T01:39:36.008392+00:00",
+      "command": [
+        "python",
+        "-c",
+        "import subprocess,sys,os;sys.exit(subprocess.run([os.environ['STUDYEZ_SERVER_PYTHON'],'-m','tests','root_focus'],cwd='server',env={**os.environ,'PYTHONPATH':os.getcwd(),'PYTHONIOENCODING':'utf-8'}).returncode)"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175571880375400-server.log"
+    },
+    {
+      "name": "server",
+      "at": "2026-12-02T01:39:45.072635+00:00",
+      "command": [
+        "python",
+        "-c",
+        "import subprocess,sys,os;sys.exit(subprocess.run([os.environ['STUDYEZ_SERVER_PYTHON'],'-m','tests','root_prereq'],cwd='server',env={**os.environ,'PYTHONPATH':os.getcwd(),'PYTHONIOENCODING':'utf-8'}).returncode)"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175576322670700-server.log"
+    },
+    {
+      "name": "server",
+      "at": "2026-12-02T01:39:45.838192+00:00",
+      "command": [
+        "python",
+        "-c",
+        "import subprocess,sys,os;sys.exit(subprocess.run([os.environ['STUDYEZ_SERVER_PYTHON'],'-m','tests','root_planning'],cwd='server',env={**os.environ,'PYTHONPATH':os.getcwd(),'PYTHONIOENCODING':'utf-8'}).returncode)"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175585399469500-server.log"
+    },
+    {
+      "name": "server",
+      "at": "2026-12-02T01:39:49.940360+00:00",
+      "command": [
+        "python",
+        "-c",
+        "import subprocess,sys,os;sys.exit(subprocess.run([os.environ['STUDYEZ_SERVER_PYTHON'],'-m','tests','root_api'],cwd='server',env={**os.environ,'PYTHONPATH':os.getcwd(),'PYTHONIOENCODING':'utf-8'}).returncode)"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175586142996500-server.log"
+    },
+    {
+      "name": "server",
+      "at": "2026-12-02T01:39:52.735759+00:00",
+      "command": [
+        "python",
+        "-c",
+        "import subprocess,sys,os;sys.exit(subprocess.run([os.environ['STUDYEZ_SERVER_PYTHON'],'-m','tests','route_contract'],cwd='server',env={**os.environ,'PYTHONPATH':os.getcwd(),'PYTHONIOENCODING':'utf-8'}).returncode)"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175590233595700-server.log"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-02T01:40:00.196196+00:00",
+      "command": [
+        "node",
+        "web/node_modules/typescript/bin/tsc",
+        "-b",
+        "web/tsconfig.json",
+        "--noEmit"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175593033216800-web.log"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-02T01:40:14.237634+00:00",
+      "command": [
+        "python",
+        "scripts/check_root_learning.py",
+        "--check",
+        "root-batch"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175600522019800-web.log"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-02T01:40:59.818878+00:00",
+      "command": [
+        "python",
+        "scripts/check_root_learning.py",
+        "--check",
+        "root-ui"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+      "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-mix-unseen-first/1796175619980460500-web.log"
+    }
+  ],
+  "review": {
+    "at": "2026-12-02T01:41:29.247767+00:00",
+    "summary": "경계: 고르는 과제·기록·복습일·학습률 불변, 순서만. 기본 꺼짐이라 켜지 않으면 계획·회차 ID·요청 모양이 예전과 같다(키 생략). 확인: 오늘 학습은 본 것(learned/rating) 안정 분할을 plan 끝에서 하고 refocus_stream·더 풀기도 같은 plan을 써 일관. 모아풀기는 arrange 묶음 순위 교체 + mixPhases.unseenFirst, 웹 nextLane이 첫 묶음 칸을 그에 따라 읽음(직접 함수 검사). 발견·수정: test_root_focus의 focus 전체 비교에 새 키 반영. 남은 위험: 켜면 본 선행이 그 위 새 문항보다 뒤에 온다(선택의 뜻).",
+    "evidence_version": 2,
+    "source_hash": "6fa6aeef426cb4a3ca3291fadf1d1f9f36cbb9942045f59b1e8ffc40222d4b43",
+    "plan_hash": "b5be5a166d6f433ab32043b5b194ddda8f587be2880893b44b9214bfaec0f797",
+    "inputs": [
+      ".github",
+      "bridge",
+      "content",
+      "data/timetable",
+      "platform",
+      "pyproject.toml",
+      "requirements.txt",
+      "scripts",
+      "server",
+      "studyez_contracts",
+      "tests/bridge",
+      "tests/contracts",
+      "tests/development",
+      "uv.lock",
+      "web"
+    ]
+  },
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-02T01:41:29.393411+00:00"
+}

@@ -21,7 +21,8 @@ import './root-batch.css';
  * Main-Quiz 모아풀기(2026-11-18 사용자 「강의 목록형에서 선택해서 섞어서 풀 수 있게」).
  *
  * 서버 회차는 강의 단위 그대로다. 고른 강의마다 모아풀기 회차를 열고, 이 화면이 문항을 번갈아 낸다.
- * 시작 화면 선택지(docs/changes/2026-11-18-mix-options): 중요도(전체 + 강의별), 순서대로/섞어서, 복습 주기 이전 문제도 보기, 미열람 문항 보기.
+ * 시작 화면 선택지(docs/changes/2026-11-18-mix-options): 중요도(전체 + 강의별), 순서대로/섞어서, 복습 주기 이전 문제도 보기, 미열람 문항 보기
+ * (켜면 미열람 먼저, 2026-12-02-mix-unseen-first).
  * 강의 안 순서는 서버가 회차를 열 때 정한다(순서대로 = 판 순서, 섞어서 = 선행 문항을 지킨 무작위). 기록·복습일은 강의별로 쌓인다.
  * 되돌리기(Z)는 강의를 가리지 않고 방금 한 행동부터 거꾸로 돌린다.
  */
@@ -31,7 +32,7 @@ const keyOf=(l:MixLecture)=>`${l.subject}/${l.runId}`;
 const sessionPath=(id:string)=>`/api/root-learning/sessions/${encodeURIComponent(id)}`;
 
 type Lane = MixLecture & {key:string; base:string; title?:string;
-  /** 풀이 중 회차의 묶음(복습 대상 → 미열람 → 복습 주기 이전). 옛 회차는 없다. */
+  /** 풀이 중 회차의 묶음(복습 대상 → 미열람 → 복습 주기 이전, 미열람 먼저면 미열람 → 복습 대상 → …). 옛 회차는 없다. */
   phases?:RootMixPhases;
   /** 시작 화면: 중요도별 미열람·복습 대상·나중 수와 오늘 안 끝난 모아풀기 회차. */
   mix?:RootMixInfo; error?:string;
@@ -78,7 +79,7 @@ export function mixCount(mix:RootMixInfo|undefined,tiers:readonly RootTierName[]
 }
 
 const sameOptions=(a:RootMixOptions,b:RootMixOptions)=>a.unseen===b.unseen&&a.ignoreSchedule===b.ignoreSchedule
-  &&a.order===b.order&&a.tiers.join()===b.tiers.join()&&!!a.prereqs===!!b.prereqs;
+  &&a.order===b.order&&a.tiers.join()===b.tiers.join()&&!!a.prereqs===!!b.prereqs&&!!a.unseenFirst===!!b.unseenFirst;
 
 /** 섞어서: 회차·자리마다 정해지는 값(FNV-1a). 새로고침해도 같은 순서로 번갈아 낸다. */
 function spread(text:string) {
@@ -95,23 +96,27 @@ function spread(text:string) {
  * 섞어서: 남은 문항 수에 비례한 확률로 강의를 고른다 — 모든 번갈아 놓기가 같은 확률이다. 값은 회차들·지금까지 푼 수로 정해
  * 새로고침해도 같은 순서다.
  */
-/** 회차의 지금 자리가 어느 묶음인가: 0 복습 대상 · 1 미열람 · 2 복습 주기 이전. 묶음이 없는 옛 회차는 0. */
+/** 첫 묶음의 칸 수: 복습 대상, 미열람 먼저면 미열람(2026-12-02-mix-unseen-first). */
+const firstPhase=(p:RootMixPhases)=>p.unseenFirst?p.unseen:p.due;
+
+/** 회차의 지금 자리가 몇 번째 묶음인가: 0 첫 묶음(복습 대상, 미열람 먼저면 미열람) · 1 둘째 묶음 · 2 복습 주기 이전. 묶음이 없는 옛 회차는 0. */
 function phaseAt(lane:Pick<Lane,'view'|'phases'>):number {
   const v=lane.view!,p=lane.phases;
   if(!p)return 0;
-  return v.position<p.due?0:v.position<p.due+p.unseen?1:2;
+  return v.position<firstPhase(p)?0:v.position<p.due+p.unseen?1:2;
 }
 
 /** 지금 묶음에서 그 회차에 남은 칸 수. */
 function leftInPhase(lane:Pick<Lane,'view'|'phases'>,phase:number):number {
   const v=lane.view!,p=lane.phases;
-  const end=!p?v.count:phase===0?p.due:phase===1?p.due+p.unseen:v.count;
+  const end=!p?v.count:phase===0?firstPhase(p):phase===1?p.due+p.unseen:v.count;
   return Math.max(0,Math.min(end,v.count)-v.position);
 }
 
 /**
  * 다음 문항을 낼 강의. 다 끝났으면 null.
  * 묶음(2026-11-19-mix-urgency-order): 모든 강의의 복습 대상이 끝나야 미열람, 그 뒤가 복습 주기 이전이다.
+ * 미열람 먼저(2026-12-02-mix-unseen-first)면 미열람과 복습 대상의 자리가 바뀐다.
  * 복습 대상·미열람: 순서대로 = 고른 순서(강의 번호 순)로 한 강의씩, 섞어서 = 그 묶음에 남은 수에 비례한 추첨
  * (회차들·지금까지 푼 수로 정해 새로고침해도 같다). 복습 주기 이전: 강의마다 다음 칸 중 가장 급한 것(같으면 강의 순서).
  */
@@ -165,6 +170,8 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
   const [ignoreSchedule,setIgnoreSchedule]=useState(false);
   // 선행 문항 포함(2026-11-18-prereq-toggle): 서버가 고른 문항의 선행 문항을 중요도 밖에서도 더한다.
   const [prereqs,setPrereqs]=useState(false);
+  // 미열람 먼저(2026-12-02-mix-unseen-first): 미열람 문항 보기를 켰을 때만 보이고 보낸다.
+  const [unseenFirst,setUnseenFirst]=useState(false);
   const [order,setOrder]=useState<RootMixOrder>('ordered');
   // 강의별 칩은 처음부터 펼친다(사용자 「중요도 필터를 강의별로 개별선택」).
   const [perLecture,setPerLecture]=useState(true);
@@ -208,7 +215,8 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
   // 슬라이더라 연속 구간으로 맞춘다(옛 비연속 저장값은 가장 낮은 것~가장 높은 것).
   const savedOf=(key:string)=>{const saved=lane(key)?.mix?.focus;return saved?.length?ROOT_TIERS.slice(...tierSpan(saved)):ALL;};
   const tiersOf=(key:string)=>laneTiers[key]??savedOf(key);
-  const optionsOf=(key:string):RootMixOptions=>({tiers:tiersOf(key),unseen,ignoreSchedule,order,...(prereqs?{prereqs}:{})});
+  const optionsOf=(key:string):RootMixOptions=>({tiers:tiersOf(key),unseen,ignoreSchedule,order,...(prereqs?{prereqs}:{}),
+    ...(unseen&&unseenFirst?{unseenFirst:true}:{})});
   const openOf=(l:Lane)=>l.mix?.open.find(o=>sameOptions(o.options,optionsOf(l.key)));
   /** 강의 줄의 수. 같은 조건으로 이어 풀 회차가 있으면 남은 수. */
   const countOf=(l:Lane)=>l.error||!l.mix||!tiersOf(l.key).length?0:openOf(l)?.left??mixCount(l.mix,tiersOf(l.key),unseen,ignoreSchedule);
@@ -384,6 +392,8 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
                 onChange={e=>setIgnoreSchedule(e.target.checked)}/>복습 주기 이전 문제도 보기</label>
               <label><input type="checkbox" checked={unseen} disabled={advancing}
                 onChange={e=>setUnseen(e.target.checked)}/>미열람 문항 보기</label>
+              {unseen&&<label><input type="checkbox" checked={unseenFirst} disabled={advancing}
+                onChange={e=>setUnseenFirst(e.target.checked)}/>미열람 먼저</label>}
               <label><input type="checkbox" checked={prereqs} disabled={advancing}
                 onChange={e=>setPrereqs(e.target.checked)}/>선행 문항 포함</label>
             </div>

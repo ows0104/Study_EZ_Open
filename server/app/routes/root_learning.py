@@ -141,13 +141,14 @@ def overview_data(db, row, user, when):
     document = {**row.document, 'exam_date': exam_date}
     chosen = content.focus_for(db, row.subject, row.run_id, user.id)
     prereqs = content.focus_prereqs(db, row.subject, row.run_id, user.id)
+    unseen_first = content.focus_unseen_first(db, row.subject, row.run_id, user.id)
     tiers = content.task_tiers(mine_row.document, state.personal_tiers(row.document, events))
     narrowed = len(chosen) < len(policy.TIERS)
     # 오늘 학습 이어 풀기(2026-11-14): 칩 조합과 상관없이 오늘 흐름 하나를 이어 푼다. 끝났으면 「더 풀기」(start)가 뒤에 붙인다.
     pending = stream if stream is not None and stream.state['index'] < len(stream.tasks) else None
     focused = {t for t in mine_ready if tiers[t] in chosen} if narrowed else None
     planned = planning.plan({**mine_row.document, 'exam_date': exam_date}, events, mine_ready, when, configured, focus=focused,
-                            links=content.existence_links(db, row), prereqs=prereqs)
+                            links=content.existence_links(db, row), prereqs=prereqs, unseen_first=unseen_first)
     counted = {**planned, 'tasks': [t for t in planned['tasks'] if not mine.is_mine(t['task_id'])]}
     # Optional 계산 제외(2026-11-13): 집계만 거른다. available·계획은 그대로다(선행 문항 500 재발 방지).
     skip = content.optional_excluded(db, user.id)
@@ -158,7 +159,7 @@ def overview_data(db, row, user, when):
             'conceptMap': row.document.get('concept_map') != 'none',
             'summary': state.summary(document, events, available, when, configured, skip, cards=progress),
             'plan': planned,
-            'focus': {'tiers': chosen, 'prereqs': prereqs, 'counts': {name: sum(tiers[t] == name for t in available) for name in policy.TIERS}},
+            'focus': {'tiers': chosen, 'prereqs': prereqs, 'unseenFirst': unseen_first, 'counts': {name: sum(tiers[t] == name for t in available) for name in policy.TIERS}},
             'questionProgress': progress,
             'sessionId': pending.id if pending else None, 'todayDone': stream.state['index'] if stream is not None else 0,
             # 사진 반입 판이면 시작 화면에 「순서대로/랜덤」을 보인다. 진행 중 회차의 지금 순서도 함께 준다.
@@ -220,13 +221,15 @@ def refocus_stream(db, doc, user, when):
     document = {**mine_doc.document, 'exam_date': current_exam_date(db, doc)}
     chosen = content.focus_for(db, doc.subject, doc.run_id, user.id)
     prereqs = content.focus_prereqs(db, doc.subject, doc.run_id, user.id)
+    unseen_first = content.focus_unseen_first(db, doc.subject, doc.run_id, user.id)
     tiers = content.task_tiers(mine_doc.document, state.personal_tiers(doc.document, events))
     focused = {t for t in available if tiers[t] in chosen} if len(chosen) < len(policy.TIERS) else None
     links = content.existence_links(db, doc)
-    planned = planning.plan(document, morning, available, when, configured, focus=focused, links=links, prereqs=prereqs)
+    planned = planning.plan(document, morning, available, when, configured, focus=focused, links=links, prereqs=prereqs,
+                            unseen_first=unseen_first)
     if stream.state.get('extraGoals'):
         planned = planning.plan(document, morning, available, when, configured, focus=focused, links=links, prereqs=prereqs,
-                                new_goals=planned['newGoalQuota'] + stream.state['extraGoals'])
+                                new_goals=planned['newGoalQuota'] + stream.state['extraGoals'], unseen_first=unseen_first)
     rest = [t for t in planned['tasks'] if t['task_id'] not in seen]
     if stream.state.get('order') == 'random' and orderable(doc.document):
         rest = ordered_rest(doc, stream, rest, 'random')
@@ -916,6 +919,8 @@ class RootFocus(Start):
     tiers: list[Literal['Essential', 'Core', 'Important', 'Optional']] = Field(min_length=1, max_length=4)
     # 선행 문항 포함/미포함(2026-11-18-prereq-toggle). 생략하면 지난 선택을 그대로 둔다.
     prereqs: bool | None = None
+    # 미열람 먼저(2026-12-02-mix-unseen-first): 오늘 학습에서 본 적 없는 문항을 모두 앞에. 생략하면 지난 선택을 그대로 둔다.
+    unseenFirst: bool | None = None
 
 
 @router.put(BASE + '/focus')
@@ -927,6 +932,8 @@ def save_focus(subject: str, run_id: str, payload: RootFocus,
     request = payload.model_dump()
     if request['prereqs'] is None:
         request.pop('prereqs')  # 예전 요청과 같은 모양
+    if request['unseenFirst'] is None:
+        request.pop('unseenFirst')
     previous = db.get(RootEvent, (user.id, payload.requestId))
     if previous:
         if previous.kind != 'focus' or previous.payload.get('_request') != request:
@@ -934,12 +941,13 @@ def save_focus(subject: str, run_id: str, payload: RootFocus,
         return overview_data(db, doc, user, now())
     tiers = [t for t in policy.TIERS if t in payload.tiers]
     prereqs = content.focus_prereqs(db, subject, run_id, user.id) if payload.prereqs is None else payload.prereqs
+    unseen_first = content.focus_unseen_first(db, subject, run_id, user.id) if payload.unseenFirst is None else payload.unseenFirst
     seq = 1 + max((e.payload.get('seq', 0) for e in content.focus_events(db, subject, run_id, user.id)), default=0)
     when = now()
     db.add(RootEvent(user_id=user.id, request_id=payload.requestId, session_id='', subject=subject, run_id=run_id,
                      revision=doc.revision, kind='focus',
-                     payload={'_request': request, 'tiers': tiers, 'prereqs': prereqs, 'seq': seq},
-                     result={'tiers': tiers, 'prereqs': prereqs}, created_at=when))
+                     payload={'_request': request, 'tiers': tiers, 'prereqs': prereqs, 'unseenFirst': unseen_first, 'seq': seq},
+                     result={'tiers': tiers, 'prereqs': prereqs, 'unseenFirst': unseen_first}, created_at=when))
     db.flush()
     refocus_stream(db, doc, user, when)
     try:
@@ -1249,6 +1257,8 @@ class MixStart(Start):
     order: Literal['ordered', 'random'] = 'ordered'
     # 선행 문항 포함(2026-11-18-prereq-toggle): 고른 문항의 선행 문항을 중요도·체크 밖에서도 함께 낸다.
     prereqs: bool = False
+    # 미열람 먼저(2026-12-02-mix-unseen-first): 미열람 묶음을 복습 대상보다 먼저. 미열람 문항 보기가 켜졌을 때만 뜻이 있다.
+    unseenFirst: bool = False
 
 
 def mix_inputs(db, row, user, when):
@@ -1310,6 +1320,8 @@ def mix_start(subject: str, run_id: str, payload: MixStart, user: CurrentUser = 
     request = payload.model_dump()
     if not request['prereqs']:
         request.pop('prereqs')  # 예전 요청과 같은 모양
+    if not request['unseenFirst']:
+        request.pop('unseenFirst')
     previous = db.get(RootEvent, (user.id, payload.requestId))
     if previous:
         if (previous.kind, previous.subject, previous.run_id, previous.payload.get('_request')) != ('start', subject, run_id, request):
@@ -1321,6 +1333,9 @@ def mix_start(subject: str, run_id: str, payload: MixStart, user: CurrentUser = 
                'ignoreSchedule': payload.ignoreSchedule, 'order': payload.order}
     if payload.prereqs:
         options['prereqs'] = True  # 끈 회차는 예전 조건 그대로라 열린 회차를 잇는다.
+    unseen_first = payload.unseen and payload.unseenFirst
+    if unseen_first:
+        options['unseenFirst'] = True  # 미열람을 안 보면 순서가 같아 예전 조건 그대로다.
     day = policy.study_day(when, configured).isoformat()
     # 같은 학습일·같은 조건의 안 끝난 회차는 그대로 잇는다(R6).
     session = next((s for s in open_mix_sessions(db, row, user, when, configured) if s.state['mix'] == options), None)
@@ -1330,8 +1345,9 @@ def mix_start(subject: str, run_id: str, payload: MixStart, user: CurrentUser = 
         if not tasks:
             raise HTTPException(409, '고른 조건에 맞는 문항이 없습니다.')
         # 복습 대상 → 미열람 → 복습 주기 이전(급한 순) 묶음(2026-11-19-mix-urgency-order). 웹이 강의를 건너 같은 묶음 순으로 낸다.
+        # 미열람 먼저면 미열람 → 복습 대상 → 복습 주기 이전(2026-12-02-mix-unseen-first).
         tasks, phases = mix.arrange(row.document, tasks, classes, urgency, payload.order,
-                                    document_hash([user.id, row.revision, day, payload.requestId]))
+                                    document_hash([user.id, row.revision, day, payload.requestId]), unseen_first=unseen_first)
         seen = db.get(RootEvent, (user.id, map_view_id(subject, run_id, row.revision, day))) is not None
         fresh = {'index': 0, 'reveals': {}, 'mapSeen': seen, 'undo': None, 'exposedRelations': [], 'mix': options,
                  'mixPhases': phases}
