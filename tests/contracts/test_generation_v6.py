@@ -178,6 +178,98 @@ def test_server_reassembles_the_document_from_the_submitted_questions():
         v6.validate_result({**result, 'manifest': {**result['manifest'], 'pipelineVersion': 'root-generation/5'}}, PACKET)
 
 
+COVER = {'exam': [{'item_id': 'S2:2025-가-1', 'link': '정답의 연결', 'asked_by': ['Q002'], 'outside': '',
+                   'twists': [{'option': '③ 꺾은 선지', 'link': '바로 세운 연결', 'asked_by': ['Q001', 'Q2', 'Q099']},
+                              {'option': '④ 또 꺾은 선지', 'link': '같은 문항', 'asked_by': ['Q001']}]},
+                  {'item_id': 'S2:없는-문항', 'twists': [{'option': '①', 'link': '', 'asked_by': ['Q003']}]}, '모양이 다른 줄'],
+         'others': [{'item_ids': ['S2:2020-나-7', 'S2:없는-해'], 'link': '다른 교수의 정답', 'asked_by': ['Q006', 'Q007'], 'outside': '',
+                     'twists': [{'option': '② 다른 해의 꺾은 선지', 'link': '', 'asked_by': ['Q003', 'Q005']}]}],
+         'marks': [{'id': 'M01', 'what': '도장이 붙은 내용', 'asked_by': ['Q005', 'Q008']}, {'id': 'M02', 'what': '', 'asked_by': ['Q006']},
+                   {'id': 'M09', 'what': '자리를 모르는 도장', 'asked_by': ['Q006']}],
+         'remarks': [{'quote': '이건 기억하세요', 'page': 9, 'asked_by': ['Q004', 'Q006', 'Q008']}]}
+MARKS = [{'id': 'M01', 'stamp': 'B', 'label': '중요!', 'page': 7, 'box': [0, 0, 0.1, 0.1]}, {'id': 'M02', 'stamp': 'A', 'label': '족보!', 'page': 8, 'box': [0, 0, 0.1, 0.1]}]
+
+
+def test_cover_links_count_as_basis_only_when_the_cover_is_given():
+    """cover-basis/1 (docs/changes/2026-12-02-v6-cover-basis): 채우기가 적은 꺾은 선지·도장·교수의 말이 등급 근거가 된다."""
+    qs = questions()
+    before, after = v6.tiers(qs, ITEMS, carry=False), v6.tiers(qs, ITEMS, carry=False, cover=COVER, marks=MARKS)
+    assert before == v6.tiers(qs, ITEMS, carry=False, cover=None)                      # cover가 없으면 앞선 계산 그대로
+    kinds = lambda row: sorted(b['kind'] for b in row['basis'])                         # noqa: E731
+    # 올해 교수가 꺾은 선지: 1점 → Important. 같은 족보 문항의 선지 둘이 걸려도 한 번만 센다.
+    assert (before['Q001']['tier'], after['Q001']['tier'], after['Q001']['score']) == ('Optional', 'Important', 1.0)
+    assert kinds(after['Q001']) == ['exam_twist'] and after['Q001']['basis'][0]['quote'] == '③ 꺾은 선지'
+    # 그 족보 문항을 이미 적은 문항(Q002, cover에는 Q2)은 정답으로도 꺾은 선지로도 또 세지 않는다. 없는 문항·없는 족보 문항은 건너뛴다.
+    assert after['Q002'] == before['Q002'] and 'Q099' not in after
+    # 정답이 말한 연결을 묻는 문항: exam에 적지 않았어도 그 족보 문항을 적은 것으로 센다(올해 교수 2점, 다른 교수 0.5점).
+    own_answer = v6.tiers(qs, ITEMS, carry=False, cover={'exam': [{'item_id': 'S2:2025-가-1', 'asked_by': ['Q001'], 'twists': []}]})['Q001']
+    assert (own_answer['tier'], own_answer['score'], own_answer['basis'][0]['year']) == ('Core', 2.0, 2025)
+    assert after['Q007'] == before['Q007'] and 'other_exam' in kinds(after['Q006'])     # Q007은 그 문항을 exam에 이미 적었다
+    # 다른 교수의 꺾은 선지: 0.5점. 혼자서는 Optional, 도장(0.5)과 합치면 Important.
+    assert (after['Q003']['tier'], after['Q003']['score'], kinds(after['Q003'])) == ('Optional', 0.5, ['other_exam_twist'])
+    assert (after['Q005']['tier'], after['Q005']['score'], kinds(after['Q005'])) == ('Important', 1.0, ['other_exam_twist', 'writer_stamp'])
+    assert after['Q005']['basis'][1]['refs'] == [{'source_id': 'S1', 'pages': [7]}]     # 도장의 쪽은 marks.json에서 읽는다
+    # 교수의 말: 예고가 있는 문항(Q004)과 이미 그 강조를 적은 문항(Q008)에는 더하지 않는다. 내용 없는 도장·자리 모르는 도장도.
+    assert after['Q004'] == before['Q004'] and kinds(after['Q006']) == ['other_exam', 'professor_remark']
+    assert kinds(after['Q008']) == ['professor_remark', 'writer_stamp'] and after['Q008']['tier'] == 'Core'
+    # few-own/1: 올해 교수가 낸 해가 한 해뿐인 편에서는 그 교수의 족보를 1.5배로 세고, 「족보」 도장이 0.5점을 더 받는다(도장 0.5 + 0.5).
+    links = {'exam': [{'item_id': 'S2:2025-가-1', 'asked_by': ['Q005'], 'twists': [{'option': '③', 'link': '', 'asked_by': ['Q006']}]}],
+             'others': [{'item_ids': ['S2:2020-나-7'], 'asked_by': [], 'twists': [{'option': '②', 'link': '', 'asked_by': ['Q003']}]}],
+             'marks': [{'id': 'M02', 'what': '족보 도장이 붙은 내용', 'asked_by': ['Q001']}, {'id': 'M01', 'what': '중요 도장이 붙은 내용', 'asked_by': ['Q003']}]}
+    one_year = {k: v for k, v in ITEMS.items() if k != 'S2:2024-가-3'}                 # 올해 교수는 2025 한 해만
+    few, many = (v6.tiers(qs, one_year, carry=False, cover=links, marks=MARKS), v6.tiers(qs, ITEMS, carry=False, cover=links, marks=MARKS))
+    assert (few['Q005']['score'], many['Q005']['score']) == (3.0, 2.0)                   # 정답으로 낸 연결: 3점
+    assert (few['Q006']['score'], few['Q006']['tier'], many['Q006']['score']) == (1.5, 'Core', 1.0)   # 꺾은 선지: 1.5점
+    assert (few['Q002']['score'], many['Q002']['score']) == (3.0, 4.0)                   # 문항이 exam에 적은 것도 같은 값(한 해 3점 / 두 해 4점)
+    # 올해 교수의 족보는 두 해까지만 센다: 세 해를 내도 4점에서 멈춘다. cover 없이 조립하면 앞선 계산(해마다 2점) 그대로.
+    three = {**ITEMS, 'S2:2023-가-9': {**ITEMS['S2:2024-가-3'], 'item_id': 'S2:2023-가-9', 'year': '2023'}}
+    cited = [q(1, exam=('S2:2025-가-1', 'S2:2024-가-3', 'S2:2023-가-9'))]
+    assert (v6.tiers(cited, three, cover={})['Q001']['score'], v6.tiers(cited, three)['Q001']['score']) == (4.0, 6.0)
+    assert (few['Q001']['tier'], few['Q001']['score'], kinds(few['Q001'])) == ('Important', 1.0, ['exam_stamp', 'writer_stamp'])
+    assert (many['Q001']['tier'], many['Q001']['score']) == ('Optional', 0.5)           # 두 해 이상 낸 교수의 편에서는 도장에 더하지 않는다
+    assert (few['Q003']['score'], few['Q007']['score']) == (1.0, 0.5)                   # 다른 교수의 꺾은 선지(0.5)+「중요!」 도장(0.5), 다른 교수의 정답 0.5 그대로
+    assert v6.tiers(qs, one_year, carry=False)['Q002']['score'] == 2.0                   # cover 없이 조립하면 앞선 계산 그대로
+    on_marked = {'pages': [{'source_id': 'S1', 'pages': [20]}], 'instruction': {'quote': '별표만'}}
+    marked_few = v6.tiers(qs, one_year, on_marked, carry=False, cover=links, marks=MARKS)
+    assert marked_few['Q005']['score'] == 3.0 and 'exam_stamp' in kinds(marked_few['Q001']) and marked_few['Q001']['score'] == 0.5   # 족집게형: 족보는 올리고 도장은 그대로
+    # 족집게형 강의의 짚지 않은 쪽은 꺾은 선지로 오르지 않는다.
+    marked = {'pages': [{'source_id': 'S1', 'pages': [9]}], 'instruction': {'quote': '별표만'}}
+    assert v6.tiers(qs, ITEMS, marked, carry=False, cover=COVER, marks=MARKS)['Q001']['tier'] == 'Optional'
+    # no-own/2: 올해 교수 문항이 하나도 없으면 가장 최근 해만 올해 것처럼(정답 2·꺾은 선지 1), 그 앞의 해들은 정답 1·꺾은 선지 0.5.
+    none_own = {'S2:2025-나-1': {**ITEMS['S2:2020-나-7'], 'item_id': 'S2:2025-나-1', 'year': '2025'}, 'S2:2020-나-7': ITEMS['S2:2020-나-7'],
+                'S2:2019-나-2': {**ITEMS['S2:2020-나-7'], 'item_id': 'S2:2019-나-2', 'year': '2019'}}
+    asked = [q(1, exam=('S2:2025-나-1',)), q(2, exam=('S2:2020-나-7', 'S2:2019-나-2')), q(3), q(4), q(5, exam=('S2:2025-나-1', 'S2:2020-나-7'))]
+    twists = {'others': [{'item_ids': ['S2:2025-나-1'], 'asked_by': [], 'twists': [{'option': '①', 'link': '', 'asked_by': ['Q003']}]},
+                         {'item_ids': ['S2:2020-나-7', 'S2:2019-나-2'], 'asked_by': [], 'twists': [{'option': '②', 'link': '', 'asked_by': ['Q004']}]}]}
+    got = v6.tiers(asked, none_own, carry=False, cover=twists)
+    assert [got[f'Q00{n}']['score'] for n in (1, 2, 3, 4, 5)] == [2.0, 1.0, 1.0, 0.5, 3.0]   # 앞의 해들은 몇 해여도 한 번만 센다
+    assert [x['score'] for x in v6.tiers(asked, none_own, carry=False).values()] == [2.0, 4.0, 0.0, 0.0, 4.0]   # cover 없이는 앞선 계산(전부 올해 것처럼)
+
+
+def test_server_reassembles_with_the_cover_only_when_the_result_says_so():
+    qs = questions()
+    plain = result_of(build(qs), qs)
+    built = v6.assemble(subject='과목', run_id='260101_01', title='합성 강의', revision='auto-' + '0' * 32, sources=SOURCES, scope='S1은 필기다.',
+                        questions=qs, items=ITEMS, cover=COVER, marks=MARKS)
+    result = result_of(built, qs)
+    result['manifest']['v6'].update(cover=COVER, writerMarks=MARKS, coverBasis=v6.COVER_BASIS)
+    doc = v6.validate_result(result, PACKET)
+    assert validate_document(doc) == doc and doc != plain['document']
+    by = {x['question_id']: x for x in doc['bank_snapshot']['questions']}
+    was = {x['question_id']: x for x in plain['document']['bank_snapshot']['questions']}
+    assert (was['Q006']['tier'], by['Q006']['tier']) == ('Optional', 'Core')    # 교수의 말(1) + 다른 교수가 정답으로 낸 족보(0.5)
+    assert [b['kind'] for b in built['table']['questions']['Q001']['basis']] == ['exam_twist']
+    exam = next(x for x in doc['review']['targets'] if x['target_id'] == 'T001')['importance']['exam']   # 목표의 시험 축에 족보 근거로 보인다
+    assert exam['status'] == 'supported' and exam['evidence'][0]['kind'] == 'observed_exam' and 'exam_twist' in exam['evidence'][0]['reason']
+    unmarked = copy.deepcopy(result)                       # 표시 없이 cover로 올린 등급은 받지 않는다
+    del unmarked['manifest']['v6']['coverBasis']
+    with pytest.raises(ValueError):
+        v6.validate_result(unmarked, PACKET)
+    with pytest.raises(ValueError):
+        v6.validate_result({**result, 'manifest': {**result['manifest'], 'v6': {**result['manifest']['v6'], 'coverBasis': 'cover-basis/9'}}}, PACKET)
+    assert v6.validate_result(plain, PACKET) is plain['document']    # 표시가 없는 앞선 결과는 그대로 통과한다
+
+
 def test_choices_order_and_review_notes_become_the_existing_assets():
     qs = questions()
     doc = build(qs)['document']

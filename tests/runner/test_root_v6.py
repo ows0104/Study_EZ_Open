@@ -102,9 +102,29 @@ def test_all_stages_run_once_and_the_result_passes_the_server_check(tmp_path):
     assert result['medical']['reviews'][0]['note'].startswith('[현재 의학과 다름]')
     # 채우기 과제문은 출제 지시문의 철학·형식·규칙을 그대로 받는다.
     assert '지식은 정보의 연결이다' in model.tasks['fill'] and 'Q006' in model.tasks['fill'] and '짚은 쪽에서만' not in model.tasks['author']
+    assert root_v6.OTHERS_LINE in model.tasks['fill']                               # 보통 강의는 다른 교수의 문항도 같은 방법으로 본다
     # 다시 부르면 저장된 결과를 읽는다.
     again = Model()
     assert root_v6.Run(p, out, invoke=again).run() == result and again.calls == []
+
+
+def test_the_cover_written_by_the_fill_reaches_the_tiers_and_the_server_check(tmp_path):
+    """cover-basis/1: 채우기가 적은 꺾은 선지의 이음이 등급 근거가 되고, 서버 대조도 같은 이음으로 다시 조립한다."""
+    p = packet(tmp_path)
+    out = tmp_path / 'runs' / '_root-generation' / 'gid'
+    out.mkdir(parents=True, exist_ok=True)
+    job = root_v6.Run(p, out, invoke=Model())
+    job.prepare()
+    assert job.items == {}                                  # 합성 packet에는 족보가 없다: 모르는 족보 문항의 줄은 건너뛴다
+    cover = {'exam': [{'item_id': 'S2:2025-가-1', 'link': '', 'asked_by': [], 'outside': '', 'twists': [{'option': '③ 꺾은 선지', 'link': '', 'asked_by': ['Q003']}]}],
+             'others': [], 'remarks': [{'quote': '기억하세요', 'page': 1, 'asked_by': ['Q004']}], 'roots': [], 'questions': json.loads(json.dumps(FILLED))}
+    result, p, out = run(tmp_path, Model(answers={'fill': (cover, 'cover.json')}), p)
+    v = result['manifest']['v6']
+    assert v['coverBasis'] == v6.COVER_BASIS and v['cover']['exam'] == cover['exam'] and v['cover']['others'] == []
+    table = result['manifest']['questionImportance']
+    assert table['Q003']['basis'] == [] and [b['kind'] for b in table['Q004']['basis']] == ['professor_remark']
+    assert table['Q004']['tier'] == 'Important' and table['Q004']['basis'][0]['quote'] == '기억하세요'
+    assert validate_result(result, p) is result['document']
 
 
 def test_one_retry_then_optional_stages_are_recorded_and_skipped(tmp_path):
@@ -172,6 +192,8 @@ def test_a_marked_lecture_gets_the_paragraph_in_author_and_fill(tmp_path, monkey
         assert '이 교수는 짚은 쪽에서만 시험을 낸다' in model.tasks[name] and 'S1의 2쪽' in model.tasks[name] and '별표 쪽에서만 냅니다' in model.tasks[name]
         assert model.tasks[name].index('짚은 쪽에서만') < model.tasks[name].index('# 3. 형식')
     assert '짚은 쪽에서만' not in model.tasks['choices']
+    # 족집게형 강의의 채우기는 다른 교수의 족보 문항을 올해 것처럼 훑지 않는다(문단의 「참고로만」).
+    assert root_v6.OTHERS_LINE not in model.tasks['fill'] and root_v6.OTHERS_LINE in root_v6.prompt('fill.md')
     by = {x['question_id']: x for x in result['document']['bank_snapshot']['questions']}
     assert by['Q001']['tier'] == 'Core' and result['manifest']['questionImportance']['Q001']['rule'] == 'marked_page'   # 짚은 쪽(2쪽)은 Core 이상
     assert result['manifest']['v6']['marked'] == record and validate_result(result, p) is result['document']
