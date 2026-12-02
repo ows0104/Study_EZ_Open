@@ -39,6 +39,8 @@ def check(db, store, rid):
     gen = db.get(RootGeneration, meta['generationId'])
     assert gen.result['document'] == after and gen.result_digest == document_hash(gen.result), 'root_generation'
     for kind, m in meta['assets'].items():
+        if m is None:
+            continue
         asset = db.get(Asset, m['id'])
         want = (WORK / rid / f'after/{kind}.json').read_bytes()
         got = store.get_bytes(asset.object_key)
