@@ -107,6 +107,25 @@ def test_all_stages_run_once_and_the_result_passes_the_server_check(tmp_path):
     assert root_v6.Run(p, out, invoke=again).run() == result and again.calls == []
 
 
+def test_the_cover_written_by_the_fill_reaches_the_tiers_and_the_server_check(tmp_path):
+    """cover-basis/1: 채우기가 적은 꺾은 선지의 이음이 등급 근거가 되고, 서버 대조도 같은 이음으로 다시 조립한다."""
+    p = packet(tmp_path)
+    out = tmp_path / 'runs' / '_root-generation' / 'gid'
+    out.mkdir(parents=True, exist_ok=True)
+    job = root_v6.Run(p, out, invoke=Model())
+    job.prepare()
+    assert job.items == {}                                  # 합성 packet에는 족보가 없다: 모르는 족보 문항의 줄은 건너뛴다
+    cover = {'exam': [{'item_id': 'S2:2025-가-1', 'link': '', 'asked_by': [], 'outside': '', 'twists': [{'option': '③ 꺾은 선지', 'link': '', 'asked_by': ['Q003']}]}],
+             'others': [], 'remarks': [{'quote': '기억하세요', 'page': 1, 'asked_by': ['Q004']}], 'roots': [], 'questions': json.loads(json.dumps(FILLED))}
+    result, p, out = run(tmp_path, Model(answers={'fill': (cover, 'cover.json')}), p)
+    v = result['manifest']['v6']
+    assert v['coverBasis'] == v6.COVER_BASIS and v['cover']['exam'] == cover['exam'] and v['cover']['others'] == []
+    table = result['manifest']['questionImportance']
+    assert table['Q003']['basis'] == [] and [b['kind'] for b in table['Q004']['basis']] == ['professor_remark']
+    assert table['Q004']['tier'] == 'Important' and table['Q004']['basis'][0]['quote'] == '기억하세요'
+    assert validate_result(result, p) is result['document']
+
+
 def test_one_retry_then_optional_stages_are_recorded_and_skipped(tmp_path):
     model = Model(fail={'author': 1, 'fill': 2, 'choices': 2, 'review': 2})
     result, p, out = run(tmp_path, model)

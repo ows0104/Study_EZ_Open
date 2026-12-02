@@ -45,6 +45,18 @@ _ID = re.compile(r'^Q[0-9]{3}$')
 #   「다른 쪽에서는 정말 알아야 할 것만」을 문항 수가 아니라 등급으로 지킨다: 생식자 발생에서 짚지 않은 쪽 41문항 중 11개가 Core였다.
 OBJECTIVE_WEIGHT, COMMON_SLIDE_EMPHASIS, MARKED_FLOOR = 1.0, 0.30, 'Core'
 
+# ── 채우기가 적은 이음 (cover-basis/1, 사용자 2026-12-02; docs/changes/2026-12-02-v6-cover-basis) ─────────────────
+# 채우기(fill)는 족보 선지·도장·교수의 말마다 「그것을 답 자리에서 묻는 문항」을 cover.json에 적는다. 등급은 그것을 읽지 않았다:
+# 태아 성장 14쪽의 유잔 구조 문항 다섯이 전부 Optional이었다(족보가 다섯 번 꺾은 선지, 「족보!」 도장).
+# v6 10편에서 꺾은 선지를 묻는 문항 192개 중 164개가 exam 칸이 비었다 — exam은 「답이 족보의 판단과 같을 때만」 적기 때문이다.
+# - 올해 교수 족보의 오답 선지가 꺾은 연결을 답으로 묻는 문항: 1점(정답으로 낸 것은 해마다 2점 그대로).
+#   2점으로 세면 10편의 Must-Know가 91 → 188이 됐다(선지 하나에 문항 여럿이 걸린다). 1점은 91 → 97.
+# - 다른 교수 족보의 꺾은 선지: 0.5점(다른 교수가 정답으로 낸 것과 같은 값).
+# - 도장·교수의 말이 붙은 내용을 묻는 문항: 문항이 그 강조를 적지 않았으면 그 강조(writer_stamp·professor_remark)로 센다.
+# 족집게형 강의의 짚지 않은 쪽은 그대로다: 올해 교수가 정답으로 낸 족보와 예고로만 오른다.
+COVER_BASIS = 'cover-basis/1'
+TWIST_WEIGHTS = {'exam_twist': 1.0, 'other_exam_twist': 0.5}
+
 
 def blanks(question: dict) -> list[str]:
     return [m.strip() for m in _BLANK.findall(question.get('question') or '')]
@@ -197,9 +209,65 @@ def basis(question: dict, items: dict) -> list[dict]:
     return rows
 
 
+def _full_id(value) -> str:
+    """cover.json의 `Q65`를 문항의 `Q065`로 읽는다(pad_ids가 문항 쪽을 그렇게 맞춘다)."""
+    return 'Q' + value[1:].zfill(3) if type(value) is str and re.fullmatch(r'Q[0-9]{1,2}', value) else value
+
+
+def _askers(row) -> list:
+    asked = row.get('asked_by') if type(row) is dict else None
+    return [_full_id(i) for i in asked] if type(asked) is list else []
+
+
+def cover_rows(questions: list[dict], items: dict, cover, marks=None) -> dict[str, list[dict]]:
+    """채우기가 cover.json에 적은 이음 → {문항 id: 더할 근거 줄} (cover-basis/1).
+
+    모델이 쓴 파일이라 모양이 다른 줄·모르는 문항·모르는 족보 문항은 건너뛴다. 문항이 이미 적은 근거는 다시 더하지 않는다."""
+    by = {q['id']: q for q in questions}
+    out: dict[str, list[dict]] = {}
+    cover = cover if type(cover) is dict else {}
+
+    def rows_of(key):
+        return [r for r in cover.get(key) or [] if type(r) is dict] if type(cover.get(key) or []) is list else []
+
+    def add(qid, row):
+        if qid in by and not any(r['kind'] == row['kind'] and r['reason'] == row['reason'] for r in out.get(qid, [])):
+            out.setdefault(qid, []).append(row)
+
+    for entry in rows_of('exam') + rows_of('others'):
+        item = items.get(entry.get('item_id'))
+        if item is None:
+            continue
+        kind = 'exam_twist' if item['own'] else 'other_exam_twist'
+        ref = [{'source_id': item['source_id'], 'pages': item['pages']}]
+        for twist in entry.get('twists') if type(entry.get('twists')) is list else []:
+            for qid in _askers(twist):
+                if qid in by and item['item_id'] not in by[qid]['exam']:     # 정답으로 낸 것으로 이미 적은 문항은 한 번만 센다
+                    add(qid, {'kind': kind, 'refs': ref, 'quote': str(twist.get('option') or '').strip()[:300],
+                              'reason': item['item_id'], 'year': None})
+    pages = {m.get('id'): m.get('page') for m in marks or [] if type(m) is dict}
+    for mark in rows_of('marks'):
+        page = pages.get(mark.get('id'))
+        if type(page) is not int or page < 1 or not str(mark.get('what') or '').strip():
+            continue                                                         # 내용에 붙지 않은 도장(뜻풀이·꾸밈)
+        for qid in _askers(mark):
+            if qid in by and not any(e['kind'] == 'writer_stamp' for e in by[qid].get('emphasis', [])):
+                add(qid, {'kind': 'writer_stamp', 'refs': [{'source_id': 'S1', 'pages': [page]}], 'quote': '', 'reason': 'writer_stamp', 'year': None})
+    for remark in rows_of('remarks'):
+        page = remark.get('page')
+        if type(page) is not int or page < 1:
+            continue
+        for qid in _askers(remark):
+            if qid in by and not (by[qid].get('forecast') or '').strip() \
+                    and not any(e['kind'] == 'professor_remark' for e in by[qid].get('emphasis', [])):
+                add(qid, {'kind': 'professor_remark', 'refs': [{'source_id': 'S1', 'pages': [page]}],
+                          'quote': str(remark.get('quote') or '').strip()[:300], 'reason': 'professor_remark', 'year': None})
+    return out
+
+
 def _score(rows: list[dict], weights: dict) -> dict:
     """bank.importance.score와 같은 규칙을 v6 가중치로(공용 가중치를 건드리지 않는다)."""
-    imp.validate_basis(rows)
+    imp.validate_basis([r for r in rows if r['kind'] not in TWIST_WEIGHTS])   # 꺾은 선지는 v6만의 근거라 공용 종류에 없다
     kinds = {r['kind'] for r in rows}
     if 'exam_exclusion' in kinds:
         return {'tier': 'Optional', 'importance': imp.BANK_IMPORTANCE['Optional'], 'score': 0.0, 'rule': 'exclusion'}
@@ -215,17 +283,20 @@ def _score(rows: list[dict], weights: dict) -> dict:
     return {'tier': tier, 'importance': imp.BANK_IMPORTANCE[tier], 'score': total, 'rule': rule}
 
 
-def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True) -> dict[str, dict]:
-    """{문항 id: {tier, importance, score, rule, basis}}. `carry=False`는 물려받기 전 값(비교용)."""
+def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, cover=None, marks=None) -> dict[str, dict]:
+    """{문항 id: {tier, importance, score, rule, basis}}. `carry=False`는 물려받기 전 값(비교용).
+
+    `cover`(cover-basis/1): 채우기가 적은 이음. 주면 꺾은 선지·도장·교수의 말을 근거로 더한다. None이면 앞선 계산 그대로다."""
     own = any(i['own'] for i in items.values()) or bool(marked)
     # 올해 교수 문항이 하나도 없으면 다른 교수 문항을 올해 것처럼 센다. 족집게형 강의는 그러지 않는다.
     items = items if own else {k: {**v, 'own': True} for k, v in items.items()}
     share = sum(any(e['kind'] == 'slide_emphasis' for e in q.get('emphasis', [])) for q in questions) / max(1, len(questions))
-    weights = {**imp.WEIGHTS, 'learning_objective': OBJECTIVE_WEIGHT,
+    weights = {**imp.WEIGHTS, **TWIST_WEIGHTS, 'learning_objective': OBJECTIVE_WEIGHT,
                'slide_emphasis': 0.0 if share > COMMON_SLIDE_EMPHASIS else imp.WEIGHTS['slide_emphasis']}
+    extra = cover_rows(questions, items, cover, marks) if cover is not None else {}
     rows = {}
     for q in questions:
-        found = basis(q, items)
+        found = basis(q, items) + extra.get(q['id'], [])
         rows[q['id']] = {**_score(found, weights), 'basis': found}
     on = set(marked_pages(marked))
     for q in questions:
@@ -349,18 +420,19 @@ def bank_question(q: dict, row: dict, items: dict, known: set, skipped: set, sti
 
 
 def assemble(*, subject: str, run_id: str, title: str, revision: str, sources: list[dict], scope: str, questions: list[dict],
-             items: dict, stimuli: dict | None = None, marked=None, exam_date=None) -> dict:
+             items: dict, stimuli: dict | None = None, marked=None, exam_date=None, cover=None, marks=None) -> dict:
     """v6 문항 묶음 → `{document, table, order, skipped}`. 같은 입력이면 늘 같은 문서다(서버가 다시 조립해 대조한다).
 
     `sources`: `[{source_id, label, sha256, kind: 'notes'|'exam', page_count}]`.
-    `stimuli`: `{문항 id: [그림]}` — 러너가 쪽 그림에서 잘라 만든 것."""
+    `stimuli`: `{문항 id: [그림]}` — 러너가 쪽 그림에서 잘라 만든 것.
+    `cover`·`marks`(cover-basis/1): 채우기의 cover.json과 도장 자리. `cover`가 None이면 등급에 쓰지 않는다(앞선 판과 같은 문서)."""
     from studyez_contracts.learning_links.validate import question_hash
     from studyez_contracts.roots.validate import document_hash
     stimuli = stimuli or {}
     page_counts = {s['source_id']: s['page_count'] for s in sources}
     found = question_errors(questions, set(items), page_counts)
     require(not found, 'v6: 형식 오류가 남은 문항이 있다: ' + ', '.join(sorted(str(k) for k in found)))
-    rows = tiers(questions, items, marked)
+    rows = tiers(questions, items, marked, cover=cover, marks=marks)
     ids, skipped = order(questions)
     by, skip = {q['id']: q for q in questions}, set(skipped)
     bank_questions = [bank_question(q, rows[q['id']], items, set(by), skip, stimuli.get(q['id']) or []) for q in questions]
@@ -372,6 +444,9 @@ def assemble(*, subject: str, run_id: str, title: str, revision: str, sources: l
             'retrieval_plan': [{'concept_id': c['concept_id'], 'directions': ['direct'], 'repetition_budget': 1, 'target_mastery': 0.85} for c in concepts],
             'questions': bank_questions, 'audit_summary': {'summary': POLICY, 'rejected_candidate_count': 0, 'changes': []}, 'warnings': []}
     table = {'policy': POLICY, 'source': 'question', 'questions': rows}
+    # 목표의 시험 축에는 꺾은 선지도 족보 근거로 보인다. 공용 축 표는 그 종류를 모르므로 보일 때만 other_exam으로 옮긴다.
+    shown = {**table, 'questions': {k: {**r, 'basis': [{**b, 'kind': 'other_exam', 'reason': f"{b['kind']} {b['reason']}"} if b['kind'] in TWIST_WEIGHTS else b
+                                                        for b in r['basis']]} for k, r in rows.items()}}
     relations, targets, mappings, points, coverage = [], [], [], [], []
     for q in bank_questions:
         n, page = _number(q['question_id']), by[q['question_id']]['learning_page']
@@ -385,7 +460,7 @@ def assemble(*, subject: str, run_id: str, title: str, revision: str, sources: l
                         'directions': [{'direction_id': 'D' + n, 'cue': q['question'], 'answer_scope': q['answer'][:500], 'requirement': 'required',
                                         'relation_ids': ['R' + n], 'components': [{'component_id': f'K{n}_1', 'text': q['answer'][:500]}],
                                         'requires_visual': bool(q.get('stimuli'))}],
-                        'importance': imp.target_axes(table, [q['question_id']], page_counts)})
+                        'importance': imp.target_axes(shown, [q['question_id']], page_counts)})
         mappings.append({'question_id': q['question_id'], 'question_sha256': question_hash(q, bank), 'target_id': 'T' + n, 'direction_id': 'D' + n,
                          'tested_relation_ids': ['R' + n], 'provided_relation_ids': [], 'explanation_relation_ids': [], 'reason': reason})
         points.append({'point_id': 'P' + n, 'text': q['question'][:200], 'evidence': evidence, 'target_ids': ['T' + n],
@@ -494,10 +569,13 @@ def validate_result(result, packet) -> dict:
     validate_document(document)
     require(document.get('concept_map') == 'none', 'result: v6 has no concept map')
     stimuli = {q['question_id']: q['stimuli'] for q in document['bank_snapshot']['questions'] if q.get('stimuli')}
+    # cover-basis/1로 조립한 결과만 채우기의 이음을 넣어 다시 조립한다. 표시가 없는 결과는 앞선 계산 그대로 대조한다.
+    require(v6.get('coverBasis') in (None, COVER_BASIS), 'result: unknown cover basis')
+    cover = {'cover': v6.get('cover') or {}, 'marks': v6.get('writerMarks') or []} if v6.get('coverBasis') else {}
     again = assemble(subject=packet['subject'], run_id=packet['runId'], title=document['title'], revision=document['revision'],
                      sources=[{k: s[k] for k in ('source_id', 'label', 'sha256', 'kind', 'page_count')} for s in document['review']['sources']],
                      scope=document['review']['scope']['included'][0], questions=v6['questions'], items=v6['examItems'], stimuli=stimuli,
-                     marked=v6.get('marked'), exam_date=document.get('exam_date'))
+                     marked=v6.get('marked'), exam_date=document.get('exam_date'), **cover)
     require(again['document'] == document, 'result: document is not the assembly of the submitted questions')
     errors = bank_errors(document)
     require(not errors, 'result: bank errors: ' + '; '.join(errors[:3]))
