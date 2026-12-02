@@ -256,7 +256,7 @@ function promptUnchanged(provider, prompt) {
 
 function findEditor(provider) {
   const selectors = {
-    chatgpt: '#prompt-textarea, textarea[data-id="root"], [data-chatgpt-composer] [data-composer-markdown][contenteditable="true"]',
+    chatgpt: '#prompt-textarea, textarea[data-id="root"], [data-composer-markdown][contenteditable="true"]',
     gemini: 'rich-textarea [contenteditable="true"], textarea',
     claude: '[contenteditable="true"].ProseMirror, textarea',
   };
