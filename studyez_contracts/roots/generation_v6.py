@@ -55,14 +55,21 @@ OBJECTIVE_WEIGHT, COMMON_SLIDE_EMPHASIS, MARKED_FLOOR = 1.0, 0.30, 'Core'
 # - 족보 문항의 정답이 말한 연결을 답으로 묻는 문항: 문항이 exam에 적지 않았으면 그 족보 문항을 적은 것으로 센다
 #   (올해 교수는 해마다 2점, 다른 교수는 0.5점 — exam 칸과 같은 값).
 # - 도장·교수의 말이 붙은 내용을 묻는 문항: 문항이 그 강조를 적지 않았으면 그 강조(writer_stamp·professor_remark)로 센다.
-# - 글자가 「족보」인 도장: 0.5점을 더 준다(도장 0.5 + 0.5 = 1점). 사용자 2026-12-02 「올해 교수님 족보가 적으니까
-#   족보관련 개념 점수를 높여도 될듯. 올리자.」 태아 성장은 올해 교수 족보가 3문항뿐이고, 14쪽 「족보!」 도장의
-#   Q120·Q121은 도장 0.5점만으로 Optional이었다. 도장의 글자는 PDF에서 코드가 읽는다(뜻을 모델이 풀지 않는다).
+# - 올해 교수 족보가 적은 편(few-own/1): 사용자 2026-12-02 「이 교수님은 올해 교수님 족보가 적으니까 족보관련 개념 점수를
+#   높여도 될듯. 올리자.」「낸해가 적으면 그 교수 족보의 점수를 높이라는 거였어.」
+#   적다 = 올해 교수가 낸 해가 한 해뿐(사용자가 고름. v6 10편 중 4편: 태아 성장 3문항·생리적 변화 3·발생 3주 4·발생 1~2주 5,
+#   나머지는 2해 이상 6~17문항). 한 해로는 정답으로 낸 연결도 2점(Core)에서 멈춘다. 그런 편에서는
+#   · 올해 교수의 족보를 1.5배로 센다: 정답 3점, 꺾은 선지 1.5점(사용자가 고름. 두 배면 발생 3주의 Must-Know가 3 → 12).
+#   · 글자가 「족보」인 도장에 0.5점을 더 준다(도장 0.5 + 0.5 = 1점). 다른 편에서는 더하지 않는다(사용자 「적은 편에서만 1점」).
+#     태아 성장 14쪽 「족보!」 도장의 Q120·Q121은 도장 0.5점만으로 Optional이었다. 도장의 글자는 PDF에서 코드가 읽는다.
+#     족집게형 강의에는 도장 점수를 더하지 않는다(짚은 쪽은 이미 Core 이상이고 짚지 않은 쪽은 도장으로 오르지 않는다).
+#   다른 교수의 족보는 0.5점 그대로다. 올해 교수 문항이 하나도 없는 편은 앞선 규칙 그대로다(다른 교수의 문항을 올해 것처럼).
 # 족집게형 강의의 짚지 않은 쪽은 그대로다: 올해 교수가 정답으로 낸 족보와 예고로만 오른다.
 COVER_BASIS = 'cover-basis/1'
 TWIST_WEIGHTS = {'exam_twist': 1.0, 'other_exam_twist': 0.5, 'exam_stamp': 0.5}     # v6만의 근거 종류(공용 종류에 없다)
 SHOWN_AS = {'exam_twist': 'other_exam', 'other_exam_twist': 'other_exam', 'exam_stamp': 'writer_stamp'}   # 목표의 시험 축에 보일 때
 EXAM_STAMP_WORD = '족보'
+FEW_OWN_YEARS, FEW_OWN_FACTOR = 1, 1.5
 
 
 def blanks(question: dict) -> list[str]:
@@ -301,10 +308,15 @@ def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, c
 
     `cover`(cover-basis/1): 채우기가 적은 이음. 주면 꺾은 선지·도장·교수의 말을 근거로 더한다. None이면 앞선 계산 그대로다."""
     own = any(i['own'] for i in items.values()) or bool(marked)
+    # few-own/1: 올해 교수가 낸 해가 한 해뿐인 편. cover-basis/1로 조립할 때만 본다(앞선 결과의 대조가 달라지지 않게).
+    few = cover is not None and len({str(i['year'])[:4] for i in items.values() if i['own']}) == FEW_OWN_YEARS
+    times = FEW_OWN_FACTOR if few else 1.0
     # 올해 교수 문항이 하나도 없으면 다른 교수 문항을 올해 것처럼 센다. 족집게형 강의는 그러지 않는다.
     items = items if own else {k: {**v, 'own': True} for k, v in items.items()}
     share = sum(any(e['kind'] == 'slide_emphasis' for e in q.get('emphasis', [])) for q in questions) / max(1, len(questions))
     weights = {**imp.WEIGHTS, **TWIST_WEIGHTS, 'learning_objective': OBJECTIVE_WEIGHT,
+               'current_exam': imp.WEIGHTS['current_exam'] * times, 'exam_twist': TWIST_WEIGHTS['exam_twist'] * times,
+               'exam_stamp': TWIST_WEIGHTS['exam_stamp'] if few and not marked else 0.0,
                'slide_emphasis': 0.0 if share > COMMON_SLIDE_EMPHASIS else imp.WEIGHTS['slide_emphasis']}
     extra = cover_rows(questions, items, cover, marks) if cover is not None else {}
     rows = {}

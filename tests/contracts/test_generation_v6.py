@@ -212,11 +212,22 @@ def test_cover_links_count_as_basis_only_when_the_cover_is_given():
     # 교수의 말: 예고가 있는 문항(Q004)과 이미 그 강조를 적은 문항(Q008)에는 더하지 않는다. 내용 없는 도장·자리 모르는 도장도.
     assert after['Q004'] == before['Q004'] and kinds(after['Q006']) == ['other_exam', 'professor_remark']
     assert kinds(after['Q008']) == ['professor_remark', 'writer_stamp'] and after['Q008']['tier'] == 'Core'
-    # 글자가 「족보」인 도장은 0.5점을 더 받는다(도장 0.5 + 0.5). 「중요!」 도장(M01)은 0.5점 그대로.
-    stamped = v6.tiers(qs, ITEMS, carry=False, cover={'marks': [{'id': 'M02', 'what': '족보 도장이 붙은 내용', 'asked_by': ['Q001']},
-                                                            {'id': 'M01', 'what': '중요 도장이 붙은 내용', 'asked_by': ['Q003']}]}, marks=MARKS)
-    assert (stamped['Q001']['tier'], stamped['Q001']['score'], kinds(stamped['Q001'])) == ('Important', 1.0, ['exam_stamp', 'writer_stamp'])
-    assert (stamped['Q003']['tier'], stamped['Q003']['score']) == ('Optional', 0.5)
+    # few-own/1: 올해 교수가 낸 해가 한 해뿐인 편에서는 그 교수의 족보를 1.5배로 세고, 「족보」 도장이 0.5점을 더 받는다(도장 0.5 + 0.5).
+    links = {'exam': [{'item_id': 'S2:2025-가-1', 'asked_by': ['Q005'], 'twists': [{'option': '③', 'link': '', 'asked_by': ['Q006']}]}],
+             'others': [{'item_ids': ['S2:2020-나-7'], 'asked_by': [], 'twists': [{'option': '②', 'link': '', 'asked_by': ['Q003']}]}],
+             'marks': [{'id': 'M02', 'what': '족보 도장이 붙은 내용', 'asked_by': ['Q001']}, {'id': 'M01', 'what': '중요 도장이 붙은 내용', 'asked_by': ['Q003']}]}
+    one_year = {k: v for k, v in ITEMS.items() if k != 'S2:2024-가-3'}                 # 올해 교수는 2025 한 해만
+    few, many = (v6.tiers(qs, one_year, carry=False, cover=links, marks=MARKS), v6.tiers(qs, ITEMS, carry=False, cover=links, marks=MARKS))
+    assert (few['Q005']['score'], many['Q005']['score']) == (3.0, 2.0)                   # 정답으로 낸 연결: 3점
+    assert (few['Q006']['score'], few['Q006']['tier'], many['Q006']['score']) == (1.5, 'Core', 1.0)   # 꺾은 선지: 1.5점
+    assert (few['Q002']['score'], many['Q002']['score']) == (3.0, 4.0)                   # 문항이 exam에 적은 것도 같은 값(한 해 3점 / 두 해 4점)
+    assert (few['Q001']['tier'], few['Q001']['score'], kinds(few['Q001'])) == ('Important', 1.0, ['exam_stamp', 'writer_stamp'])
+    assert (many['Q001']['tier'], many['Q001']['score']) == ('Optional', 0.5)           # 두 해 이상 낸 교수의 편에서는 도장에 더하지 않는다
+    assert (few['Q003']['score'], few['Q007']['score']) == (1.0, 0.5)                   # 다른 교수의 꺾은 선지(0.5)+「중요!」 도장(0.5), 다른 교수의 정답 0.5 그대로
+    assert v6.tiers(qs, one_year, carry=False)['Q002']['score'] == 2.0                   # cover 없이 조립하면 앞선 계산 그대로
+    on_marked = {'pages': [{'source_id': 'S1', 'pages': [20]}], 'instruction': {'quote': '별표만'}}
+    marked_few = v6.tiers(qs, one_year, on_marked, carry=False, cover=links, marks=MARKS)
+    assert marked_few['Q005']['score'] == 3.0 and 'exam_stamp' in kinds(marked_few['Q001']) and marked_few['Q001']['score'] == 0.5   # 족집게형: 족보는 올리고 도장은 그대로
     # 족집게형 강의의 짚지 않은 쪽은 꺾은 선지로 오르지 않는다.
     marked = {'pages': [{'source_id': 'S1', 'pages': [9]}], 'instruction': {'quote': '별표만'}}
     assert v6.tiers(qs, ITEMS, marked, carry=False, cover=COVER, marks=MARKS)['Q001']['tier'] == 'Optional'
