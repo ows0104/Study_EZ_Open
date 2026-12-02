@@ -386,9 +386,9 @@ class Run:
                     break
         return {'subject': self.packet['subject'], 'lectures': lectures}
 
-    def choices(self, questions: list[dict]) -> dict:
+    def choices(self, questions: list[dict], only=None) -> dict:
         """모델은 오답만 쓴다. 정답 선지는 코드가 문항의 정답을 그대로 넣는다. 오답이 2개가 안 되면 그 문항은 선지 없이 남는다."""
-        targets = [q['id'] for q in questions if q['format'] in CHOICE_FORMATS]
+        targets = [q['id'] for q in questions if q['format'] in CHOICE_FORMATS and (only is None or q['id'] in only)]   # only: 게시된 판에서 선지가 없는 문항만 채울 때
         task = Template(prompt('choices.md')).substitute(title=self.packet['title'], filename='choices.json')
         keep = ('id', 'format', 'question', 'answers', 'options', 'explanation', 'learning_page', 'exam', 'image')
 

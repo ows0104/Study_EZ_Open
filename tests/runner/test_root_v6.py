@@ -309,3 +309,19 @@ def test_choices_prompt_keeps_the_sentences_the_user_restored():
                  '「정답이 될 수도 있다」며 버리지 않는다', '「다른 답도 있을 수 있다」만으로 건너뛰지 않는다', '정말 하나도 만들 수 없을 때만', 'block.json'):
         assert kept in text, kept
     assert '억제·감소·없음만' not in text
+
+
+def test_choices_can_be_limited_to_the_questions_without_options(tmp_path):
+    """게시된 판에 선지를 채울 때: 과제는 고른 문항만, 다른 문항은 재료(questions.json)로 남는다."""
+    model = Model()
+    result, p, out = run(tmp_path, model)
+    r = root_v6.Run(p, out, invoke=model)
+    r.prepare()
+    r.work = tmp_path / 'refill'
+    r.work.mkdir()
+    questions = result['manifest']['v6']['questions']
+    chosen = r.choices(questions, only={'Q006'})
+    work = r.work / 'choices'
+    assert json.loads((work / 'targets.json').read_text(encoding='utf-8')) == {'targets': ['Q006']}
+    assert len(json.loads((work / 'questions.json').read_text(encoding='utf-8'))['questions']) == len(questions)
+    assert list(chosen) == ['Q006'] and r.stages['choices']['targets'] == 1
