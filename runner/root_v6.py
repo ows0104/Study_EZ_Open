@@ -314,6 +314,35 @@ class Run:
             return None
         return (' → ' if q['format'] == 'sequence' else ' / ').join(parts)
 
+    def block_pool(self) -> dict:
+        """같은 과목 다른 강의의 짧은 정답들(오답 재료). 이 PC에서 게시한 판만, 강의마다 가장 최근 게시 하나.
+
+        `runner.root_choices._published`는 v6 실행(`v6/result.json`)을 보지 않아 여기서 따로 훑는다. 서버를 부르지 않는다."""
+        from studyez_contracts.roots import mcq
+        found: dict[str, list] = {}
+        for folder in self.out.parent.glob('*/'):
+            try:
+                packet, posted = read(folder / 'packet.json'), read(folder / 'published.json')
+                path = next(p for p in (folder / FOLDER / 'result.json', folder / 'generation' / 'result.json', folder / 'result.json') if p.is_file())
+                stamp = (folder / 'published.json').stat().st_mtime
+            except (OSError, ValueError, StopIteration):
+                continue
+            run_id = packet.get('runId')
+            if packet.get('subject') != self.packet['subject'] or posted.get('status') != 'ready' or not run_id or run_id == self.packet['runId']:
+                continue
+            found.setdefault(run_id, []).append((stamp, posted.get('revision'), path))
+        lectures = []
+        for _, rows in sorted(found.items()):
+            for _, revision, path in sorted(rows, key=lambda r: r[0], reverse=True):
+                try:
+                    document = read(path)['document']
+                except (OSError, ValueError, KeyError):
+                    continue
+                if document.get('revision') == revision:   # 게시 응답의 판과 결과 문서의 판이 같은 것만
+                    lectures.append({'title': document.get('title', ''), 'facts': mcq.lecture_facts(document)})
+                    break
+        return {'subject': self.packet['subject'], 'lectures': lectures}
+
     def choices(self, questions: list[dict]) -> dict:
         """모델은 오답만 쓴다. 정답 선지는 코드가 문항의 정답을 그대로 넣는다. 오답이 2개가 안 되면 그 문항은 선지 없이 남는다."""
         targets = [q['id'] for q in questions if q['format'] in CHOICE_FORMATS]
@@ -323,8 +352,9 @@ class Run:
         def check(value):
             if not (isinstance(value, dict) and isinstance(value.get('choices'), list)):
                 raise StageError('choices가 없다')
+        block = self.block_pool()
         value = self.call('choices', task, 'choices.json', {**self.common, 'questions.json': {'questions': [{k: q[k] for k in keep} for q in questions]},
-                                                            'targets.json': {'targets': targets}}, check)
+                                                            'targets.json': {'targets': targets}, 'block.json': block}, check)
         rows = {r.get('id'): r for r in value['choices'] if isinstance(r, dict)}
         by = {q['id']: q for q in questions}
         result, skipped, dropped = {}, {}, []
@@ -345,7 +375,7 @@ class Run:
                     dropped.append([i, text or '', why])
                     continue
                 taken.add(_norm(text))
-                good.append({'text': text, 'from': w.get('from') if w.get('from') in ('jokbo', 'lecture', 'made') else 'made',
+                good.append({'text': text, 'from': w.get('from') if w.get('from') in ('jokbo', 'lecture', 'block', 'made') else 'made',
                              'exam': w.get('exam') or '', 'why_wrong': str(w['why_wrong']).strip()})
             if len(good) < MIN_WRONG:
                 skipped[i] = str(row.get('skip') or '').strip() or f'쓸 수 있는 오답 {len(good)}개'
@@ -355,7 +385,7 @@ class Run:
             result[i] = {'choices': [{'id': IDS[n], 'text': t} for n, (t, _) in enumerate(ordered)],
                          'correct_ids': [IDS[n] for n, (_, w) in enumerate(ordered) if w is None],
                          'wrong': {IDS[n]: {k: w[k] for k in ('from', 'exam', 'why_wrong')} for n, (_, w) in enumerate(ordered) if w is not None}}
-        self.stages['choices'].update(targets=len(targets), attached=len(result), skipped=skipped, dropped=dropped)
+        self.stages['choices'].update(targets=len(targets), attached=len(result), skipped=skipped, dropped=dropped, blockLectures=len(block['lectures']))
         return result
 
     def review(self, questions: list[dict], chosen: dict) -> list[dict]:
