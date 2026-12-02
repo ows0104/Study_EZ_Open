@@ -103,6 +103,8 @@ def marked_paragraph(record) -> str:
 
 
 NO_OWN_RULE = '- exam-items.json에 올해 담당 교수의 문항(own=true)이 하나도 없으면 다른 교수의 문항을 올해 것처럼 다룬다.\n'
+# 채우기의 찾을 것 첫째에만 있는 문장(fill.md). 족집게형 강의에서는 뺀다.
+OTHERS_LINE = '   다른 교수의 문항(own=false)도 같은 방법으로 본다. 여러 해가 같은 문항을 냈으면 한 번만 보고 그 문항들을 한 줄에 모두 적는다.\n'
 
 
 def with_marked(task: str, paragraph: str) -> str:
@@ -114,7 +116,7 @@ def with_marked(task: str, paragraph: str) -> str:
         return task
     if task.count(NO_OWN_RULE) != 1:
         raise StageError('과제문에 올해 교수 문항이 없을 때의 규칙이 하나여야 한다')
-    task = task.replace(NO_OWN_RULE, '')
+    task = task.replace(NO_OWN_RULE, '').replace(OTHERS_LINE, '')   # 채우기: 문단의 「다른 교수의 족보 문항은 참고로만」과 부딪친다
     head = '# 3. 형식'
     if task.count(head) != 1:
         raise StageError('과제문에 형식 칸이 하나여야 한다')

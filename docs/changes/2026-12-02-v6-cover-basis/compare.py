@@ -2,7 +2,8 @@
 
     PYTHONPATH=. python docs/changes/2026-12-02-v6-cover-basis/compare.py <runs/_root-generation 폴더>
 
-`--stamp`: 글자가 「족보」인 도장을 1점으로 셌을 때(아직 넣지 않은 안)도 같이 보인다.
+`--parts`: 정답 이음을 뺐을 때, 「족보」 도장을 다른 도장처럼 0.5점으로 셌을 때도 같이 보인다.
+`--pages 14`: 그 쪽을 배운 쪽으로 적은 문항의 앞뒤 등급을 편마다 보인다.
 """
 import collections
 import copy
@@ -16,26 +17,23 @@ ORDER = ['Essential', 'Core', 'Important', 'Optional']
 
 
 def load(d):
-    read = lambda p: json.load(open(p, encoding='utf-8'))   # noqa: E731
-    result = read(d + '/v6/result.json')
+    with open(d + '/v6/result.json', encoding='utf-8') as f:
+        result = json.load(f)
     m = result['manifest']['v6']
     return result['document']['title'], m['questions'], m['examItems'], m.get('marked'), m.get('cover') or {}, m.get('writerMarks') or []
 
 
-def exam_stamp(questions, cover, marks):
-    """「족보」 도장이 붙은 내용을 묻는 문항에 0.5점을 더 준다(writer_remark는 v6 문항이 쓰지 않는 0.5점 종류)."""
-    pages = {m['id']: m['page'] for m in marks if '족보' in (m.get('label') or '')}
-    qs = copy.deepcopy(questions)
-    by = {q['id']: q for q in qs}
-    for mark in cover.get('marks') or []:
-        if mark.get('id') in pages and str(mark.get('what') or '').strip():
-            for i in mark.get('asked_by') or []:
-                if i in by and not any(e['kind'] == 'writer_remark' for e in by[i]['emphasis']):
-                    by[i]['emphasis'].append({'kind': 'writer_remark', 'page': pages[mark['id']]})
-    return qs
+def without_answers(cover):
+    """정답이 말한 연결의 이음(exam·others의 asked_by)을 뺀 cover."""
+    c = copy.deepcopy(cover)
+    for key in ('exam', 'others'):
+        for row in c.get(key) or []:
+            if isinstance(row, dict):
+                row['asked_by'] = []
+    return c
 
 
-def main(root, stamp):
+def main(root, parts, page):
     total = collections.defaultdict(collections.Counter)
     for d in sorted(glob.glob(root + '/*/')):
         try:
@@ -43,20 +41,26 @@ def main(root, stamp):
         except (OSError, KeyError, ValueError):
             continue
         runs = {'앞': v6.tiers(qs, items, marked), '뒤': v6.tiers(qs, items, marked, cover=cover, marks=marks)}
-        if stamp:
-            runs['뒤+족보 도장 1점'] = v6.tiers(exam_stamp(qs, cover, marks), items, marked, cover=cover, marks=marks)
+        if parts:
+            runs['뒤(정답 이음 빼고)'] = v6.tiers(qs, items, marked, cover=without_answers(cover), marks=marks)
+            runs['뒤(족보 도장 0.5점)'] = v6.tiers(qs, items, marked, cover=cover, marks=[{**m, 'label': ''} for m in marks])
         print(f"\n## {title} ({len(qs)}문항{', 족집게형' if marked else ''})")
         for name, rows in runs.items():
             count = collections.Counter(r['tier'] for r in rows.values())
             total[name] += count
             up = [i for i in rows if ORDER.index(rows[i]['tier']) < ORDER.index(runs['앞'][i]['tier'])]
-            print(f"  {name:<12}", ' '.join(f'{t[:3]} {count[t]:3d}' for t in ORDER), f' 오른 문항 {len(up)}')
+            print(f"  {name:<14}", ' '.join(f'{t[:3]} {count[t]:3d}' for t in ORDER), f' 오른 문항 {len(up)}')
         kinds = collections.Counter(b['kind'] for i, r in runs['뒤'].items() for b in r['basis'][len(runs['앞'][i]['basis']):])
         print('  더한 근거', dict(kinds))
+        if page:
+            for q in qs:
+                if q['learning_page'] == page:
+                    print(f"    {q['id']} {runs['앞'][q['id']]['tier']} → {runs['뒤'][q['id']]['tier']}  {q['question'][:50]}")
     print('\n## 합계')
     for name, count in total.items():
-        print(f"  {name:<12}", ' '.join(f'{t[:3]} {count[t]:3d}' for t in ORDER))
+        print(f"  {name:<14}", ' '.join(f'{t[:3]} {count[t]:3d}' for t in ORDER))
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], '--stamp' in sys.argv)
+    args = sys.argv[1:]
+    main(args[0], '--parts' in args, int(args[args.index('--pages') + 1]) if '--pages' in args else None)

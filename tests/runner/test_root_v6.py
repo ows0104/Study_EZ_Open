@@ -102,6 +102,7 @@ def test_all_stages_run_once_and_the_result_passes_the_server_check(tmp_path):
     assert result['medical']['reviews'][0]['note'].startswith('[현재 의학과 다름]')
     # 채우기 과제문은 출제 지시문의 철학·형식·규칙을 그대로 받는다.
     assert '지식은 정보의 연결이다' in model.tasks['fill'] and 'Q006' in model.tasks['fill'] and '짚은 쪽에서만' not in model.tasks['author']
+    assert root_v6.OTHERS_LINE in model.tasks['fill']                               # 보통 강의는 다른 교수의 문항도 같은 방법으로 본다
     # 다시 부르면 저장된 결과를 읽는다.
     again = Model()
     assert root_v6.Run(p, out, invoke=again).run() == result and again.calls == []
@@ -191,6 +192,8 @@ def test_a_marked_lecture_gets_the_paragraph_in_author_and_fill(tmp_path, monkey
         assert '이 교수는 짚은 쪽에서만 시험을 낸다' in model.tasks[name] and 'S1의 2쪽' in model.tasks[name] and '별표 쪽에서만 냅니다' in model.tasks[name]
         assert model.tasks[name].index('짚은 쪽에서만') < model.tasks[name].index('# 3. 형식')
     assert '짚은 쪽에서만' not in model.tasks['choices']
+    # 족집게형 강의의 채우기는 다른 교수의 족보 문항을 올해 것처럼 훑지 않는다(문단의 「참고로만」).
+    assert root_v6.OTHERS_LINE not in model.tasks['fill'] and root_v6.OTHERS_LINE in root_v6.prompt('fill.md')
     by = {x['question_id']: x for x in result['document']['bank_snapshot']['questions']}
     assert by['Q001']['tier'] == 'Core' and result['manifest']['questionImportance']['Q001']['rule'] == 'marked_page'   # 짚은 쪽(2쪽)은 Core 이상
     assert result['manifest']['v6']['marked'] == record and validate_result(result, p) is result['document']

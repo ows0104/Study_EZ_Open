@@ -52,10 +52,17 @@ OBJECTIVE_WEIGHT, COMMON_SLIDE_EMPHASIS, MARKED_FLOOR = 1.0, 0.30, 'Core'
 # - 올해 교수 족보의 오답 선지가 꺾은 연결을 답으로 묻는 문항: 1점(정답으로 낸 것은 해마다 2점 그대로).
 #   2점으로 세면 10편의 Must-Know가 91 → 188이 됐다(선지 하나에 문항 여럿이 걸린다). 1점은 91 → 97.
 # - 다른 교수 족보의 꺾은 선지: 0.5점(다른 교수가 정답으로 낸 것과 같은 값).
+# - 족보 문항의 정답이 말한 연결을 답으로 묻는 문항: 문항이 exam에 적지 않았으면 그 족보 문항을 적은 것으로 센다
+#   (올해 교수는 해마다 2점, 다른 교수는 0.5점 — exam 칸과 같은 값).
 # - 도장·교수의 말이 붙은 내용을 묻는 문항: 문항이 그 강조를 적지 않았으면 그 강조(writer_stamp·professor_remark)로 센다.
+# - 글자가 「족보」인 도장: 0.5점을 더 준다(도장 0.5 + 0.5 = 1점). 사용자 2026-12-02 「올해 교수님 족보가 적으니까
+#   족보관련 개념 점수를 높여도 될듯. 올리자.」 태아 성장은 올해 교수 족보가 3문항뿐이고, 14쪽 「족보!」 도장의
+#   Q120·Q121은 도장 0.5점만으로 Optional이었다. 도장의 글자는 PDF에서 코드가 읽는다(뜻을 모델이 풀지 않는다).
 # 족집게형 강의의 짚지 않은 쪽은 그대로다: 올해 교수가 정답으로 낸 족보와 예고로만 오른다.
 COVER_BASIS = 'cover-basis/1'
-TWIST_WEIGHTS = {'exam_twist': 1.0, 'other_exam_twist': 0.5}
+TWIST_WEIGHTS = {'exam_twist': 1.0, 'other_exam_twist': 0.5, 'exam_stamp': 0.5}     # v6만의 근거 종류(공용 종류에 없다)
+SHOWN_AS = {'exam_twist': 'other_exam', 'other_exam_twist': 'other_exam', 'exam_stamp': 'writer_stamp'}   # 목표의 시험 축에 보일 때
+EXAM_STAMP_WORD = '족보'
 
 
 def blanks(question: dict) -> list[str]:
@@ -235,24 +242,30 @@ def cover_rows(questions: list[dict], items: dict, cover, marks=None) -> dict[st
             out.setdefault(qid, []).append(row)
 
     for entry in rows_of('exam') + rows_of('others'):
-        item = items.get(entry.get('item_id'))
-        if item is None:
-            continue
-        kind = 'exam_twist' if item['own'] else 'other_exam_twist'
-        ref = [{'source_id': item['source_id'], 'pages': item['pages']}]
-        for twist in entry.get('twists') if type(entry.get('twists')) is list else []:
-            for qid in _askers(twist):
-                if qid in by and item['item_id'] not in by[qid]['exam']:     # 정답으로 낸 것으로 이미 적은 문항은 한 번만 센다
-                    add(qid, {'kind': kind, 'refs': ref, 'quote': str(twist.get('option') or '').strip()[:300],
-                              'reason': item['item_id'], 'year': None})
-    pages = {m.get('id'): m.get('page') for m in marks or [] if type(m) is dict}
+        named = entry.get('item_ids') if type(entry.get('item_ids')) is list else [entry.get('item_id')]   # others는 같은 문항을 낸 해들을 한 줄에
+        for item in [items[i] for i in named if type(i) is str and i in items]:
+            ref = [{'source_id': item['source_id'], 'pages': item['pages']}]
+            for qid in _askers(entry):                                       # 정답이 말한 연결을 묻는 문항
+                if qid in by and item['item_id'] not in by[qid]['exam']:
+                    add(qid, {'kind': 'current_exam', 'refs': ref, 'quote': '', 'reason': item['item_id'], 'year': int(str(item['year'])[:4])}
+                        if item['own'] else {'kind': 'other_exam', 'refs': ref, 'quote': '', 'reason': item['item_id'], 'year': None})
+            for twist in entry.get('twists') if type(entry.get('twists')) is list else []:
+                for qid in _askers(twist):
+                    if qid in by and item['item_id'] not in by[qid]['exam']:     # 정답으로 낸 것으로 이미 적은 문항은 한 번만 센다
+                        add(qid, {'kind': 'exam_twist' if item['own'] else 'other_exam_twist', 'refs': ref,
+                                  'quote': str(twist.get('option') or '').strip()[:300], 'reason': item['item_id'], 'year': None})
+    known = {m.get('id'): m for m in marks or [] if type(m) is dict}
     for mark in rows_of('marks'):
-        page = pages.get(mark.get('id'))
+        at = known.get(mark.get('id')) or {}
+        page = at.get('page')
         if type(page) is not int or page < 1 or not str(mark.get('what') or '').strip():
             continue                                                         # 내용에 붙지 않은 도장(뜻풀이·꾸밈)
+        ref = [{'source_id': 'S1', 'pages': [page]}]
         for qid in _askers(mark):
             if qid in by and not any(e['kind'] == 'writer_stamp' for e in by[qid].get('emphasis', [])):
-                add(qid, {'kind': 'writer_stamp', 'refs': [{'source_id': 'S1', 'pages': [page]}], 'quote': '', 'reason': 'writer_stamp', 'year': None})
+                add(qid, {'kind': 'writer_stamp', 'refs': ref, 'quote': '', 'reason': 'writer_stamp', 'year': None})
+            if EXAM_STAMP_WORD in str(at.get('label') or ''):
+                add(qid, {'kind': 'exam_stamp', 'refs': ref, 'quote': str(at['label']), 'reason': 'exam_stamp', 'year': None})
     for remark in rows_of('remarks'):
         page = remark.get('page')
         if type(page) is not int or page < 1:
@@ -444,8 +457,8 @@ def assemble(*, subject: str, run_id: str, title: str, revision: str, sources: l
             'retrieval_plan': [{'concept_id': c['concept_id'], 'directions': ['direct'], 'repetition_budget': 1, 'target_mastery': 0.85} for c in concepts],
             'questions': bank_questions, 'audit_summary': {'summary': POLICY, 'rejected_candidate_count': 0, 'changes': []}, 'warnings': []}
     table = {'policy': POLICY, 'source': 'question', 'questions': rows}
-    # 목표의 시험 축에는 꺾은 선지도 족보 근거로 보인다. 공용 축 표는 그 종류를 모르므로 보일 때만 other_exam으로 옮긴다.
-    shown = {**table, 'questions': {k: {**r, 'basis': [{**b, 'kind': 'other_exam', 'reason': f"{b['kind']} {b['reason']}"} if b['kind'] in TWIST_WEIGHTS else b
+    # 목표의 시험 축에는 v6만의 근거도 보인다. 공용 축 표는 그 종류를 모르므로 보일 때만 가까운 공용 종류로 옮긴다.
+    shown = {**table, 'questions': {k: {**r, 'basis': [{**b, 'kind': SHOWN_AS[b['kind']], 'reason': f"{b['kind']} {b['reason']}"} if b['kind'] in TWIST_WEIGHTS else b
                                                         for b in r['basis']]} for k, r in rows.items()}}
     relations, targets, mappings, points, coverage = [], [], [], [], []
     for q in bank_questions:
