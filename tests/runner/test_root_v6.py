@@ -226,3 +226,46 @@ def test_writer_marks_finds_repeated_stamps_only(tmp_path):
     left, top, right, bottom = marks[0]['box']                 # 쪽 그림에서의 비율
     assert 0.49 < left < right < 0.61 and 0.2 < top < bottom < 0.5
     assert root_v6.writer_marks(tmp_path / 'none.pdf') == []
+
+
+def test_choices_get_other_lectures_of_the_subject_as_block_material(tmp_path):
+    """선지 단계는 같은 과목 다른 강의의 짧은 정답(block.json)을 받는다: 게시된 판만, 강의마다 가장 최근 것, 자기 강의는 뺀다."""
+    p = packet(tmp_path)
+    root = tmp_path / 'runs' / '_root-generation'
+
+    def published(gid, run_id, answer, *, subject=p['subject'], revision='r1', posted='r1', where='v6', status='ready'):
+        folder = root / gid
+        (folder / where).mkdir(parents=True)
+        document = {'revision': revision, 'title': f'{run_id} 강의', 'bank_snapshot': {'questions': [{'answer': answer, 'answer_units': [answer]}]}}
+        (folder / 'packet.json').write_text(json.dumps({'subject': subject, 'runId': run_id}), encoding='utf-8')
+        (folder / where / 'result.json').write_text(json.dumps({'document': document}, ensure_ascii=False), encoding='utf-8')
+        (folder / 'published.json').write_text(json.dumps({'status': status, 'revision': posted}), encoding='utf-8')
+
+    published('a', 'other_01', 'Warfarin')                               # v6 실행
+    published('b', 'other_02', 'Heparin', where='generation')           # 앞선 길의 실행
+    published('c', 'other_03', '안 쓴다', posted='r2')                    # 게시 응답의 판과 결과의 판이 다르다
+    published('d', 'other_04', '안 쓴다', subject='다른 과목')
+    published('e', p['runId'], '안 쓴다')                                 # 자기 강의의 앞선 판
+    published('f', 'other_05', '안 쓴다', status='failed')
+    wrong = [{'text': 'Warfarin', 'parts': [], 'from': 'block', 'exam': '', 'why_wrong': '다른 강의의 답이다.'},
+             {'text': '다른 것', 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}]
+    model = Model(answers={'choices': ({'choices': [{'id': 'Q001', 'skip': '', 'wrong': wrong}]}, 'choices.json'),
+                           'review': ({'reviews': [], 'choices': []}, 'reviews.json')})
+    result, p, out = run(tmp_path, model, p)
+    block = json.loads((out / 'v6' / 'choices' / 'block.json').read_text(encoding='utf-8'))
+    assert sorted(x['facts'][0] for x in block['lectures']) == ['Heparin', 'Warfarin'] and block['subject'] == p['subject']
+    assert 'block.json' in model.tasks['choices']
+    stage = next(s for s in result['manifest']['stages'] if s['name'] == 'choices')
+    assert stage['blockLectures'] == 2
+    asset = json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))
+    mcq.validate_v2(asset, result['document'])
+    assert sorted(w['source'] for w in asset['questions']['Q001']['wrong']) == ['block', 'made']
+
+
+def test_choices_prompt_keeps_the_sentences_the_user_restored():
+    """사용자 2026-12-02: 앞선 선지 지시문의 문장을 되살리고 「억제·감소·없음만 붙인 것은 억지」는 뺀다."""
+    text = root_v6.prompt('choices.md')
+    for kept in ('강의 밖의 일반 의학 지식', '선을 넘지 않는 한 써도 된다', '학생이 실제로 헷갈리는 값일 때만', '증가/감소',
+                 '「정답이 될 수도 있다」며 버리지 않는다', '「다른 답도 있을 수 있다」만으로 건너뛰지 않는다', '정말 하나도 만들 수 없을 때만', 'block.json'):
+        assert kept in text, kept
+    assert '억제·감소·없음만' not in text
