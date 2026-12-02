@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_approved_user, require_runner
 from app.database import get_db
-from app.models import JokboMark, JokboRound, TimetableEvent
+from app.models import JokboMark, JokboRound, JokboRun, TimetableEvent
 from app.models.base import _now
 from app.routes.common import storage_or_503
 from studyez_contracts.jokbo import JokboSolveError, validate_lecture
@@ -434,3 +434,82 @@ def add_jokbo_round(
     db.add(JokboRound(id=uuid.uuid4().hex, user_id=user.id, event_id=event_id))
     db.commit()
     return {"jokboRounds": count + 1}
+
+
+# ─────────────────────────────────────────────── 이어풀기(2026-12-02-jokbo-run-sync)
+
+RUN_SLOT = re.compile(r"^(mix|event:[A-Za-z0-9_-]{1,64})$")
+RUN_MAX_BYTES = 256 * 1024
+RUN_MAX_ITEMS = 5000
+
+
+def _run_slot(slot: str) -> str:
+    if not RUN_SLOT.match(slot):
+        raise HTTPException(status_code=422, detail="이어풀기 자리가 올바르지 않습니다.")
+    return slot
+
+
+def _check_run(run: Any) -> dict[str, Any]:
+    """웹 저장 판(resume.ts SavedRun)의 겉모양과 크기만 본다. 내용은 웹이 복원할 때 다시 맞춘다."""
+    ok = (isinstance(run, dict) and run.get("v") == 1
+          and isinstance(run.get("eventIds"), list) and 0 < len(run["eventIds"]) <= 200
+          and all(isinstance(x, str) for x in run["eventIds"])
+          and isinstance(run.get("items"), list) and 0 < len(run["items"]) <= RUN_MAX_ITEMS
+          and all(isinstance(x, str) for x in run["items"])
+          and isinstance(run.get("results"), list) and len(run["results"]) <= RUN_MAX_ITEMS
+          and all(isinstance(r, dict) for r in run["results"]))
+    if not ok:
+        raise HTTPException(status_code=422, detail="이어풀기 판 모양이 올바르지 않습니다.")
+    if len(json.dumps(run, ensure_ascii=False).encode("utf-8")) > RUN_MAX_BYTES:
+        raise HTTPException(status_code=422, detail="이어풀기 판이 너무 큽니다.")
+    return run
+
+
+class RunIn(BaseModel):
+    run: dict[str, Any]
+
+
+@router.get("/jokbo/run")
+def jokbo_run(
+    slot: str = Query(...),
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """끝나지 않은 판. 없으면 `run: null`."""
+    row = db.get(JokboRun, (user.id, _run_slot(slot)))
+    return {"run": row.payload if row else None, "updatedAt": _iso(row.updated_at) if row else None}
+
+
+@router.put("/jokbo/run")
+def put_jokbo_run(
+    payload: RunIn,
+    slot: str = Query(...),
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """판을 덮어쓴다. 두 기기가 같은 판을 쓰면 나중 것이 남는다."""
+    slot = _run_slot(slot)
+    run = _check_run(payload.run)
+    row = db.get(JokboRun, (user.id, slot))
+    if row is None:
+        row = JokboRun(user_id=user.id, slot=slot, payload=run)
+        db.add(row)
+    else:
+        row.payload = run
+        row.updated_at = _now()
+    db.commit()
+    return {"ok": True, "updatedAt": _iso(row.updated_at)}
+
+
+@router.delete("/jokbo/run")
+def delete_jokbo_run(
+    slot: str = Query(...),
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """끝 화면에 닿은 판을 지운다. 없어도 성공."""
+    row = db.get(JokboRun, (user.id, _run_slot(slot)))
+    if row is not None:
+        db.delete(row)
+        db.commit()
+    return {"ok": True}

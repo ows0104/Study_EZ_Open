@@ -13,8 +13,9 @@ import {
   type JokboOrder, type JokboScope, type Verdict,
 } from "./selection";
 import {
-  clearRun, eventRun, readRun, restoreRun, runPosition, toSaved, writeRun, type Restored, type RunResult,
+  dropRun, eventRun, readRun, restoreRun, runPosition, saveRun, syncRun, toSaved, type Restored, type RunResult,
 } from "./resume";
+import "./runSync";
 import { useRunHistory } from "./runHistory";
 import "../bank/main-quiz.css";
 import "../lecture/prequiz.css";
@@ -71,6 +72,12 @@ export function JokboPage() {
   // 이어풀기(2026-12-01-jokbo-resume): 이 강의의 끝나지 않은 판. 풀이 중이면 새로고침 뒤 바로 그 판으로.
   const runKey = eventRun(eventId);
   const [saved, setSaved] = useState(() => readRun(runKey));
+  // 폰↔웹(2026-12-02-jokbo-run-sync): 다른 기기에서 풀던 판도 서버에서 읽어 온다.
+  useEffect(() => {
+    let alive = true;
+    void syncRun(runKey).then(got => { if (alive) setSaved(got); });
+    return () => { alive = false; };
+  }, [runKey]);
   const [initial, setInitial] = useState<Restored | null>(null);
   const run = useRunHistory();
   const start = (items: JokboItem[], from: Restored | null = null) => {
@@ -88,7 +95,7 @@ export function JokboPage() {
     if (!data || !saved) return;
     const byId = new Map(data.doc.items.map(it => [it.id, it]));
     const got = restoreRun(saved, id => byId.get(id));
-    if (!got) { clearRun(runKey); setSaved(null); return; }
+    if (!got) { dropRun(runKey); setSaved(null); return; }
     if (saved.full) range.current = got.items;
     start(got.items, got);
   }
@@ -98,8 +105,8 @@ export function JokboPage() {
 
   const progress = (p: RunProgress) => {
     if (!queue) return;
-    if (p.done) clearRun(runKey);
-    else writeRun(runKey, toSaved([eventId], queue, p.results, p.shown, queue === range.current));
+    if (p.done) dropRun(runKey);
+    else saveRun(runKey, toSaved([eventId], queue, p.results, p.shown, queue === range.current));
   };
   const exit = () => { setQueue(null); run.clear(); setSaved(readRun(runKey)); };
 

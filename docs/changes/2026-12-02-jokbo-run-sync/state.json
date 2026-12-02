@@ -1,0 +1,134 @@
+{
+  "id": "2026-12-02-jokbo-run-sync",
+  "title": "족보 이어풀기 폰↔웹(서버 저장)",
+  "area": "site",
+  "created_at": "2026-12-02T01:25:50.409546+00:00",
+  "required_checks": [
+    "web",
+    "server"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-12-02T01:31:17.094654+00:00",
+      "evidence": "사용자(2026-12-02 채팅): 「폰-웹 연동하려면 서버 써야돼서 많이 복잡한가?」 → 새 표 하나·API 세 개·웹 저장소 교체·#303 병합 뒤 별도 PR 설명 → 「네, 진행해」",
+      "scope": "server: jokbo_run 표 모델·GET/PUT/DELETE /api/jokbo/run·테스트·경로 계약. web: resume.ts 동기화·runSync.ts·JokboPage·JokboMix·BankBatch·이용방법 한 줄. docs: deployment.md·create_table.py. 운영 표 생성은 별도 확인",
+      "evidence_version": 2,
+      "source_hash": "ea4b4b17b503310c912baddf3a4dc4835987404dbd855f440502f51e00022bd8",
+      "plan_hash": "4cf8cb996c60dcb8f0b568c104cc5a7d8b24c3ccb1f572a4ea0586f7360b9b1f",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "release_hash": "e0d0f8af7f58fb69c9ca3d93bc157d9c4ec1d19c99a1742cd907d0371e1dd115"
+    }
+  },
+  "checks": [
+    {
+      "name": "server",
+      "at": "2026-12-02T01:31:50.396771+00:00",
+      "command": [
+        "C:/Users/erika/Study_EZ_quiz-back/server/.venv/Scripts/python.exe",
+        "-c",
+        "import subprocess,sys,os; os.chdir('server'); sys.exit(max(subprocess.call([sys.executable,'-m','tests',f]) for f in ('jokbo','route_contract','usage')))"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "ea4b4b17b503310c912baddf3a4dc4835987404dbd855f440502f51e00022bd8",
+      "plan_hash": "4cf8cb996c60dcb8f0b568c104cc5a7d8b24c3ccb1f572a4ea0586f7360b9b1f",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-jokbo-run-sync/1796175093628753800-server.log"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-02T01:32:07.268856+00:00",
+      "command": [
+        "node",
+        "-e",
+        "const {execSync}=require('child_process');process.chdir('web');execSync('npm run typecheck',{stdio:'inherit'});execSync('npm run build',{stdio:'inherit'});execSync('node --test tests/jokbo-resume.test.cjs tests/jokbo-selection.test.cjs',{stdio:'inherit'})"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "ea4b4b17b503310c912baddf3a4dc4835987404dbd855f440502f51e00022bd8",
+      "plan_hash": "4cf8cb996c60dcb8f0b568c104cc5a7d8b24c3ccb1f572a4ea0586f7360b9b1f",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-02-jokbo-run-sync/1796175110758629100-web.log",
+      "web_artifact": "3f3a11349bfacbcb05a8afb8fcd710577e35c1df07225e8beac2b5e68f5933fa",
+      "web_environment": "508ac568315d056ba7d1efed62c09fc2b2f8f7056c8f17f54890d4e25084cbb2"
+    }
+  ],
+  "review": {
+    "at": "2026-12-02T01:32:16.241478+00:00",
+    "summary": "서버: 자기 판만(user_id PK), 자리 정규식, 판 겉모양·크기 상한, 덮어쓰기·지우기 멱등. 웹: 동기화 표시 put/delete/synced로 정본 결정(시계 비교 없음), 읽는 사이 로컬 변경 시 서버 값 버림, #303 로컬 판 한 번 올리기, 끝 화면 지우기 실패는 다음 읽기에서 재시도, pagehide 보내기(작은 판 keepalive). 두 저장소 흉내로 기기 간 이어풀기·끝내기·묵은 사본 정리 확인. 남은 위험: 동시 풀이 마지막 저장 우선, 운영 표 생성 선행 필요",
+    "evidence_version": 2,
+    "source_hash": "ea4b4b17b503310c912baddf3a4dc4835987404dbd855f440502f51e00022bd8",
+    "plan_hash": "4cf8cb996c60dcb8f0b568c104cc5a7d8b24c3ccb1f572a4ea0586f7360b9b1f",
+    "inputs": [
+      ".github",
+      "bridge",
+      "content",
+      "data/timetable",
+      "platform",
+      "pyproject.toml",
+      "requirements.txt",
+      "scripts",
+      "server",
+      "studyez_contracts",
+      "tests/bridge",
+      "tests/contracts",
+      "tests/development",
+      "uv.lock",
+      "web"
+    ]
+  },
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-02T01:32:16.429066+00:00"
+}

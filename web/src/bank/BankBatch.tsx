@@ -9,7 +9,8 @@ import { BankSolve, type BatchStudy } from "./BankSolve";
 import { useBankUndo } from "./useBankUndo";
 import { useStudyTimetable } from "./useStudyTimetable";
 import { jokboMixHref, mixHref } from "./mixLinks";
-import { MIX_RUN, readRun, runPosition, RUN_STATE } from "../jokbo/resume";
+import { MIX_RUN, readRun, runPosition, RUN_STATE, syncRun } from "../jokbo/resume";
+import "../jokbo/runSync";
 import "./batch.css";
 
 type Lecture = Pick<StudyLecture, "subject" | "runId" | "title" | "date">;
@@ -21,7 +22,13 @@ export function BankBatchPage() {
   const me = useMe();
   const navigate = useNavigate();
   // 끝나지 않은 족보 모아풀기 판(2026-12-01-jokbo-resume). 목록을 열 때마다 읽는다.
-  const [jokboRun] = useState(() => readRun(MIX_RUN));
+  const [jokboRun, setJokboRun] = useState(() => readRun(MIX_RUN));
+  // 폰↔웹(2026-12-02-jokbo-run-sync): 다른 기기에서 풀던 모아풀기 판도 막대에.
+  useEffect(() => {
+    let alive = true;
+    void syncRun(MIX_RUN).then(got => { if (alive) setJokboRun(got); });
+    return () => { alive = false; };
+  }, []);
   const storageKey = `studyez-batch:${me?.id ?? ""}`;
   const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);

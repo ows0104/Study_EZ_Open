@@ -8,7 +8,8 @@ import { useMarkWriter } from "./marks";
 import { JokboSolve, lectureTitle, ResumeButton, type RunProgress } from "./JokboPage";
 import { useRunHistory } from "./runHistory";
 import { FigureProvider, useFreshFigures } from "./figures";
-import { clearRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, toSaved, writeRun, type Restored } from "./resume";
+import { dropRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, saveRun, syncRun, toSaved, type Restored } from "./resume";
+import "./runSync";
 import { professorsOf, defaultScope, type JokboScope } from "./selection";
 import { canSame, effectiveScope, laneItems, mixKey, shuffle, splitKey, spread, tagItems, type MixOrder } from "./mixOrder";
 import "../bank/main-quiz.css";
@@ -47,6 +48,12 @@ function Mix({ eventIds }: { eventIds: string[] }) {
   const range = useRef<{ items: JokboItem[]; events: string[] } | null>(null);
   const { bands, setBands, answered, rate, unanswer } = useMarkWriter(splitKey);
   const [saved, setSaved] = useState(() => readRun(MIX_RUN));
+  // 폰↔웹(2026-12-02-jokbo-run-sync): 다른 기기에서 풀던 판도 서버에서 읽어 온다.
+  useEffect(() => {
+    let alive = true;
+    void syncRun(MIX_RUN).then(got => { if (alive) setSaved(got); });
+    return () => { alive = false; };
+  }, []);
   const [initial, setInitial] = useState<Restored | null>(null);
   const run = useRunHistory();
   const figures = useFreshFigures(useCallback(() => Promise.all(eventIds.map(id =>
@@ -120,7 +127,7 @@ function Mix({ eventIds }: { eventIds: string[] }) {
     if (loading) return; // 문서를 다 받기 전에 되살리면 문항이 없어 보여 저장된 판을 지우게 된다
     const byKey = new Map(live.flatMap(l => tagItems(l.eventId, l.data.doc.items).map(it => [it.id, it] as const)));
     const got = restoreRun(saved, key => byKey.get(key));
-    if (!got) { clearRun(MIX_RUN); setSaved(null); return; }
+    if (!got) { dropRun(MIX_RUN); setSaved(null); return; }
     if (saved.full) range.current = { items: got.items, events: [...new Set(got.items.map(it => splitKey(it.id).eventId))] };
     play(got.items, got);
   }
@@ -130,8 +137,8 @@ function Mix({ eventIds }: { eventIds: string[] }) {
 
   const progress = (p: RunProgress) => {
     if (!queue) return;
-    if (p.done) clearRun(MIX_RUN);
-    else writeRun(MIX_RUN, toSaved(eventIds, queue, p.results, p.shown, queue === range.current?.items));
+    if (p.done) dropRun(MIX_RUN);
+    else saveRun(MIX_RUN, toSaved(eventIds, queue, p.results, p.shown, queue === range.current?.items));
   };
   const exit = () => { setQueue(null); run.clear(); setSaved(readRun(MIX_RUN)); };
   const finished = useCallback(() => {
