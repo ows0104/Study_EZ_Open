@@ -114,7 +114,7 @@ try {
 
   await press("2");
   check($(".jokbo-rate") && $(".mq-memo"), "after the answer the memo box appears");
-  check($(".jokbo-dock .jokbo-star + .jokbo-next"), "on the answer screen the star sits just left of 다음");
+  check($(".jokbo-dock .jokbo-star + .jokbo-put"), "on the answer screen the star sits just left of 오답노트에 담기");
   await press("q");
   check(!starOn(), "Q works on the answer screen too");
   await press("q");
