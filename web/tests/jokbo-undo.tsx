@@ -1,6 +1,6 @@
 /** 족보 풀이 z 되돌리기(2026-11-15, 2026-11-24 무제한·답 취소): 한 칸씩 판 처음까지. 다음 문제 → 답 화면 → 고르기 전. 회독은 한 번만.
  *  2026-12-03-jokbo-no-rating: 답 뒤에 고르는 표시가 없다.
- *  2026-12-03 담기·빼기: 답 화면은 「오답노트에 담기」·「오답노트에서 빼기」 두 단추, Enter는 틀리면 담기·맞으면 빼기. */
+ *  2026-12-03 담기·빼기: 답 화면은 「오답노트에 담기」(1)·「오답노트에서 빼기」(2) 두 단추, Enter는 틀리면 담기·맞으면 빼기. */
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -74,10 +74,10 @@ try {
   await press("2");
   check(revealed() && document.querySelector(".jokbo-rate.is-default")?.classList.contains("is-fine"), "re-answering grades the new choice");
   check(document.querySelector(".jokbo-drop.is-default") && !document.querySelector(".jokbo-put.is-default"), "a correct answer defaults to 오답노트에서 빼기");
+  check(document.querySelector(".jokbo-put kbd")?.textContent === "1" && document.querySelector(".jokbo-drop kbd")?.textContent === "2",
+    "the two buttons show their default keys 1 and 2");
   await press("2");
-  check(count() === "족보 1 / 3" && revealed(), "number keys no longer rate on the answer screen");
-  await press("Enter");
-  check(count() === "족보 2 / 3" && !revealed() && marks().join() === "", "Enter moves to question 2 without writing a mark");
+  check(count() === "족보 2 / 3" && !revealed() && marks().join() === "", "2 (빼기) moves to question 2 without writing a mark");
 
   await press("z");
   check(count() === "족보 1 / 3" && revealed(), "z returns to question 1's answer screen");
@@ -103,8 +103,8 @@ try {
   check(count() === "족보 2 / 3" && marks().length === 2, "Enter keeps a wrong answer (default 담기) without writing again");
   await press("2");
   check(drop()?.classList.contains("is-default"), "a correct answer defaults to 빼기 here too");
-  put()!.click(); await tick();
-  check(count() === "족보 3 / 3" && marks().at(-1) === "I2=high", "오답노트에 담기 puts a correct answer into the wrong notes");
+  await press("1");
+  check(count() === "족보 3 / 3" && marks().at(-1) === "I2=high", "1 (오답노트에 담기) puts a correct answer into the wrong notes");
   await press("z");
   check(count() === "족보 2 / 3" && revealed() && marks().at(-1) === "I2=null", "z takes that correct answer back out");
   await press("Enter");

@@ -527,11 +527,11 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
           {starButton}
           <button className={`quiz-grade jokbo-rate jokbo-put is-unknown${keepByDefault ? " is-default" : ""}`}
             onClick={() => next(true)} aria-keyshortcuts={ariaKeys([...(keepByDefault ? bindings["jokbo.next"] : []), ...bindings["jokbo.keep"]])}>
-            <span className="quiz-grade-name">오답노트에 담기 <Keys keys={keepByDefault ? bindings["jokbo.next"] : bindings["jokbo.keep"]} /></span>
+            <span className="quiz-grade-name">오답노트에 담기 <Keys keys={[...bindings["jokbo.keep"], ...(keepByDefault ? bindings["jokbo.next"] : [])]} /></span>
           </button>
           <button className={`quiz-grade jokbo-rate jokbo-drop is-fine${keepByDefault ? "" : " is-default"}`}
             onClick={() => next(false)} aria-keyshortcuts={ariaKeys([...(keepByDefault ? [] : bindings["jokbo.next"]), ...bindings["jokbo.drop"]])}>
-            <span className="quiz-grade-name">오답노트에서 빼기 <Keys keys={keepByDefault ? bindings["jokbo.drop"] : bindings["jokbo.next"]} /></span>
+            <span className="quiz-grade-name">오답노트에서 빼기 <Keys keys={[...bindings["jokbo.drop"], ...(keepByDefault ? [] : bindings["jokbo.next"])]} /></span>
           </button>
         </> : <>
           {starButton}

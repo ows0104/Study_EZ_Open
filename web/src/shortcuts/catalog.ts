@@ -77,9 +77,10 @@ export const ACTIONS: readonly ShortcutAction[] = [
   { id: 'jokbo.reveal', context: 'jokbo', phases: FRONT, kind: 'common', label: '답 보기·확인', keys: ['Enter', 'Space'] },
   ...picks('jokbo'),
   // 답 화면은 담기·빼기 두 단추(2026-12-03). 다음 = 기본 선택(틀리면 담기, 맞으면 빼기).
+  // 담기 1 · 빼기 2(2026-12-03 사용자 「오답노트에 넣기 빼기에도 기본 단축키 1 2」). 선지 고르기 숫자는 앞면만이라 겹치지 않는다.
   { id: 'jokbo.next', context: 'jokbo', phases: BACK, kind: 'common', label: '다음(틀리면 담기·맞으면 빼기)', keys: ['Enter', 'Space'] },
-  { id: 'jokbo.keep', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에 담고 다음', keys: [] },
-  { id: 'jokbo.drop', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에서 빼고 다음', keys: [] },
+  { id: 'jokbo.keep', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에 담고 다음', keys: ['1'] },
+  { id: 'jokbo.drop', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에서 빼고 다음', keys: ['2'] },
   // Shift+Q: 별표는 대문자 Q로도 켜고 껐다(2026-12-03 jokbo-star-q, tests/jokbo-notes).
   { id: 'jokbo.star', context: 'jokbo', phases: BOTH, kind: 'common', label: '별표', keys: ['Q', 'Shift+Q'] },
   { id: 'jokbo.undo', context: 'jokbo', phases: BOTH, kind: 'common', label: '되돌리기', keys: ['Z', 'Ctrl+Z', 'Meta+Z'] },
