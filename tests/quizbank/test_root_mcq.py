@@ -104,6 +104,15 @@ def test_정답이_한글_영문_병기면_오답도_병기해야_한다():
     q = _q("G", answer="상염색체 우성(AD)")
     assert contract.cue_errors(contract.correct_texts(q), "X-연관열성유전(XR)") == []
     assert contract.cue_errors(contract.correct_texts(q), "미토콘드리아 유전") == ["표기 방식이 정답과 다름(정답은 한글·영문 병기)"]
+    q = _q("V", answer="Folic acid(엽산)")
+    assert contract.cue_errors(contract.correct_texts(q), "Vitamin E(비타민 E)") == []          # 괄호 안에 라틴 글자가 섞여도 병기다
+    assert contract.cue_errors(contract.correct_texts(q), "Tetralogy of Fallot(TOF, 팔로사징)") == []
+    assert contract.cue_errors(contract.correct_texts(q), "Vitamin E") == ["표기 방식이 정답과 다름(정답은 한글·영문 병기)"]
+    # 식의 괄호·문장 가운데의 괄호는 병기가 아니다
+    q = _q("F", answer="가족 내 발생 / (가족 내 발생 + de novo 발생)")
+    assert contract.cue_errors(contract.correct_texts(q), "가족 내 발생 / de novo 발생") == []
+    q = _q("M", answer="산모의 aneuploidy(이수성) 또는 질환")
+    assert contract.cue_errors(contract.correct_texts(q), "산모 혈청의 AFP 농도 상승") == []
 
 
 def test_길이와_단정_표현_단서():
