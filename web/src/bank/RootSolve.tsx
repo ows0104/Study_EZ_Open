@@ -206,17 +206,18 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
         const option=mcq.choices[Number(event.key)-1];
         if(option){event.preventDefault();pick(option.id);return;}
       }
-      if(target.closest('a,summary')||target.closest('button')&&!number&&event.key!=='5')return;
+      if(target.closest('a,summary')||target.closest('button')&&!/^[1-9]$/.test(event.key))return;
       if((event.code==='Space'||event.key==='Enter')&&!task.answer){event.preventDefault();reveal();}
       if(event.code==='KeyH'&&clue){event.preventDefault();toggleClue();}
       if(event.code==='KeyV'&&recallClosed){event.preventDefault();showChoices();}
       else if(event.code==='KeyV'&&recallOpen){event.preventDefault();hideChoices();}
       if(task.answer&&number){event.preventDefault();rate(RATINGS[Number(event.key)-1]);}
-      // 답 보기 전 1–4: 화면에 보이는 선지(객관식 선지, 또는 V로 편 단답·나열 선지)에서 그 번호를 고른다.
-      if(!task.answer&&number){
+      // 답 보기 전 1–9: 화면에 보이는 선지(객관식 선지, 또는 V로 편 단답·나열 선지)에서 그 번호를 고른다.
+      // 5번 선지가 있으면 5는 그 선지다(2026-12-03: 5지선다에서 5가 문제를 제외했다). 없을 때만 아래 제외로 간다.
+      if(!task.answer&&/^[1-9]$/.test(event.key)){
         const shown=recall?(choices?recall:[]):hiddenChoices?[]:task.question.options;
         const option=shown[Number(event.key)-1];
-        if(option){event.preventDefault();pick(option.id);}
+        if(option){event.preventDefault();pick(option.id);return;}
       }
       if(event.key==='5'){event.preventDefault();exclude();}
     };

@@ -115,6 +115,20 @@ try {
   await tick();
   press("5"); await tick();
   check(actions.at(-1)?.kind === "exclude", "key 5 excludes the question");
+  // 2026-12-03: 주관식 모드의 5지선다에서 5는 5번 선지를 고른다(문제를 제외하지 않는다). 답을 본 뒤 5는 그대로 제외.
+  const five = view("mcq");
+  five.task!.question = { ...question("mcq"), options: [...question("mcq").options,
+    { id: "D", text: "넷째 보기" }, { id: "E", text: "다섯째 보기" }] } as never;
+  render(five, "five"); await tick();
+  const beforeFive = actions.length;
+  press("5"); await tick();
+  check(picked().join() === "5" && actions.length === beforeFive, "5-option question: key 5 picks the fifth option, not exclude");
+  press(" "); await tick();
+  check(actions.at(-1)?.kind === "reveal" && actions.at(-1)?.response === "선택: E", "5-option question: reveal sends the fifth option ID");
+  render(view("mcq", true), "five-answered"); await tick();
+  press("5"); await tick();
+  check(actions.at(-1)?.kind === "exclude", "after reveal, 5 still excludes");
+  render(view("multi_select"), "multi"); await tick();
   const menu = Array.from(document.querySelectorAll<HTMLButtonElement>(".mq-menu-pop button")).find(b => b.textContent?.startsWith("이 문제 제외"));
   check(menu && menu.getAttribute("aria-keyshortcuts") === "5", "menu offers 이 문제 제외 with 5");
   menu!.click(); await tick();
