@@ -6,15 +6,17 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, get_current_user, require_approved_user
 from app.database import get_db
-from app.models import Profile
+from app.models import Profile, UserShortcuts
+from app.models.base import _now
 
 router = APIRouter()
 
@@ -86,3 +88,62 @@ def write_review_prompt(
     profile.review_prompt = payload.prompt.strip()
     db.commit()
     return {"prompt": profile.review_prompt}
+
+
+# ── 풀이 화면 단축키 (2026-12-03, docs/changes/2026-12-03-custom-shortcuts) ──────────────
+# 계정마다 한 줄. 기본값에서 바꾼 행동만 {행동 ID: [키, …]}로 받는다(빈 목록 = 키 없음).
+# 행동 목록·Phase·「같은 Phase에서 같은 키 금지」는 화면(web/src/shortcuts)이 판정한다 —
+# 서버가 행동 표를 따로 들면 화면에 행동을 더할 때마다 두 곳이 어긋난다. 여기서는 모양과 크기만 본다.
+SHORTCUT_ACTIONS_MAX = 200
+SHORTCUT_KEYS_MAX = 8
+_SHORTCUT_ACTION = re.compile(r"[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9]+){1,3}")
+# 키 이름: Space·Enter·ArrowLeft·F5 같은 이름이나 글자 하나, 앞에 Ctrl+·Alt+·Shift+·Meta+.
+_SHORTCUT_KEY = re.compile(r"(?:(?:Ctrl|Alt|Shift|Meta)\+){0,4}(?:[A-Za-z][A-Za-z0-9]{1,15}|[!-~])")
+
+
+class ShortcutsIn(BaseModel):
+    bindings: dict[str, list[str]]
+
+
+def _checked_shortcuts(bindings: dict[str, list[str]]) -> dict[str, list[str]]:
+    if len(bindings) > SHORTCUT_ACTIONS_MAX:
+        raise HTTPException(status_code=422, detail="단축키 설정이 너무 큽니다.")
+    for action, keys in bindings.items():
+        if len(action) > 64 or not _SHORTCUT_ACTION.fullmatch(action):
+            raise HTTPException(status_code=422, detail="알 수 없는 모양의 행동 이름입니다.")
+        if len(keys) > SHORTCUT_KEYS_MAX:
+            raise HTTPException(status_code=422, detail=f"행동 하나에 키는 {SHORTCUT_KEYS_MAX}개까지 지정할 수 있습니다.")
+        if len(set(keys)) != len(keys):
+            raise HTTPException(status_code=422, detail="한 행동에 같은 키가 두 번 들어 있습니다.")
+        if not all(_SHORTCUT_KEY.fullmatch(key) for key in keys):
+            raise HTTPException(status_code=422, detail="알 수 없는 모양의 키 이름입니다.")
+    return bindings
+
+
+@router.get("/me/shortcuts")
+def read_shortcuts(
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """내가 바꾼 단축키. 한 번도 안 바꿨으면 빈 dict이고 화면이 기본값을 쓴다."""
+    row = db.get(UserShortcuts, user.id)
+    return {"bindings": row.bindings if row else {}}
+
+
+@router.put("/me/shortcuts")
+def write_shortcuts(
+    payload: ShortcutsIn,
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """바꾼 것 전체를 통째로 바꿔 쓴다. 빈 dict로 저장하는 것이 곧 「모두 기본값으로」다."""
+    bindings = _checked_shortcuts(payload.bindings)
+    row = db.get(UserShortcuts, user.id)
+    if row is None:
+        row = UserShortcuts(user_id=user.id, bindings=bindings)
+        db.add(row)
+    else:
+        row.bindings = bindings
+        row.updated_at = _now()
+    db.commit()
+    return {"bindings": row.bindings}

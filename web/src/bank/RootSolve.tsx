@@ -11,6 +11,9 @@ import { ANSWER_SECONDS, questionSeconds, readTimerOn, saveTimerOn, useQuizTimer
 import { mcqChoices, recallChoices, readQuizMode, saveQuizMode, type QuizMode } from './quizMode';
 import { RootOrder } from './RootOrder';
 import { useLectureNameHidden } from './lectureNameHidden';
+import { ariaKeys, keyToken, matchAction } from '../shortcuts/catalog';
+import { Keys, ShortcutDialog } from '../shortcuts/ShortcutDialog';
+import { useShortcuts } from '../shortcuts/store';
 
 const PdfSlides = lazy(() => import('./RootPdfSlides').then(m => ({default:m.RootPdfSlides})));
 const JokboSlides = lazy(() => import('./RootPdfSlides').then(m => ({default:m.RootJokboSlides})));
@@ -34,6 +37,8 @@ function clearSavedPicks() {
   } catch { /* 저장소를 못 쓰면 지울 것도 읽지 않는다. */ }
 }
 const RATINGS: BankRating[] = ['Again', 'Hard', 'Good', 'Easy'];
+/** 평가 버튼의 단축키 행동(shortcuts/catalog.ts). RATINGS와 같은 순서다. */
+const RATING_ACTIONS = ['review.again', 'review.hard', 'review.good', 'review.easy'];
 const TIER_LABEL: Record<BankTier,string> = {Essential:'★ Must-Know', Core:'Core', Important:'Important', Optional:'Optional'};
 
 export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onAction,onToday,onError,onMap,onExtra,doneTitle,editPath,onEdited,tierPath,onTier,mineBase,onMineChanged,onMemo}:{view:RootView;title?:string;scope:string;disabled:boolean;
@@ -69,6 +74,9 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   // 내 문제 창(2026-11-15)과 메모 입력: 열려 있는 동안 타이머를 멈춘다(해설 40초가 쓰는 중에 Again을 누르지 않게).
   const [mineMode,setMineMode]=useState<MineMode|null>(null);
   const [memoEditing,setMemoEditing]=useState(false);
+  // 단축키 지정 창(2026-12-03 custom-shortcuts): 열려 있는 동안 타이머를 멈춘다.
+  const [keysOpen,setKeysOpen]=useState(false);
+  const {bindings}=useShortcuts();
   const mineQuestion=!!task?.question.personalAdded;
   const mineTools=!!(mineBase&&view.mineEnabled&&task);
   const [tierBusy,setTierBusy]=useState(false);
@@ -167,7 +175,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   const timer=useQuizTimer({
     phase:task&&!view.finished?`${task.id}:${task.answer?'answer':'question'}`:null,
     seconds:task?.answer?ANSWER_SECONDS:questionSeconds(mcq&&task?.question.format!=='ox'?'mcq':task?.question.format??'basic'),
-    enabled:timerOn,running:!locked&&!editing&&!mineMode&&!memoEditing&&(!!task?.answer||imagesReady),
+    enabled:timerOn,running:!locked&&!editing&&!mineMode&&!memoEditing&&!keysOpen&&(!!task?.answer||imagesReady),
     onExpire:()=>{if(task?.answer)rate('Again');else reveal();},
   });
   function toggleTimer(){const on=!timerOn;saveTimerOn(on);setTimerOn(on);heading.current?.focus({preventScroll:true});}
@@ -181,49 +189,58 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       if(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')||target.closest('input,textarea,select,[contenteditable="true"]'))return;
       // 스페이스는 이 화면에서 쪽을 내리지 않는다 — 답을 본 뒤·누르고 있을 때·저장 중에도(2026-11-12: 아래 바가 위아래로 움직였다).
       // 버튼·링크에 포커스가 있으면 브라우저가 그것을 누르게 둔다.
-      if(event.code==='Space'&&!target.closest('button,a,summary'))event.preventDefault();
-      if(event.repeat||event.altKey||locked)return;
-      // 되돌리기: Z, Ctrl+Z, ⌘+Z(2026-11-12). 한글 입력 상태도 키 자리(KeyZ)로 알아보고, 버튼에 포커스가 있어도 된다.
-      // 단답·나열 선지를 편 채면 먼저 그것을 접는다 — 가장 최근 동작이 「선지 보기」이므로.
-      if((event.code==='KeyZ'||event.key.toLowerCase()==='z')&&!(event.ctrlKey&&event.metaKey)){
-        if(recallOpen){event.preventDefault();hideChoices();}
-        else if(view.canUndo){event.preventDefault();onAction({kind:'undo'});}
+      const onControl=!!target.closest('button,a,summary');
+      if(event.code==='Space'&&!onControl)event.preventDefault();
+      if(event.repeat||locked)return;
+      // 키는 사용자가 바꿀 수 있다(2026-12-03 custom-shortcuts). 아래 주석의 키 이름은 기본값이고, 행동 표는 shortcuts/catalog.ts의 review.*다.
+      // 글자 키는 자판 자리로 읽는다 — 한글 입력 상태에서도 된다.
+      const token=keyToken(event);
+      const action=matchAction(bindings,'review',task.answer?'back':'front',token);
+      if(!action)return;
+      // 버튼·링크에 포커스가 있으면 Space·Enter는 브라우저가 그것을 누르게 둔다.
+      if(onControl&&(token==='Space'||token==='Enter'))return;
+      // 할 수 있는 행동일 때만 키를 삼킨다(타이머가 꺼져 있으면 Tab은 평소대로 포커스를 옮긴다).
+      const act=(run:()=>void)=>{event.preventDefault();run();};
+      const n=Number(/^review\.pick([1-9])$/.exec(action)?.[1]??0);
+      if(n){
+        // 답 보기 전 1–9: 순서 맞추기는 그 번호 단계를 놓거나 빼고, 아니면 화면에 보이는 선지
+        // (객관식 모드 선지·문항 자체 선지, 또는 V로 편 단답·나열 선지)에서 그 번호를 고른다. 선지가 5개 이상일 수 있다.
+        if(orderShown&&orderItems){const item=orderItems[n-1];if(item)act(()=>place(item.id));return;}
+        const shown=mcq?mcq.choices:recall?(choices?recall:[]):hiddenChoices?[]:task.question.options;
+        const option=shown[n-1];
+        if(option)act(()=>pick(option.id));
         return;
       }
-      if(event.ctrlKey||event.metaKey)return;
-      if(event.key==='Tab'&&!event.shiftKey&&timerOn){event.preventDefault();timer.togglePause();return;}
-      const number=/^[1-4]$/.test(event.key);
-      // 순서 맞추기: 1–9로 그 번호 단계를 놓거나 빼고, Backspace로 마지막 단계를 뺀다.
-      if(orderShown&&orderItems&&!task.answer&&!target.closest('button')){
-        if(/^[1-9]$/.test(event.key)){
-          const item=orderItems[Number(event.key)-1];
-          if(item){event.preventDefault();place(item.id);return;}
-        }
-        if(event.key==='Backspace'&&placed.length){event.preventDefault();setPlaced(placed.slice(0,-1));return;}
+      switch(action){
+        // 되돌리기: Z, Ctrl+Z, ⌘+Z(2026-11-12). 버튼에 포커스가 있어도 된다.
+        // 단답·나열 선지를 편 채면 먼저 그것을 접는다 — 가장 최근 동작이 「선지 보기」이므로.
+        case 'review.undo':if(recallOpen)act(hideChoices);else if(view.canUndo)act(()=>onAction({kind:'undo'}));break;
+        case 'review.pause':if(timerOn)act(timer.togglePause);break;
+        case 'review.timer':act(toggleTimer);break;
+        // 기억 확인형(recall_first)은 먼저 떠올린 뒤 선지를 본다 — 첫 Space·Enter는 선지를 펴고, 다음이 답 보기다(2026-12-03, 예전 풀이 화면과 같게).
+        case 'review.reveal':act(()=>{if(hiddenChoices)showChoices();else reveal();});break;
+        case 'review.revealOnly':act(()=>reveal(false));break;
+        case 'review.mode':act(toggleMode);break;
+        case 'review.choices':if(recallClosed)act(showChoices);else if(recallOpen)act(hideChoices);break;
+        // 순서 맞추기: Backspace로 마지막 단계를 뺀다.
+        case 'review.unplace':if(orderShown&&orderItems&&placed.length)act(()=>setPlaced(placed.slice(0,-1)));break;
+        case 'review.clue':if(clue)act(toggleClue);break;
+        // 제외는 Del(2026-12-03). 5는 선지 번호와 겹쳐서 4지선다에서 손이 미끄러지면 문제가 빠졌다.
+        case 'review.exclude':act(exclude);break;
+        case 'review.skip':if(!view.blocked?.includes('학습일'))act(()=>onAction({kind:'skip'}));break;
+        default:{const rating=RATINGS[RATING_ACTIONS.indexOf(action)];if(rating)act(()=>rate(rating));}
       }
-      // 객관식 모드에서 답 보기 전에는 1–9로 그 번호 선지를 고른다(선지가 5개 이상일 수 있다).
-      if(mcq&&!task.answer&&/^[1-9]$/.test(event.key)&&!target.closest('button')){
-        const option=mcq.choices[Number(event.key)-1];
-        if(option){event.preventDefault();pick(option.id);return;}
-      }
-      if(target.closest('a,summary')||target.closest('button')&&!/^[1-9]$/.test(event.key)&&event.key!=='Delete')return;
-      // 기억 확인형(recall_first)은 먼저 떠올린 뒤 선지를 본다 — 첫 Space·Enter는 선지를 펴고, 다음이 답 보기다(2026-12-03, 예전 풀이 화면과 같게).
-      if((event.code==='Space'||event.key==='Enter')&&!task.answer){event.preventDefault();if(hiddenChoices)showChoices();else reveal();}
-      if(event.code==='KeyH'&&clue){event.preventDefault();toggleClue();}
-      if(event.code==='KeyV'&&recallClosed){event.preventDefault();showChoices();}
-      else if(event.code==='KeyV'&&recallOpen){event.preventDefault();hideChoices();}
-      if(task.answer&&number){event.preventDefault();rate(RATINGS[Number(event.key)-1]);}
-      // 답 보기 전 1–9: 화면에 보이는 선지(객관식 선지, 또는 V로 편 단답·나열 선지)에서 그 번호를 고른다.
-      if(!task.answer&&/^[1-9]$/.test(event.key)){
-        const shown=recall?(choices?recall:[]):hiddenChoices?[]:task.question.options;
-        const option=shown[Number(event.key)-1];
-        if(option){event.preventDefault();pick(option.id);return;}
-      }
-      // 제외는 Del(2026-12-03). 5는 선지 번호와 겹쳐서 4지선다에서 손이 미끄러지면 문제가 빠졌다.
-      if(event.key==='Delete'){event.preventDefault();exclude();}
     };
     window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);
-  },[locked,task,picked,placed,orderShown,orderItems,imagesReady,hiddenChoices,recallClosed,recallOpen,choices,choicesSeen,view.mapSeen,view.canUndo,timerOn,timer.togglePause,mcq,clue,clueOpen]);
+  },[locked,task,picked,placed,orderShown,orderItems,imagesReady,hiddenChoices,recallClosed,recallOpen,choices,choicesSeen,view.mapSeen,view.canUndo,view.blocked,timerOn,timer.togglePause,mcq,mode,recall,clue,clueOpen,bindings]);
+  // 지금 문항에서 쓸 수 있는 유형별 행동(단축키 지정 창이 먼저 보일 것).
+  const keyKinds=[
+    ...(recallClosed||recallOpen?['recall']:[]),
+    ...(task&&!task.answer&&(orderShown||!!mcq||!!recall&&choices||!recall&&!hiddenChoices&&!!task.question.options.length)?['choices']:[]),
+    ...(orderShown&&!task?.answer?['order']:[]),
+    ...(clue?['clue']:[]),
+    ...((task?.question.stimuli?.length??0)>1?['photos']:[]),
+  ];
   const done=Math.min(view.position,view.count);
   const head=<header className="mq-solve-head">
     <p className="mq-kicker">
@@ -244,9 +261,9 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       {onMap&&<button className="pill-button" disabled={disabled||advancing} onClick={onMap}>문항 지도</button>}
       <details ref={menu} className="main-quiz-menu"><summary className="pill-button">더 보기</summary>
         <div className="mq-menu-pop" onClick={e=>{if((e.target as HTMLElement).closest('button'))menu.current?.removeAttribute('open');}}>
-          {!task?.answer&&<button disabled={locked} onClick={()=>reveal(false)}>답만 보기</button>}
-          <button disabled={disabled||advancing||!!view.blocked?.includes('학습일')} onClick={()=>onAction({kind:'skip'})}>이 문제 보류</button>
-          <button disabled={disabled||advancing||!task||!!view.blocked?.includes('학습일')} onClick={exclude} aria-keyshortcuts="Delete">이 문제 제외 <kbd>Del</kbd></button>
+          {!task?.answer&&<button disabled={locked} onClick={()=>reveal(false)} aria-keyshortcuts={ariaKeys(bindings['review.revealOnly'])}>답만 보기 <Keys keys={bindings['review.revealOnly']}/></button>}
+          <button disabled={disabled||advancing||!!view.blocked?.includes('학습일')} onClick={()=>onAction({kind:'skip'})} aria-keyshortcuts={ariaKeys(bindings['review.skip'])}>이 문제 보류 <Keys keys={bindings['review.skip']}/></button>
+          <button disabled={disabled||advancing||!task||!!view.blocked?.includes('학습일')} onClick={exclude} aria-keyshortcuts={ariaKeys(bindings['review.exclude'])}>이 문제 제외 <Keys keys={bindings['review.exclude']}/></button>
           {task&&editPath&&!mineQuestion&&<button disabled={disabled||advancing} onClick={()=>setEditing(true)}>문제 수정·제보</button>}
           {mineTools&&!mineQuestion&&<button disabled={disabled||advancing} onClick={()=>setMineMode('new')}>이 자리에 새 문제</button>}
           {mineTools&&!mineQuestion&&<button disabled={disabled||advancing} onClick={()=>setMineMode('copy')}>복사해서 고치기</button>}
@@ -254,13 +271,14 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
           {mineTools&&mineQuestion&&<button disabled={disabled||advancing} onClick={()=>void removeMine()}>내 문제 지우기</button>}
           {/* 기록은 평가마다 저장된다. 이 버튼은 풀이를 멈추고 오늘 현황(시작 화면)으로 간다. */}
           <button disabled={disabled||advancing} onClick={onToday}>오늘 현황 보기</button>
+          {task&&<button onClick={()=>setKeysOpen(true)} aria-haspopup="dialog">단축키 지정</button>}
         </div>
       </details></span>}
   </header>;
   if(view.finished)return <section className="mq-done">{head}
     <div className="mq-today mq-done-card is-done"><div className="mq-today-text"><h2><Icon.check/>{doneTitle??'오늘 학습 완료!'}</h2>
       <p>이번 회차 <b>{view.count}</b>장{cardLine(view.summary)?` · ${cardLine(view.summary)}`:''}</p></div>
-      <div className="root-actions"><button className="pill-button" disabled={disabled||!view.canUndo} onClick={()=>onAction({kind:'undo'})}>되돌리기 <kbd>Z</kbd></button>
+      <div className="root-actions"><button className="pill-button" disabled={disabled||!view.canUndo} onClick={()=>onAction({kind:'undo'})}>되돌리기 <Keys keys={bindings['review.undo']}/></button>
         {onExtra&&<button className="pill-button" disabled={disabled} onClick={onExtra}>추가 학습</button>}
         <button className="mq-start-button" disabled={disabled} onClick={onToday}>오늘 현황으로</button></div></div>
     <details className="mq-more"><summary>학습 기록·남은 범위</summary><RootSummaryPanel summary={view.summary}/></details></section>;
@@ -293,25 +311,26 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
         setEditing(false);onEdited?.(result);
         setEditNote(reset?'원본으로 되돌렸습니다.':(result.highlighted?'강조 제보를 보냈습니다.':'관리자에게 전달했습니다.')+(result.question.personalEdited?' 내 수정본을 저장했습니다.':''));
       }}/>}
+    {keysOpen&&task&&<ShortcutDialog context="review" phase={task.answer?'back':'front'} kinds={keyKinds} onClose={()=>{setKeysOpen(false);heading.current?.focus({preventScroll:true});}}/>}
     {advancing&&<p className="bank-note" role="status">불러오는 중…</p>}
     {/* 카드 안 형제의 key는 서로 달라야 한다 — 같으면 React가 앞 문항 본문을 지우지 못해 다음 문항 위에 남는다(2026-12-01). */}
     {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}`}><QuestionBody key={`question:${task.id}`} question={task.question} answer={task.answer} picked={picked}
       onStimuliReady={ready=>setImageState({taskId:task.id,ready})} photoViewer onPick={pick} disabled={locked}
       showOptions={mcq?true:recall?choices||!!task.answer&&choicesSeen:!hiddenChoices} showChoiceScore={false} markChoices
       recallChoices={mcq?.choices??recall??undefined} choiceCorrectIds={mcq?mcq.correct:recallSet?.correct} choiceHint={!mcq}
-      choiceNotes={task.answer?.mcqWrongNotes} choiceGroups={(mcq??recallSet)?.groups}/>
+      choiceNotes={task.answer?.mcqWrongNotes} choiceGroups={(mcq??recallSet)?.groups} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}/>
       {orderShown&&orderItems&&<RootOrder key={`order:${task.id}`} items={orderItems} placed={placed} disabled={locked}
-        correct={task.answer?.orderCorrectIds} onToggle={place}/>}
+        correct={task.answer?.orderCorrectIds} onToggle={place} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}/>}
       {/* 예습 퀴즈와 같은 알약 버튼(2026-11-15 사용자). 문항마다 접힌 채로 시작하고 H로도 편다. */}
       {clue&&<div className="quiz-hint mq-clue"><button type="button" className="quiz-hint-toggle" disabled={locked} onClick={toggleClue}
-        aria-expanded={clueOpen} aria-keyshortcuts="H">
+        aria-expanded={clueOpen} aria-keyshortcuts={ariaKeys(bindings['review.clue'])}>
         <svg className="quiz-hint-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M9 18h6m-5 3h4M9 15c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7"/></svg>
-        <span>{clueOpen?'힌트 접기':'힌트 보기'}</span> <kbd>H</kbd>
+        <span>{clueOpen?'힌트 접기':'힌트 보기'}</span> <Keys keys={bindings['review.clue']}/>
         <svg className="quiz-hint-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
       </button>{clueOpen&&<p>{clue}</p>}</div>}
-      {recallClosed&&<button className="is-quiet" disabled={locked} onClick={showChoices} aria-keyshortcuts="V">{orderRecall?'순서 맞추기':'선지 보기'} <kbd>V</kbd></button>}
-      {recallOpen&&<button className="is-quiet" disabled={locked} onClick={hideChoices} aria-keyshortcuts="V Z Control+Z Meta+Z">{orderRecall?'순서 맞추기 접기':'선지 접기'} <kbd>V</kbd></button>}
+      {recallClosed&&<button className="is-quiet" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.choices'])}>{orderRecall?'순서 맞추기':'선지 보기'} <Keys keys={bindings['review.choices']}/></button>}
+      {recallOpen&&<button className="is-quiet" disabled={locked} onClick={hideChoices} aria-keyshortcuts={ariaKeys([...(bindings['review.choices']??[]),...(bindings['review.undo']??[])])}>{orderRecall?'순서 맞추기 접기':'선지 접기'} <Keys keys={bindings['review.choices']}/></button>}
       {hiddenChoices&&<button className="is-quiet" disabled={locked} onClick={showChoices}>선지 보기</button>}
       {task.answer&&<><hr className="quiz-line"/><AnswerBody question={task.question} answer={task.answer} reviewInline={false}/>
         {mineBase&&task.answer.memo!==undefined&&<MemoBox key={`memo:${task.id}`} value={task.answer.memo} disabled={disabled||advancing}
@@ -322,12 +341,12 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       </>}
     </div>}
     <div className="quiz-bar bank-solve-bar" aria-label="자기평가">
-      <button className="quiz-undo" disabled={disabled||advancing||!view.canUndo} onClick={()=>onAction({kind:'undo'})} aria-keyshortcuts="Z Control+Z Meta+Z">되돌리기 <kbd>Z</kbd></button>
+      <button className="quiz-undo" disabled={disabled||advancing||!view.canUndo} onClick={()=>onAction({kind:'undo'})} aria-keyshortcuts={ariaKeys(bindings['review.undo'])}>되돌리기 <Keys keys={bindings['review.undo']}/></button>
       {task?.answer?RATINGS.map((rating,i)=><button key={rating} className={`quiz-grade is-${rating.toLowerCase()}`} disabled={locked}
-        onClick={()=>rate(rating)} aria-keyshortcuts={String(i+1)}><span className="quiz-grade-name">{rating}<kbd>{i+1}</kbd></span></button>):
-        hiddenChoices?<button className="quiz-submit" disabled={locked} onClick={showChoices} aria-keyshortcuts="Space Enter">선지 보기 <kbd>Space</kbd></button>:
-        <button className="quiz-submit" disabled={locked||!task||!imagesReady} onClick={()=>reveal()} aria-keyshortcuts="Space Enter">답 보기 <kbd>Space</kbd></button>}
-      <button className="quiz-undo quiz-exclude" disabled={disabled||advancing||!task||!!view.blocked?.includes('학습일')} onClick={exclude} aria-keyshortcuts="Delete">제외하기 <kbd>Del</kbd></button>
+        onClick={()=>rate(rating)} aria-keyshortcuts={ariaKeys(bindings[RATING_ACTIONS[i]])}><span className="quiz-grade-name">{rating}<Keys keys={bindings[RATING_ACTIONS[i]]}/></span></button>):
+        hiddenChoices?<button className="quiz-submit" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.reveal'])}>선지 보기 <Keys keys={bindings['review.reveal']}/></button>:
+        <button className="quiz-submit" disabled={locked||!task||!imagesReady} onClick={()=>reveal()} aria-keyshortcuts={ariaKeys(bindings['review.reveal'])}>답 보기 <Keys keys={bindings['review.reveal']}/></button>}
+      <button className="quiz-undo quiz-exclude" disabled={disabled||advancing||!task||!!view.blocked?.includes('학습일')} onClick={exclude} aria-keyshortcuts={ariaKeys(bindings['review.exclude'])}>제외하기 <Keys keys={bindings['review.exclude']}/></button>
     </div>
   </section>;
 }

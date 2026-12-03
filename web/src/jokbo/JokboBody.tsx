@@ -9,7 +9,7 @@ import { useFigureFix } from "./figures";
  * 읽기 쉬움이 먼저다: 폭은 바깥(`jokbo.css`)이 좁히고, 선지는 번호 뒤 글이 한 덩어리로
  * 들여 감기도록 번호와 글을 나눠 둔다.
  */
-export function JokboBody({ item, picked, revealed, verdict, changed, onPick, eagerImages }: {
+export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pickKeys, eagerImages }: {
   item: JokboItem;
   picked: number[];
   revealed: boolean;
@@ -17,6 +17,8 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, ea
   verdict?: Verdict | null;
   changed?: Set<number>;
   onPick?: (n: number) => void;
+  /** n번 선지를 부르는 단축키의 `aria-keyshortcuts` 값(사용자가 바꾼 키, 2026-12-03). 없으면 번호 그대로. */
+  pickKeys?: (n: number) => string | undefined;
   eagerImages?: boolean;
 }) {
   // 그림 서명 주소가 만료되면 새 주소로(2026-12-01-jokbo-resume). 오답노트처럼 context가 없으면 받은 주소 그대로.
@@ -52,7 +54,7 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, ea
             <li key={n}>
               <button type="button" className={`bank-option${cls}${changed?.has(i) ? " is-changed" : ""}`}
                 disabled={revealed || !onPick} aria-pressed={selected}
-                aria-keyshortcuts={onPick && n <= 9 ? String(n) : undefined} onClick={() => onPick?.(n)}>
+                aria-keyshortcuts={!onPick || n > 9 ? undefined : pickKeys ? pickKeys(n) : String(n)} onClick={() => onPick?.(n)}>
                 <b>{n}</b><span>{choice}</span>
               </button>
               {note ? <p className="jokbo-choice-note">{note}</p> : null}

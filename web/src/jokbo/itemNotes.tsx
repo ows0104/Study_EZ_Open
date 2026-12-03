@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { ariaKeys } from "../shortcuts/catalog";
+import { Keys } from "../shortcuts/ShortcutDialog";
 import { api } from "../api";
 import type { JokboItem, JokboItemNote } from "../types/jokbo";
 
@@ -29,11 +31,6 @@ export function putStar(eventId: string, itemId: string, starred: boolean) {
 }
 
 export const memoPathOf = (eventId: string, itemId: string) => `${itemPath(eventId, itemId)}/memo`;
-
-/** Q 키(2026-12-03 사용자 「별표를 q로」). 한글 입력 상태(ㅂ)에서도 같은 자리면 된다. */
-export function isStarKey(event: KeyboardEvent): boolean {
-  return event.code === "KeyQ" || event.key === "q" || event.key === "Q" || event.key === "ㅂ";
-}
 
 /** 합친 문제는 다른 해 사본의 ID로 별표·메모가 붙어 있을 수 있다. */
 export function noteKeys(item: JokboItem): string[] {
@@ -80,11 +77,12 @@ export function useItemNotes(split: (key: string) => { eventId: string; itemId: 
 }
 
 /** 별표 단추. 오답노트는 카드 머리줄에, 족보 풀이는 아래 독의 다음(답 보기) 단추 왼쪽에 둔다. */
-export function StarButton({ on, onToggle, hint, className }: { on: boolean; onToggle: () => void; hint?: boolean; className?: string }) {
+/** `keys`: 풀이 화면에서 이 버튼을 부르는 단축키(기본 Q, 2026-12-03 사용자 「별표를 q로」 — 사용자가 바꿀 수 있다, shortcuts/catalog.ts `jokbo.star`). */
+export function StarButton({ on, onToggle, keys, className }: { on: boolean; onToggle: () => void; keys?: readonly string[]; className?: string }) {
   return (
-    <button type="button" className={`jokbo-star${on ? " is-on" : ""}${className ? ` ${className}` : ""}`} aria-pressed={on} aria-keyshortcuts={hint ? "Q" : undefined}
+    <button type="button" className={`jokbo-star${on ? " is-on" : ""}${className ? ` ${className}` : ""}`} aria-pressed={on} aria-keyshortcuts={ariaKeys(keys)}
       title={on ? "별표 떼기" : "별표"} onClick={onToggle}>
-      <span aria-hidden="true">{on ? "★" : "☆"}</span><span className="jokbo-star-label">별표</span>{hint ? <kbd>Q</kbd> : null}
+      <span aria-hidden="true">{on ? "★" : "☆"}</span><span className="jokbo-star-label">별표</span><Keys keys={keys} />
     </button>
   );
 }
