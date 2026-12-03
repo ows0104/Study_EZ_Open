@@ -13,6 +13,7 @@
 import hashlib
 import io
 import json
+import os
 import shutil
 import sys
 from datetime import UTC, datetime
@@ -31,7 +32,8 @@ from studyez_contracts.roots import document_hash, mcq  # noqa: E402
 
 RUNS = Path(r'C:\Users\ows01\Documents\Python Scripts\Study_EZ_Open\runs')
 SOURCE = RUNS / '_development' / '2026-12-03-v6-choices-redo' / 'source'
-TAG = 'redo-20261203'
+TAG = os.environ.get('REDO_TAG', 'redo-20261203')
+BEFORE, AFTER = os.environ.get('REDO_BEFORE', 'before'), os.environ.get('REDO_AFTER', 'after')     # 둘째 회차: before2 · after2 · redo2-20261203
 
 
 def load(path):
@@ -39,7 +41,7 @@ def load(path):
 
 
 def one(rid: str, store) -> dict:
-    before, after = SOURCE / rid / 'before', SOURCE / rid / 'after'
+    before, after = SOURCE / rid / BEFORE, SOURCE / rid / AFTER
     meta = load(before / 'meta.json')
     subject, revision = meta['subject'], meta['revision']
     doc, result = load(after / 'document.json'), load(after / 'generation-result.json')
@@ -98,7 +100,7 @@ def one(rid: str, store) -> dict:
 
 def sync_local(rid: str, meta: dict) -> dict:
     """이 PC의 실행 폴더를 운영 값으로. 쓰기 전 운영 값과 다른 로컬 파일은 손대지 않고 그렇게 적는다."""
-    before, after = SOURCE / rid / 'before', SOURCE / rid / 'after'
+    before, after = SOURCE / rid / BEFORE, SOURCE / rid / AFTER
     folder, revision, out = RUNS / '_root-generation' / meta['generationId'], meta['revision'], {}
     pairs = [(folder / 'mcq' / f'{revision}.json', 'root_mcq.json'), (folder / 'order' / f'{revision}.json', 'root_order.json'),
              (folder / 'v6' / 'result.json', 'generation-result.json')]

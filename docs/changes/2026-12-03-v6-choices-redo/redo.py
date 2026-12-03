@@ -5,7 +5,10 @@
 
 읽는 것: 운영에서 받아 둔 공개판 문서·선지(`source/<편>/before/`, fetch.py), 이 PC의 실행 폴더(`runs/_root-generation/<gid>`).
 쓰는 것: `runs/_development/2026-12-03-v6-choices-redo/built/<편>/`(REDO_NAME). 문항·판·등급·학습 기록은 읽기만 한다.
-시험 재생 때의 원본은 `REDO_SOURCE=…-refill-groups REDO_STAGE=live`였다."""
+시험 재생 때의 원본은 `REDO_SOURCE=…-refill-groups REDO_STAGE=live`였다.
+
+둘째 회차(표기 검사 오탐으로 오답을 잃은 문항만): `REDO_STAGE=before2 REDO_NAME=built2 REDO_ONLY=<{편: [문항]} json>`.
+고른 문항만 다시 묻고, 그 회차 원본의 선지 파일에 새로 얻은 칸만 덮는다. 새 칸을 못 얻은 문항은 있던 칸 그대로다."""
 import hashlib
 import json
 import os
@@ -24,6 +27,7 @@ from studyez_contracts.roots import mcq
 RUNS = Path(r'C:\Users\ows01\Documents\Python Scripts\Study_EZ_Open\runs')
 SOURCE, STAGE = manual.SOURCE, manual.STAGE
 DEV = RUNS / '_development' / '2026-12-03-v6-choices-redo' / os.environ.get('REDO_NAME', 'built')
+ONLY = json.loads(Path(os.environ['REDO_ONLY']).read_text(encoding='utf-8')) if os.environ.get('REDO_ONLY') else None
 BATCH = int(os.environ.get('REDO_BATCH', '24'))    # 한 번에 부르는 문항 수. 0: 한 번에 전부(시험 재생에서 24문항씩이 더 나았다)
 
 
@@ -82,6 +86,8 @@ def build(rid: str) -> dict:
     base = DEV / rid
     by_hand = set(manual.MANUAL.get(rid, {}))          # 발문이 후보를 든 문항은 손으로 쓴 선지를 쓴다. 모델에게 묻지 않는다
     targets = [q['id'] for q in questions if q['format'] in root_v6.CHOICE_FORMATS and q['id'] not in differ and q['id'] not in by_hand]
+    if ONLY is not None:
+        targets = [t for t in targets if t in ONLY.get(rid, [])]
     parts = [targets[i:i + BATCH] for i in range(0, len(targets), BATCH)] if BATCH else [targets]
     front = tree_hashes(out / 'front')
     runs = []
@@ -105,7 +111,14 @@ def build(rid: str) -> dict:
     chosen = {i: c for part, *_ in done for i, c in part.items()}
     document = manual.edited(rid, document)            # 정답에 붙은 수치를 해설로 옮긴 문항(운영 문서도 같이 고쳐야 한다)
     new = v6.mcq_asset(document, chosen)
-    new['questions'].update(manual.entries(rid, document))
+    if ONLY is not None:
+        # 새 칸을 못 얻은 문항은 있던 칸 그대로 둔다. 다만 있던 칸의 오답이 지금 검사로 티가 나면 그 칸은 뺀다(전체를 다시 만들 때와 같게).
+        by_id = {q['id']: q for q in questions}
+        stale = sorted(i for i in targets if i not in new['questions'] and i in old['questions'] and not v6.choice_groups(by_id[i])
+                       and any(root_v6._cue(root_v6.Run._correct(by_id[i]), w['text']) for w in old['questions'][i]['wrong']))
+        new = {**old, 'questions': {k: v for k, v in {**old['questions'], **new['questions']}.items() if k not in stale}}
+    else:
+        new['questions'].update(manual.entries(rid, document))
     mcq.validate_v2(new, document)
     after = base / 'after'
     after.mkdir(parents=True, exist_ok=True)
@@ -114,7 +127,7 @@ def build(rid: str) -> dict:
     count = lambda asset: dict(Counter(w['source'] for e in asset['questions'].values() for w in e['wrong']))   # noqa: E731
     summary = {
         'runId': rid, 'title': document.get('title', ''), 'batch': BATCH, 'byHand': sorted(by_hand),
-        'documentEdits': sorted(q for q, r in manual.MANUAL.get(rid, {}).items() if 'answer' in r or 'explanation' in r), 'calls': len(parts), 'targets': len(targets), 'answerDiffers': differ,
+        'documentEdits': sorted(q for q, r in manual.MANUAL.get(rid, {}).items() if 'answer' in r or 'explanation' in r), 'calls': len(parts), 'targets': len(targets), 'staleDropped': stale if ONLY is not None else [], 'answerDiffers': differ,
         'old': {'attached': len(old['questions']), 'wrong': sum(len(e['wrong']) for e in old['questions'].values()), 'from': count(old)},
         'new': {'attached': len(new['questions']), 'wrong': sum(len(e['wrong']) for e in new['questions'].values()), 'from': count(new)},
         'wroteBeforeReview': sum(d[3] for d in done), 'assetSkipped': new['skipped'],

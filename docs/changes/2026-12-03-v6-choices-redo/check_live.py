@@ -4,6 +4,7 @@
 
 배포본 worktree의 server/에서 `PYTHONPATH=".;.."`와 메인 server/.venv로 돈다."""
 import json
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,6 +26,7 @@ from app.storage import ObjectStorage  # noqa: E402
 from studyez_contracts.roots import document_hash, mcq  # noqa: E402
 
 SOURCE = Path(r'C:\Users\ows01\Documents\Python Scripts\Study_EZ_Open\runs\_development\2026-12-03-v6-choices-redo\source')
+BEFORE, AFTER = os.environ.get('REDO_BEFORE', 'before'), os.environ.get('REDO_AFTER', 'after')
 
 
 def load(path):
@@ -32,7 +34,7 @@ def load(path):
 
 
 def check(rid: str, store) -> dict:
-    before, after = SOURCE / rid / 'before', SOURCE / rid / 'after'
+    before, after = SOURCE / rid / BEFORE, SOURCE / rid / AFTER
     meta, old = load(before / 'meta.json'), load(before / 'document.json')
     want = load(after / 'document.json') or old
     subject, rev = meta['subject'], meta['revision']
@@ -74,5 +76,5 @@ def check(rid: str, store) -> dict:
 
 if __name__ == '__main__':
     storage = ObjectStorage()
-    for run_id in sys.argv[1:] or sorted(p.name for p in SOURCE.iterdir() if (p / 'after' / 'root_mcq.json').is_file()):
+    for run_id in sys.argv[1:] or sorted(p.name for p in SOURCE.iterdir() if (p / AFTER / 'root_mcq.json').is_file()):
         print(json.dumps(check(run_id, storage), ensure_ascii=False), flush=True)

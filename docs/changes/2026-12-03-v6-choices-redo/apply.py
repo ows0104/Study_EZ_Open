@@ -1,6 +1,7 @@
 """운영에 넣을 사본을 만든다(운영 쓰기 없음): source/<편>/before/ + built/<편>/after/root_mcq.json → source/<편>/after/.
 
     python apply.py [편 ...]
+    REDO_BEFORE=before2 REDO_AFTER=after2 REDO_NAME=built2 python apply.py 261130_08      # 둘째 회차
 
 - 모든 편: 새 선지 파일(after/root_mcq.json). 문서와 맞는지(`mcq.validate_v2`), 칸마다 서버가 붙일 수 있는지 본다.
 - 정답 글을 고치는 편(manual.json에 answer·explanation이 있는 문항): 문서도 같이 고친다. v6 문서는 정답을 연결의 condition,
@@ -10,6 +11,7 @@
 """
 import copy
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -22,8 +24,9 @@ from studyez_contracts.roots import mcq as mcq_contract
 from studyez_contracts.roots import order as order_contract
 
 SOURCE = manual.SOURCE
-BUILT = SOURCE.parent / 'built'
-RUNS = sorted(p.name for p in SOURCE.iterdir() if (p / 'before' / 'meta.json').is_file())
+BEFORE, AFTER = os.environ.get('REDO_BEFORE', 'before'), os.environ.get('REDO_AFTER', 'after')
+BUILT = SOURCE.parent / os.environ.get('REDO_NAME', 'built')
+RUNS = sorted(p.name for p in SOURCE.iterdir() if (p / BEFORE / 'meta.json').is_file())
 
 
 def load(path):
@@ -107,7 +110,7 @@ def edit_document(rid: str, doc: dict, result: dict, order):
 
 
 def apply(rid: str) -> dict:
-    before, after = SOURCE / rid / 'before', SOURCE / rid / 'after'
+    before, after = SOURCE / rid / BEFORE, SOURCE / rid / AFTER
     meta, doc, result = load(before / 'meta.json'), load(before / 'document.json'), load(before / 'generation-result.json')
     old, order = load(before / 'root_mcq.json'), load(before / 'root_order.json')
     assert meta['assets']['root_evidence'] is None, (rid, '근거 asset이 있다 — 이 도구는 다루지 않는다')
@@ -115,7 +118,8 @@ def apply(rid: str) -> dict:
     built = BUILT / rid / 'after' / 'root_mcq.json'
     body = built.read_bytes()
     new_mcq = json.loads(body)
-    edits = sorted(q for q, r in manual.MANUAL.get(rid, {}).items() if 'answer' in r or 'explanation' in r)
+    now_q = {q['question_id']: q for q in manual.edited(rid, doc)['bank_snapshot']['questions']}
+    edits = sorted(q['question_id'] for q in doc['bank_snapshot']['questions'] if q != now_q[q['question_id']])   # 이미 고친 회차에서는 비어 있다
     after.mkdir(parents=True, exist_ok=True)
     summary = {'runId': rid, 'title': doc['title'], 'questions': len(doc['bank_snapshot']['questions']), 'documentEdits': edits}
     new_doc = doc

@@ -5,6 +5,7 @@
 각 사용자의 실제 이벤트로 replay_tasks·내 중요도를 옛 문서와 새 문서에서 계산해 같아야 한다.
 고친 문항에 걸린 이벤트 수와 개인 수정이 있는지도 센다. 배포본 worktree의 server/에서 `PYTHONPATH=".;.."`와 메인 server/.venv로 돈다."""
 import json
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,6 +22,7 @@ from app.root_learning.content import events_for  # noqa: E402
 from app.root_learning.state import personal_tiers, replay_tasks  # noqa: E402
 
 SOURCE = Path(r'C:\Users\ows01\Documents\Python Scripts\Study_EZ_Open\runs\_development\2026-12-03-v6-choices-redo\source')
+BEFORE, AFTER = os.environ.get('REDO_BEFORE', 'before'), os.environ.get('REDO_AFTER', 'after')
 
 
 def load(path):
@@ -28,8 +30,8 @@ def load(path):
 
 
 def check(rid: str) -> dict:
-    meta, summary = load(SOURCE / rid / 'before' / 'meta.json'), load(SOURCE / rid / 'after' / 'summary.json')
-    old, new = load(SOURCE / rid / 'before' / 'document.json'), load(SOURCE / rid / 'after' / 'document.json')
+    meta, summary = load(SOURCE / rid / BEFORE / 'meta.json'), load(SOURCE / rid / AFTER / 'summary.json')
+    old, new = load(SOURCE / rid / BEFORE / 'document.json'), load(SOURCE / rid / AFTER / 'document.json')
     edited = set(summary['documentEdits'])
     tasks = {t['task_id'] for t in new['tasks'] if t['question_id'] in edited}
     now, pol = datetime.now(UTC), policy_module.configured_policy()
@@ -48,6 +50,6 @@ def check(rid: str) -> dict:
 
 
 if __name__ == '__main__':
-    runs = sys.argv[1:] or sorted(p.name for p in SOURCE.iterdir() if (p / 'after' / 'document.json').is_file())
+    runs = sys.argv[1:] or sorted(p.name for p in SOURCE.iterdir() if (p / AFTER / 'document.json').is_file())
     for run_id in runs:
         print(json.dumps(check(run_id), ensure_ascii=False), flush=True)

@@ -289,10 +289,12 @@ def script(text: str) -> str:
 
 
 def _glossed(text: str) -> bool:
-    """「한글(영문)」·「영문(한글)」 병기: 괄호 안과 밖의 표기가 다르다."""
+    """「한글(영문)」·「영문(한글)」 병기: 괄호 안과 밖의 표기가 다르다.
+    한글 용어에 라틴 글자가 섞여 있어도 괄호 안이 영문이면 병기다(「X-연관열성유전(XR)」 — 2026-12-03: 이것을 병기가 아니라고 보아
+    「상염색체 우성(AD)」 옆의 오답 16개를 잘못 뺐다)."""
     for m in _GLOSS.finditer(text):
         inside, outside = script(m.group(1)), script(text[:m.start()] + text[m.end():])
-        if {inside, outside} == {'ko', 'en'}:
+        if {inside, outside} == {'ko', 'en'} or (inside == 'en' and outside == 'mixed'):
             return True
     return False
 
