@@ -291,10 +291,15 @@ def script(text: str) -> str:
 def _glossed(text: str) -> bool:
     """「한글(영문)」·「영문(한글)」 병기: 괄호 안과 밖의 표기가 다르다.
     한글 용어에 라틴 글자가 섞여 있어도 괄호 안이 영문이면 병기다(「X-연관열성유전(XR)」 — 2026-12-03: 이것을 병기가 아니라고 보아
-    「상염색체 우성(AD)」 옆의 오답 16개를 잘못 뺐다)."""
+    「상염색체 우성(AD)」 옆의 오답 16개를 잘못 뺐다). 괄호 안에 섞인 꼴(「Vitamin E(비타민 E)」)도 같다."""
     for m in _GLOSS.finditer(text):
         inside, outside = script(m.group(1)), script(text[:m.start()] + text[m.end():])
-        if {inside, outside} == {'ko', 'en'} or (inside == 'en' and outside == 'mixed'):
+        if {inside, outside} == {'ko', 'en'}:
+            return True
+        # 글 끝의 괄호이고 한쪽이 영문만이면, 다른 쪽에 한글과 라틴 글자가 섞여 있어도 병기다
+        # (「X-연관열성유전(XR)」, 「Vitamin E(비타민 E)」, 「Tetralogy of Fallot(TOF, 팔로사징)」).
+        # 문장 가운데의 괄호(「산모의 aneuploidy(이수성) 또는 질환」)나 식의 괄호(「가족 내 발생 / (가족 내 발생 + de novo 발생)」)는 아니다.
+        if m.end() == len(text.rstrip()) and (inside, outside) in {('en', 'mixed'), ('mixed', 'en')}:
             return True
     return False
 

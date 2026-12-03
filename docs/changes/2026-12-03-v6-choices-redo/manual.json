@@ -109,5 +109,17 @@
   },
   "261202_07": {
     "Q102": {"wrong": [{"text": "Selection", "why_wrong": "유리한 genotype의 생식 성공 차이에 의한 변화가 selection이다."}]}
+  },
+  "261203_05": {
+    "Q046": {"wrong": [{"text": "Gastroschisis(복벽갈림증)", "why_wrong": "유전적 이상 동반을 더 우려해야 하는 쪽은 Omphalocele이다. Gastroschisis는 복벽 결손에 대한 수술로 좋은 결과를 기대할 수 있다."}]}
+  },
+  "261203_07": {
+    "Q025": {"wrong": [
+      {"text": "비만", "why_wrong": "연속적으로 측정되는 양적 형질이다."},
+      {"text": "혈압", "why_wrong": "연속적으로 측정되는 양적 형질이다."},
+      {"text": "혈당", "why_wrong": "연속적으로 측정되는 양적 형질이다."},
+      {"text": "콜레스테롤 수치", "why_wrong": "연속적으로 측정되는 양적 형질이다."}]},
+    "Q071": {"wrong": [{"text": "E 영역", "why_wrong": "common & weak 변이는 rare & strong 변이에 비해 질병에 미치는 영향이 작다."}]},
+    "Q084": {"wrong": [{"text": "단순유전형질", "why_wrong": "여러 유전자와 환경 요인이 함께 작용하는 쪽은 복합유전형질이다."}]}
   }
 }
