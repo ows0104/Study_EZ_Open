@@ -14,8 +14,8 @@ import { useShortcuts } from "../shortcuts/store";
 import { FigureProvider, useFreshFigures } from "./figures";
 import { RATINGS, shownBand, useMarkWriter } from "./marks";
 import {
-  changedChoices, defaultScope, grade, needed, otherYears, pickItems, professorsOf, sameItemIds, yearsOf,
-  type JokboOrder, type JokboScope, type Verdict,
+  changedChoices, defaultScope, grade, needed, otherYears, pickItems, professorsOf, sameItemIds, sameYears, yearsOf,
+  type JokboOrder, type JokboScope, type OtherYear, type Verdict,
 } from "./selection";
 import {
   dropRun, eventRun, readRun, restoreRun, runPosition, saveRun, syncRun, toSaved, type Restored, type RunResult,
@@ -164,16 +164,52 @@ export function lectureTitle(doc: JokboDoc): string {
 
 const STORE = "jokbo-scope:";
 
-function loadChoice(doc: JokboDoc): { scope: JokboScope; years: string[] | null; order: JokboOrder } {
+type Choice = { scope: JokboScope; years: string[] | null; sameYears: string[] | null; order: JokboOrder };
+
+function loadChoice(doc: JokboDoc): Choice {
   try {
     const raw = localStorage.getItem(STORE + doc.lecture.eventId);
     if (raw) {
-      const got = JSON.parse(raw) as { scope?: JokboScope; years?: string[]; order?: JokboOrder };
+      const got = JSON.parse(raw) as { scope?: JokboScope; years?: string[]; sameYears?: string[]; order?: JokboOrder };
       const order: JokboOrder = got.order === "old" ? "old" : "new";
-      if (got.scope === "same" || got.scope === "more") return { scope: got.scope, years: Array.isArray(got.years) ? got.years : null, order };
+      const list = (v: unknown) => (Array.isArray(v) ? v as string[] : null);
+      if (got.scope === "same" || got.scope === "more") return { scope: got.scope, years: list(got.years), sameYears: list(got.sameYears), order };
     }
   } catch { /* 저장소가 막혀 있으면 기본값 */ }
-  return { scope: defaultScope(doc), years: null, order: "new" };
+  return { scope: defaultScope(doc), years: null, sameYears: null, order: "new" };
+}
+
+/** 저장된 연도 중 지금 있는 것. 없으면 전부 켠다. */
+function initialYears(buttons: OtherYear[], saved: string[] | null): Set<string> {
+  const known = new Set(buttons.map(y => y.key));
+  const kept = saved?.filter(k => known.has(k));
+  return new Set(kept && kept.length ? kept : buttons.map(y => y.key));
+}
+
+/** 연도 버튼 줄: 「전체」 + 연도마다 하나. */
+function YearRow({ label, buttons, on, setOn }: {
+  label: string; buttons: OtherYear[]; on: Set<string>; setOn: (next: Set<string>) => void;
+}) {
+  const allOn = buttons.every(y => on.has(y.key));
+  const total = new Set(buttons.flatMap(y => y.itemIds)).size;
+  function toggle(key: string) {
+    const next = new Set(on);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    setOn(next);
+  }
+  return (
+    <div className="mq-focus jokbo-years" role="group" aria-label={label}>
+      <button type="button" aria-pressed={allOn}
+        onClick={() => setOn(allOn ? new Set() : new Set(buttons.map(y => y.key)))}>
+        {allOn && <Icon.check />}전체<b>{total}</b>
+      </button>
+      {buttons.map(y => (
+        <button key={y.key} type="button" aria-pressed={on.has(y.key)} onClick={() => toggle(y.key)}>
+          {on.has(y.key) && <Icon.check />}{y.label}<b>{y.itemIds.length}</b>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** 「이어풀기 k / N」. 끝나지 않은 판이 있을 때만. */
@@ -194,29 +230,20 @@ function JokboStart({ data, onBack, onStart, onStartSome, starred, resume }: {
 }) {
   const doc = data.doc;
   const others = useMemo(() => otherYears(doc), [doc]);
+  const sames = useMemo(() => sameYears(doc), [doc]);
   const sameCount = sameItemIds(doc).length;
   const initial = useMemo(() => loadChoice(doc), [doc]);
   const [scope, setScope] = useState<JokboScope>(sameCount ? initial.scope : "more");
-  const [years, setYears] = useState<Set<string>>(() => {
-    const known = new Set(others.map(y => y.key));
-    const saved = initial.years?.filter(k => known.has(k));
-    return new Set(saved && saved.length ? saved : others.map(y => y.key));
-  });
+  const [years, setYears] = useState<Set<string>>(() => initialYears(others, initial.years));
+  const [sameOn, setSameOn] = useState<Set<string>>(() => initialYears(sames, initial.sameYears));
   const [order, setOrder] = useState<JokboOrder>(initial.order);
-  const items = pickItems(doc, scope, years, order);
-  const allOn = others.length > 0 && others.every(y => years.has(y.key));
+  const items = pickItems(doc, scope, years, order, sameOn);
 
   useEffect(() => {
-    try { localStorage.setItem(STORE + doc.lecture.eventId, JSON.stringify({ scope, years: [...years], order })); } catch { /* 무시 */ }
-  }, [doc.lecture.eventId, scope, years, order]);
-
-  function toggle(key: string) {
-    setYears(prev => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key); else next.add(key);
-      return next;
-    });
-  }
+    try {
+      localStorage.setItem(STORE + doc.lecture.eventId, JSON.stringify({ scope, years: [...years], sameYears: [...sameOn], order }));
+    } catch { /* 무시 */ }
+  }, [doc.lecture.eventId, scope, years, sameOn, order]);
 
   const otherCount = others.reduce((n, y) => n + y.itemIds.length, 0);
   return (
@@ -253,19 +280,8 @@ function JokboStart({ data, onBack, onStart, onStartSome, starred, resume }: {
               {scope === "more" && <Icon.check />}다른 교수까지<b>{sameCount + otherCount}</b>
             </button>
           </div>
-          {scope === "more" && others.length ? (
-            <div className="mq-focus jokbo-years" role="group" aria-label="다른 교수 연도">
-              <button type="button" aria-pressed={allOn}
-                onClick={() => setYears(allOn ? new Set() : new Set(others.map(y => y.key)))}>
-                {allOn && <Icon.check />}전체<b>{otherCount}</b>
-              </button>
-              {others.map(y => (
-                <button key={y.key} type="button" aria-pressed={years.has(y.key)} onClick={() => toggle(y.key)}>
-                  {years.has(y.key) && <Icon.check />}{y.label}<b>{y.itemIds.length}</b>
-                </button>
-              ))}
-            </div>
-          ) : null}
+          {sames.length > 1 ? <YearRow label="같은 교수 연도" buttons={sames} on={sameOn} setOn={setSameOn} /> : null}
+          {scope === "more" && others.length ? <YearRow label="다른 교수 연도" buttons={others} on={years} setOn={setYears} /> : null}
           <div className="mq-focus jokbo-order" role="radiogroup" aria-label="순서">
             {([["new", "최신 해부터"], ["old", "오래된 해부터"]] as const).map(([key, label]) => (
               <button key={key} type="button" role="radio" aria-checked={order === key} aria-pressed={order === key}
