@@ -76,8 +76,10 @@ export const ACTIONS: readonly ShortcutAction[] = [
   // ── 족보 (jokbo/JokboPage.tsx의 JokboSolve — 강의 하나·모아풀기 공용)
   { id: 'jokbo.reveal', context: 'jokbo', phases: FRONT, kind: 'common', label: '답 보기·확인', keys: ['Enter', 'Space'] },
   ...picks('jokbo'),
-  { id: 'jokbo.next', context: 'jokbo', phases: BACK, kind: 'common', label: '다음', keys: ['Enter', 'Space'] },
-  { id: 'jokbo.keep', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에서 빼기·다시 담기', keys: [] },
+  // 답 화면은 담기·빼기 두 단추(2026-12-03). 다음 = 기본 선택(틀리면 담기, 맞으면 빼기).
+  { id: 'jokbo.next', context: 'jokbo', phases: BACK, kind: 'common', label: '다음(틀리면 담기·맞으면 빼기)', keys: ['Enter', 'Space'] },
+  { id: 'jokbo.keep', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에 담고 다음', keys: [] },
+  { id: 'jokbo.drop', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에서 빼고 다음', keys: [] },
   // Shift+Q: 별표는 대문자 Q로도 켜고 껐다(2026-12-03 jokbo-star-q, tests/jokbo-notes).
   { id: 'jokbo.star', context: 'jokbo', phases: BOTH, kind: 'common', label: '별표', keys: ['Q', 'Shift+Q'] },
   { id: 'jokbo.undo', context: 'jokbo', phases: BOTH, kind: 'common', label: '되돌리기', keys: ['Z', 'Ctrl+Z', 'Meta+Z'] },
