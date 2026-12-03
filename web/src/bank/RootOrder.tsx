@@ -10,11 +10,13 @@ export function orderScore(placed: string[], correct: string[]) {
   return { right: correct.filter((id, i) => placed[i] === id).length, total: correct.length };
 }
 
-export function RootOrder({ items, placed, correct, disabled, onToggle }: {
+export function RootOrder({ items, placed, correct, disabled, onToggle, pickKeys }: {
   items: Item[]; placed: string[];
   /** 올바른 순서(ID). 답을 본 뒤에만 있다. */
   correct?: string[];
   disabled: boolean; onToggle: (id: string) => void;
+  /** n번 선지를 부르는 단축키의 `aria-keyshortcuts` 값(사용자가 바꾼 키, 2026-12-03). 없으면 번호 그대로. */
+  pickKeys?: (n: number) => string | undefined;
 }) {
   const byId = new Map(items.map(item => [item.id, item]));
   if (correct?.length) {
@@ -50,7 +52,7 @@ export function RootOrder({ items, placed, correct, disabled, onToggle }: {
           return (
             <li key={item.id}>
               <button type="button" className={`bank-option${at >= 0 ? " is-picked" : ""}`} disabled={disabled}
-                aria-pressed={at >= 0} aria-keyshortcuts={index < 9 ? String(index + 1) : undefined} onClick={() => onToggle(item.id)}>
+                aria-pressed={at >= 0} aria-keyshortcuts={index >= 9 ? undefined : pickKeys ? pickKeys(index + 1) : String(index + 1)} onClick={() => onToggle(item.id)}>
                 <b>{index + 1}</b> {item.text}
                 {at >= 0 ? <span className="mq-order-at">{at + 1}번째</span> : null}
               </button>

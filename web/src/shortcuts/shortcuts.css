@@ -1,0 +1,60 @@
+/* 단축키 지정 창(2026-12-03, docs/changes/2026-12-03-custom-shortcuts). 틀은 .bank-feedback-dialog를 쓴다. */
+.shortcut-dialog { width: min(560px, calc(100vw - 28px)); }
+.shortcut-hint { margin: 10px 0 0; color: var(--ink-3); font-size: 13px; line-height: 1.6; }
+.shortcut-hint b { color: var(--ink); }
+.shortcut-note { margin: 12px 0 0; font-size: 13px; color: var(--ink-3); }
+.shortcut-note.is-error { color: var(--bad); }
+
+.shortcut-section { margin-top: 16px; }
+.shortcut-section h3 { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.shortcut-group h4 { margin: 12px 0 2px; color: var(--ink-3); font-size: 12px; font-weight: 500; }
+.shortcut-group ul { margin: 0; padding: 0; list-style: none; }
+
+.shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.shortcut-row + .shortcut-row { border-top: 1px solid var(--line); border-radius: 0; }
+.shortcut-row.is-taking { background: var(--surface-3); }
+.shortcut-label { flex: 0 1 auto; overflow-wrap: anywhere; }
+.shortcut-keys { display: flex; flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+
+.shortcut-dialog .shortcut-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.shortcut-dialog .shortcut-key:hover:not(:disabled) { border-color: var(--line); background: var(--surface-3); }
+.shortcut-key i { color: var(--ink-3); font-style: normal; }
+.shortcut-dialog kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.shortcut-none, .shortcut-taking { color: var(--ink-3); font-size: 12px; }
+.shortcut-taking { padding: 3px 8px; color: var(--ink); }
+.shortcut-dialog .shortcut-add, .shortcut-dialog .shortcut-reset { padding: 3px 8px; font-size: 12px; }
+.shortcut-dialog .shortcut-reset { color: var(--ink-3); }
+.shortcut-dialog footer { align-items: center; }
+.shortcut-dialog footer .is-quiet { margin-right: auto; font-size: 13px; }

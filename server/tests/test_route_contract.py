@@ -59,6 +59,7 @@ def check_bank_schema_identity():
 # 편을 가로질러 보고 반영했다·그대로 둔다를 적는다(관리 화면 「Quiz Bank 신고」 탭).
 # 2026-11-23 에 둘이 늘었다 — `GET …/card-review/count` 와 `GET …/bank-feedback/count`. 관리 화면이 뜰 때
 # 탭 이름 옆 숫자만 읽고 목록은 탭을 열 때 읽게 했다(신고 목록이 Main-Quiz 원본 82 MB를 읽어 화면 전체를 늦췄다).
+# 2026-12-03 에 둘이 늘었다 — `GET`·`PUT /api/me/shortcuts`. 풀이 화면 단축키를 계정마다 저장한다.
 # 2026-10-06: 개인 복습 대화를 예습과 별도로 저장하는 my-review 경로.
 # 2026-11-06: Main Quiz 공통 진입에서 기존 공개·계정·중지 조건을 지키며
 # 검토된 새 자료와 기존 은행을 고르는 읽기 전용 경로 하나를 추가한다.
@@ -150,6 +151,7 @@ GET /api/local-storage/{object_key}
 GET /api/me
 GET /api/me/preview-prompt
 GET /api/me/review-prompt
+GET /api/me/shortcuts
 GET /api/notices
 GET /api/spotter/admin/reports
 GET /api/spotter/admin/subjects/{subject}/manifest
@@ -224,6 +226,7 @@ PUT /api/lectures/{subject}/{run_id}/my-preview
 PUT /api/local-storage/{object_key}
 PUT /api/me/preview-prompt
 PUT /api/me/review-prompt
+PUT /api/me/shortcuts
 """
 
 

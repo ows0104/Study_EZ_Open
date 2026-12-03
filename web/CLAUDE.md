@@ -36,6 +36,8 @@ Quiz Bank의 `BankStudy.tsx`는 진입점이고 시작·풀이·문항 표시를
 - 공용 세션 원본은 `../platform/session/session.js`다.
 - 학습 현황의 기본 블록은 한국 시간의 시간표·마지막 시험 종료를 기준으로 `src/bank/studyBlocks.ts`에서 고른다. 퀴즈 준비 여부는 전환 조건이 아니다. 토요일은 이전 금요일의 주, 일요일은 다음 월요일의 주다(2026-11-01 사용자 재확인). 같은 기본 블록 안의 수동 선택은 유지하고 기본 블록이 바뀌면 자동 전환한다.
 - 버튼·단축키·화면 이름을 바꾸면 `src/notices/GuidePage.tsx`도 확인한다.
+- 예습(Pre-Quiz)·Main-Quiz·족보 풀이의 단축키는 사용자가 바꾼다(2026-12-03). 키를 코드에 직접 비교하지 않고 `src/shortcuts/catalog.ts`의 행동으로 받는다.
+  행동을 더하면 그 표에 한 줄(같은 상황·같은 Phase의 기본 키가 겹치면 `tests/shortcuts.test.cjs`가 막는다)과 화면의 갈래를 같이 더한다.
 
 ## 검사·배포
 

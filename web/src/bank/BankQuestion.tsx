@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { ariaKeys, keyLabel, keyToken, matchAction } from '../shortcuts/catalog';
+import { useShortcuts } from '../shortcuts/store';
 import { Stem } from "../lecture/Stem";
 import type { BankAnswer, BankQuestion } from "../types/bank";
 import type { SlidePreloader } from "../slidePreload";
@@ -50,27 +52,31 @@ function QuestionStimuli({images,onReady,viewer=false,revealed=false}:{images:No
 /**
  * 사진 여러 장을 한 장씩(2026-11-16 사용자 「사진 배치가 너무 제멋대로」·「너무 사진이 많아. 정보가 너무 많은듯」).
  * 큰 자리에 한 장, 아래에 A·B·C 썸네일. 발문이 「A는 저배율, B는 고배율」처럼 사진을 글자로 부르므로 글자를 붙인다.
- * 모든 사진은 처음부터 불러 둔다(숨긴 장도) — 다 떠야 답 보기가 열리는 규칙은 그대로다. ←·→로도 넘긴다.
+ * 모든 사진은 처음부터 불러 둔다(숨긴 장도) — 다 떠야 답 보기가 열리는 규칙은 그대로다. ←·→로도 넘긴다
+ * (사용자가 바꿀 수 있는 키, shortcuts/catalog.ts의 review.photoPrev·photoNext).
  */
 function StimulusViewer({images,ready,revealed=false}:{images:NonNullable<BankQuestion['stimuli']>;ready:(i:number)=>(ok:boolean)=>void;revealed?:boolean}) {
   const [at,setAt]=useState(0);
   const count=images.length;
+  const {bindings}=useShortcuts();
   useEffect(()=>{
     const handler=(event:KeyboardEvent)=>{
-      if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      const action=matchAction(bindings,'review',revealed?'back':'front',keyToken(event));
+      if(action!=='review.photoPrev'&&action!=='review.photoNext')return;
       const target=event.target instanceof HTMLElement?event.target:document.body;
       if(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')||target.closest('input,textarea,select,[contenteditable="true"]'))return;
       event.preventDefault();
-      setAt(i=>(i+(event.key==='ArrowRight'?1:count-1))%count);
+      setAt(i=>(i+(action==='review.photoNext'?1:count-1))%count);
     };
     window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);
-  },[count]);
+  },[count,bindings,revealed]);
+  const photoKeys=[...(bindings['review.photoPrev']??[]).slice(0,1),...(bindings['review.photoNext']??[]).slice(0,1)];
   return <div className="bank-stimuli is-viewer">
     <div className="stimulus-stage">{images.map((s,i)=><figure key={s.sha256+':'+i} hidden={i!==at} aria-label={`사진 ${letter(i)} (${i+1}/${count})`}>
       <span className="stimulus-label" aria-hidden="true">{letter(i)}</span>
       <QuestionStimulus image={s} onReady={ready(i)} revealed={revealed}/>
     </figure>)}</div>
-    <div className="stimulus-strip" role="group" aria-label="사진 고르기 (← →)" aria-keyshortcuts="ArrowLeft ArrowRight">
+    <div className="stimulus-strip" role="group" aria-label={`사진 고르기${photoKeys.length?` (${photoKeys.map(keyLabel).join(' ')})`:''}`} aria-keyshortcuts={ariaKeys(photoKeys)}>
       {images.map((s,i)=><button key={s.sha256+':'+i} type="button" className={i===at?'is-current':''} aria-pressed={i===at}
         aria-label={`사진 ${letter(i)}`} onClick={()=>setAt(i)}><img src={s.url} alt=""/><b>{letter(i)}</b></button>)}
     </div>
@@ -108,7 +114,7 @@ export function choiceScore(q: BankQuestion, answer: BankAnswer | null, picked: 
 }
 
 /** 발문. cloze 빈칸은 답을 보면 채운다. */
-export function QuestionBody({ question: q, answer, picked, onPick, matching, sequence, showOptions = true, disabled = false, showChoiceScore = true, markChoices = false,onStimuliReady, photoViewer = false, recallChoices, choiceCorrectIds, choiceHint = true, choiceNotes, choiceGroups }: {
+export function QuestionBody({ question: q, answer, picked, onPick, matching, sequence, showOptions = true, disabled = false, showChoiceScore = true, markChoices = false,onStimuliReady, photoViewer = false, recallChoices, choiceCorrectIds, choiceHint = true, choiceNotes, choiceGroups, pickKeys }: {
   question: BankQuestion;
   answer: BankAnswer | null;
   picked: Set<string>;
@@ -133,6 +139,8 @@ export function QuestionBody({ question: q, answer, picked, onPick, matching, se
   choiceNotes?: Record<string, { why: string; source: string }>;
   /** 나눠 묻는 문항의 묶음(빈칸마다·「항목: 값」마다). 묶음마다 제목을 달고 선지를 따로 보인다. 번호는 이어진다. */
   choiceGroups?: { label: string; ids: string[] }[];
+  /** n번 선지를 부르는 단축키의 `aria-keyshortcuts` 값(사용자가 바꾼 키, 2026-12-03). 없으면 번호 그대로. */
+  pickKeys?: (n: number) => string | undefined;
 }) {
   const graded = choiceScore(q, answer, picked);
   const score = showChoiceScore ? graded : null;
@@ -156,7 +164,7 @@ export function QuestionBody({ question: q, answer, picked, onPick, matching, se
     return (
       <li key={option.id}>
         <button type="button" className={`bank-option${cls}`} disabled={disabled || Boolean(answer)}
-          aria-pressed={selected} aria-keyshortcuts={index < 9 ? String(index + 1) : undefined} onClick={() => onPick(option.id)}>
+          aria-pressed={selected} aria-keyshortcuts={index >= 9 ? undefined : pickKeys ? pickKeys(index + 1) : String(index + 1)} onClick={() => onPick(option.id)}>
           <b>{index + 1}</b> {option.text}
           {label ? <span className="bank-option-result">{label}</span> : null}
         </button>

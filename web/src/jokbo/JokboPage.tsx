@@ -7,7 +7,10 @@ import { Icon } from "../shell/icons";
 import { MemoBox } from "../bank/MineQuestionDialog";
 import type { JokboBand, JokboDoc, JokboItem, JokboItemNote, JokboMark, JokboResponse } from "../types/jokbo";
 import { JokboBody } from "./JokboBody";
-import { isStarKey, noteKeys, StarButton, useItemNotes, type ItemNotes } from "./itemNotes";
+import { noteKeys, StarButton, useItemNotes, type ItemNotes } from "./itemNotes";
+import { ariaKeys, keyToken, matchAction } from "../shortcuts/catalog";
+import { Keys, ShortcutButton } from "../shortcuts/ShortcutDialog";
+import { useShortcuts } from "../shortcuts/store";
 import { FigureProvider, useFreshFigures } from "./figures";
 import { RATINGS, shownBand, useMarkWriter } from "./marks";
 import {
@@ -42,6 +45,10 @@ import "./jokbo.css";
  * 답을 본 뒤 고르는 것이 없다. 틀리면 서버가 오답노트에 담고(high), 맞히면 표시를 건드리지 않는다. Enter로 다음 문제.
  * 맞혔지만 다시 볼 문제는 별표가 맡는다. 실수로 틀린 문제는 답 화면의 「오답노트에서 빼기」나 오답노트에서 뺀다.
  * 예전에 고른 주의(mid)·low 기록은 그대로 둔다 — 새로 만들지 않을 뿐이다.
+ *
+ * 담기·빼기 두 단추(2026-12-03 사용자 「맞았을때도 오답노트 넣기를 만들자… 오답노트 담기, 빼기로 해서 정오에 따라 기본 선택되도록」):
+ * 답 화면의 「다음」이 「오답노트에 담기」·「오답노트에서 빼기」 둘로 나뉜다. 누르면 그대로 쓰고 다음 문제로.
+ * 기본(Enter·Space)은 틀리면 담기, 맞으면 빼기, 채점 못 한 문제는 지금 상태 그대로. 빼기가 독의 가장 오른쪽.
  *
  * 메모·별표(2026-12-03-jokbo-memo-star, 사용자 「사실상 복습퀴즈랑 똑같이」): 답을 본 뒤 복습 퀴즈와 같은 「내 메모」 상자,
  * `로 별표. 시작 화면의 「별표만」은 이 강의의 별표 문항만 푼다(회독으로 세지 않는다).
@@ -341,8 +348,8 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
   const verdict = shown ? results[results.length - 1]?.verdict : undefined;
   // 지금 이 문항이 오답노트에 있는가(이번에 틀렸거나 전부터 담겨 있던 것).
   const kept = item ? bands[item.id] ?? null : null;
-  // 답 화면에서 「오답노트에서 빼기」를 누르기 직전의 표시. 「다시 담기」가 이 값으로 돌린다.
-  const [removed, setRemoved] = useState<JokboBand | null>(null);
+  // 답 화면의 기본 선택: 틀리면 담기, 맞으면 빼기, 채점 못 한 문제는 지금 상태 그대로.
+  const keepByDefault = verdict === "wrong" || (verdict !== "correct" && Boolean(kept));
 
   const reveal = useCallback((choice: number[]) => {
     if (!item || shown) return;
@@ -353,24 +360,21 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
     onAnswered(item.id, v);
   }, [item, shown, onAnswered]);
 
-  /** 다음 문제로. 표시는 바꾸지 않고 지금 값(틀려서 붙은 high, 빼서 null, 전부터 있던 값)을 이번 판 결과에 적는다. */
-  const next = useCallback(() => {
+  /**
+   * 담기(keep=true)·빼기(false)를 쓰고 다음 문제로. 담기는 지금 표시(틀려서 붙은 high·전부터 있던 값)를 지키고, 없으면 high.
+   * 넘기기 전 값을 before에 적어 둔다 — z가 이 값으로 돌린다.
+   */
+  const next = useCallback((keep: boolean) => {
     if (!item || !shown) return;
     const now = item.id in bands ? bands[item.id] : null;
-    setResults(prev => prev.map((r, i) => (i === prev.length - 1 ? { ...r, band: shownBand(now), before: now } : r)));
+    const band = keep ? now ?? "high" : null;
+    if (band !== now) onRate(item.id, band);
+    setResults(prev => prev.map((r, i) => (i === prev.length - 1 ? { ...r, band: shownBand(band), before: now } : r)));
     setIndex(i => i + 1);
     setPicked([]);
     setShown(false);
-    setRemoved(null);
     window.scrollTo({ top: 0 });
-  }, [item, shown, bands]);
-
-  /** 답 화면의 「오답노트에서 빼기」↔「다시 담기」. */
-  const toggleKept = useCallback(() => {
-    if (!item || !shown) return;
-    if (kept) { setRemoved(kept); onRate(item.id, null); }
-    else if (removed) { onRate(item.id, removed); setRemoved(null); }
-  }, [item, shown, kept, removed, onRate]);
+  }, [item, shown, bands, onRate]);
 
   /**
    * z: 직전 화면으로 한 칸씩, 이번 판 처음까지(2026-11-15 도입, 2026-11-24 사용자 「일반 복습 강의처럼 체크한 답도 취소」).
@@ -387,10 +391,9 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
       setResults(prev => prev.slice(0, -1));
       setPicked([]);
       setShown(false);
-      setRemoved(null);
     } else {
       if (last.band === undefined) return;
-      // 넘길 때 표시를 바꾸지 않았으니 돌릴 것도 없다(같은 값이면 쓰지 않는다). 예전 판에서 되살린 결과만 실제로 돌린다.
+      // 담기·빼기로 바꾼 표시를 넘기기 전 값으로(같은 값이면 쓰지 않는다).
       onRate(last.item.id, last.before ?? null);
       setResults(prev => prev.map((r, i) => (i === prev.length - 1 ? { ...r, band: undefined, before: undefined } : r)));
       setIndex(i => i - 1);
@@ -406,33 +409,36 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
     setPicked(prev => (prev.includes(n) ? prev.filter(x => x !== n) : [...prev, n]));
   }, [item, shown, reveal]);
 
+  // 단축키는 사용자가 바꿀 수 있다(2026-12-03, shortcuts/catalog.ts의 jokbo.*). 앞면 = 답을 보기 전, 뒷면 = 답 화면.
+  const { bindings } = useShortcuts();
+  const phase = shown ? "back" : "front";
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.repeat || event.isComposing || event.altKey) return;
+      if (event.repeat || event.isComposing) return;
       if (event.target instanceof HTMLElement
         && event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-      if ((event.key.toLowerCase() === "z" || event.code === "KeyZ") && !event.shiftKey) {
-        if (document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
-        event.preventDefault();
-        undo();
-        return;
-      }
-      if (event.ctrlKey || event.metaKey) return;
+      if (document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
+      const action = matchAction(bindings, "jokbo", phase, keyToken(event));
+      if (!action) return;
+      // 되돌리기는 끝 화면에서도 된다.
+      if (action === "jokbo.undo") { event.preventDefault(); undo(); return; }
       if (!item) return;
-      // ` 또는 ~(숫자 1 왼쪽 키): 별표(답을 보기 전·본 뒤 모두).
-      if (isStarKey(event)) { event.preventDefault(); star(); return; }
-      const n = Number(event.key);
-      const enter = event.key === "Enter" || event.key === " ";
-      if (!shown) {
-        if (Number.isInteger(n) && n >= 1 && n <= item.choices.length) { event.preventDefault(); pick(n); }
-        else if (enter) { event.preventDefault(); reveal(picked); }
+      const n = Number(/^jokbo\.pick([1-9])$/.exec(action)?.[1] ?? 0);
+      if (n) {
+        if (n <= item.choices.length) { event.preventDefault(); pick(n); }
         return;
       }
-      if (enter) { event.preventDefault(); next(); }
+      event.preventDefault();
+      // 별표는 답을 보기 전·본 뒤 모두.
+      if (action === "jokbo.star") star();
+      else if (action === "jokbo.reveal") reveal(picked);
+      else if (action === "jokbo.next") next(keepByDefault);
+      else if (action === "jokbo.keep") next(true);
+      else if (action === "jokbo.drop") next(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [item, shown, picked, pick, reveal, next, undo, star]);
+  }, [item, phase, picked, pick, reveal, next, undo, star, keepByDefault, bindings]);
 
   // 끝 화면에 닿으면 한 번만. 판마다 새로 마운트된다(key=round).
   const counted = useRef(false);
@@ -460,9 +466,10 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
         <span className="pq-badge jokbo-badge">족보</span>
         {!(item && hideableTitle && titleHidden) && <span className="pq-title">{titleOf(item)}</span>}
       </p>
-      {item && hideableTitle && <span className="main-quiz-tools">
-        <button type="button" role="switch" aria-checked={titleHidden} className="mq-timer-switch"
-          onClick={toggleTitleHidden}>강의명 숨기기<i aria-hidden="true" /></button>
+      {item && <span className="main-quiz-tools">
+        {hideableTitle && <button type="button" role="switch" aria-checked={titleHidden} className="mq-timer-switch"
+          onClick={toggleTitleHidden}>강의명 숨기기<i aria-hidden="true" /></button>}
+        <ShortcutButton context="jokbo" phase={phase} kinds={item.choices.length ? ["choices"] : []} />
       </span>}
     </header>
   );
@@ -475,6 +482,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
   const repeat = asked.length > 1 ? asked : item.repeatYears?.length ? item.repeatYears : [];
   const changed = new Set(changedChoices(item, items[index - 1]));
   const need = needed(item);
+  const starButton = <StarButton on={Boolean(starKey)} onToggle={star} keys={bindings["jokbo.star"]} className="jokbo-dock-star" />;
   return (
     <section className="prequiz-learning quiz jokbo-solve">
       {head}
@@ -489,9 +497,9 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
           <span className="jokbo-num">{item.number}번</span>
           {repeat.length > 1 ? <span className="jokbo-repeat">출제 {repeat.join("·")}</span> : null}
           {changed.size ? <span className="jokbo-variant">변형 · 바뀐 선지 {changed.size}</span> : null}
-          <StarButton on={Boolean(starKey)} onToggle={star} hint />
         </div>
-        <JokboBody item={item} picked={picked} revealed={shown} verdict={verdict} changed={changed} onPick={pick} eagerImages />
+        <JokboBody item={item} picked={picked} revealed={shown} verdict={verdict} changed={changed} onPick={pick} eagerImages
+          pickKeys={n => ariaKeys(bindings[`jokbo.pick${n}`])} />
         {!shown && need > 1 ? <p className="bank-note jokbo-need">{need}개</p> : null}
         {shown ? <MemoBox key={`memo:${item.id}`} value={memo} path={notes.memoPath(item.id)} disabled={false}
           onEditing={() => setMemoError("")} onSaved={text => notes.setMemo(item.id, text)} onError={setMemoError} /> : null}
@@ -500,20 +508,21 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
 
       <div className="quiz-bar pq-dock jokbo-dock" aria-label={shown ? "다음" : "답"}>
         {shown ? <>
-          {kept || removed ? (
-            <button className="quiz-grade jokbo-keep" aria-pressed={Boolean(kept)} onClick={toggleKept}>
-              <span className="quiz-grade-name">{kept ? "오답노트에서 빼기" : "오답노트에 다시 담기"}</span>
-            </button>
-          ) : null}
-          <button className={`quiz-grade jokbo-rate jokbo-next is-default is-${kept ? "unknown" : "fine"}`}
-            onClick={next} aria-keyshortcuts="Enter Space">
-            <span className="quiz-grade-name">{kept ? "다음 · 오답노트에 담김" : "다음"} <kbd>Enter</kbd></span>
+          {starButton}
+          <button className={`quiz-grade jokbo-rate jokbo-put is-unknown${keepByDefault ? " is-default" : ""}`}
+            onClick={() => next(true)} aria-keyshortcuts={ariaKeys([...(keepByDefault ? bindings["jokbo.next"] : []), ...bindings["jokbo.keep"]])}>
+            <span className="quiz-grade-name">오답노트에 담기 <Keys keys={keepByDefault ? bindings["jokbo.next"] : bindings["jokbo.keep"]} /></span>
           </button>
-        </> : (
+          <button className={`quiz-grade jokbo-rate jokbo-drop is-fine${keepByDefault ? "" : " is-default"}`}
+            onClick={() => next(false)} aria-keyshortcuts={ariaKeys([...(keepByDefault ? [] : bindings["jokbo.next"]), ...bindings["jokbo.drop"]])}>
+            <span className="quiz-grade-name">오답노트에서 빼기 <Keys keys={keepByDefault ? bindings["jokbo.drop"] : bindings["jokbo.next"]} /></span>
+          </button>
+        </> : <>
+          {starButton}
           <button className="quiz-submit jokbo-reveal" onClick={() => reveal(picked)}
             disabled={need > 1 && picked.length !== need && picked.length !== 0}
-            aria-keyshortcuts="Enter Space">{picked.length ? "확인" : "답 보기"} <kbd>Enter</kbd></button>
-        )}
+            aria-keyshortcuts={ariaKeys(bindings["jokbo.reveal"])}>{picked.length ? "확인" : "답 보기"} <Keys keys={bindings["jokbo.reveal"]} /></button>
+        </>}
       </div>
     </section>
   );

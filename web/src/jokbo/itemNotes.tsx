@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { ariaKeys } from "../shortcuts/catalog";
+import { Keys } from "../shortcuts/ShortcutDialog";
 import { api } from "../api";
 import type { JokboItem, JokboItemNote } from "../types/jokbo";
 
@@ -29,11 +31,6 @@ export function putStar(eventId: string, itemId: string, starred: boolean) {
 }
 
 export const memoPathOf = (eventId: string, itemId: string) => `${itemPath(eventId, itemId)}/memo`;
-
-/** 숫자 1 왼쪽 키: ` 또는 ~(Shift와 함께). 자판 배열이 달라도 같은 자리면 된다(2026-12-03 사용자 「` 혹은 ~야. 1 왼쪽에 있는 키」). */
-export function isStarKey(event: KeyboardEvent): boolean {
-  return event.code === "Backquote" || event.key === "`" || event.key === "~";
-}
 
 /** 합친 문제는 다른 해 사본의 ID로 별표·메모가 붙어 있을 수 있다. */
 export function noteKeys(item: JokboItem): string[] {
@@ -79,12 +76,13 @@ export function useItemNotes(split: (key: string) => { eventId: string; itemId: 
   return useMemo(() => ({ stars, memos, toggleStar, memoPath, setMemo, load }), [stars, memos, toggleStar, memoPath, setMemo, load]);
 }
 
-/** 문항 머리줄의 별표 단추. */
-export function StarButton({ on, onToggle, hint }: { on: boolean; onToggle: () => void; hint?: boolean }) {
+/** 별표 단추. 오답노트는 카드 머리줄에, 족보 풀이는 아래 독의 다음(답 보기) 단추 왼쪽에 둔다. */
+/** `keys`: 풀이 화면에서 이 버튼을 부르는 단축키(기본 Q, 2026-12-03 사용자 「별표를 q로」 — 사용자가 바꿀 수 있다, shortcuts/catalog.ts `jokbo.star`). */
+export function StarButton({ on, onToggle, keys, className }: { on: boolean; onToggle: () => void; keys?: readonly string[]; className?: string }) {
   return (
-    <button type="button" className={`jokbo-star${on ? " is-on" : ""}`} aria-pressed={on} aria-keyshortcuts={hint ? "` ~" : undefined}
+    <button type="button" className={`jokbo-star${on ? " is-on" : ""}${className ? ` ${className}` : ""}`} aria-pressed={on} aria-keyshortcuts={ariaKeys(keys)}
       title={on ? "별표 떼기" : "별표"} onClick={onToggle}>
-      <span aria-hidden="true">{on ? "★" : "☆"}</span><span className="jokbo-star-label">별표</span>{hint ? <kbd>`</kbd> : null}
+      <span aria-hidden="true">{on ? "★" : "☆"}</span><span className="jokbo-star-label">별표</span><Keys keys={keys} />
     </button>
   );
 }
