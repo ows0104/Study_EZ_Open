@@ -2799,6 +2799,17 @@ button.notice-title:hover:not(:disabled) {
   letter-spacing: normal;
 }
 
+/* 하단 줄 양 끝: 왼쪽 되돌리기, 오른쪽 제외하기(2026-12-03). 폰에서는 평가 넷 옆에 둘이 더 서므로
+   제 글자 폭만 쓰고 한 줄로 둔다 — 190px 몫을 같이 나누면 「되돌 / 리기」로 꺾였다. */
+@media (max-width: 560px) {
+  .bank-solve-bar .quiz-undo {
+    flex: 0 0 auto;
+    padding: 10px 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+
 /* 두 열을 가운데로 모은다. `1fr 1fr` 이면 넓은 화면에서 왼쪽 열이 왼쪽 끝에, 오른쪽 열이 한가운데 서서
    짝을 눈으로 잇기 어려웠다(2026-10-05 관리자). */
 .bank-match {
