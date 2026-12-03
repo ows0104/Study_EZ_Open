@@ -1,6 +1,6 @@
 # Study EZ 예습 브리지 — Chrome Web Store 등록표
 
-기준 버전: 1.3.24 (사용자판)
+기준 버전: 1.3.25 (사용자판)
 작성일: 2026-08-25 · 개정 2026-10-09 (예습 수동·자동 입력, 개인 복습, 링크 복구) · 2026-11-10 (학생용 사용자판)
 
 **스토어에는 학생용 사용자판만 올린다(2026-11-10 관리자 지시).** 같은 소스에서
@@ -131,7 +131,7 @@ PowerShell에서:
 .\bridge\build-store-package.ps1
 ```
 
-결과: `bridge/release/studyez-preview-bridge-<manifest version>-web-store.zip` (지금은 1.3.24 사용자판)
+결과: `bridge/release/studyez-preview-bridge-<manifest version>-web-store.zip` (지금은 1.3.25 사용자판)
 
 스크립트는 bank 스크립트를 빼고 `importScripts`·manifest를 그에 맞게 고친 뒤, 실행에 필요한
 파일이 모두 ZIP에 있는지 대조한다. 감사 스크립트는 사용자판 표시·거절 분기·bank 스크립트 부재와
