@@ -402,7 +402,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
       }
       if (event.ctrlKey || event.metaKey) return;
       if (!item) return;
-      // `: 별표(답을 보기 전·본 뒤 모두).
+      // ` 또는 ~(숫자 1 왼쪽 키): 별표(답을 보기 전·본 뒤 모두).
       if (isStarKey(event)) { event.preventDefault(); star(); return; }
       const n = Number(event.key);
       const enter = event.key === "Enter" || event.key === " ";

@@ -215,7 +215,7 @@ function Mix({ eventIds, only }: { eventIds: string[]; only?: Set<string> }) {
           <h1>{name} · {eventIds.length}개 강의</h1>
         </div></header>
         {!eventIds.length ? (only
-          ? <p className="notice">별표한 문제가 없습니다. 족보를 풀다가 <kbd>`</kbd>를 누르면 그 문제에 별표가 붙습니다.</p>
+          ? <p className="notice">별표한 문제가 없습니다. 족보를 풀다가 <kbd>`</kbd> 또는 <kbd>~</kbd>(숫자 1 왼쪽 키)를 누르면 그 문제에 별표가 붙습니다.</p>
           : <p className="notice">고른 강의가 없습니다. <Link to="/study">강의 목록</Link>에서 강의를 체크하세요.</p>) : <>
           <section className="mq-today mq-mix-options jokbo-scope" aria-label="족보 모아풀기 시작">
             <div className="mq-today-text">

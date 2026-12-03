@@ -9,8 +9,8 @@
   오답노트 줄에 memo·starred, 남의 것 안 보임·못 건드림, 이어풀기 자리 `starred`, 로그인 없으면 거절.
 - web: `tsc -b --noEmit` 통과, `node --test tests/jokbo-resume.test.cjs tests/jokbo-selection.test.cjs` 16개 통과.
   `tests/jokbo-mix.test.cjs`는 이 PC에 playwright가 없어 돌리지 못했다(미실행).
-- 브라우저 고정물(가짜 API, `web/tests/*.html`): 새 `jokbo-notes.html` 27항목 ALL PASSED —
-  `` ` ``로 별표 켜기·끄기(₩ 자리 포함, 답 전·후), 메모 상자는 답 뒤에만, 메모 입력 중 `` ` ``·숫자는 별표·평가로 안 감,
+- 브라우저 고정물(가짜 API, `web/tests/*.html`): 새 `jokbo-notes.html` 29항목 ALL PASSED —
+  `` ` ``·`~`(숫자 1 왼쪽 키)로 별표 켜기·끄기(답 전·후), 메모 상자는 답 뒤에만, 메모 입력 중 `` ` ``·숫자는 별표·평가로 안 감,
   Ctrl+Enter 저장, Z로 돌아가면 별표·메모 그대로, 시작 화면 「별표만」, 별표 모아풀기는 강의를 넘어 별표 문항만·회독 안 셈, 별표 없을 때 안내.
   기존 `jokbo-undo.html`·`jokbo-order.html`도 ALL PASSED.
 - `scripts/map_numbers.py --check` 정상.

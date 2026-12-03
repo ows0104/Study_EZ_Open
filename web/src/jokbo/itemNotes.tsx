@@ -6,7 +6,7 @@ import type { JokboItem, JokboItemNote } from "../types/jokbo";
  * 족보 문항의 「내 메모」와 별표(docs/changes/2026-12-03-jokbo-memo-star, 사용자 「사실상 복습퀴즈랑 똑같이… `를 누르면 별표」).
  *
  * 메모는 복습 퀴즈의 뒷면 메모 상자(`MemoBox`)를 그대로 쓴다 — 답을 본 뒤에만 보이고 나만 본다.
- * 별표는 오답노트 표시(모르겠음·주의)와 별개다. `로 켜고 끄며, 별표 문항만 모아 풀 수 있다.
+ * 별표는 오답노트 표시(모르겠음·주의)와 별개다. ` 또는 ~(숫자 1 왼쪽 키)로 켜고 끄며, 별표 문항만 모아 풀 수 있다.
  * 열쇠는 화면의 문항 ID(모아풀기는 `<칸>~<ID>`)이고, 서버에는 `split`으로 원래 칸·ID로 보낸다.
  */
 export type ItemNotes = {
@@ -30,9 +30,9 @@ export function putStar(eventId: string, itemId: string, starred: boolean) {
 
 export const memoPathOf = (eventId: string, itemId: string) => `${itemPath(eventId, itemId)}/memo`;
 
-/** ` 키. 한글 자판에서는 같은 자리가 ₩로 들어온다. */
+/** 숫자 1 왼쪽 키: ` 또는 ~(Shift와 함께). 자판 배열이 달라도 같은 자리면 된다(2026-12-03 사용자 「` 혹은 ~야. 1 왼쪽에 있는 키」). */
 export function isStarKey(event: KeyboardEvent): boolean {
-  return event.code === "Backquote" || event.key === "`";
+  return event.code === "Backquote" || event.key === "`" || event.key === "~";
 }
 
 /** 합친 문제는 다른 해 사본의 ID로 별표·메모가 붙어 있을 수 있다. */
@@ -82,7 +82,7 @@ export function useItemNotes(split: (key: string) => { eventId: string; itemId: 
 /** 문항 머리줄의 별표 단추. */
 export function StarButton({ on, onToggle, hint }: { on: boolean; onToggle: () => void; hint?: boolean }) {
   return (
-    <button type="button" className={`jokbo-star${on ? " is-on" : ""}`} aria-pressed={on} aria-keyshortcuts={hint ? "`" : undefined}
+    <button type="button" className={`jokbo-star${on ? " is-on" : ""}`} aria-pressed={on} aria-keyshortcuts={hint ? "` ~" : undefined}
       title={on ? "별표 떼기" : "별표"} onClick={onToggle}>
       <span aria-hidden="true">{on ? "★" : "☆"}</span><span className="jokbo-star-label">별표</span>{hint ? <kbd>`</kbd> : null}
     </button>

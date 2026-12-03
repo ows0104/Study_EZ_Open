@@ -102,6 +102,11 @@ try {
   check(!starOn() && writes("/star").join() === "A1=true,A1=false", "` again removes the star");
   await press("₩", "Backquote");
   check(starOn(), "the same key under a Korean layout (₩) also stars");
+  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "~", code: "Backquote", shiftKey: true, bubbles: true, cancelable: true }));
+  await tick();
+  check(!starOn(), "~ (Shift + the key left of 1) toggles the star too");
+  await press("~", "");
+  check(starOn(), "~ works even when only the character is reported");
 
   await press("2");
   check($(".jokbo-rate") && $(".mq-memo"), "after the answer the memo box appears");
