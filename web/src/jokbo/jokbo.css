@@ -75,6 +75,7 @@
 /* 표시 단계 없앰(2026-12-03-jokbo-no-rating): 「다음」 하나와, 오답노트에 있을 때만 빼기 단추. */
 .jokbo-dock .jokbo-next{flex:0 1 420px}
 .jokbo-dock .jokbo-keep{flex:0 1 220px;font-size:14px;color:var(--ink-2)}
+.jokbo-dock .jokbo-dock-star{flex:0 0 auto;height:auto;margin:0;padding:10px 16px;border-radius:12px;font-size:14px;background:var(--surface)}
 .jokbo-removed-note{font-size:12.5px;color:var(--ink-3)}
 .jokbo-rating.is-removed{border-style:dashed}
 .jokbo-rate:hover{filter:brightness(.97)}
