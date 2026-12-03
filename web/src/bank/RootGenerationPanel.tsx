@@ -8,7 +8,7 @@ import { pollAfterSettled } from './pollChain';
 type Input={conceptMap:string;points:string;scope:string;examDate:string|null;inputMode?:'provided'|'source'};
 type Generation={id:string;requestId?:string;state:string;stage:string;message:string;published:boolean;revision:string;
   authoring?:string;parallelAuthoring?:boolean;pipeline?:string|null;awaitingWeb?:boolean;dispatched?:boolean;
-  sources?:{id:string;kind:string;filename:string}[];operatorResumes?:number;restartOf?:string|null;
+  sources?:{id:string;kind:string;filename:string}[];operatorResumes?:number;restartOf?:string|null;notesOnly?:boolean;
   privatePilot:boolean;featureEnabled:boolean;input:Input;report?:{repairRounds:number;taskCount:number;targetCount:number;
     v6?:{authored:number;filled:number;tiers:Record<string,number>;choices:number;reviews:number;medicalReviewed:boolean;marked:boolean;
       skippedPrerequisites:number;stages:{name:string;status:string;attempt:number;error:string}[]};
@@ -44,6 +44,8 @@ function GenerationPanel({subject,runId,onPublished}:Props) {
   // Unchecked = open to students. An earlier job's scope is not carried over: each press decides it again.
   const [privatePilot,setPrivate]=useState(false);
   const [useV6,setUseV6]=useState(false);
+  // 「족보 빼고 출제」(docs/changes/2026-12-04-main-quiz-notes-only): v6 요청에서만. 등록된 족보는 그대로 두고 올해 필기만 보낸다.
+  const [notesOnly,setNotesOnly]=useState(false);
   const [reason,setReason]=useState('');
   const [job,setJob]=useState<Generation|null>(null);
   const [busy,setBusy]=useState(false);
@@ -79,9 +81,9 @@ function GenerationPanel({subject,runId,onPublished}:Props) {
           inputMode:source?'source':'provided',requestId:original.requestId??crypto.randomUUID(),privatePilot:original.privatePilot,resume:true,
           authoring:original.authoring??'cli',parallelAuthoring:original.parallelAuthoring??false,
           ...(original.pipeline?{pipeline:original.pipeline}:{}),...(reason.trim()?{resumeReason:reason.trim()}:{})};
-      }else if(mode==='restart'&&job)body={...NEW_REQUEST,...(job.pipeline===LEAN?{pipeline:LEAN}:job.pipeline===V6?{pipeline:V6}:{}),requestId:crypto.randomUUID(),privatePilot:job.privatePilot,resume:false,
+      }else if(mode==='restart'&&job)body={...NEW_REQUEST,...(job.pipeline===LEAN?{pipeline:LEAN}:job.pipeline===V6?{pipeline:V6,...(job.notesOnly?{notesOnly:true}:{})}:{}),requestId:crypto.randomUUID(),privatePilot:job.privatePilot,resume:false,
         restart:true,resumeReason:reason.trim()};
-      else body={...NEW_REQUEST,...(useV6?{pipeline:V6}:{}),requestId:crypto.randomUUID(),privatePilot,resume:false};
+      else body={...NEW_REQUEST,...(useV6?{pipeline:V6,...(notesOnly?{notesOnly:true}:{})}:{}),requestId:crypto.randomUUID(),privatePilot,resume:false};
       const result=await api<{generation:Generation}>(base,{method:'POST',body:JSON.stringify(body)});
       setJob(result.generation);setReason('');if(result.generation.published)onPublished?.();
     }catch(e){setError(e instanceof Error?e.message:'요청을 저장하지 못했습니다.');}finally{sending.current=false;setBusy(false);}
@@ -99,6 +101,7 @@ function GenerationPanel({subject,runId,onPublished}:Props) {
       {restartable&&<button disabled={busy||!reason.trim()} onClick={()=>void send('restart')}>새로 출제 (처음부터)</button>}
       {fresh&&<label><input type="checkbox" checked={privatePilot} disabled={busy} onChange={e=>setPrivate(e.target.checked)}/>학생 비공개 (내 계정에서만 확인)</label>}
       {fresh&&<label><input type="checkbox" checked={useV6} disabled={busy} onChange={e=>setUseV6(e.target.checked)}/>v6로 출제 (지도 없이 문항만 · 호출 4번)</label>}
+      {fresh&&useV6&&<label><input type="checkbox" checked={notesOnly} disabled={busy} onChange={e=>setNotesOnly(e.target.checked)}/>족보 빼고 출제 (올해 필기만)</label>}
     </div>
     {fresh&&<div role="note" aria-label="이 요청이 승인하는 것">
       <p><strong>이 버튼이 이 강의의 승인입니다.</strong> 이 강의에 등록된 올해 필기(S1)와 족보(S2, 있으면) PDF를 OpenAI Codex CLI로 보내 새 구조 2로 출제합니다. {privatePilot?'검증을 통과하면 내 계정에만 공개되고 학생에게는 보이지 않습니다.':'검증을 통과하면 학생에게 바로 공개됩니다.'}</p>

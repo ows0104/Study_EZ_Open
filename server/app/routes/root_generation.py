@@ -90,6 +90,10 @@ class RequestIn(BaseModel):
     # the runner takes the published run and only adds existence goals, their questions and study-order prerequisites
     # (presuppose-only/1). Published questions, reviews, medical verdicts and learning records stay.
     presupposeOnly: bool = False
+    # 「족보 빼고 출제」(docs/changes/2026-12-04-main-quiz-notes-only): the request takes this year's notes (S1) only, for a
+    # lecture whose professor rewrote the notes so the registered jokbo no longer follows them. The jokbo asset stays
+    # registered; the packet records the choice and put_result compares the sources by the same rule. map-tree/6 only.
+    notesOnly: bool = False
 
 
 def control_hash(db, subject, run_id):
@@ -97,8 +101,9 @@ def control_hash(db, subject, run_id):
     return document_hash([row.revision, row.enabled, row.allowed_users] if row else None)
 
 
-def assets_now(db, subject, run_id):
+def assets_now(db, subject, run_id, notes_only=False):
     rows = bank_sources(db, db.get(Lecture, (subject, run_id)))
+    if notes_only: rows = [s for s in rows if s['kind'] != 'jokbo']
     if not any(s['kind'] == 'notes_current' for s in rows):
         raise HTTPException(409, '등록된 올해 강의 원본이 필요합니다.')
     storage = ObjectStorage()
@@ -123,6 +128,7 @@ def generation_input(packet):
         'parallelAuthoring':packet.get('parallelAuthoring',False),'pipeline':packet.get('pipeline'),
         'restartOf':packet.get('restartOf'),'duplicatesOnly':packet.get('duplicatesOnly',False),
         'unplacedOnly':packet.get('unplacedOnly',False),'presupposeOnly':packet.get('presupposeOnly',False),
+        'notesOnly':packet.get('notesOnly',False),
         'sources':[{k:v for k,v in s.items() if k!='snapshotKey'} for s in packet['sources']]}
 
 
@@ -307,7 +313,7 @@ def public_job(db, row, flags=None):
                 'inputMode':row.packet.get('inputMode','provided')}, 'report': report,
             'authoring':row.packet.get('authoring','cli'), 'parallelAuthoring':row.packet.get('parallelAuthoring',False),
             'pipeline':row.packet.get('pipeline'), 'sources':[{k:s[k] for k in ('id','kind','filename')} for s in row.packet.get('sources',[])],
-            'restartOf':row.packet.get('restartOf'),
+            'restartOf':row.packet.get('restartOf'), 'notesOnly':row.packet.get('notesOnly',False),
             'operatorResumes':len(row.packet.get('operatorResumes',[])), 'awaitingWeb':row.packet.get('authoring')=='web' and not flags['web_response'] and job.state=='held' and not job.cancel_requested and job.stage=='ChatGPT 응답 대기',
             'dispatched':flags['web_dispatch']}
 
@@ -422,6 +428,8 @@ def submit(subject, run_id, payload, user, db, *, auto=None):
         raise HTTPException(422, '존재 목표 보강은 공개된 새 구조 2(map-tree/3) 판을 교체하는 새로 출제 요청에서만 받습니다.')
     if payload.presupposeOnly and (payload.unplacedOnly or payload.duplicatesOnly):
         raise HTTPException(422, '존재 목표 보강은 중복 재판정·재배치와 함께 요청하지 않습니다. 강의별로 하나씩 차례로 요청하세요.')
+    if payload.notesOnly and (payload.pipeline != map_tree.PIPELINE6 or payload.duplicatesOnly or payload.unplacedOnly or payload.presupposeOnly):
+        raise HTTPException(422, '족보 빼고 출제는 v6(map-tree/6) 출제 요청에서만 받습니다.')
     if payload.restart and (payload.resume or not payload.pipeline or not payload.resumeReason.strip()):
         raise HTTPException(422, '새로 출제는 이유를 적은 Main-Quiz 앞 단계(map-tree) 새 요청만 받습니다.')
     if payload.examDate:
@@ -436,10 +444,11 @@ def submit(subject, run_id, payload, user, db, *, auto=None):
     if payload.inputMode=='source':raw.update(inputMode='source',requestedExamDate=payload.examDate)
     if payload.parallelAuthoring:raw['parallelAuthoring']=True
     if payload.pipeline:raw['pipeline']=payload.pipeline
+    if payload.notesOnly:raw['notesOnly']=True
     prior = db.scalars(select(RootGeneration).where(RootGeneration.user_id == user.id, RootGeneration.request_id == payload.requestId)).first()
     if prior:
         compare={k:v for k,v in raw.items() if not (payload.inputMode=='source' and k=='examDate')}
-        if (prior.subject, prior.run_id) != (subject, run_id) or prior.packet.get('inputMode','provided')!=payload.inputMode or prior.packet.get('parallelAuthoring',False)!=payload.parallelAuthoring or prior.packet.get('pipeline')!=payload.pipeline or any(prior.packet.get(k) != v for k, v in compare.items()) or prior.packet['privatePilot'] != payload.privatePilot:
+        if (prior.subject, prior.run_id) != (subject, run_id) or prior.packet.get('inputMode','provided')!=payload.inputMode or prior.packet.get('parallelAuthoring',False)!=payload.parallelAuthoring or prior.packet.get('pipeline')!=payload.pipeline or prior.packet.get('notesOnly',False)!=payload.notesOnly or any(prior.packet.get(k) != v for k, v in compare.items()) or prior.packet['privatePilot'] != payload.privatePilot:
             raise HTTPException(409, '같은 요청 ID의 입력이 달라졌습니다.')
         if payload.resume: resume_job(db, prior, payload.resumeReason, user.id)
         return {'generation': public_job(db, prior), 'reused': True}
@@ -454,7 +463,7 @@ def submit(subject, run_id, payload, user, db, *, auto=None):
         if payload.presupposeOnly: raw.update(presupposeOnly=True, carrySources=carry_sources(db, subject, run_id))
     if payload.inputMode=='source' and not payload.examDate:raw['examDate']=registered_exam_date(db,lecture)
     try:
-        sources = assets_now(db, subject, run_id)
+        sources = assets_now(db, subject, run_id, payload.notesOnly)
     except StorageNotConfigured as error:
         raise HTTPException(503, str(error))
     except (BotoCoreError,ClientError,OSError):
@@ -671,7 +680,7 @@ def put_result(generation_id: str, payload: dict, user: CurrentUser = Depends(re
     lecture = db.get(Lecture, (row.subject, row.run_id)); db.refresh(lecture, with_for_update=True)
     if control_hash(db, row.subject, row.run_id) != row.baseline:
         raise HTTPException(409, '그 사이 활성 판/공개 범위가 바뀌었습니다. 결과를 보존하고 확인하세요.')
-    current = [{k: v for k, v in s.items() if k != '_body'} for s in assets_now(db, row.subject, row.run_id)]
+    current = [{k: v for k, v in s.items() if k != '_body'} for s in assets_now(db, row.subject, row.run_id, row.packet.get('notesOnly', False))]
     original = [{k: v for k, v in s.items() if k != 'snapshotKey'} for s in row.packet['sources']]
     if current != original: raise HTTPException(409, '요청 후 원본 자료가 바뀌었습니다. 기존 학습은 보존했습니다.')
     try: doc = validate_result(payload, row.packet)
