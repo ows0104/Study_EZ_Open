@@ -9,11 +9,15 @@ band  오답노트 표시. high 틀림 · mid 좁혀서 · low 헷갈림 · NULL
 
 `jokbo_round`(2026-11-14): 족보 1회독 = 한 줄. 진입 화면에서 고른 범위를 끝까지 풀고 마무리 화면에
 닿으면 웹이 한 줄을 더한다(「틀린 문제 다시」는 세지 않는다). 시간표 칸(event_id)에 붙는다 — 족보가 칸에 붙으므로.
+
+`jokbo_run`(2026-12-02-jokbo-run-sync): 끝나지 않은 족보 판(이어풀기) = 사람·자리마다 한 줄.
+자리는 `mix`(모아풀기, 하나) 또는 `event:<칸>`(강의 하나 족보). payload는 웹의 저장 판(문항 키 순서·결과)이고
+서버는 해석하지 않는다. 폰·PC가 같은 판을 이어 푼다. 끝 화면에 닿으면 웹이 지운다.
 """
 
 from datetime import datetime
 
-from sqlalchemy import DDL, DateTime, Index, Integer, String, event
+from sqlalchemy import DDL, JSON, DateTime, Index, Integer, String, event
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -50,7 +54,16 @@ class JokboRound(Base):
     __table_args__ = (Index("ix_jokbo_round_user_event", "user_id", "event_id"),)
 
 
+class JokboRun(Base):
+    __tablename__ = "jokbo_run"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    slot: Mapped[str] = mapped_column(String(80), primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+
+
 # Supabase 공개 API에서는 못 읽는다. 서버 DB 역할은 RLS를 우회하고 HTTP 경로가 소유자를 확인한다.
-for _table in (JokboMark.__table__, JokboRound.__table__):
+for _table in (JokboMark.__table__, JokboRound.__table__, JokboRun.__table__):
     event.listen(_table, "after_create",
                  DDL(f"ALTER TABLE {_table.name} ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"))
