@@ -281,25 +281,82 @@ def test_choices_get_other_lectures_of_the_subject_as_block_material(tmp_path):
         (folder / where / 'result.json').write_text(json.dumps({'document': document}, ensure_ascii=False), encoding='utf-8')
         (folder / 'published.json').write_text(json.dumps({'status': status, 'revision': posted}), encoding='utf-8')
 
-    published('a', 'other_01', 'Warfarin')                               # v6 실행
-    published('b', 'other_02', 'Heparin', where='generation')           # 앞선 길의 실행
+    published('a', 'other_01', '와파린')                               # v6 실행
+    published('b', 'other_02', '헤파린', where='generation')           # 앞선 길의 실행
     published('c', 'other_03', '안 쓴다', posted='r2')                    # 게시 응답의 판과 결과의 판이 다르다
     published('d', 'other_04', '안 쓴다', subject='다른 과목')
     published('e', p['runId'], '안 쓴다')                                 # 자기 강의의 앞선 판
     published('f', 'other_05', '안 쓴다', status='failed')
-    wrong = [{'text': 'Warfarin', 'parts': [], 'from': 'block', 'exam': '', 'why_wrong': '다른 강의의 답이다.'},
+    wrong = [{'text': '와파린', 'parts': [], 'from': 'block', 'exam': '', 'why_wrong': '다른 강의의 답이다.'},
              {'text': '다른 것', 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}]
     model = Model(answers={'choices': ({'choices': [{'id': 'Q001', 'skip': '', 'wrong': wrong}]}, 'choices.json'),
                            'review': ({'reviews': [], 'choices': []}, 'reviews.json')})
     result, p, out = run(tmp_path, model, p)
     block = json.loads((out / 'v6' / 'choices' / 'block.json').read_text(encoding='utf-8'))
-    assert sorted(x['facts'][0] for x in block['lectures']) == ['Heparin', 'Warfarin'] and block['subject'] == p['subject']
+    assert sorted(x['facts'][0] for x in block['lectures']) == ['와파린', '헤파린'] and block['subject'] == p['subject']
     assert 'block.json' in model.tasks['choices']
     stage = next(s for s in result['manifest']['stages'] if s['name'] == 'choices')
     assert stage['blockLectures'] == 2
     asset = json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))
     mcq.validate_v2(asset, result['document'])
     assert sorted(w['source'] for w in asset['questions']['Q001']['wrong']) == ['block', 'made']
+
+
+def test_block_material_carries_every_short_answer_of_the_other_lecture(tmp_path):
+    """다른 강의의 짧은 정답은 골라 주지 않고 전부 준다(2026-12-03: 40개만 주던 때 다른 강의 오답이 1%였다)."""
+    p = packet(tmp_path)
+    folder = tmp_path / 'runs' / '_root-generation' / 'a'
+    (folder / 'v6').mkdir(parents=True)
+    answers = [f'정답 {n}' for n in range(120)]
+    document = {'revision': 'r1', 'title': '다른 강의', 'bank_snapshot': {'questions': [{'answer': a, 'answer_units': [a]} for a in answers]}}
+    (folder / 'packet.json').write_text(json.dumps({'subject': p['subject'], 'runId': 'other_01'}), encoding='utf-8')
+    (folder / 'v6' / 'result.json').write_text(json.dumps({'document': document}, ensure_ascii=False), encoding='utf-8')
+    (folder / 'published.json').write_text(json.dumps({'status': 'ready', 'revision': 'r1'}), encoding='utf-8')
+    result, p, out = run(tmp_path, Model(), p)
+    block = json.loads((out / 'v6' / 'choices' / 'block.json').read_text(encoding='utf-8'))
+    assert block['lectures'][0]['facts'] == answers
+
+
+def test_wrong_options_that_give_the_answer_away_are_dropped(tmp_path):
+    """정답과 한영 표기가 갈리는 오답, 발문이 든 후보에 괄호만 붙인 오답은 코드가 뺀다(사용자 2026-12-03 「한영으로 답에 대한 힌트」)."""
+    authored = [q(1, 'list', ('다운증후군', '터너증후군')), q(2, answers=('균형 전좌 보인자',), question='환자와 배우자를 검사했다. 염색체 수가 다른 사람은?')]
+    wrong = lambda t: {'group': -1, 'text': t, 'parts': [], 'from': 'lecture', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}   # noqa: E731
+    answers = {'author': ({'questions': authored}, 'questions.json'),
+               'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': []}, 'cover.json'),
+               'choices': ({'choices': [{'id': 'Q001', 'skip': '', 'wrong': [wrong('Patau syndrome'), wrong('파타우증후군'), wrong('에드워드증후군')]},
+                                        {'id': 'Q002', 'skip': '', 'wrong': [wrong('환자(46개)'), wrong('배우자(46개)')]}]}, 'choices.json'),
+               'review': ({'reviews': [], 'choices': []}, 'reviews.json')}
+    result, p, out = run(tmp_path, Model(answers=answers))
+    stage = next(s for s in result['manifest']['stages'] if s['name'] == 'choices')
+    assert ['Q001', 'Patau syndrome', '표기 언어가 정답과 다름'] in stage['dropped']
+    assert ['Q002', '환자(46개)', '발문에 그대로 있다'] in stage['dropped'] and 'Q002' in stage['skipped']      # 괄호로 덧붙인 말은 떼고 본다
+    asset = json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))
+    assert sorted(w['text'] for w in asset['questions']['Q001']['wrong']) == ['에드워드증후군', '파타우증후군'] and 'Q002' not in asset['questions']
+
+
+def test_a_stem_that_lists_its_candidates_takes_only_those_as_options(tmp_path):
+    """「A, B, C 중 …은?」: 발문 밖의 오답은 정답을 드러내므로 뺀다. 후보가 둘뿐이면 오답 하나로 선지가 된다. 정답에만 수치가 붙었으면 쓰지 않는다."""
+    authored = [q(1, answers=('Synaptic pruning',), question='Migration, Myelination, Synaptic pruning 중 가장 늦게 끝나는 것은?'),
+                q(2, answers=('고열',), question='고열과 저온 중 기형유발 요인으로 다루는 것은?'),
+                q(3, answers=('약물(<1%)',), question='염색체 이상, 산모질환, 약물 중 선천성기형의 원인으로 가장 드문 것은?'),
+                q(4, answers=('양막(amnion)',), question='태아를 바로 둘러싸는 막은 양막, 융모막(chorion), 탈락막 중 무엇인가?')]
+    wrong = lambda t: {'group': -1, 'text': t, 'parts': [], 'from': 'lecture', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}   # noqa: E731
+    answers = {'author': ({'questions': authored}, 'questions.json'),
+               'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': []}, 'cover.json'),
+               'choices': ({'choices': [{'id': 'Q001', 'skip': '', 'wrong': [wrong('Migration'), wrong('Myelination'), wrong('Neurulation')]},
+                                        {'id': 'Q002', 'skip': '', 'wrong': [wrong('저온'), wrong('방사선')]},
+                                        {'id': 'Q003', 'skip': '', 'wrong': [wrong('염색체 이상(5%)'), wrong('산모질환(4%)')]},
+                                        {'id': 'Q004', 'skip': '', 'wrong': [wrong('융모막(chorion)'), wrong('탈락막')]}]}, 'choices.json'),
+               'review': ({'reviews': [], 'choices': []}, 'reviews.json')}
+    result, p, out = run(tmp_path, Model(answers=answers))
+    stage = next(s for s in result['manifest']['stages'] if s['name'] == 'choices')
+    assert ['Q001', 'Neurulation', '발문이 든 후보가 아니다'] in stage['dropped'] and ['Q002', '방사선', '발문이 든 후보가 아니다'] in stage['dropped']
+    assert sorted(stage['skipped']) == ['Q003'] and '수치' in stage['skipped']['Q003']
+    asset = json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))
+    mcq.validate_v2(asset, result['document'])
+    assert sorted(w['text'] for w in asset['questions']['Q001']['wrong']) == ['Migration', 'Myelination']
+    assert [w['text'] for w in asset['questions']['Q002']['wrong']] == ['저온']                              # 후보가 둘: 선지 둘
+    assert sorted(w['text'] for w in asset['questions']['Q004']['wrong']) == ['융모막(chorion)', '탈락막']      # 정답의 병기는 수치가 아니다
 
 
 def test_choices_prompt_keeps_the_sentences_the_user_restored():

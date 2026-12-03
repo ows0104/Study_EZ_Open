@@ -469,11 +469,35 @@ def entry_v2(question: dict, wrong: list[dict]) -> dict:
     return {'question_hash': authored_hash(question), 'wrong': rows}
 
 
+# 발문이 후보를 들어 놓고 고르게 하는 문항(「A와 B 중 …은?」) — 2026-12-03 docs/changes/2026-12-03-v6-choices-redo.
+# 발문 밖의 오답을 쓰면 발문에 있는 선지가 곧 정답이다. 선지는 그 후보뿐이고, 후보가 둘이면 오답 하나로도 선지가 된다.
+_AMONG = re.compile(r'중(?:에서)?(?=[\s,])')
+_PAREN = re.compile(r'\([^()]*\)')
+
+
+def in_stem(text: str, stem: str) -> bool:
+    """글이 (정규화한) 발문에 그대로 있다. 괄호로 덧붙인 말은 떼고도 본다."""
+    return any(len(t) >= 2 and t in stem for t in {normalized(text), normalized(_PAREN.sub('', text))})
+
+
+def listed_head(stem, fmt, correct: list[str]) -> str:
+    """발문이 후보를 든 문항이면 후보가 놓인 앞부분(정규화), 아니면 ''. 마지막 「중」 앞에 정답이 모두 적혀 있어야 한다."""
+    marks = list(_AMONG.finditer(stem)) if isinstance(stem, str) and fmt in ('basic', 'list') else []
+    head = normalized(stem[:marks[-1].start()]) if marks else ''
+    return head if head and correct and all(in_stem(t, head) for t in correct) else ''
+
+
+def min_wrong(question: dict) -> int:
+    """선지를 보이는 데 필요한 오답 수. 발문이 후보를 든 문항은 1."""
+    return 1 if listed_head(question.get('question'), question.get('format'), correct_texts(question)) else MIN_WRONG
+
+
 def shortfall(question: dict, rows: list[dict]) -> str:
-    """괜찮은 오답이 MIN_WRONG개 미만이면 그 이유, 아니면 빈 글. 묶음 문항은 묶음마다 본다."""
+    """괜찮은 오답이 모자라면 그 이유, 아니면 빈 글. 묶음 문항은 묶음마다 본다."""
     found = groups(question)
     if not found:
-        return '' if len(rows) >= MIN_WRONG else f'괜찮은 오답 {len(rows)}개(최소 {MIN_WRONG}개)'
+        need = min_wrong(question)
+        return '' if len(rows) >= need else f'괜찮은 오답 {len(rows)}개(최소 {need}개)'
     short = [g['label'] for i, g in enumerate(found) if sum(1 for r in rows if r.get('group') == i) < MIN_WRONG]
     return f"오답이 {MIN_WRONG}개 미만인 묶음: {', '.join(short)}" if short else ''
 

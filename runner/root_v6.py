@@ -41,6 +41,8 @@ FOLDER = 'v6'
 ATTEMPTS = 2                       # 재시도 1회
 TIMEOUT = 2400
 MIN_WRONG = 2
+BLOCK_FACTS = 400      # 다른 강의의 짧은 정답은 강의마다 전부 준다(한 강의 150개 안팎). 40개만 골라 주던 때는 다른 강의 오답이 1%였다
+_PAREN = re.compile(r'\([^()]*\)')
 CHOICE_FORMATS = ('basic', 'list', 'cloze', 'sequence')   # ox·mcq는 문항이 이미 선지다
 IDS = 'ABCDEFGHIJKLMNOP'
 MAX_IMAGE_BYTES, MAX_IMAGE_SIDE = 1_000_000, 4096
@@ -60,6 +62,35 @@ def prompt(name: str) -> str:
 
 def _norm(text) -> str:
     return ''.join(c for c in unicodedata.normalize('NFKC', text or '').casefold() if c.isalnum())
+
+
+def _in_stem(text: str, stem: str) -> bool:
+    """오답이 발문에 그대로 있다. 괄호로 덧붙인 말은 떼고도 본다 — 발문이 든 후보에 「(46개)」만 붙인 선지가 그대로 나갔다(2026-12-03)."""
+    return any(len(t) >= 2 and t in stem for t in {_norm(text), _norm(_PAREN.sub('', text))})
+
+
+def _listed(q: dict, right: list[str]) -> str:
+    """발문이 후보를 들어 놓고 고르게 하는 문항(「A, B, C 중 …은?」)이면 후보가 놓인 앞부분, 아니면 ''.
+
+    이런 문항에 발문 밖의 오답을 쓰면 발문에 있는 선지가 곧 정답이다(2026-12-03, 15편에 34문항). 후보만 선지로 쓴다.
+    판정은 선지 자산 검사(`mcq.listed_head`)와 같은 코드다 — 후보가 둘뿐이면 오답 하나로도 선지가 된다."""
+    from studyez_contracts.roots import mcq
+    return mcq.listed_head(q['question'], q['format'], right)
+
+
+def _tagged(text: str, head: str) -> bool:
+    """발문에 없는 수치를 괄호로 붙였다(「균형 전좌 보인자(45개)」). 후보 옆의 수치가 답을 알려 준다."""
+    return _norm(text) not in head and any(c.isdigit() for part in _PAREN.findall(text) for c in part)
+
+
+def _cue(correct: list[str], text: str) -> str:
+    """정답과 견주어 오답 티가 나는 표기(한영·병기·길이·단정 표현). 앞선 길의 `mcq.cue_errors`를 그대로 쓴다."""
+    from studyez_contracts.roots import mcq
+    found = mcq.cue_errors(correct, text)
+    outer = lambda t: mcq.script(_PAREN.sub('', t))   # noqa: E731 — 「영문(한글)」과 「한글(영문)」은 둘 다 병기지만 순서로 티가 난다
+    if not found and {outer(t) for t in correct} | {outer(text)} == {'ko', 'en'} and len({outer(t) for t in correct}) == 1:
+        found = ['병기 순서가 정답과 다름']
+    return '; '.join(found)
 
 
 def writer_marks(pdf) -> list[dict]:
@@ -382,11 +413,11 @@ class Run:
                 except (OSError, ValueError, KeyError):
                     continue
                 if document.get('revision') == revision:   # 게시 응답의 판과 결과 문서의 판이 같은 것만
-                    lectures.append({'title': document.get('title', ''), 'facts': mcq.lecture_facts(document)})
+                    lectures.append({'title': document.get('title', ''), 'facts': mcq.lecture_facts(document, limit=BLOCK_FACTS)})
                     break
         return {'subject': self.packet['subject'], 'lectures': lectures}
 
-    def choices(self, questions: list[dict], only=None) -> dict:
+    def choices(self, questions: list[dict], only=None, block=None) -> dict:
         """모델은 오답만 쓴다. 정답 선지는 코드가 문항의 정답을 그대로 넣는다. 오답이 2개가 안 되면 그 문항은 선지 없이 남는다."""
         targets = [q['id'] for q in questions if q['format'] in CHOICE_FORMATS and (only is None or q['id'] in only)]   # only: 게시된 판에서 선지가 없는 문항만 채울 때
         task = Template(prompt('choices.md')).substitute(title=self.packet['title'], filename='choices.json')
@@ -395,7 +426,7 @@ class Run:
         def check(value):
             if not (isinstance(value, dict) and isinstance(value.get('choices'), list)):
                 raise StageError('choices가 없다')
-        block = self.block_pool()
+        block = block or self.block_pool()   # block: 게시된 판의 선지를 다시 쓸 때 운영에서 읽은 문서로 만든 재료
         by = {q['id']: q for q in questions}
         grouped = {i: g for i in targets if (g := v6.choice_groups(by[i]))}
         value = self.call('choices', task, 'choices.json', {**self.common, 'questions.json': {'questions': [{k: q[k] for k in keep} for q in questions]},
@@ -417,26 +448,33 @@ class Run:
                 continue
             right = self._correct(q)
             taken, stem, good = {_norm(t) for t in right}, _norm(q['question']), []
+            head = _listed(q, right)
+            if head and any(_tagged(t, head) for t in right):
+                skipped[i] = '발문이 든 후보 가운데 정답에만 수치가 붙어 있다'
+                continue
             for w in row.get('wrong') or []:
                 text = self._shown(q, w) if isinstance(w, dict) else None
                 why = ('모양이 형식과 다르다' if text is None else '정답과 같다' if _norm(text) in taken
                        else '이유가 없다' if not str(w.get('why_wrong') or '').strip()
-                       else '발문에 그대로 있다' if q['format'] != 'cloze' and len(_norm(text)) >= 2 and _norm(text) in stem
-                       else '족보 id가 색인에 없다' if w.get('from') == 'jokbo' and w.get('exam') not in self.items else '')
+                       else ('발문이 든 후보가 아니다' if not _in_stem(text, head) else '발문의 후보에 수치를 붙였다' if _tagged(text, head) else '') if head
+                       else '발문에 그대로 있다' if q['format'] != 'cloze' and _in_stem(text, stem)
+                       else '족보 id가 색인에 없다' if w.get('from') == 'jokbo' and w.get('exam') not in self.items
+                       else _cue(right, text))
                 if why:
                     dropped.append([i, text or '', why])
                     continue
                 taken.add(_norm(text))
                 good.append({'text': text, 'from': w.get('from') if w.get('from') in ('jokbo', 'lecture', 'block', 'made') else 'made',
                              'exam': w.get('exam') or '', 'why_wrong': str(w['why_wrong']).strip()})
-            if len(good) < MIN_WRONG:
+            if len(good) < (1 if head else MIN_WRONG):
                 skipped[i] = str(row.get('skip') or '').strip() or f'쓸 수 있는 오답 {len(good)}개'
                 continue
             ordered = sorted([*((t, None) for t in right), *((w['text'], w) for w in good)],
                              key=lambda p: hashlib.sha256(f'{i}\n{_norm(p[0])}'.encode()).hexdigest())
             result[i] = {'choices': [{'id': IDS[n], 'text': t} for n, (t, _) in enumerate(ordered)],
                          'correct_ids': [IDS[n] for n, (_, w) in enumerate(ordered) if w is None],
-                         'wrong': {IDS[n]: {k: w[k] for k in ('from', 'exam', 'why_wrong')} for n, (_, w) in enumerate(ordered) if w is not None}}
+                         'wrong': {IDS[n]: {k: w[k] for k in ('from', 'exam', 'why_wrong')} for n, (_, w) in enumerate(ordered) if w is not None},
+                         **({'listed': True} if head else {})}
         self.stages['choices'].update(targets=len(targets), attached=len(result), skipped=skipped, dropped=dropped, blockLectures=len(block['lectures']),
                                       grouped=len(grouped), groupedAttached=sum(1 for i in result if i in grouped))
         return result
@@ -451,7 +489,8 @@ class Run:
             text = (w.get('text') or '').strip() if isinstance(w, dict) and isinstance(w.get('text'), str) else ''
             why = ('묶음 번호가 없다' if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n < len(found) else '글이 없다' if not text
                    else '정답과 같다' if _norm(text) in taken[n] else '이유가 없다' if not str(w.get('why_wrong') or '').strip()
-                   else '족보 id가 색인에 없다' if w.get('from') == 'jokbo' and w.get('exam') not in self.items else '')
+                   else '족보 id가 색인에 없다' if w.get('from') == 'jokbo' and w.get('exam') not in self.items
+                   else _cue([found[n]['correct']], text))
             if why:
                 dropped.append([i, text, why])
                 continue
@@ -499,7 +538,7 @@ class Run:
             removed.append([c['id'], hit['text'], str(c.get('reason') or '')[:300]])
         def short(row):
             if not row.get('groups'):
-                return len(row['wrong']) < MIN_WRONG
+                return len(row['wrong']) < (1 if row.get('listed') else MIN_WRONG)
             return any(sum(1 for o in row['choices'] if o['group'] == n and o['id'] in row['wrong']) < MIN_WRONG for n in range(len(row['groups'])))
         for i in [i for i, row in chosen.items() if short(row)]:
             lost.append(i)
