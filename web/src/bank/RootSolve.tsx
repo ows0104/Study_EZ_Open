@@ -206,20 +206,21 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
         const option=mcq.choices[Number(event.key)-1];
         if(option){event.preventDefault();pick(option.id);return;}
       }
-      if(target.closest('a,summary')||target.closest('button')&&!/^[1-9]$/.test(event.key))return;
-      if((event.code==='Space'||event.key==='Enter')&&!task.answer){event.preventDefault();reveal();}
+      if(target.closest('a,summary')||target.closest('button')&&!/^[1-9]$/.test(event.key)&&event.key!=='Delete')return;
+      // 기억 확인형(recall_first)은 먼저 떠올린 뒤 선지를 본다 — 첫 Space·Enter는 선지를 펴고, 다음이 답 보기다(2026-12-03, 예전 풀이 화면과 같게).
+      if((event.code==='Space'||event.key==='Enter')&&!task.answer){event.preventDefault();if(hiddenChoices)showChoices();else reveal();}
       if(event.code==='KeyH'&&clue){event.preventDefault();toggleClue();}
       if(event.code==='KeyV'&&recallClosed){event.preventDefault();showChoices();}
       else if(event.code==='KeyV'&&recallOpen){event.preventDefault();hideChoices();}
       if(task.answer&&number){event.preventDefault();rate(RATINGS[Number(event.key)-1]);}
       // 답 보기 전 1–9: 화면에 보이는 선지(객관식 선지, 또는 V로 편 단답·나열 선지)에서 그 번호를 고른다.
-      // 5번 선지가 있으면 5는 그 선지다(2026-12-03: 5지선다에서 5가 문제를 제외했다). 없을 때만 아래 제외로 간다.
       if(!task.answer&&/^[1-9]$/.test(event.key)){
         const shown=recall?(choices?recall:[]):hiddenChoices?[]:task.question.options;
         const option=shown[Number(event.key)-1];
         if(option){event.preventDefault();pick(option.id);return;}
       }
-      if(event.key==='5'){event.preventDefault();exclude();}
+      // 제외는 Del(2026-12-03). 5는 선지 번호와 겹쳐서 4지선다에서 손이 미끄러지면 문제가 빠졌다.
+      if(event.key==='Delete'){event.preventDefault();exclude();}
     };
     window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);
   },[locked,task,picked,placed,orderShown,orderItems,imagesReady,hiddenChoices,recallClosed,recallOpen,choices,choicesSeen,view.mapSeen,view.canUndo,timerOn,timer.togglePause,mcq,clue,clueOpen]);
@@ -245,7 +246,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
         <div className="mq-menu-pop" onClick={e=>{if((e.target as HTMLElement).closest('button'))menu.current?.removeAttribute('open');}}>
           {!task?.answer&&<button disabled={locked} onClick={()=>reveal(false)}>답만 보기</button>}
           <button disabled={disabled||advancing||!!view.blocked?.includes('학습일')} onClick={()=>onAction({kind:'skip'})}>이 문제 보류</button>
-          <button disabled={disabled||advancing||!task||!!view.blocked?.includes('학습일')} onClick={exclude} aria-keyshortcuts="5">이 문제 제외 <kbd>5</kbd></button>
+          <button disabled={disabled||advancing||!task||!!view.blocked?.includes('학습일')} onClick={exclude} aria-keyshortcuts="Delete">이 문제 제외 <kbd>Del</kbd></button>
           {task&&editPath&&!mineQuestion&&<button disabled={disabled||advancing} onClick={()=>setEditing(true)}>문제 수정·제보</button>}
           {mineTools&&!mineQuestion&&<button disabled={disabled||advancing} onClick={()=>setMineMode('new')}>이 자리에 새 문제</button>}
           {mineTools&&!mineQuestion&&<button disabled={disabled||advancing} onClick={()=>setMineMode('copy')}>복사해서 고치기</button>}
@@ -324,7 +325,9 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       <button className="quiz-undo" disabled={disabled||advancing||!view.canUndo} onClick={()=>onAction({kind:'undo'})} aria-keyshortcuts="Z Control+Z Meta+Z">되돌리기 <kbd>Z</kbd></button>
       {task?.answer?RATINGS.map((rating,i)=><button key={rating} className={`quiz-grade is-${rating.toLowerCase()}`} disabled={locked}
         onClick={()=>rate(rating)} aria-keyshortcuts={String(i+1)}><span className="quiz-grade-name">{rating}<kbd>{i+1}</kbd></span></button>):
+        hiddenChoices?<button className="quiz-submit" disabled={locked} onClick={showChoices} aria-keyshortcuts="Space Enter">선지 보기 <kbd>Space</kbd></button>:
         <button className="quiz-submit" disabled={locked||!task||!imagesReady} onClick={()=>reveal()} aria-keyshortcuts="Space Enter">답 보기 <kbd>Space</kbd></button>}
+      <button className="quiz-undo quiz-exclude" disabled={disabled||advancing||!task||!!view.blocked?.includes('학습일')} onClick={exclude} aria-keyshortcuts="Delete">제외하기 <kbd>Del</kbd></button>
     </div>
   </section>;
 }

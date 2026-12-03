@@ -1,4 +1,4 @@
-/** Main-Quiz 객관식(2026-11-12): 선지 머리표 1·2·3, 답 보기 전 1–4 선택, 5 제외, 답 뒤 1–4 평가, 답 뒤 스페이스 무시, Z·Ctrl+Z 되돌리기. */
+/** Main-Quiz 객관식(2026-11-12): 선지 머리표 1·2·3, 답 보기 전 1–9 선택, Del 제외(2026-12-03, 예전 5), 답 뒤 1–4 평가, 답 뒤 스페이스 무시, Z·Ctrl+Z 되돌리기. */
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -113,9 +113,14 @@ try {
 
   render(view("multi_select"), "multi");
   await tick();
+  // 2026-12-03: 제외는 Del. 5는 선지가 없어도 아무것도 하지 않는다(4지선다에서 5가 문제를 뺐다).
+  const del = (target: Element = document.activeElement ?? document.body) => target.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", code: "Delete", bubbles: true, cancelable: true }));
+  const beforeDel = actions.length;
   press("5"); await tick();
-  check(actions.at(-1)?.kind === "exclude", "key 5 excludes the question");
-  // 2026-12-03: 주관식 모드의 5지선다에서 5는 5번 선지를 고른다(문제를 제외하지 않는다). 답을 본 뒤 5는 그대로 제외.
+  check(actions.length === beforeDel, "key 5 without a fifth option does nothing");
+  del(); await tick();
+  check(actions.length === beforeDel + 1 && actions.at(-1)?.kind === "exclude", "Del excludes the question");
+  // 2026-12-03: 주관식 모드의 5지선다에서 5는 5번 선지를 고른다(문제를 제외하지 않는다).
   const five = view("mcq");
   five.task!.question = { ...question("mcq"), options: [...question("mcq").options,
     { id: "D", text: "넷째 보기" }, { id: "E", text: "다섯째 보기" }] } as never;
@@ -126,13 +131,44 @@ try {
   press(" "); await tick();
   check(actions.at(-1)?.kind === "reveal" && actions.at(-1)?.response === "선택: E", "5-option question: reveal sends the fifth option ID");
   render(view("mcq", true), "five-answered"); await tick();
+  const afterReveal = actions.length;
   press("5"); await tick();
-  check(actions.at(-1)?.kind === "exclude", "after reveal, 5 still excludes");
+  check(actions.length === afterReveal, "after reveal, 5 does nothing");
+  del(); await tick();
+  check(actions.length === afterReveal + 1 && actions.at(-1)?.kind === "exclude", "after reveal, Del excludes");
   render(view("multi_select"), "multi"); await tick();
   const menu = Array.from(document.querySelectorAll<HTMLButtonElement>(".mq-menu-pop button")).find(b => b.textContent?.startsWith("이 문제 제외"));
-  check(menu && menu.getAttribute("aria-keyshortcuts") === "5", "menu offers 이 문제 제외 with 5");
+  check(menu && menu.getAttribute("aria-keyshortcuts") === "Delete", "menu offers 이 문제 제외 with Del");
   menu!.click(); await tick();
   check(actions.at(-1)?.kind === "exclude", "menu button excludes too");
+  // 하단 줄: 왼쪽 끝 되돌리기, 오른쪽 끝 제외하기.
+  const bar = Array.from(document.querySelectorAll<HTMLButtonElement>(".bank-solve-bar > button"));
+  check(bar[0].classList.contains("quiz-undo") && !bar[0].classList.contains("quiz-exclude") && bar.at(-1)!.classList.contains("quiz-exclude")
+    && bar.at(-1)!.textContent!.startsWith("제외하기"), "bar: 되돌리기 first, 제외하기 last");
+  const barCount = actions.length;
+  bar.at(-1)!.click(); await tick();
+  check(actions.length === barCount + 1 && actions.at(-1)?.kind === "exclude", "bar 제외하기 excludes");
+  del(bar[0]); await tick();
+  check(actions.length === barCount + 2 && actions.at(-1)?.kind === "exclude", "Del excludes while a button has focus");
+  render(view("mcq", true), "bar-answered"); await tick();
+  const answeredBar = Array.from(document.querySelectorAll<HTMLButtonElement>(".bank-solve-bar > button"));
+  check(answeredBar.length === 6 && answeredBar.at(-1)!.classList.contains("quiz-exclude"), "bar after reveal: 되돌리기 · 평가 넷 · 제외하기");
+
+  // 2026-12-03 기억 확인형(recall_first): 첫 Space는 선지를 펴고(기록 없음), 다음 Space가 답 보기다. Enter도 같다.
+  const first = view("mcq");
+  first.task!.question = { ...question("mcq"), mcq_mode: "recall_first" } as never;
+  const submit = () => document.querySelector(".bank-solve-bar .quiz-submit")!.textContent!;
+  for (const [name, hit] of [["Space", () => press(" ")], ["Enter", () => key({ key: "Enter", code: "Enter" })]] as const) {
+    render(first, `recall-first-${name}`); await tick();
+    const n = actions.length;
+    check(!open() && submit().startsWith("선지 보기"), `recall_first: choices start hidden and the bar says 선지 보기 (${name})`);
+    press("2"); await tick();
+    check(!picked().length && actions.length === n, `recall_first: numbers do nothing while hidden (${name})`);
+    hit(); await tick();
+    check(open() && actions.length === n && submit().startsWith("답 보기"), `recall_first: first ${name} opens the choices, no reveal`);
+    press("2"); await tick(); hit(); await tick();
+    check(actions.length === n + 1 && actions.at(-1)?.kind === "reveal" && actions.at(-1)?.response === "선택: B", `recall_first: second ${name} reveals with the pick`);
+  }
 
   render(view("mcq", true), "answered");
   await tick();
