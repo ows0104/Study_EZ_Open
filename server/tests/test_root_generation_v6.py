@@ -120,3 +120,32 @@ started = client.post(BASE + '/sessions', json={'requestId': 's1'}); assert star
 view = client.get('/api/root-learning/sessions/' + started.json()['sessionId']).json()
 assert view['task']['question']['question_id'] == 'Q001' and view['count'] >= 3
 print('PASS a learner studies the v6 revision: no concept map, the question map, prerequisites first')
+
+# 「족보 빼고 출제」(docs/changes/2026-12-04-main-quiz-notes-only): 족보가 등록돼 있어도 올해 필기만 싣고, 게시 전 자료 대조도 같은 기준이다.
+user('admin', True)
+AGAIN = {**NEW, 'restart': True, 'replacePublished': True, 'resumeReason': '교수가 강의록을 바꿨다'}
+assert client.post(URL, json={**AGAIN, 'requestId': 'v6-n0', 'notesOnly': True, 'pipeline': map_tree.PIPELINE3}).status_code == 422
+r = client.post(URL, json={**AGAIN, 'requestId': 'v6-n1', 'notesOnly': True}); assert r.status_code == 200, r.text
+only = r.json()['generation']
+assert only['notesOnly'] is True and [s['id'] for s in only['sources']] == ['S1'] and only['id'] != job['id']
+assert client.post(URL, json={**AGAIN, 'requestId': 'v6-n1'}).status_code == 409           # 같은 요청 ID에 다른 입력
+with SessionLocal() as db:
+    row = db.get(RootGeneration, only['id'])
+    assert row.packet['notesOnly'] is True and [s['kind'] for s in row.packet['sources']] == ['notes_current']
+    assert packet_hash(row.packet) == row.packet['inputHash']
+    map_tree.require_server_packet(row.packet)
+    assert [s['kind'] for s in routes.assets_now(db, 'test', 'demo')] == ['notes_current', 'jokbo']   # 족보 자산은 그대로 등록돼 있다
+print('PASS a notes-only request carries this year\'s notes alone and leaves the jokbo registered')
+
+base2 = '/api/admin/root-generation/' + only['id']
+packet2 = client.get(base2 + '/input').json()['packet']
+built2 = v6.assemble(subject=packet2['subject'], run_id=packet2['runId'], title=packet2['title'], revision=packet2['revision'], sources=SOURCES[:1],
+                     scope='S1은 올해 필기(3쪽)다.', questions=QUESTIONS, items={}, exam_date=packet2.get('examDate'))
+result2 = copy.deepcopy(result)
+result2['document'] = built2['document']
+result2['manifest'].update(inputHash=packet2['inputHash']); result2['manifest']['v6']['order'] = built2['order']
+r = client.put(base2 + '/result', json=json.loads(json.dumps(result2))); assert r.status_code == 200, r.text
+with SessionLocal() as db:
+    assert db.get(RootControl, ('test', 'demo')).revision == packet2['revision']
+    assert all(s['source_id'] != 'S2' for s in db.get(RootGeneration, only['id']).result['document'].get('sources', []))
+print('PASS the notes-only result is published while the jokbo stays registered')

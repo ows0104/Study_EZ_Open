@@ -63,7 +63,7 @@ def legacy_public_job(db, row):
             'pipeline': row.packet.get('pipeline'), 'sources': [{k: s[k] for k in ('id', 'kind', 'filename')} for s in row.packet.get('sources', [])],
             'operatorResumes': len(row.packet.get('operatorResumes', [])),
             # 「새로 출제」 (2026-11-11-main-quiz-start-over): the request this one restarts; packet only.
-            'restartOf': row.packet.get('restartOf')}
+            'restartOf': row.packet.get('restartOf'), 'notesOnly': row.packet.get('notesOnly', False)}
 # ── 사본 끝 ──
 
 
