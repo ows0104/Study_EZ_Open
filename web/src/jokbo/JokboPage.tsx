@@ -419,7 +419,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
       }
       if (event.ctrlKey || event.metaKey) return;
       if (!item) return;
-      // ` 또는 ~(숫자 1 왼쪽 키): 별표(답을 보기 전·본 뒤 모두).
+      // Q: 별표(답을 보기 전·본 뒤 모두).
       if (isStarKey(event)) { event.preventDefault(); star(); return; }
       const n = Number(event.key);
       const enter = event.key === "Enter" || event.key === " ";
@@ -475,6 +475,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
   const repeat = asked.length > 1 ? asked : item.repeatYears?.length ? item.repeatYears : [];
   const changed = new Set(changedChoices(item, items[index - 1]));
   const need = needed(item);
+  const starButton = <StarButton on={Boolean(starKey)} onToggle={star} hint className="jokbo-dock-star" />;
   return (
     <section className="prequiz-learning quiz jokbo-solve">
       {head}
@@ -489,7 +490,6 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
           <span className="jokbo-num">{item.number}번</span>
           {repeat.length > 1 ? <span className="jokbo-repeat">출제 {repeat.join("·")}</span> : null}
           {changed.size ? <span className="jokbo-variant">변형 · 바뀐 선지 {changed.size}</span> : null}
-          <StarButton on={Boolean(starKey)} onToggle={star} hint />
         </div>
         <JokboBody item={item} picked={picked} revealed={shown} verdict={verdict} changed={changed} onPick={pick} eagerImages />
         {!shown && need > 1 ? <p className="bank-note jokbo-need">{need}개</p> : null}
@@ -505,15 +505,17 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
               <span className="quiz-grade-name">{kept ? "오답노트에서 빼기" : "오답노트에 다시 담기"}</span>
             </button>
           ) : null}
+          {starButton}
           <button className={`quiz-grade jokbo-rate jokbo-next is-default is-${kept ? "unknown" : "fine"}`}
             onClick={next} aria-keyshortcuts="Enter Space">
             <span className="quiz-grade-name">{kept ? "다음 · 오답노트에 담김" : "다음"} <kbd>Enter</kbd></span>
           </button>
-        </> : (
+        </> : <>
+          {starButton}
           <button className="quiz-submit jokbo-reveal" onClick={() => reveal(picked)}
             disabled={need > 1 && picked.length !== need && picked.length !== 0}
             aria-keyshortcuts="Enter Space">{picked.length ? "확인" : "답 보기"} <kbd>Enter</kbd></button>
-        )}
+        </>}
       </div>
     </section>
   );
