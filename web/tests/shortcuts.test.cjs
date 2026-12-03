@@ -35,6 +35,13 @@ test('기본 키는 같은 상황·같은 Phase에서 겹치지 않는다', () =
   }
 });
 
+test('족보 답 화면: 담기 1 · 빼기 2', () => {
+  const b = defaults();
+  assert.equal(sc.matchAction(b, 'jokbo', 'back', '1'), 'jokbo.keep');
+  assert.equal(sc.matchAction(b, 'jokbo', 'back', '2'), 'jokbo.drop');
+  assert.equal(sc.matchAction(b, 'jokbo', 'front', '1'), 'jokbo.pick1');
+});
+
 test('행동 ID는 겹치지 않고 서버가 받는 모양이다', () => {
   const ids = sc.ACTIONS.map(a => a.id);
   assert.equal(new Set(ids).size, ids.length);
