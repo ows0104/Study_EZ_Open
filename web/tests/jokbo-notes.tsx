@@ -130,7 +130,7 @@ try {
 
   // `#look`: 여기서 멈춘다(별표·메모가 붙은 답 화면을 눈으로 볼 때).
   if (location.hash === "#look") throw new Error("stopped to look (#look)");
-  await press("3");
+  await press("Enter");
   check(count() === "족보 2 / 3" && !starOn() && !$(".mq-memo"), "the next question starts unstarred with no memo box");
   await press("z");
   check(count() === "족보 1 / 3" && starOn() && $(".mq-memo-text")?.textContent === "선지 3이 헷갈림 `1`", "Z back shows the star and memo again");
@@ -144,7 +144,7 @@ try {
   check(count() === "족보 1 / 2" && $(".jokbo-stem")?.textContent === "문제 A1" && starOn(), "별표만 solves only the starred questions");
   await press("2");
   check($(".mq-memo-text")?.textContent === "선지 3이 헷갈림 `1`", "the saved memo shows after answering again");
-  await press("3"); await press("2"); await press("3");
+  await press("Enter"); await press("2"); await press("Enter");
   check($(".jokbo-done") && !calls.some(c => c.path.endsWith("/rounds")), "a 별표만 run is not counted as a round");
 
   // ── 별표 모아풀기
@@ -156,7 +156,7 @@ try {
   check(startButton().querySelector(".mq-card-count")?.textContent === "3" && !$(".mq-mix-tiers"), "it counts starred questions only and hides the professor scope");
   startButton().click(); await tick();
   const seen: string[] = [];
-  for (let i = 0; i < 3; i++) { seen.push($(".jokbo-stem")!.textContent!); check(starOn(), `starred question ${i + 1} shows its star`); await press("2"); await press("3"); }
+  for (let i = 0; i < 3; i++) { seen.push($(".jokbo-stem")!.textContent!); check(starOn(), `starred question ${i + 1} shows its star`); await press("2"); await press("Enter"); }
   check(seen.slice().sort().join() === "문제 A1,문제 A3,문제 B2", "the run holds exactly the starred questions across lectures");
   check($(".jokbo-done") && !calls.some(c => c.path.endsWith("/rounds")), "별표 모아풀기 is not counted as a round");
 
