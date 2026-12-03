@@ -1,0 +1,113 @@
+{
+  "_note": "발문이 후보를 든 문항(「A, B, C 중 …은?」) 34개를 직접 읽고 쓴 선지. 오답은 발문의 후보뿐이다. answer·explanation이 있으면 공개 문항의 글을 그렇게 고친다(정답에 붙은 수치를 해설로 옮김). 모델을 거치지 않는다.",
+  "261130_02": {
+    "Q067": {"wrong": [{"text": "융모막(chorion)", "why_wrong": "융모막은 양막에 싸인 태아의 바깥쪽에 있다."}]}
+  },
+  "261130_03": {
+    "Q063": {"wrong": [{"text": "피부외배엽(skin ectoderm)", "why_wrong": "피부외배엽끼리는 신경관 바깥에서 이어진다."}]}
+  },
+  "261130_05": {
+    "Q020": {"wrong": [{"text": "Ductus arteriosus", "why_wrong": "RV에서 PA로 나간, 상대적으로 산소가 적은 혈액이 흐른다."}]},
+    "Q023": {"wrong": [{"text": "Descending aorta", "why_wrong": "Ductus arteriosus의 산소가 적은 혈류가 합류한다."}]}
+  },
+  "261130_06": {
+    "Q073": {"wrong": [{"text": "들숨(흡기)", "why_wrong": "가슴샘 음영은 숨을 내쉴 때 더 커 보인다."}]},
+    "Q121": {"wrong": [{"text": "서서 촬영할 때", "why_wrong": "가슴샘 음영은 누워서 촬영할 때 더 넓게 보인다."}]}
+  },
+  "261130_07": {
+    "Q057": {"wrong": [{"text": "돌", "why_wrong": "동그라미를 보고 따라 그리는 것(Copies circle)은 36개월의 소견이다."}]},
+    "Q060": {"wrong": [{"text": "몸짓이 없는 경우", "why_wrong": "몸짓 없이 말만으로 지시를 따르는 것은 평균 10개월로, 몸짓이 있는 경우(평균 7개월)보다 늦다."}]},
+    "Q065": {"wrong": [{"text": "Astrogliogenesis", "why_wrong": "Neuron이 형성되어 이동하기 시작한 뒤에 시작한다."}]},
+    "Q066": {"wrong": [{"text": "Synaptogenesis", "why_wrong": "Astrogliogenesis가 시작한 뒤에 neuron 사이의 연결이 형성되기 시작한다."}]},
+    "Q067": {"wrong": [
+      {"text": "Migration", "why_wrong": "Synaptic pruning이 이 과정보다 늦게 시작하고 늦게까지 이어진다."},
+      {"text": "Astrogliogenesis", "why_wrong": "Synaptic pruning이 이 과정보다 늦게 시작하고 늦게까지 이어진다."},
+      {"text": "Synaptogenesis", "why_wrong": "Synaptic pruning이 이 과정보다 늦게 시작하고 늦게까지 이어진다."},
+      {"text": "Myelination", "why_wrong": "Synaptic pruning이 이 과정보다 늦게 시작하고 늦게까지 이어진다."}]}
+  },
+  "261130_08": {
+    "Q026": {"wrong": [
+      {"text": "I-3", "why_wrong": "환자의 정상인 부모이므로 확정 보인자다."},
+      {"text": "II-1", "why_wrong": "환자의 정상인 부모이므로 확정 보인자다."},
+      {"text": "II-4", "why_wrong": "환자의 정상인 부모이므로 확정 보인자다."},
+      {"text": "II-3", "why_wrong": "확정 보인자 부모 사이의 비이환 자녀로, 보인자 확률이 II-2보다 높다."}]},
+    "Q055": {"wrong": [
+      {"text": "I-2", "why_wrong": "비교의 기준이 되는 사람이다."},
+      {"text": "II-2", "why_wrong": "I-2에서 이어지는 변이 계통에 있다."},
+      {"text": "III-4", "why_wrong": "I-2에서 이어지는 변이 계통에 있다."},
+      {"text": "IV-3", "why_wrong": "I-2에서 이어지는 변이 계통에 있다."}]},
+    "Q073": {"wrong": [{"text": "이형접합체 환자", "why_wrong": "불완전우성에서 이형접합체는 변이 동형접합체보다 가벼운 표현형을 보인다."}]},
+    "Q086": {"wrong": [
+      {"text": "I-1", "why_wrong": "II-2와 II-4에게 변이를 전달한 부계 보유자다."},
+      {"text": "II-2", "why_wrong": "I-1에게서 변이를 받아 발현하지 않지만 보유한다."},
+      {"text": "II-4", "why_wrong": "I-1에게서 변이를 받아 발현하지 않지만 보유한다."},
+      {"text": "III-5", "why_wrong": "IV-4와 같은 가족 변이를 보유한 것으로 추정된다."}]},
+    "Q087": {"wrong": [{"text": "nuclear genome", "why_wrong": "LHON은 미토콘드리아 DNA와 관련된 질환이다."}]}
+  },
+  "261201_02": {
+    "Q046": {"wrong": [{"text": "왼쪽", "why_wrong": "왼쪽 파형은 수축기 정점이 더 낮고 이완기 압력이 더 높아 압력 차이가 더 작다."}]},
+    "Q089": {"wrong": [
+      {"text": "근육량", "why_wrong": "제시된 다섯 지표 가운데 최대 호흡 용량보다 적게 감소한다."},
+      {"text": "기초 대사", "why_wrong": "제시된 다섯 지표 가운데 최대 호흡 용량보다 적게 감소한다."},
+      {"text": "뇌 무게", "why_wrong": "제시된 다섯 지표 가운데 최대 호흡 용량보다 적게 감소한다."},
+      {"text": "콩팥 여과율", "why_wrong": "제시된 다섯 지표 가운데 최대 호흡 용량보다 적게 감소한다."}]},
+    "Q094": {"wrong": [{"text": "수축기 혈압", "why_wrong": "심근으로의 혈액 공급을 줄이는 것은 이완기 혈압의 저하다."}]}
+  },
+  "261202_02": {
+    "Q089": {"wrong": [
+      {"text": "I-1", "why_wrong": "두 무증상 자녀에게 변이를 전달했다."},
+      {"text": "II-2", "why_wrong": "I-1에게서 변이를 받았고 자녀에게 전달했다."},
+      {"text": "II-4", "why_wrong": "I-1에게서 변이를 받은 무증상 보유자다."},
+      {"text": "III-5", "why_wrong": "변이를 보유하고 자녀에게 전달했다."}]},
+    "Q090": {"wrong": [
+      {"text": "망막모세포종", "why_wrong": "세대를 거듭하며 발병 연령이 낮아지는 표현촉진(anticipation)을 보이는 질환이 아니다."},
+      {"text": "말판증후군", "why_wrong": "세대를 거듭하며 발병 연령이 낮아지는 표현촉진(anticipation)을 보이는 질환이 아니다."},
+      {"text": "색소실조증", "why_wrong": "세대를 거듭하며 발병 연령이 낮아지는 표현촉진(anticipation)을 보이는 질환이 아니다."},
+      {"text": "연골무형성증", "why_wrong": "세대를 거듭하며 발병 연령이 낮아지는 표현촉진(anticipation)을 보이는 질환이 아니다."}]}
+  },
+  "261202_03": {
+    "Q032": {
+      "answer": "균형 전좌 보인자",
+      "explanation": "균형 전좌 보인자는 45개이고, 전좌형 다운증후군 환자와 정상 핵형 배우자는 46개다.",
+      "wrong": [
+        {"text": "전좌형 다운증후군 환자", "why_wrong": "유전물질은 불균형하지만 염색체 수는 46개다."},
+        {"text": "정상 핵형 배우자", "why_wrong": "염색체 수는 46개다."}]}
+  },
+  "261202_05": {
+    "Q017": {"wrong": [
+      {"text": "Trisomy 21", "why_wrong": "염색체 수의 변화여서 WGS로 평가할 수 있다."},
+      {"text": "DMD 유전자의 exon deletion", "why_wrong": "복제수 변화여서 WGS로 평가할 수 있다."},
+      {"text": "BRCA1 base substitution", "why_wrong": "염기 변이여서 염기서열 분석으로 확인한다."},
+      {"text": "BCR-ABL genomic rearrangement", "why_wrong": "구조 변이여서 WGS로 검출할 수 있다."}]},
+    "Q026": {"wrong": [
+      {"text": "real-time PCR", "why_wrong": "특정 표적을 보는 검사로 염색체 사이의 교환을 확인하지 못한다."},
+      {"text": "WES (whole-exome sequencing)", "why_wrong": "exon의 염기 변이를 보는 검사로 염색체 사이의 교환을 확인하기 어렵다."},
+      {"text": "array CGH (comparative genomic hybridization)", "why_wrong": "복제수 변화가 없는 균형 전좌는 검출하지 못한다."},
+      {"text": "MLPA (multiplex ligation-dependent probe amplification)", "why_wrong": "복제수 변화가 없는 균형 전좌는 검출하지 못한다."}]},
+    "Q068": {"wrong": [
+      {"text": "karyotyping(핵형검사)", "why_wrong": "염기 변이는 핵형으로 확인할 수 없다."},
+      {"text": "single gene sequencing", "why_wrong": "원인 유전자가 100개 이상이어서 한 유전자만 보는 검사는 적합하지 않다."},
+      {"text": "array CGH (comparative genomic hybridization)", "why_wrong": "복제수 변화를 보는 검사로 염기 변이를 검출하지 못한다."},
+      {"text": "MLPA (multiplex ligation-dependent probe amplification)", "why_wrong": "복제수 변화를 보는 검사로 염기 변이를 검출하지 못한다."}]},
+    "Q114": {"wrong": [{"text": "short read", "why_wrong": "구조 변이 검출에는 long read가 더 유리하다."}]}
+  },
+  "261202_06": {
+    "Q022": {
+      "answer": "약물",
+      "explanation": "약물은 <1%이다. 방사선도 <1%에 해당한다.",
+      "wrong": [
+        {"text": "염색체 이상", "why_wrong": "약 5%로 약물보다 흔하다."},
+        {"text": "단일유전자질환", "why_wrong": "약 20%로 약물보다 흔하다."},
+        {"text": "산모질환", "why_wrong": "약 4%로 약물보다 흔하다."},
+        {"text": "다인자", "why_wrong": "65–75%로 가장 흔한 원인이다."}]},
+    "Q027": {"wrong": [{"text": "저온", "why_wrong": "기형유발 요인으로 다루는 것은 고열이다."}]},
+    "Q031": {"wrong": [{"text": "저혈당", "why_wrong": "저혈당은 기형유발 요인이 아니다."}]},
+    "Q064": {"wrong": [
+      {"text": "NIPT(비침습적 산전검사)", "why_wrong": "선별검사이다."},
+      {"text": "모체혈청검사", "why_wrong": "선별검사이다."}]},
+    "Q100": {"wrong": [{"text": "Heparin", "why_wrong": "Heparin은 태반을 통과하지 않는다."}]}
+  },
+  "261202_07": {
+    "Q102": {"wrong": [{"text": "Selection", "why_wrong": "유리한 genotype의 생식 성공 차이에 의한 변화가 selection이다."}]}
+  }
+}
