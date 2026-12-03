@@ -1,4 +1,5 @@
-/** 족보 풀이 z 되돌리기(2026-11-15, 2026-11-24 무제한·답 취소): 한 칸씩 판 처음까지. 표시 → 답 화면 → 고르기 전. 회독은 한 번만. */
+/** 족보 풀이 z 되돌리기(2026-11-15, 2026-11-24 무제한·답 취소): 한 칸씩 판 처음까지. 다음 문제 → 답 화면 → 고르기 전. 회독은 한 번만.
+ *  2026-12-03-jokbo-no-rating: 답 뒤에 고르는 표시가 없다. Enter로 넘어가고, 틀린 문제는 「오답노트에서 빼기」로만 표시를 쓴다. */
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -71,21 +72,37 @@ try {
   check(!picked(), "the choice is cleared to pick again");
   await press("2");
   check(revealed() && document.querySelector(".jokbo-rate.is-default")?.classList.contains("is-fine"), "re-answering grades the new choice");
+  check(!document.querySelector(".jokbo-keep"), "a correct answer offers nothing to choose");
   await press("2");
-  check(count() === "족보 2 / 3" && !revealed() && marks().join() === "I1=mid", "rating moves to question 2");
+  check(count() === "족보 1 / 3" && revealed(), "number keys no longer rate on the answer screen");
+  await press("Enter");
+  check(count() === "족보 2 / 3" && !revealed() && marks().join() === "", "Enter moves to question 2 without writing a mark");
 
   await press("z");
   check(count() === "족보 1 / 3" && revealed(), "z returns to question 1's answer screen");
-  check(marks().join() === "I1=mid,I1=null", "z restores the band from before the rating");
+  check(marks().join() === "", "z writes no mark either");
   await press("z");
   check(count() === "족보 1 / 3" && !revealed() && undos().join() === "I1=wrong,I1=correct", "a second z takes back that answer too");
   await press("z");
   check(count() === "족보 1 / 3" && !revealed() && undos().length === 2, "z stops at the first question");
 
-  await press("3"); await press("Enter");
+  await press("3");
+  const keep = () => document.querySelector<HTMLButtonElement>(".jokbo-keep");
+  check(keep()?.textContent?.includes("오답노트에서 빼기") && document.querySelector(".jokbo-next")?.textContent?.includes("오답노트에 담김"),
+    "a wrong answer is kept in the wrong notes and can be taken out");
+  // `#look`: 여기서 멈춘다(틀린 답 화면의 독을 눈으로 볼 때).
+  if (location.hash === "#look") throw new Error("stopped to look (#look)");
+  keep()!.click(); await tick();
+  check(marks().join() === "I1=null" && keep()?.textContent?.includes("다시 담기"), "taking it out clears the mark and offers to put it back");
+  keep()!.click(); await tick();
+  check(marks().join() === "I1=null,I1=high" && keep()?.textContent?.includes("오답노트에서 빼기"), "putting it back restores the mark");
+  await press("Enter");
+  check(count() === "족보 2 / 3" && marks().length === 2, "moving on writes nothing more");
   await press("2"); await press("Enter");
-  await press("2"); await press("1");
+  await press("2"); await press("Enter");
   check(done(), "finishing reaches the done screen");
+  check(document.querySelector(".jokbo-today")?.textContent?.includes("틀림 1") && document.querySelectorAll(".jokbo-kept-card").length === 1,
+    "the done screen counts the wrong answer and lists it");
   const rounds = () => calls.filter(c => c.path.endsWith("/rounds")).length;
   check(rounds() === 1, "the round is recorded once");
 
@@ -97,6 +114,7 @@ try {
   check(count() === "족보 1 / 3" && revealed(), "z keeps going back across questions");
   check(undos().join() === "I1=wrong,I1=correct,I3=correct,I2=correct", "each taken-back answer is undone once, newest first");
   check(answers().length === 5, "z never re-records an answer");
+  check(marks().length === 2, "z back over a kept wrong answer writes no mark");
 
   await press("Enter");
   await press("2"); await press("Enter");

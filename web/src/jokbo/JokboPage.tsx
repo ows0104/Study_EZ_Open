@@ -9,7 +9,7 @@ import type { JokboBand, JokboDoc, JokboItem, JokboItemNote, JokboMark, JokboRes
 import { JokboBody } from "./JokboBody";
 import { isStarKey, noteKeys, StarButton, useItemNotes, type ItemNotes } from "./itemNotes";
 import { FigureProvider, useFreshFigures } from "./figures";
-import { RATINGS, shownBand, useMarkWriter, type Shown } from "./marks";
+import { RATINGS, shownBand, useMarkWriter } from "./marks";
 import {
   changedChoices, defaultScope, grade, needed, otherYears, pickItems, professorsOf, sameItemIds, yearsOf,
   type JokboOrder, type JokboScope, type Verdict,
@@ -30,13 +30,18 @@ import "./jokbo.css";
  * 고르면 바로 정답·선지별 해설이 나온다.
  *
  * 2026-11-14 개편(사용자 「예습퀴즈 느낌」): 풀이·끝 화면을 예습 퀴즈 틀(머리줄·진행 막대·카드·아래 독)로.
- * 답을 본 뒤 독에서 **모르겠음 · 주의 · 괜찮음**을 골라야 넘어간다 — 고른 것이 오답노트 표시다.
+ * (2026-12-03까지는 답을 본 뒤 독에서 모르겠음 · 주의 · 괜찮음을 골라야 넘어갔다. 아래 「표시 단계 없앰」으로 바뀌었다.)
  * 끝 화면은 이번에 오답노트에 넣은 문제를 답·해설과 함께 펼쳐 둔다.
  * 틀리면 서버가 먼저 high(모르겠음)를 붙이고, 사람이 고른 값이 그 뒤에 덮는다.
  *
  * 회독(2026-11-14 사용자 「첫 페이지에서 설정한 만큼 다 풀고 마무리 페이지에 도착했으면 1회독」):
  * 진입 화면에서 고른 범위 전부(또는 끝 화면 「다시 풀기」로 같은 범위 전부)를 끝까지 풀어 끝 화면에 닿으면
  * 서버에 1회독을 남긴다. 「이 문제만 다시 풀기」처럼 일부만 다시 푼 것은 세지 않는다.
+ *
+ * 표시 단계 없앰(2026-12-03-jokbo-no-rating, 사용자 「모르겠음/주의/괜찮음 표시 좀 고치고 싶은데」→「네, 그렇게 해줘」):
+ * 답을 본 뒤 고르는 것이 없다. 틀리면 서버가 오답노트에 담고(high), 맞히면 표시를 건드리지 않는다. Enter로 다음 문제.
+ * 맞혔지만 다시 볼 문제는 별표가 맡는다. 실수로 틀린 문제는 답 화면의 「오답노트에서 빼기」나 오답노트에서 뺀다.
+ * 예전에 고른 주의(mid)·low 기록은 그대로 둔다 — 새로 만들지 않을 뿐이다.
  *
  * 메모·별표(2026-12-03-jokbo-memo-star, 사용자 「사실상 복습퀴즈랑 똑같이」): 답을 본 뒤 복습 퀴즈와 같은 「내 메모」 상자,
  * `로 별표. 시작 화면의 「별표만」은 이 강의의 별표 문항만 푼다(회독으로 세지 않는다).
@@ -334,8 +339,10 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
   const toggleStar = notes.toggleStar;
   const star = useCallback(() => { if (item) toggleStar(starKey ?? item.id); }, [item, starKey, toggleStar]);
   const verdict = shown ? results[results.length - 1]?.verdict : undefined;
-  // 독의 기본값(Enter·Space): 틀렸으면 모르겠음, 그 밖은 괜찮음.
-  const suggested: Shown = verdict === "wrong" ? "high" : null;
+  // 지금 이 문항이 오답노트에 있는가(이번에 틀렸거나 전부터 담겨 있던 것).
+  const kept = item ? bands[item.id] ?? null : null;
+  // 답 화면에서 「오답노트에서 빼기」를 누르기 직전의 표시. 「다시 담기」가 이 값으로 돌린다.
+  const [removed, setRemoved] = useState<JokboBand | null>(null);
 
   const reveal = useCallback((choice: number[]) => {
     if (!item || shown) return;
@@ -346,16 +353,24 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
     onAnswered(item.id, v);
   }, [item, shown, onAnswered]);
 
-  const rate = useCallback((band: Shown) => {
+  /** 다음 문제로. 표시는 바꾸지 않고 지금 값(틀려서 붙은 high, 빼서 null, 전부터 있던 값)을 이번 판 결과에 적는다. */
+  const next = useCallback(() => {
     if (!item || !shown) return;
-    const before = item.id in bands ? bands[item.id] : null;
-    onRate(item.id, band);
-    setResults(prev => prev.map((r, i) => (i === prev.length - 1 ? { ...r, band, before } : r)));
+    const now = item.id in bands ? bands[item.id] : null;
+    setResults(prev => prev.map((r, i) => (i === prev.length - 1 ? { ...r, band: shownBand(now), before: now } : r)));
     setIndex(i => i + 1);
     setPicked([]);
     setShown(false);
+    setRemoved(null);
     window.scrollTo({ top: 0 });
-  }, [item, shown, bands, onRate]);
+  }, [item, shown, bands]);
+
+  /** 답 화면의 「오답노트에서 빼기」↔「다시 담기」. */
+  const toggleKept = useCallback(() => {
+    if (!item || !shown) return;
+    if (kept) { setRemoved(kept); onRate(item.id, null); }
+    else if (removed) { onRate(item.id, removed); setRemoved(null); }
+  }, [item, shown, kept, removed, onRate]);
 
   /**
    * z: 직전 화면으로 한 칸씩, 이번 판 처음까지(2026-11-15 도입, 2026-11-24 사용자 「일반 복습 강의처럼 체크한 답도 취소」).
@@ -372,8 +387,10 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
       setResults(prev => prev.slice(0, -1));
       setPicked([]);
       setShown(false);
+      setRemoved(null);
     } else {
       if (last.band === undefined) return;
+      // 넘길 때 표시를 바꾸지 않았으니 돌릴 것도 없다(같은 값이면 쓰지 않는다). 예전 판에서 되살린 결과만 실제로 돌린다.
       onRate(last.item.id, last.before ?? null);
       setResults(prev => prev.map((r, i) => (i === prev.length - 1 ? { ...r, band: undefined, before: undefined } : r)));
       setIndex(i => i - 1);
@@ -411,12 +428,11 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
         else if (enter) { event.preventDefault(); reveal(picked); }
         return;
       }
-      if (Number.isInteger(n) && n >= 1 && n <= RATINGS.length) { event.preventDefault(); rate(RATINGS[n - 1].key); }
-      else if (enter) { event.preventDefault(); rate(suggested); }
+      if (enter) { event.preventDefault(); next(); }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [item, shown, picked, pick, reveal, rate, undo, suggested, star]);
+  }, [item, shown, picked, pick, reveal, next, undo, star]);
 
   // 끝 화면에 닿으면 한 번만. 판마다 새로 마운트된다(key=round).
   const counted = useRef(false);
@@ -482,16 +498,18 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
         {shown && memoError ? <p className="notice is-error" role="alert">{memoError}</p> : null}
       </div>
 
-      <div className="quiz-bar pq-dock jokbo-dock" aria-label={shown ? "오답노트" : "답"}>
-        {shown ? RATINGS.map((r, i) => {
-          const isDefault = r.key === suggested;
-          return (
-            <button key={r.tone} className={`quiz-grade jokbo-rate is-${r.tone}${isDefault ? " is-default" : ""}`}
-              onClick={() => rate(r.key)} aria-keyshortcuts={isDefault ? `${i + 1} Enter Space` : String(i + 1)}>
-              <span className="quiz-grade-name">{r.label} <kbd>{isDefault ? `${i + 1} / Enter` : i + 1}</kbd></span>
+      <div className="quiz-bar pq-dock jokbo-dock" aria-label={shown ? "다음" : "답"}>
+        {shown ? <>
+          {kept || removed ? (
+            <button className="quiz-grade jokbo-keep" aria-pressed={Boolean(kept)} onClick={toggleKept}>
+              <span className="quiz-grade-name">{kept ? "오답노트에서 빼기" : "오답노트에 다시 담기"}</span>
             </button>
-          );
-        }) : (
+          ) : null}
+          <button className={`quiz-grade jokbo-rate jokbo-next is-default is-${kept ? "unknown" : "fine"}`}
+            onClick={next} aria-keyshortcuts="Enter Space">
+            <span className="quiz-grade-name">{kept ? "다음 · 오답노트에 담김" : "다음"} <kbd>Enter</kbd></span>
+          </button>
+        </> : (
           <button className="quiz-submit jokbo-reveal" onClick={() => reveal(picked)}
             disabled={need > 1 && picked.length !== need && picked.length !== 0}
             aria-keyshortcuts="Enter Space">{picked.length ? "확인" : "답 보기"} <kbd>Enter</kbd></button>
@@ -511,8 +529,7 @@ function JokboDone({ head, items, results, bands, onLeave, onRetry }: {
 }) {
   const kept = results.filter(r => r.band);
   const right = results.filter(r => r.verdict === "correct").length;
-  const unknown = results.filter(r => r.band === "high").length;
-  const caution = results.filter(r => r.band === "mid").length;
+  const wrong = results.filter(r => r.verdict === "wrong").length;
   return (
     <section className="prequiz-learning pq-done jokbo-done">
       {head}
@@ -520,8 +537,8 @@ function JokboDone({ head, items, results, bands, onLeave, onRetry }: {
         <div className="pq-today-text">
           <h2>족보 완료</h2>
           <p><b>{results.length}</b>문항 · 맞힘 <b>{right}</b>
-            {unknown ? <> · 모르겠음 <b className="jokbo-count-unknown">{unknown}</b></> : null}
-            {caution ? <> · 주의 <b className="jokbo-count-caution">{caution}</b></> : null}</p>
+            {wrong ? <> · 틀림 <b className="jokbo-count-unknown">{wrong}</b></> : null}
+            {kept.length ? <> · 오답노트 <b>{kept.length}</b></> : null}</p>
         </div>
         <div className="pq-actions">
           <button className="pill-button" onClick={() => onRetry(items)}>다시 풀기</button>
@@ -532,7 +549,7 @@ function JokboDone({ head, items, results, bands, onLeave, onRetry }: {
       {kept.length ? (
         <section className="prequiz-difficult jokbo-kept">
           <header className="prequiz-difficult-head">
-            <h3>오답노트에 넣은 문제 <b>{kept.length}</b></h3>
+            <h3>오답노트에 있는 문제 <b>{kept.length}</b></h3>
             <span className="jokbo-kept-tools">
               <Link className="pill-button" to="/wrong-notes">오답노트</Link>
               <button className="pill-button" onClick={() => onRetry(kept.map(r => r.item))}>이 문제만 다시 풀기</button>
@@ -546,7 +563,8 @@ function JokboDone({ head, items, results, bands, onLeave, onRetry }: {
                 <li key={r.item.id} className={`jokbo-kept-card is-${label.tone}`}>
                   <div className="jokbo-meta">
                     <span className="jokbo-kept-index">{i + 1}</span>
-                    <span className={`jokbo-rating-tag is-${label.tone}`}>{label.label}</span>
+                    {r.verdict === "wrong" ? <span className="jokbo-rating-tag is-unknown">틀림</span>
+                      : now === null ? <span className="jokbo-rating-tag is-fine">뺌</span> : null}
                     <span className="jokbo-who">{r.item.yearLabel}</span>
                     <span className="jokbo-num">{r.item.number}번</span>
                   </div>

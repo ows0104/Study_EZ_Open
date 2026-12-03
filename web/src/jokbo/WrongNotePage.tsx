@@ -8,13 +8,14 @@ import type { JokboBand, JokboItemNote, JokboNoteEntry, JokboNotes } from "../ty
 import { JokboBody } from "./JokboBody";
 import { memoPathOf, putStar, StarButton } from "./itemNotes";
 import { FigureProvider, useFreshFigures } from "./figures";
-import { RATINGS, RatingButtons, postAnswer, putBand, shownBand, type Shown } from "./marks";
+import { KeepButton, RATINGS, postAnswer, putBand, shownBand, type Shown } from "./marks";
 import { grade, needed, type Verdict } from "./selection";
 import "../bank/main-quiz.css";
 import "./jokbo.css";
 
 /**
- * 족보 오답노트(2026-11-14 사용자 지시). 족보 퀴즈에서 모르겠음·주의로 넣은 문제를 모은다.
+ * 족보 오답노트(2026-11-14 사용자 지시). 족보 퀴즈에서 틀린 문제(와 전에 모르겠음·주의로 넣은 문제)를 모은다.
+ * 2026-12-03-jokbo-no-rating: 카드 아래 세 버튼 대신 「오답노트에서 빼기 ↔ 다시 담기」 하나.
  *
  * 강의 칩으로 거르고, 목록은 강의별로 묶는다(2026-11-14 개편 「강의별로 분류」).
  * 카드는 답을 가린 채 시작한다. 선지를 고르면 채점하고(틀리면 다시 모르겠음), 「답 보기」로 그냥 열 수도 있다.
@@ -245,7 +246,7 @@ function NoteCard({ entry, entered, index, open, band, onBand, onAnswered, starr
         onEditing={() => setMemoError("")} onSaved={onMemo} onError={setMemoError} /> : null}
       {revealed && memoError ? <p className="notice is-error" role="alert">{memoError}</p> : null}
 
-      <RatingButtons band={band} onChange={onBand} />
+      <KeepButton band={band} entered={entered} onChange={onBand} />
     </li>
   );
 }

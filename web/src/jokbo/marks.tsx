@@ -8,6 +8,9 @@ import type { Verdict } from "./selection";
  *
  * 모르겠음 high · 주의 mid(맞혔지만 나중에 볼 수도 있음) · 괜찮음 null(오답노트에서 뺌).
  * 저장 값은 그대로다. 예전의 low(하 헷갈림)는 고치지 않고 **주의로 보인다** — 사람이 누를 때만 바뀐다.
+ *
+ * 2026-12-03-jokbo-no-rating: 풀이에서 이 셋을 고르는 단계를 없앴다. 틀리면 서버가 high를 붙이고, 사람은 빼기(null)만 한다.
+ * 주의(mid)는 새로 만들지 않는다. 전에 고른 주의·low 기록은 오답노트에 그대로 남고 이름도 그대로 보인다.
  */
 export type Shown = "high" | "mid" | null;
 
@@ -95,17 +98,16 @@ export function useMarkWriter(split: (key: string) => { eventId: string; itemId:
   return { bands, setBands, answered, rate, unanswer };
 }
 
-/** 오답노트 카드 아래 세 버튼. 지금 표시가 눌려 있다. */
-export function RatingButtons({ band, onChange }: { band: JokboBand | null; onChange: (next: Shown) => void }) {
-  const now = shownBand(band);
+/** 오답노트 카드 아래: 빼기 ↔ 다시 담기(들어올 때의 표시로). 2026-12-03까지는 모르겠음·주의·괜찮음 세 버튼이었다. */
+export function KeepButton({ band, entered, onChange }: { band: JokboBand | null; entered: Shown; onChange: (next: Shown) => void }) {
+  const kept = shownBand(band) !== null;
   return (
-    <div className="jokbo-ratings" role="radiogroup" aria-label="오답노트">
-      {RATINGS.map(r => (
-        <button key={r.tone} type="button" role="radio" className={`jokbo-rating is-${r.tone}`}
-          aria-checked={now === r.key} onClick={() => { if (now !== r.key) onChange(r.key); }}>
-          {r.label}
-        </button>
-      ))}
+    <div className="jokbo-ratings">
+      <button type="button" className={`jokbo-rating${kept ? "" : " is-removed"}`} aria-pressed={kept}
+        onClick={() => onChange(kept ? null : entered)}>
+        {kept ? "오답노트에서 빼기" : "다시 담기"}
+      </button>
+      {kept ? null : <span className="jokbo-removed-note">뺌 · 다음에 들어오면 목록에서 사라집니다</span>}
     </div>
   );
 }
