@@ -1,0 +1,196 @@
+{
+  "id": "2026-12-03-custom-shortcuts",
+  "title": "풀이 단축키 사용자 지정(계정별 서버 저장)",
+  "area": "site",
+  "created_at": "2026-12-03T06:14:28.709022+00:00",
+  "required_checks": [
+    "web",
+    "server"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-12-03T06:17:05.244182+00:00",
+      "evidence": "사용자(2026-12-03 채팅): 「단축키를 사용자마다 바꿀 수 있게 하자. 상황(예습, 복습, 족보)마다 Phase(앞면, 뒷면)에서 할 수 있는 행동(공통, 문제유형마다)을 정리하고, 그때 단축키를 지정할 수 있게하자. 행동 하나당 여러개의 키를 지정할 수 있지만, 같은 Phase에서 다른행동은 같은 키를 지정하지 못하게 하자. 단축키 지정을 누르면 현재 Phase, (문제 유형)에 해당하는 행동을 먼저 보이고, 자세히를 누르면 다른 Phase, 다른 문제유형도 보이게 하자.」 → 설계안(행동 표·창·저장 위치·범위 밖) 제시 → 「서버에 저장해줘」",
+      "scope": "server: user_shortcuts 표 모델·GET/PUT /api/me/shortcuts·테스트·경로 계약. web: 새 src/shortcuts, PreQuiz·RootSolve·BankQuestion·RootOrder·JokboPage·JokboBody·itemNotes의 키 처리와 키 표시, 이용방법 문단. docs: deployment.md·usage-actions.md·map.md·create_table.py. 운영 표 생성과 master 병합은 별도 확인",
+      "evidence_version": 2,
+      "source_hash": "f77fe66aa6c521b1a99972d66e97cfc995b8e52fc243ad11363d5e216ee58b90",
+      "plan_hash": "015065f065c9831b15c1137ae2c016b3baae1fa623d42755c9013bb39d94bbac",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "release_hash": "e26cb03c72bae2d9f71fc96d951c0c1129145033fcfbb6c6b70c6e3b865ce8fd"
+    }
+  },
+  "checks": [
+    {
+      "name": "server",
+      "at": "2026-12-03T06:17:34.101290+00:00",
+      "command": [
+        "C:/Users/ows01/Documents/Python Scripts/Study_EZ_Open/server/.venv/Scripts/python.exe",
+        "-c",
+        "import subprocess,sys,os; os.chdir('server'); sys.exit(max(subprocess.call([sys.executable,'-m','tests',f]) for f in ('shortcuts','route_contract','personal_prompts','usage_actions','startup_auth')))"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "f77fe66aa6c521b1a99972d66e97cfc995b8e52fc243ad11363d5e216ee58b90",
+      "plan_hash": "015065f065c9831b15c1137ae2c016b3baae1fa623d42755c9013bb39d94bbac",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-03-custom-shortcuts/1796278642059130900-server.log"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-03T06:18:03.415203+00:00",
+      "command": [
+        "node",
+        "-e",
+        "const {execSync}=require('child_process');process.chdir('web');execSync('npm run typecheck',{stdio:'inherit'});execSync('npm run build',{stdio:'inherit'});execSync('node --test tests/shortcuts.test.cjs tests/jokbo-selection.test.cjs tests/jokbo-resume.test.cjs tests/prequiz-cloze.test.cjs',{stdio:'inherit'})"
+      ],
+      "exit_code": 2,
+      "evidence_version": 2,
+      "source_hash": "f77fe66aa6c521b1a99972d66e97cfc995b8e52fc243ad11363d5e216ee58b90",
+      "plan_hash": "015065f065c9831b15c1137ae2c016b3baae1fa623d42755c9013bb39d94bbac",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-03-custom-shortcuts/1796278659336148000-web.log"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-03T06:18:41.256480+00:00",
+      "command": [
+        "node",
+        "-e",
+        "const {execSync}=require('child_process');process.chdir('web');execSync('npm run typecheck',{stdio:'inherit'});execSync('npm run build',{stdio:'inherit'});execSync('node --test tests/shortcuts.test.cjs tests/jokbo-selection.test.cjs tests/jokbo-resume.test.cjs tests/prequiz-cloze.test.cjs',{stdio:'inherit'})"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "2ba9dccf3f6fc027b3aef910bb118a03183bc5b69a6688035e09c97f381322de",
+      "plan_hash": "015065f065c9831b15c1137ae2c016b3baae1fa623d42755c9013bb39d94bbac",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-03-custom-shortcuts/1796278696212992200-web.log",
+      "web_artifact": "a9e6cfa1eed445fc5eb3183932f22678d3f02e3a2d5aac7b54972729b69b3741",
+      "web_environment": "508ac568315d056ba7d1efed62c09fc2b2f8f7056c8f17f54890d4e25084cbb2"
+    },
+    {
+      "name": "server",
+      "at": "2026-12-03T06:18:57.774495+00:00",
+      "command": [
+        "C:/Users/ows01/Documents/Python Scripts/Study_EZ_Open/server/.venv/Scripts/python.exe",
+        "-c",
+        "import subprocess,sys,os; os.chdir('server'); sys.exit(max(subprocess.call([sys.executable,'-m','tests',f]) for f in ('shortcuts','route_contract','personal_prompts','usage_actions','startup_auth')))"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "2ba9dccf3f6fc027b3aef910bb118a03183bc5b69a6688035e09c97f381322de",
+      "plan_hash": "015065f065c9831b15c1137ae2c016b3baae1fa623d42755c9013bb39d94bbac",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-03-custom-shortcuts/1796278725134803500-server.log"
+    }
+  ],
+  "review": {
+    "at": "2026-12-03T06:21:40.013894+00:00",
+    "summary": "자체 리뷰(2026-12-03): 세 풀이 화면의 키 처리 diff를 다시 읽음 — 입력칸·열린 dialog에서는 듣지 않고, 버튼 포커스의 Space·Enter는 브라우저에 맡기며(족보는 기존대로 화면이 받는다), 할 수 있는 행동일 때만 preventDefault. 기본 키는 옛 동작과 대조(족보 Shift+Q 누락을 찾아 기본 키에 추가). 서버는 모양만 검증·계정 격리·승인 사용자만. 운영 표 생성과 병합은 미승인으로 release.md에 적음.",
+    "evidence_version": 2,
+    "source_hash": "2ba9dccf3f6fc027b3aef910bb118a03183bc5b69a6688035e09c97f381322de",
+    "plan_hash": "015065f065c9831b15c1137ae2c016b3baae1fa623d42755c9013bb39d94bbac",
+    "inputs": [
+      ".github",
+      "bridge",
+      "content",
+      "data/timetable",
+      "platform",
+      "pyproject.toml",
+      "requirements.txt",
+      "scripts",
+      "server",
+      "studyez_contracts",
+      "tests/bridge",
+      "tests/contracts",
+      "tests/development",
+      "uv.lock",
+      "web"
+    ]
+  },
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-03T06:21:40.217522+00:00"
+}

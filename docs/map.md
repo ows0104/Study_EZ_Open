@@ -52,6 +52,7 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 | 공지·이용방법 | [web/src/notices](../web/src/notices), [notices.py](../server/app/routes/notices.py) |
 | 자유 노트(블록 편집기·태그) | [web/src/notes](../web/src/notes), [notes.py](../server/app/routes/notes.py), [구현 기록](changes/2026-11-07-free-notes/spec.md) |
 | 카드 수정과 덱 반영 | [cards.py](../server/app/routes/cards.py), [runner/site_edits.py](../runner/site_edits.py), [quizgen/site_edits.py](../quizgen/site_edits.py) |
+| 풀이 단축키(예습·Main-Quiz·족보) 행동 표·사용자 지정 | [catalog.ts](../web/src/shortcuts/catalog.ts), [지정 창](../web/src/shortcuts/ShortcutDialog.tsx), [저장](../web/src/shortcuts/store.ts), [API](../server/app/routes/me.py) `/me/shortcuts`, [설계](changes/2026-12-03-custom-shortcuts/spec.md) |
 | 로그인·API 요청 | [web/src/auth.tsx](../web/src/auth.tsx), [web/src/api.ts](../web/src/api.ts), [server/app/auth.py](../server/app/auth.py) |
 | 화면 색·여백 | [web/src/styles](../web/src/styles) |
 | 덱 모아받기 | [web/src/bundle](../web/src/bundle), [bundles.py](../server/app/routes/bundles.py) |

@@ -13,6 +13,9 @@ import { SlideImage } from "../SlideImage";
 import { useQuizSlidePreload } from "./useQuizSlidePreload";
 import { PreQuizDifficult } from "./PreQuizDifficult";
 import { FeedbackButton } from "../feedback/FeedbackButton";
+import { ariaKeys, keyToken, matchAction } from "../shortcuts/catalog";
+import { Keys, ShortcutButton } from "../shortcuts/ShortcutDialog";
+import { useShortcuts } from "../shortcuts/store";
 
 /** 예습은 한 번 이해를 확인하고, 수업에서 들을 질문을 남긴다. */
 export function PreQuiz({ subject, runId, title, onDone }: {
@@ -115,32 +118,33 @@ export function PreQuiz({ subject, runId, title, onDone }: {
     setForcedId(""); setRevealed(null); setError("");
   }
   const canUndo = Boolean(payload?.undoable && (mode !== "difficult" || seen.size > 0));
+  // 단축키는 사용자가 바꿀 수 있다(2026-12-03, shortcuts/catalog.ts의 preview.*). 앞면 = 답을 펴기 전, 뒷면 = 편 뒤.
+  const { bindings } = useShortcuts();
+  const phase = item && revealed?.itemId === item.itemId ? "back" : "front";
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.altKey
+      if (event.defaultPrevented || event.repeat || event.isComposing
         || document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']")) return;
-      const key = event.key.toLowerCase();
-      if (key === "z" && !event.shiftKey && canUndo) {
-        event.preventDefault();
-        void undo();
+      const token = keyToken(event);
+      const action = matchAction(bindings, "preview", phase, token);
+      if (!action) return;
+      if (action === "preview.undo") {
+        if (canUndo) { event.preventDefault(); void undo(); }
         return;
       }
-      if (event.ctrlKey || event.shiftKey || !item) return;
-      const feedback = revealed?.itemId === item.itemId;
-      if ((key === " " || key === "enter") && !target?.closest("button, a, summary, [role='button']")) {
-        event.preventDefault();
-        if (feedback) void check(true);
-        else void reveal();
-      } else if (feedback && (key === "1" || key === "2")) {
-        event.preventDefault();
-        void check(key === "2");
-      }
+      if (!item) return;
+      // 버튼·링크에 포커스가 있으면 Space·Enter는 브라우저가 그것을 누르게 둔다.
+      if ((token === "Space" || token === "Enter") && target?.closest("button, a, summary, [role='button']")) return;
+      event.preventDefault();
+      if (action === "preview.reveal") void reveal();
+      else if (action === "preview.understood") void check(true);
+      else if (action === "preview.unsure") void check(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [item, revealed, busy, canUndo]);
+  }, [item, revealed, busy, canUndo, bindings, phase]);
   if (!payload) return <section className="prequiz-learning">
     <p className={`notice${error ? " is-error" : ""}`}>{error || "예습 문항을 불러오는 중…"}</p>
   </section>;
@@ -160,6 +164,7 @@ export function PreQuiz({ subject, runId, title, onDone }: {
         prequiz={{ subject, runId, title: payload.title, itemId: item.itemId, stem: item.stem,
           ...(revealed?.itemId === item.itemId ? { answer: revealed.answer, explanation: revealed.explanation } : {}) }} />
       {isAdmin ? <a className="pill-button" href={lectureHref({ subject, runId }) + cardsHash("pre", item.itemId)} target="_blank" rel="noreferrer">이 카드 고치기</a> : null}
+      <ShortcutButton context="preview" phase={phase} />
     </span> : null}
   </header>;
   if (!item) {
@@ -176,7 +181,7 @@ export function PreQuiz({ subject, runId, title, onDone }: {
             {targets.length ? <> · 헷갈림 <b className="pq-today-miss">{targets.length}</b></> : null}</p> : null}
         </div>
         <div className="pq-actions">
-          <button className="pill-button" disabled={busy || !canUndo} onClick={undo} aria-keyshortcuts="Z">되돌리기 <kbd>Z</kbd></button>
+          <button className="pill-button" disabled={busy || !canUndo} onClick={undo} aria-keyshortcuts={ariaKeys(bindings["preview.undo"])}>되돌리기 <Keys keys={bindings["preview.undo"]} /></button>
           {ordered.length ? <button className="pill-button" disabled={busy} onClick={() => start()}>다시 훑어보기</button> : null}
           {studyTrack === "extra" ? <button className="pill-button" onClick={() => switchTrack("core")}>예습으로</button> : null}
           <a className="pq-start-button" href="/">예습 마치기</a>
@@ -232,10 +237,10 @@ export function PreQuiz({ subject, runId, title, onDone }: {
       {error ? <p role="alert" className="notice is-error">{error}</p> : null}
     </div>
     <div className="quiz-bar pq-dock" aria-label="이해 확인">
-      <button className="quiz-undo" disabled={busy || !canUndo} onClick={undo} aria-keyshortcuts="Z">되돌리기 <kbd>Z</kbd></button>
-      {!feedback ? <button className="quiz-submit pq-reveal" disabled={busy} onClick={reveal} aria-keyshortcuts="Space Enter">{busy ? "불러오는 중…" : <>답과 설명 보기 <kbd>Space</kbd></>}</button>
-        : <><button className="quiz-grade pq-choice is-unsure" disabled={busy} onClick={() => check(false)} aria-keyshortcuts="1"><span className="quiz-grade-name">아직 헷갈려요 <kbd>1</kbd></span></button>
-          <button className="quiz-grade pq-choice is-understood" disabled={busy} onClick={() => check(true)} aria-keyshortcuts="2 Space Enter"><span className="quiz-grade-name">이해했어요 <kbd>2 / Space</kbd></span></button></>}
+      <button className="quiz-undo" disabled={busy || !canUndo} onClick={undo} aria-keyshortcuts={ariaKeys(bindings["preview.undo"])}>되돌리기 <Keys keys={bindings["preview.undo"]} /></button>
+      {!feedback ? <button className="quiz-submit pq-reveal" disabled={busy} onClick={reveal} aria-keyshortcuts={ariaKeys(bindings["preview.reveal"])}>{busy ? "불러오는 중…" : <>답과 설명 보기 <Keys keys={bindings["preview.reveal"]} /></>}</button>
+        : <><button className="quiz-grade pq-choice is-unsure" disabled={busy} onClick={() => check(false)} aria-keyshortcuts={ariaKeys(bindings["preview.unsure"])}><span className="quiz-grade-name">아직 헷갈려요 <Keys keys={bindings["preview.unsure"]} /></span></button>
+          <button className="quiz-grade pq-choice is-understood" disabled={busy} onClick={() => check(true)} aria-keyshortcuts={ariaKeys(bindings["preview.understood"])}><span className="quiz-grade-name">이해했어요 <Keys keys={bindings["preview.understood"]} max={2} /></span></button></>}
     </div>
   </section>;
 }

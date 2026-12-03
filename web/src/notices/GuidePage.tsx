@@ -8,6 +8,7 @@
  *     칸의 두 자리 ·  ○ □      calendar/EventChip.tsx · CalendarPage.tsx 범례
  *     패널의 세 덩이            calendar/EventPanel.tsx · PreviewAction.tsx
  *     풀이 단축키               lecture/Quiz.tsx (`onKey`)
+ *     바꿀 수 있는 단축키(기본값)  shortcuts/catalog.ts — 예습·Main-Quiz·족보 풀이
  *     모아받기                  bundle/BundleButton.tsx
  *     공부 흐름 그림의 색        styles/base.css `--fam-*` — 패널의 갈래 색 그대로
  */
@@ -168,6 +169,12 @@ export function GuidePage() {
 
       <section id="quiz">
         <h2>웹에서 풀기</h2>
+        <p><b>단축키 바꾸기</b>: 아래에 적힌 키는 기본값이고, 예습(Pre-Quiz)·Main-Quiz·족보 풀이의 키는 각자 바꿀 수 있습니다.
+          예습과 족보 풀이 화면 위쪽의 <b>단축키</b>, Main-Quiz의 <b>더 보기 → 단축키 지정</b>을 누르면 지금 화면(앞면·뒷면, 문제 유형)에서 쓰는 행동과 키가 먼저 나오고,
+          <b>자세히</b>를 누르면 그 풀이의 나머지 면·문제 유형까지 나옵니다. 키 옆 ×를 누르면 그 키가 빠지고, <b>+ 키</b>를 누른 뒤 원하는 키를 누르면 붙습니다.
+          한 행동에 키를 여러 개 둘 수 있지만 같은 면에서는 한 키를 한 행동에만 쓸 수 있어서, 이미 쓰는 키는 그 행동에서 먼저 빼야 합니다.
+          「이 문제 보류」·「답만 보기」처럼 기본 키가 없는 행동에도 키를 붙일 수 있습니다. 바꾼 키는 내 계정에 저장되어 다른 기기에서도 같고, 버튼 옆 키 표시도 바뀝니다.
+        </p>
         <p><b>Main-Quiz</b>는 답을 따로 입력하지 않고 먼저 떠올린 뒤 <kbd>Space</kbd> 또는 <kbd>Enter</kbd>로 답을 확인합니다.
           답을 열면 <b>Again·Hard·Good·Easy</b> 중 하나를 누르거나 <kbd>1</kbd>~<kbd>4</kbd>로 평가합니다. 지도나 선지를 보았더라도 네 평가를 모두 선택할 수 있습니다.
           객관식 선지는 1·2·3·4 번호로 표시되며, 답을 열기 전 <kbd>1</kbd>~<kbd>4</kbd>로 그 번호 선지를 고릅니다.
