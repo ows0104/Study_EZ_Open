@@ -88,6 +88,23 @@ def blanks(question: dict) -> list[str]:
     return [m.strip() for m in _BLANK.findall(question.get('question') or '')]
 
 
+def choice_groups(question: dict) -> list[dict] | None:
+    """나눠 묻는 문항의 묶음 [{label, correct}] 또는 None. v6 모양의 문항을 본다.
+
+    공개 문서에서 `mcq.groups`가 읽는 것과 같은 기준이다: 빈칸이 여럿인 cloze는 빈칸마다, 답이 모두 「이름: 값」인 나열은 이름마다."""
+    from studyez_contracts.roots import mcq
+    if question.get('format') == 'cloze':
+        found = [{'label': f'빈칸 {i + 1}', 'correct': b} for i, b in enumerate(blanks(question))]
+    elif question.get('format') == 'list':
+        hits = [mcq._LABELED.match(a) if isinstance(a, str) else None for a in question.get('answers') or []]
+        if not hits or not all(hits) or len({mcq.normalized(m.group(1)) for m in hits}) != len(hits):
+            return None
+        found = [{'label': m.group(1).strip(), 'correct': m.group(2).strip()} for m in hits]
+    else:
+        return None
+    return found if 2 <= len(found) <= mcq.MAX_GROUPS else None
+
+
 def pad_ids(questions: list) -> dict[str, str]:
     """`Q65`처럼 자릿수만 다른 id를 `Q065`로 맞춘다. 선행 문항이 가리키는 곳도 같이 바꾼다. {옛 id: 새 id}.
 
@@ -562,10 +579,15 @@ def mcq_asset(document: dict, choices: dict) -> dict:
         q = questions.get(qid)
         if q is None:
             continue
-        if not mcq.eligible(q) or mcq.groups(q):
-            skipped[qid] = '묶음 문항이거나 선지를 붙일 수 없는 형식'
+        if not mcq.eligible(q):
+            skipped[qid] = '선지를 붙일 수 없는 형식'
             continue
-        wrong = [{'id': mcq.choice_id(qid, c['text']), 'text': c['text'], 'source': row['wrong'][c['id']].get('from') or 'made',
+        found, mine = mcq.groups(q), row.get('groups')
+        if bool(found) != bool(mine) or found and [mcq.normalized(g['correct']) for g in found] != [mcq.normalized(g['correct']) for g in mine]:
+            skipped[qid] = '묶음이 공개 문서와 다르다'       # 선지를 쓸 때 본 묶음과 문서의 묶음이 같아야 번호가 맞는다
+            continue
+        wrong = [{'id': mcq.choice_id(qid, c['text'], c.get('group')), 'text': c['text'], **({'group': c['group']} if found else {}),
+                  'source': row['wrong'][c['id']].get('from') or 'made',
                   'why_wrong': row['wrong'][c['id']]['why_wrong']} for c in row['choices'] if c['id'] in row['wrong']]
         entry = {'question_hash': authored_hash(q), 'wrong': wrong}
         errors = mcq.entry_errors_v2(q, entry)
