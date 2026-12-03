@@ -8,8 +8,9 @@ import { DeleteQuizDialog } from "./DeleteQuizDialog";
 import { BankSolve, type BatchStudy } from "./BankSolve";
 import { useBankUndo } from "./useBankUndo";
 import { useStudyTimetable } from "./useStudyTimetable";
-import { jokboMixHref, mixHref } from "./mixLinks";
-import { MIX_RUN, readRun, runPosition, RUN_STATE } from "../jokbo/resume";
+import { JOKBO_STARRED_HREF, jokboMixHref, mixHref } from "./mixLinks";
+import { MIX_RUN, readRun, runPosition, RUN_STATE, syncRun } from "../jokbo/resume";
+import "../jokbo/runSync";
 import "./batch.css";
 
 type Lecture = Pick<StudyLecture, "subject" | "runId" | "title" | "date">;
@@ -21,7 +22,21 @@ export function BankBatchPage() {
   const me = useMe();
   const navigate = useNavigate();
   // 끝나지 않은 족보 모아풀기 판(2026-12-01-jokbo-resume). 목록을 열 때마다 읽는다.
-  const [jokboRun] = useState(() => readRun(MIX_RUN));
+  const [jokboRun, setJokboRun] = useState(() => readRun(MIX_RUN));
+  // 폰↔웹(2026-12-02-jokbo-run-sync): 다른 기기에서 풀던 모아풀기 판도 막대에.
+  useEffect(() => {
+    let alive = true;
+    void syncRun(MIX_RUN).then(got => { if (alive) setJokboRun(got); });
+    return () => { alive = false; };
+  }, []);
+  // 별표한 족보 문항 수(2026-12-03-jokbo-memo-star). 있으면 막대에 「별표 모아풀기」.
+  const [jokboStars, setJokboStars] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    api<{ notes: unknown[] }>("/api/jokbo/notes?starred=true")
+      .then(got => { if (alive) setJokboStars(got.notes.length); }).catch(() => { /* 못 읽으면 단추 없이 */ });
+    return () => { alive = false; };
+  }, []);
   const storageKey = `studyez-batch:${me?.id ?? ""}`;
   const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -132,6 +147,7 @@ export function BankBatchPage() {
       : <StudyOverview events={events} hiddenKeys={hiddenKeys} managing={managing || auditing || deleting !== null}
         onVisibility={(keys, hidden, count) => void setVisibility(keys, hidden, count)} onDeleteQuiz={me?.isAdmin ? setDeleting : undefined}
         jokboResume={jokboRun ? { ...runPosition(jokboRun), onClick: () => navigate(jokboMixHref(jokboRun.eventIds), { state: { [RUN_STATE]: true } }) } : undefined}
+        jokboStarred={jokboStars ? { count: jokboStars, onClick: () => navigate(JOKBO_STARRED_HREF) } : undefined}
         onStart={(chosen, kind) => {
         // 2026-11-18부터 모아풀기는 Main-Quiz 강의를 섞는다(RootBatch). 족보 모아풀기는 고른 강의의 시간표 칸으로(JokboMix).
         navigate(kind === "jokbo" ? jokboMixHref(chosen.flatMap(l => eventIdOf(l) ?? [])) : mixHref(chosen));

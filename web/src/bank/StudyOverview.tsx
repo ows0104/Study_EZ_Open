@@ -164,10 +164,12 @@ const VIEW_KEY = "studyez-list-view";
 const VIEWS = ["type", "order"] as const;
 
 /** 강의 목록: 블럭의 모든 강의와 카드 단계, 골라서 모아풀기. */
-export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], onVisibility, managing = false, onDeleteQuiz, jokboResume }: {
+export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], onVisibility, managing = false, onDeleteQuiz, jokboResume, jokboStarred }: {
   events: TimetableEvent[]; onStart: (lectures: StudyLecture[], kind: MixKind) => void;
   /** 끝나지 않은 족보 모아풀기 판(2026-12-01-jokbo-resume). 있으면 고른 강의가 없어도 막대에 「족보 이어풀기」. */
   jokboResume?: { at: number; total: number; onClick: () => void };
+  /** 별표한 족보 문항 수(2026-12-03-jokbo-memo-star). 있으면 막대에 「별표 모아풀기」. */
+  jokboStarred?: { count: number; onClick: () => void };
   adminActions?: (lectures: StudyLecture[]) => React.ReactNode;
   hiddenKeys?: string[]; onVisibility?: (keys: string[], hidden: boolean, count: number) => void; managing?: boolean;
   onDeleteQuiz?: (lectures: StudyLecture[]) => void;
@@ -375,7 +377,7 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
     </div>
     {!scoped.length ? <p className="list-empty">강의 없음</p> : null}
 
-    {chosen.length || jokboResume ? <div className="pick-bar" role="region" aria-label="모아풀기">
+    {chosen.length || jokboResume || jokboStarred ? <div className="pick-bar" role="region" aria-label="모아풀기">
       {chosen.length ? <>
         <span><b>{chosen.length}개 강의</b> 선택 · 오늘 복습 {number(pickedDue)}장</span>
         <span className="pick-spacer" />
@@ -387,6 +389,8 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
       </> : null}
       {jokboResume ? <button type="button" className="pick-start is-resume" disabled={managing} onClick={jokboResume.onClick}>
         <Icon.play /> 족보 이어풀기 <b className="pick-count">{jokboResume.at} / {jokboResume.total}</b></button> : null}
+      {jokboStarred ? <button type="button" className="pick-start is-resume is-starred" disabled={managing} onClick={jokboStarred.onClick}>
+        <span aria-hidden="true">★</span> 별표 모아풀기 <b className="pick-count">{jokboStarred.count}</b></button> : null}
     </div> : null}
 
     <details className="list-more" onToggle={e => setMore(e.currentTarget.open)}>

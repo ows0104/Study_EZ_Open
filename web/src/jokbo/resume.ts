@@ -8,6 +8,10 @@ import type { Verdict } from "./selection";
  * 판 상태를 이 브라우저에 둔다. 문항은 키만 두고 복원할 때 새로 받은 족보 문서에서 찾는다 — 그림 주소도 새것이 된다.
  * 모아풀기는 조합과 무관하게 하나(`jokbo-run:mix`), 강의 하나 족보는 칸마다 하나.
  * 새 판은 첫 답을 고를 때부터 저장해 이전 판을 대신한다. 끝 화면에 닿으면 지운다.
+ *
+ * 폰↔웹(docs/changes/2026-12-02-jokbo-run-sync): 판은 서버(`/api/jokbo/run`)에도 둔다. 화면은 `saveRun`·`dropRun`·`syncRun`만 부른다.
+ * 로컬 사본마다 동기화 표시를 둔다 — put(아직 못 보냄: 로컬이 정본) · delete(지운 것을 아직 못 알림) · synced(서버와 같음: 서버가 정본).
+ * 표시가 없는 로컬 판은 #303 때 저장된 것이다. 서버에 판이 없으면 한 번 올린다.
  */
 
 /** 이번 판 결과 한 줄. `band`가 없으면 답만 보고 표시를 아직 안 고른 것. `before`: 표시 고르기 직전 값(Z용). */
@@ -32,6 +36,8 @@ export type SavedRun = {
 export type Restored = { items: JokboItem[]; results: RunResult[]; shown: boolean };
 
 export const MIX_RUN = "jokbo-run:mix";
+/** 별표만 모아풀기(2026-12-03-jokbo-memo-star)의 판. 강의 모아풀기 판과 따로 둔다. */
+export const STAR_RUN = "jokbo-run:starred";
 /** history state 열쇠: 풀이 중이거나 「이어풀기」로 열린 화면(`runHistory.ts`). */
 export const RUN_STATE = "jokboRun";
 export const eventRun = (eventId: string) => `jokbo-run:event:${eventId}`;
@@ -119,4 +125,112 @@ export function restoreRun(run: SavedRun, find: (id: string) => JokboItem | unde
 export function sameEvents(a: string[], b: string[]): boolean {
   const x = new Set(a);
   return x.size === new Set(b).size && b.every(id => x.has(id));
+}
+
+// ─────────────────────────────────────────────── 서버 동기화(폰↔웹)
+
+/** 서버 이어풀기 판. `runSync.ts`가 API로 채운다. 없으면 이 브라우저에만 둔다. */
+export type RunRemote = {
+  get: (slot: string) => Promise<unknown>;
+  put: (slot: string, run: SavedRun) => Promise<void>;
+  del: (slot: string) => Promise<void>;
+};
+type Mark = "put" | "delete" | "synced";
+
+let remote: RunRemote | null = null;
+export function setRunRemote(next: RunRemote | null) { remote = next; }
+
+export const PUSH_DELAY_MS = 1500;
+const MARK = "jokbo-run-sync:";
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** 로컬 열쇠(`jokbo-run:mix`) → 서버 자리(`mix`). */
+export const slotOf = (key: string) => key.slice("jokbo-run:".length);
+
+function rawRun(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function readMark(key: string): Mark | null {
+  try {
+    const got = localStorage.getItem(MARK + key);
+    return got === "put" || got === "delete" || got === "synced" ? got : null;
+  } catch { return null; }
+}
+function setMark(key: string, mark: Mark | null) {
+  try { if (mark) localStorage.setItem(MARK + key, mark); else localStorage.removeItem(MARK + key); } catch { /* 무시 */ }
+}
+function cancelPush(key: string) {
+  const timer = timers.get(key);
+  if (timer !== undefined) clearTimeout(timer);
+  timers.delete(key);
+}
+
+/** 판 저장: 이 브라우저에 바로, 서버에는 잠깐 모아서. */
+export function saveRun(key: string, run: Omit<SavedRun, "v" | "at">) {
+  writeRun(key, run);
+  setMark(key, "put");
+  if (!remote) return;
+  cancelPush(key);
+  timers.set(key, setTimeout(() => { void pushRun(key); }, PUSH_DELAY_MS));
+}
+
+/** 못 보낸 판을 서버에 보낸다. 보내는 사이 바뀌지 않았으면 synced. */
+export async function pushRun(key: string): Promise<void> {
+  cancelPush(key);
+  if (!remote || readMark(key) !== "put") return;
+  const raw = rawRun(key);
+  const run = parseRun(raw);
+  if (!run) return;
+  try {
+    await remote.put(slotOf(key), run);
+    if (rawRun(key) === raw && readMark(key) === "put") setMark(key, "synced");
+  } catch { /* 다음 저장·읽기에서 다시 */ }
+}
+
+/** 페이지를 떠날 때: 모으던 것을 바로 보낸다. */
+export function flushRuns() {
+  for (const key of [...timers.keys()]) void pushRun(key);
+}
+
+/** 판 지우기(끝 화면·되살릴 문항이 없음). 서버에도 알린다. */
+export function dropRun(key: string) {
+  cancelPush(key);
+  clearRun(key);
+  setMark(key, "delete");
+  if (!remote) return;
+  remote.del(slotOf(key)).then(() => { if (readMark(key) === "delete") setMark(key, null); }).catch(() => { /* 다음 읽기에서 다시 */ });
+}
+
+/**
+ * 화면이 열릴 때: 이어 풀 판을 서버와 맞춰 돌려준다.
+ * put이면 로컬이 정본(다시 보낸다), delete면 판 없음(다시 지운다), synced면 서버가 정본.
+ * 서버를 못 읽으면 로컬 판. 읽는 사이 이 기기에서 저장·지우기가 있었으면 그쪽이 정본.
+ */
+export async function syncRun(key: string): Promise<SavedRun | null> {
+  const mark = readMark(key);
+  if (!remote) return readRun(key);
+  if (mark === "put") { void pushRun(key); return readRun(key); }
+  const slot = slotOf(key);
+  if (mark === "delete") {
+    try { await remote.del(slot); if (readMark(key) === "delete") setMark(key, null); } catch { /* 다음에 */ }
+    return readRun(key);
+  }
+  const before = rawRun(key);
+  let got: unknown;
+  try { got = await remote.get(slot); } catch { return readRun(key); }
+  if (readMark(key) !== mark || rawRun(key) !== before) return readRun(key);
+  const server = got ? parseRun(JSON.stringify(got)) : null;
+  if (server) {
+    try { localStorage.setItem(key, JSON.stringify(server)); } catch { /* 무시 */ }
+    setMark(key, "synced");
+    return server;
+  }
+  const local = parseRun(before);
+  if (local && mark === null) { // #303 때 이 브라우저에만 둔 판: 한 번 올린다
+    setMark(key, "put");
+    void pushRun(key);
+    return local;
+  }
+  clearRun(key);
+  setMark(key, null);
+  return null;
 }

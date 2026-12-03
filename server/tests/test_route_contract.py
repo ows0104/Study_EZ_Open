@@ -241,6 +241,8 @@ def main() -> None:
     # 2026-11-14: 족보 회독 — 끝 화면에 닿으면 1회독(jokbo_round 표).
     # 2026-11-18: 족보 모아풀기 — 여러 시간표 칸의 족보 요약(읽기).
     # 2026-11-24: 족보 풀이 Z로 고른 답 취소 — answer가 준 before로 jokbo_mark 한 줄을 돌린다.
+    # 2026-12-02: 족보 이어풀기 폰↔웹 — 끝나지 않은 판 읽기·저장·지우기(jokbo_run 표).
+    # 2026-12-03: 족보 내 메모·별표(jokbo_note 표) — 읽기, 메모 쓰기, 별표 붙이기·떼기.
     jokbo_routes = """GET /api/jokbo/events/{event_id}
 GET /api/jokbo/events/{event_id}/summary
 POST /api/jokbo/summaries
@@ -249,7 +251,13 @@ GET /api/jokbo/wrong-notes
 POST /api/jokbo/events/{event_id}/items/{item_id}/answer
 POST /api/jokbo/events/{event_id}/items/{item_id}/answer/undo
 PUT /api/jokbo/events/{event_id}/items/{item_id}/mark
+GET /api/jokbo/notes
+PUT /api/jokbo/events/{event_id}/items/{item_id}/memo
+PUT /api/jokbo/events/{event_id}/items/{item_id}/star
 POST /api/jokbo/events/{event_id}/rounds
+GET /api/jokbo/run
+PUT /api/jokbo/run
+DELETE /api/jokbo/run
 PUT /api/admin/jokbo/events/{event_id}
 GET /api/admin/jokbo/figures/{name}
 PUT /api/admin/jokbo/figures/{name}"""

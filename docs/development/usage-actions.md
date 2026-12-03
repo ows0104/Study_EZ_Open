@@ -21,6 +21,6 @@ rcreate(개인 복습 대화 만들기), rmine(개인 복습 링크 열기). scr
 `root_event`는 start·reveal(시도)·rate·undo·tier·generation·generated·skip·exclude·mine·memo·map_view를 센다.
 publication(러너 게시)·focus·optional(과목 설정, 강의 없음)·map(풀이 중 지도 펼침)은 세지 않는다.
 
-서버에 쓰이지만 아직 이용현황에 없는 사용자 행동: 족보 회독 시작(`jokbo_round`), 플로팅 노트(`user_note`),
+서버에 쓰이지만 아직 이용현황에 없는 사용자 행동: 족보 회독 시작(`jokbo_round`), 족보 내 메모·별표(`jokbo_note`, 2026-12-03), 플로팅 노트(`user_note`),
 Quiz Bank 내 문제·중요도·보류(은행 상태 JSON), 예습·복습 프롬프트 수정, 숨긴 강의(`study_hidden_lecture`),
 사이트 피드백(`site_feedback`, 관리 피드백 탭). 더하려면 위 1~5를 따른다.

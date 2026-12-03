@@ -27,6 +27,12 @@ deploy-revision.ps1이 해당 버전으로 100% 트래픽을 명시 전환하고
 2026-11-14 족보 회독은 API 배포 전에 `jokbo_round` 표를 만들고 RLS를 확인한다(`changes/2026-11-14-jokbo-read/create_table.py`).
 표 없이 배포하면 시간표 학습 집계가 실패한다([설계](changes/2026-11-14-jokbo-read/spec.md)).
 
+2026-12-02 족보 이어풀기 폰↔웹은 API 배포 전에 `jokbo_run` 표를 만들고 RLS를 확인한다(`changes/2026-12-02-jokbo-run-sync/create_table.py`).
+표 없이 배포하면 `/api/jokbo/run`만 실패하고 웹은 이 브라우저 판으로 동작한다([설계](changes/2026-12-02-jokbo-run-sync/spec.md)).
+
+2026-12-03 족보 내 메모·별표는 API 배포 전에 `jokbo_note` 표를 만들고 RLS를 확인한다(`changes/2026-12-03-jokbo-memo-star/create_table.py`,
+`jokbo_run`도 같이 만든다). 표 없이 배포하면 `/api/jokbo/notes`·메모·별표 쓰기와 **오답노트 읽기**(`/api/jokbo/wrong-notes`)가 실패한다.
+
 2026-10-19 학습 기록 보존은 API 배포 전에 `init-db`로 `bank_version`,
 `bank_state_archive` 표를 만들고 RLS 활성화를 확인한다. 은행 교체·공용 문항 수정은
 원본 은행과 사용자 상태를 같은 트랜잭션에서 보관한 후, 내용이 같은 문항의 기록만

@@ -2,13 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { Icon } from "../shell/icons";
-import type { JokboItem, JokboMark, JokboResponse } from "../types/jokbo";
+import type { JokboItem, JokboItemNote, JokboMark, JokboResponse } from "../types/jokbo";
 import { jokboMixHref, readJokboMix } from "../bank/mixLinks";
+import { useNoteLecture } from "../notes/noteLecture";
+import { noteKeys, useItemNotes } from "./itemNotes";
 import { useMarkWriter } from "./marks";
 import { JokboSolve, lectureTitle, ResumeButton, type RunProgress } from "./JokboPage";
 import { useRunHistory } from "./runHistory";
 import { FigureProvider, useFreshFigures } from "./figures";
-import { clearRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, toSaved, writeRun, type Restored } from "./resume";
+import { dropRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, saveRun, STAR_RUN, syncRun, toSaved, type Restored } from "./resume";
+import "./runSync";
 import { professorsOf, type JokboScope } from "./selection";
 import { canSame, laneItems, mixKey, shuffle, splitKey, spread, tagItems, type MixOrder } from "./mixOrder";
 import "../bank/main-quiz.css";
@@ -24,6 +27,9 @@ import "./jokbo.css";
  *
  * 이어풀기(2026-12-01-jokbo-resume): 끝나지 않은 판 하나를 고른 강의 조합과 무관하게 저장한다(`MIX_RUN`).
  * 새 판은 첫 답을 고를 때 이전 판을 대신한다. 조합이 다른 화면의 「이어풀기」는 저장된 조합의 주소로 옮겨 간다.
+ *
+ * 별표만 모아풀기(2026-12-03-jokbo-memo-star, `?starred=1`): 강의를 고르지 않는다. 별표가 붙은 문항의 강의를 모두 받아
+ * 별표 문항만 낸다(교수 범위는 고르지 않는다). 판은 강의 모아풀기와 따로 저장하고(`STAR_RUN`), 회독으로 세지 않는다.
  */
 
 type Lane = { eventId: string; data?: JokboResponse; error?: string };
@@ -31,10 +37,30 @@ type Lane = { eventId: string; data?: JokboResponse; error?: string };
 export function JokboMixPage() {
   const [search] = useSearchParams();
   const eventIds = useMemo(() => readJokboMix(search), [search]);
+  if (search.get("starred") === "1") return <StarredMix />;
   return <Mix key={eventIds.join(",")} eventIds={eventIds} />;
 }
 
-function Mix({ eventIds }: { eventIds: string[] }) {
+/** 별표 문항을 읽어 그 강의들로 모아풀기를 연다. */
+function StarredMix() {
+  const [starred, setStarred] = useState<JokboItemNote[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    api<{ notes: JokboItemNote[] }>("/api/jokbo/notes?starred=true")
+      .then(got => { if (alive) setStarred(got.notes); })
+      .catch((cause: unknown) => { if (alive) setError((cause as Error).message); });
+    return () => { alive = false; };
+  }, []);
+  const eventIds = useMemo(() => [...new Set((starred ?? []).map(n => n.eventId))], [starred]);
+  const only = useMemo(() => new Set((starred ?? []).map(n => mixKey(n.eventId, n.itemId))), [starred]);
+  if (error) return <main className="main-quiz-learning jokbo-learning"><p className="notice is-error">{error}</p></main>;
+  if (!starred) return <main className="main-quiz-learning jokbo-learning"><p className="event-panel-loading">불러오는 중…</p></main>;
+  return <Mix eventIds={eventIds} only={only} />;
+}
+
+function Mix({ eventIds, only }: { eventIds: string[]; only?: Set<string> }) {
+  const runKey = only ? STAR_RUN : MIX_RUN;
   const navigate = useNavigate();
   const [lanes, setLanes] = useState<Lane[]>(() => eventIds.map(eventId => ({ eventId })));
   const [loading, setLoading] = useState(true);
@@ -46,14 +72,26 @@ function Mix({ eventIds }: { eventIds: string[] }) {
   // 시작 화면에서 고른 범위 전부. 이것을 통째로 푼 판만 회독으로 센다(강의마다 1).
   const range = useRef<{ items: JokboItem[]; events: string[] } | null>(null);
   const { bands, setBands, answered, rate, unanswer } = useMarkWriter(splitKey);
-  const [saved, setSaved] = useState(() => readRun(MIX_RUN));
+  const notes = useItemNotes(splitKey);
+  const loadNotes = notes.load;
+  const [saved, setSaved] = useState(() => readRun(runKey));
+  // 폰↔웹(2026-12-02-jokbo-run-sync): 다른 기기에서 풀던 판도 서버에서 읽어 온다.
+  useEffect(() => {
+    let alive = true;
+    void syncRun(runKey).then(got => { if (alive) setSaved(got); });
+    return () => { alive = false; };
+  }, [runKey]);
   const [initial, setInitial] = useState<Restored | null>(null);
   const run = useRunHistory();
   const figures = useFreshFigures(useCallback(() => Promise.all(eventIds.map(id =>
     api<JokboResponse>(`/api/jokbo/events/${encodeURIComponent(id)}`).then(got => got.doc).catch(() => null)))
     .then(docs => docs.flatMap(d => d?.items ?? [])), [eventIds]));
 
-  useEffect(() => { document.title = "족보 모아풀기 · Study_EZ"; }, []);
+  const name = only ? "별표 모아풀기" : "족보 모아풀기";
+  useEffect(() => { document.title = `${name} · Study_EZ`; }, [name]);
+  const [solving, setSolving] = useState<string | null>(null);
+  // 플로팅 노트의 「＋강의명」: 지금 푸는 문항의 강의(강의 하나 족보·복습 퀴즈와 같게).
+  useNoteLecture(solving);
 
   useEffect(() => {
     let alive = true;
@@ -63,6 +101,9 @@ function Mix({ eventIds }: { eventIds: string[] }) {
         // 표시를 못 읽어도 풀 수는 있다.
         const got = await api<{ marks: JokboMark[] }>(`/api/jokbo/marks?eventId=${encodeURIComponent(eventId)}`).catch(() => ({ marks: [] as JokboMark[] }));
         if (alive) setBands(prev => ({ ...Object.fromEntries(got.marks.map(m => [mixKey(eventId, m.itemId), m.band])), ...prev }));
+        // 메모·별표도 못 읽어도 풀 수는 있다.
+        const mine = await api<{ notes: JokboItemNote[] }>(`/api/jokbo/notes?eventId=${encodeURIComponent(eventId)}`).catch(() => ({ notes: [] as JokboItemNote[] }));
+        if (alive) loadNotes(mine.notes, n => mixKey(eventId, n.itemId));
         return { eventId, data };
       } catch (cause) {
         return { eventId, error: cause instanceof ApiError && cause.status === 404 ? "족보 없음" : (cause as Error).message };
@@ -77,7 +118,9 @@ function Mix({ eventIds }: { eventIds: string[] }) {
   const fallback: JokboScope = live.some(l => canSame(l.data.doc)) ? "same" : "more";
   const scopeOf = (l: Lane & { data: JokboResponse }): JokboScope => scopes[l.eventId] ?? fallback;
   // 2026-11-24 「5시간 안에 푼 문제 빼기」 제거(사용자 지시): 고른 범위 전부를 낸다.
-  const itemsOf = (l: Lane & { data: JokboResponse }, scope = scopeOf(l)) => laneItems(l.data.doc, scope);
+  const itemsOf = (l: Lane & { data: JokboResponse }, scope = scopeOf(l)) => (only
+    ? l.data.doc.items.filter(it => noteKeys(it).some(id => only.has(mixKey(l.eventId, id))))
+    : laneItems(l.data.doc, scope));
   const total = live.reduce((n, l) => n + itemsOf(l).length, 0);
   const choosable = live.filter(l => canSame(l.data.doc));
   const sameOn = live.filter(l => scopeOf(l) === "same").length;
@@ -89,10 +132,10 @@ function Mix({ eventIds }: { eventIds: string[] }) {
 
   const lookup = useMemo(() => new Map(live.map(l => [l.eventId, l.data.doc])), [live]);
   const titleOf = useCallback((item?: JokboItem) => {
-    if (!item) return `족보 모아풀기 · ${live.length}개 강의`;
+    if (!item) return `${name} · ${live.length}개 강의`;
     const doc = lookup.get(splitKey(item.id).eventId);
     return doc ? lectureTitle(doc) : "";
-  }, [lookup, live.length]);
+  }, [lookup, live.length, name]);
   const whoOf = useCallback((item: JokboItem) => {
     const { eventId, itemId } = splitKey(item.id);
     const doc = lookup.get(eventId);
@@ -106,7 +149,8 @@ function Mix({ eventIds }: { eventIds: string[] }) {
     const parts = live.map(l => tagItems(l.eventId, itemsOf(l)));
     const items = order === "spread" ? spread(parts) : shuffle(parts);
     if (!items.length) return;
-    range.current = { items, events: live.filter((_, i) => parts[i].length).map(l => l.eventId) };
+    // 별표만 푸는 판은 고른 범위 전부가 아니라 회독으로 세지 않는다.
+    range.current = only ? null : { items, events: live.filter((_, i) => parts[i].length).map(l => l.eventId) };
     play(items);
   }
   const retry = (items: JokboItem[]) => play(items);
@@ -114,14 +158,14 @@ function Mix({ eventIds }: { eventIds: string[] }) {
   /** 저장된 판으로. 고른 강의가 다르면 저장된 조합의 화면으로 옮겨 가서 거기서 되살린다. */
   function resume() {
     if (!saved) return;
-    if (!sameEvents(saved.eventIds, eventIds)) {
+    if (!only && !sameEvents(saved.eventIds, eventIds)) {
       navigate(jokboMixHref(saved.eventIds), { state: { [RUN_STATE]: true } });
       return;
     }
     if (loading) return; // 문서를 다 받기 전에 되살리면 문항이 없어 보여 저장된 판을 지우게 된다
     const byKey = new Map(live.flatMap(l => tagItems(l.eventId, l.data.doc.items).map(it => [it.id, it] as const)));
     const got = restoreRun(saved, key => byKey.get(key));
-    if (!got) { clearRun(MIX_RUN); setSaved(null); return; }
+    if (!got) { dropRun(runKey); setSaved(null); return; }
     if (saved.full) range.current = { items: got.items, events: [...new Set(got.items.map(it => splitKey(it.id).eventId))] };
     play(got.items, got);
   }
@@ -131,10 +175,10 @@ function Mix({ eventIds }: { eventIds: string[] }) {
 
   const progress = (p: RunProgress) => {
     if (!queue) return;
-    if (p.done) clearRun(MIX_RUN);
-    else writeRun(MIX_RUN, toSaved(eventIds, queue, p.results, p.shown, queue === range.current?.items));
+    if (p.done) dropRun(runKey);
+    else saveRun(runKey, toSaved(eventIds, queue, p.results, p.shown, queue === range.current?.items));
   };
-  const exit = () => { setQueue(null); run.clear(); setSaved(readRun(MIX_RUN)); };
+  const exit = () => { setQueue(null); setSolving(null); run.clear(); setSaved(readRun(runKey)); };
   const finished = useCallback(() => {
     for (const eventId of range.current?.events ?? [])
       api(`/api/jokbo/events/${encodeURIComponent(eventId)}/rounds`, { method: "POST" }).catch(() => { /* 회독 기록 실패는 끝 화면을 막지 않는다 */ });
@@ -150,8 +194,8 @@ function Mix({ eventIds }: { eventIds: string[] }) {
   if (queue) return (
     <main className="main-quiz-learning jokbo-learning">
       <FigureProvider value={figures}>
-        <JokboSolve key={round} items={queue} bands={bands} titleOf={titleOf} hideableTitle whoOf={whoOf}
-          initial={initial} onProgress={progress}
+        <JokboSolve key={round} items={queue} bands={bands} notes={notes} titleOf={titleOf} hideableTitle whoOf={whoOf}
+          initial={initial} onProgress={progress} onItem={it => setSolving(it ? titleOf(it) || null : null)}
           onExit={exit} onLeave={back} onRetry={retry} onAnswered={answered} onRate={rate} onUnanswer={unanswer}
           onFinish={queue === range.current?.items ? finished : undefined} />
       </FigureProvider>
@@ -168,12 +212,14 @@ function Mix({ eventIds }: { eventIds: string[] }) {
             </button>
             <span className="mq-badge jokbo-badge">족보</span>
           </p>
-          <h1>족보 모아풀기 · {eventIds.length}개 강의</h1>
+          <h1>{name} · {eventIds.length}개 강의</h1>
         </div></header>
-        {!eventIds.length ? <p className="notice">고른 강의가 없습니다. <Link to="/study">강의 목록</Link>에서 강의를 체크하세요.</p> : <>
+        {!eventIds.length ? (only
+          ? <p className="notice">별표한 문제가 없습니다. 족보를 풀다가 <kbd>`</kbd> 또는 <kbd>~</kbd>(숫자 1 왼쪽 키)를 누르면 그 문제에 별표가 붙습니다.</p>
+          : <p className="notice">고른 강의가 없습니다. <Link to="/study">강의 목록</Link>에서 강의를 체크하세요.</p>) : <>
           <section className="mq-today mq-mix-options jokbo-scope" aria-label="족보 모아풀기 시작">
             <div className="mq-today-text">
-              <div className="mq-mix-tiers">
+              {only ? null : <div className="mq-mix-tiers">
                 <div className="mq-focus" role="group" aria-label="교수">
                   {chip("same", "같은 교수만", live.reduce((n, l) => n + itemsOf(l, "same").length, 0), state("same"),
                     loading || !choosable.length, () => setEverywhere("same"))}
@@ -182,7 +228,7 @@ function Mix({ eventIds }: { eventIds: string[] }) {
                 </div>
                 <button type="button" className="mq-mix-expand" aria-expanded={perLecture} aria-controls="jokbo-mix-lectures"
                   disabled={!live.length} onClick={() => setPerLecture(v => !v)}>강의별<Icon.chevronDown /></button>
-              </div>
+              </div>}
               <div className="mq-mix-modes">
                 <div className="mq-mode" role="radiogroup" aria-label="문항 순서">
                   {([["spread", "모아풀기"], ["shuffle", "섞어풀기"]] as [MixOrder, string][]).map(([value, label]) =>
@@ -205,7 +251,7 @@ function Mix({ eventIds }: { eventIds: string[] }) {
               return <li key={l.eventId} className={l.error || !n ? "is-off" : undefined}>
                 <span className="mq-mix-title">{doc ? lectureTitle(doc) : l.eventId}</span>
                 <span className="mq-mix-count">{loading ? "…" : l.error ?? `${count(n)}문항`}</span>
-                {perLecture && l.data && doc ? <div className="mq-focus mq-mix-lane-tiers" role="group" aria-label={`${lectureTitle(doc)} 교수`}>
+                {!only && perLecture && l.data && doc ? <div className="mq-focus mq-mix-lane-tiers" role="group" aria-label={`${lectureTitle(doc)} 교수`}>
                   {(["same", "more"] as JokboScope[]).map(scope => {
                     const lane = l as Lane & { data: JokboResponse };
                     return chip(scope, scope === "same" ? "같은 교수만" : "다른 교수까지",
@@ -216,7 +262,7 @@ function Mix({ eventIds }: { eventIds: string[] }) {
               </li>;
             })}
           </ul>
-          <p><Link to="/study">강의 다시 선택</Link></p>
+          {only ? null : <p><Link to="/study">강의 다시 선택</Link></p>}
         </>}
       </section>
     </main>

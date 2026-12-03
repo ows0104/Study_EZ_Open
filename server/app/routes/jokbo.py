@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_approved_user, require_runner
 from app.database import get_db
-from app.models import JokboMark, JokboRound, TimetableEvent
+from app.models import JokboMark, JokboNote, JokboRound, JokboRun, TimetableEvent
 from app.models.base import _now
 from app.routes.common import storage_or_503
 from studyez_contracts.jokbo import JokboSolveError, validate_lecture
@@ -363,6 +363,7 @@ def jokbo_wrong_notes(
     족보가 내려갔거나(볼 수 없음) 다시 빌드해 문항이 사라졌으면 `missing`으로만 센다.
     """
     rows = list(db.scalars(select(JokboMark).where(JokboMark.user_id == user.id, JokboMark.band.is_not(None))))
+    notes = {n.item_id: n for n in db.scalars(select(JokboNote).where(JokboNote.user_id == user.id))} if rows else {}
     storage = storage_or_503() if rows else None
     docs: dict[str, dict[str, Any] | None] = {}
     out: list[dict[str, Any]] = []
@@ -390,6 +391,7 @@ def jokbo_wrong_notes(
         lecture = doc["lecture"]
         out.append({
             "mark": mark_json(row),
+            **_note_fields(notes.get(item["id"]) or notes.get(row.item_id)),
             "lecture": {"eventId": lecture["eventId"], "number": lecture["number"], "title": lecture["title"],
                         "date": lecture.get("date", "")},
             "kind": section["kind"] if section else "unknown",
@@ -401,6 +403,98 @@ def jokbo_wrong_notes(
     for entry in out:
         del entry["order"]
     return {"items": out, "missing": missing}
+
+
+# ─────────────────────────────────────────────── 내 메모·별표(2026-12-03-jokbo-memo-star)
+
+MEMO_MAX = 2000
+
+
+class MemoIn(BaseModel):
+    text: str = Field(max_length=MEMO_MAX)
+
+
+class StarIn(BaseModel):
+    starred: bool
+
+
+def note_json(row: JokboNote) -> dict[str, Any]:
+    return {"itemId": row.item_id, "eventId": row.event_id, "memo": row.memo or "", "starred": row.starred_at is not None}
+
+
+def _note_fields(row: JokboNote | None) -> dict[str, Any]:
+    return {"memo": (row.memo or "") if row else "", "starred": bool(row and row.starred_at is not None)}
+
+
+def _note_write(db: Session, user: CurrentUser, event_id: str, item_id: str, change) -> dict[str, Any]:
+    """메모·별표 한 줄을 고친다. 둘 다 비면 줄을 지운다."""
+    _item_for_write(event_id, item_id, user)
+    row = db.get(JokboNote, (user.id, item_id))
+    fresh = row is None
+    if row is None:
+        row = JokboNote(user_id=user.id, item_id=item_id, event_id=event_id)
+    row.event_id = event_id
+    change(row)
+    row.updated_at = _now()
+    out = note_json(row)
+    empty = not row.memo and row.starred_at is None
+    if fresh and not empty:
+        db.add(row)
+    elif not fresh and empty:
+        db.delete(row)
+    db.commit()
+    return out
+
+
+@router.get("/jokbo/notes")
+def jokbo_notes(
+    event_id: str | None = Query(None, alias="eventId"),
+    starred: bool = Query(False),
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """이 사람의 메모·별표. `eventId`로 한 칸만, `starred=true`로 별표 문항만(별표만 모아풀기가 칸 목록을 여기서 얻는다)."""
+    query = select(JokboNote).where(JokboNote.user_id == user.id)
+    if event_id:
+        query = query.where(JokboNote.event_id == event_id)
+    if starred:
+        query = query.where(JokboNote.starred_at.is_not(None)).order_by(JokboNote.starred_at)
+    return {"notes": [note_json(row) for row in db.scalars(query)]}
+
+
+@router.put("/jokbo/events/{event_id}/items/{item_id}/memo")
+def jokbo_memo(
+    event_id: str,
+    item_id: str,
+    body: MemoIn,
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """문항 뒷면의 「내 메모」. 나만 본다. 빈 글이면 지운다."""
+    text = body.text.strip()
+
+    def change(row: JokboNote) -> None:
+        row.memo = text or None
+
+    return _note_write(db, user, event_id, item_id, change)
+
+
+@router.put("/jokbo/events/{event_id}/items/{item_id}/star")
+def jokbo_star(
+    event_id: str,
+    item_id: str,
+    body: StarIn,
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """별표를 붙이거나 뗀다. 오답노트 표시(모르겠음·주의)와는 별개다."""
+    def change(row: JokboNote) -> None:
+        if body.starred and row.starred_at is None:
+            row.starred_at = _now()
+        elif not body.starred:
+            row.starred_at = None
+
+    return _note_write(db, user, event_id, item_id, change)
 
 
 # ─────────────────────────────────────────────── 회독
@@ -434,3 +528,83 @@ def add_jokbo_round(
     db.add(JokboRound(id=uuid.uuid4().hex, user_id=user.id, event_id=event_id))
     db.commit()
     return {"jokboRounds": count + 1}
+
+
+# ─────────────────────────────────────────────── 이어풀기(2026-12-02-jokbo-run-sync)
+
+# starred: 별표만 모아풀기(2026-12-03-jokbo-memo-star)의 판.
+RUN_SLOT = re.compile(r"^(mix|starred|event:[A-Za-z0-9_-]{1,64})$")
+RUN_MAX_BYTES = 256 * 1024
+RUN_MAX_ITEMS = 5000
+
+
+def _run_slot(slot: str) -> str:
+    if not RUN_SLOT.match(slot):
+        raise HTTPException(status_code=422, detail="이어풀기 자리가 올바르지 않습니다.")
+    return slot
+
+
+def _check_run(run: Any) -> dict[str, Any]:
+    """웹 저장 판(resume.ts SavedRun)의 겉모양과 크기만 본다. 내용은 웹이 복원할 때 다시 맞춘다."""
+    ok = (isinstance(run, dict) and run.get("v") == 1
+          and isinstance(run.get("eventIds"), list) and 0 < len(run["eventIds"]) <= 200
+          and all(isinstance(x, str) for x in run["eventIds"])
+          and isinstance(run.get("items"), list) and 0 < len(run["items"]) <= RUN_MAX_ITEMS
+          and all(isinstance(x, str) for x in run["items"])
+          and isinstance(run.get("results"), list) and len(run["results"]) <= RUN_MAX_ITEMS
+          and all(isinstance(r, dict) for r in run["results"]))
+    if not ok:
+        raise HTTPException(status_code=422, detail="이어풀기 판 모양이 올바르지 않습니다.")
+    if len(json.dumps(run, ensure_ascii=False).encode("utf-8")) > RUN_MAX_BYTES:
+        raise HTTPException(status_code=422, detail="이어풀기 판이 너무 큽니다.")
+    return run
+
+
+class RunIn(BaseModel):
+    run: dict[str, Any]
+
+
+@router.get("/jokbo/run")
+def jokbo_run(
+    slot: str = Query(...),
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """끝나지 않은 판. 없으면 `run: null`."""
+    row = db.get(JokboRun, (user.id, _run_slot(slot)))
+    return {"run": row.payload if row else None, "updatedAt": _iso(row.updated_at) if row else None}
+
+
+@router.put("/jokbo/run")
+def put_jokbo_run(
+    payload: RunIn,
+    slot: str = Query(...),
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """판을 덮어쓴다. 두 기기가 같은 판을 쓰면 나중 것이 남는다."""
+    slot = _run_slot(slot)
+    run = _check_run(payload.run)
+    row = db.get(JokboRun, (user.id, slot))
+    if row is None:
+        row = JokboRun(user_id=user.id, slot=slot, payload=run)
+        db.add(row)
+    else:
+        row.payload = run
+        row.updated_at = _now()
+    db.commit()
+    return {"ok": True, "updatedAt": _iso(row.updated_at)}
+
+
+@router.delete("/jokbo/run")
+def delete_jokbo_run(
+    slot: str = Query(...),
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """끝 화면에 닿은 판을 지운다. 없어도 성공."""
+    row = db.get(JokboRun, (user.id, _run_slot(slot)))
+    if row is not None:
+        db.delete(row)
+        db.commit()
+    return {"ok": True}
