@@ -29,6 +29,16 @@
 .jokbo-who.is-same{border-color:var(--ink);color:var(--ink);font-weight:700}
 .jokbo-num{color:var(--ink-3);font-variant-numeric:tabular-nums}
 .jokbo-repeat{padding:2px 10px;border-radius:999px;background:var(--exam-soft);color:var(--exam-ink);font-size:12.5px;font-weight:600}
+/* 별표(2026-12-03-jokbo-memo-star). 머리줄 오른쪽 끝. */
+.jokbo-star{display:inline-flex;align-items:center;gap:5px;margin-left:auto;height:26px;padding:0 10px;border:1px solid var(--line-strong);border-radius:999px;background:transparent;color:var(--ink-3);font:inherit;font-size:12.5px;cursor:pointer}
+.jokbo-star:hover{background:var(--hover)}
+.jokbo-star>span:first-child{font-size:14px;line-height:1}
+.jokbo-star.is-on{border-color:#d9a400;color:var(--ink);font-weight:600}
+.jokbo-star.is-on>span:first-child{color:#d9a400}
+.jokbo-star kbd{font-size:11px}
+.jokbo-star-start>span:first-child,.jokbo-star-link>span:first-child{color:#d9a400}
+.jokbo-star-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.jokbo-card .mq-memo{margin-top:20px}
 
 /* 본문(JokboBody). 풀이·끝·오답노트가 같이 쓴다. */
 .jokbo-shared{margin:0 0 14px;padding:12px 16px;border-radius:10px;background:var(--surface-2);font-size:15.5px;line-height:1.75;white-space:pre-wrap;word-break:keep-all}

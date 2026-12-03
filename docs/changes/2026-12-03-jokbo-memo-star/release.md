@@ -1,0 +1,32 @@
+# 족보 내 메모·별표·별표만 모아풀기 (+ #306 이어풀기 서버 저장) — 배포 준비
+
+## 검사 결과
+
+- server(임시 SQLite·저장소, `PYTHONPATH=..`): `python -m tests jokbo`(test_jokbo·test_jokbo_run·새 test_jokbo_note) 통과,
+  `route_contract`(새 경로 3: `GET /api/jokbo/notes`, `PUT …/memo`, `PUT …/star`) 통과, `usage` 3개 통과.
+  test_jokbo_note: 별표 붙이기·다시 붙여도 처음 시각·떼면 줄 없음, 메모 공백 떼기·별표와 서로 안 건드림·둘 다 비면 줄 없음,
+  2000자 상한·없는 문항/칸 404, 읽기(전부·한 칸·별표만), 답 Z 취소로 jokbo_mark 줄이 지워져도 남음,
+  오답노트 줄에 memo·starred, 남의 것 안 보임·못 건드림, 이어풀기 자리 `starred`, 로그인 없으면 거절.
+- web: `tsc -b --noEmit` 통과, `node --test tests/jokbo-resume.test.cjs tests/jokbo-selection.test.cjs` 16개 통과.
+  `tests/jokbo-mix.test.cjs`는 이 PC에 playwright가 없어 돌리지 못했다(미실행).
+- 브라우저 고정물(가짜 API, `web/tests/*.html`): 새 `jokbo-notes.html` 27항목 ALL PASSED —
+  `` ` ``로 별표 켜기·끄기(₩ 자리 포함, 답 전·후), 메모 상자는 답 뒤에만, 메모 입력 중 `` ` ``·숫자는 별표·평가로 안 감,
+  Ctrl+Enter 저장, Z로 돌아가면 별표·메모 그대로, 시작 화면 「별표만」, 별표 모아풀기는 강의를 넘어 별표 문항만·회독 안 셈, 별표 없을 때 안내.
+  기존 `jokbo-undo.html`·`jokbo-order.html`도 ALL PASSED.
+- `scripts/map_numbers.py --check` 정상.
+- 확인하지 못한 것: 실제 서버에 붙인 화면(운영 표가 없어 로컬 고정물로만 봄), 오답노트 화면과 강의 목록 막대의 새 단추는 타입 검사만 거쳤다.
+
+## 데이터 변경·배포 순서
+
+1. **운영 DB에 새 표 둘 생성**(사람 승인 필요 — 「사람에게 묻는 것」의 스키마 변경):
+   `cd server` → `.venv\Scripts\python.exe ../docs/changes/2026-12-03-jokbo-memo-star/create_table.py <운영 .env 경로>`
+   → `jokbo_run: 새로 만듦 · RLS 켜짐`, `jokbo_note: 새로 만듦 · RLS 켜짐` 확인. 기존 표·행은 바뀌지 않는다.
+2. PR Ready → 필수 검사 통과 → master 병합(API 자동 배포 → Pages). #306도 이 병합에 들어 있어 함께 닫힌다.
+
+표 없이 배포하면 메모·별표·이어풀기 서버 저장과 **오답노트 읽기**가 실패한다. 그래서 1번이 먼저다.
+
+## 배포 후 확인·롤백
+
+- 확인: 운영 `/api/health` revision, 족보 한 문제에서 `` ` `` → 새로고침 뒤 별표 유지, 메모 저장 → 오답노트에서 보임,
+  강의 목록 막대 「별표 모아풀기」, 폰에서 풀던 판이 PC 「이어풀기」에 보임.
+- 롤백: PR revert. 새 표 둘은 남아도 옛 코드와 무관하다(읽지 않는다). 웹 이어풀기는 브라우저 판으로 돌아간다.

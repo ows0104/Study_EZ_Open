@@ -36,6 +36,8 @@ export type SavedRun = {
 export type Restored = { items: JokboItem[]; results: RunResult[]; shown: boolean };
 
 export const MIX_RUN = "jokbo-run:mix";
+/** 별표만 모아풀기(2026-12-03-jokbo-memo-star)의 판. 강의 모아풀기 판과 따로 둔다. */
+export const STAR_RUN = "jokbo-run:starred";
 /** history state 열쇠: 풀이 중이거나 「이어풀기」로 열린 화면(`runHistory.ts`). */
 export const RUN_STATE = "jokboRun";
 export const eventRun = (eventId: string) => `jokbo-run:event:${eventId}`;

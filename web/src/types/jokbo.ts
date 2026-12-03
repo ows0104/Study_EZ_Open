@@ -100,9 +100,14 @@ export type JokboMarkBefore = Pick<JokboMark, "band" | "markedAt" | "lastResult"
 /** `POST …/answer` 응답. */
 export type JokboAnswerMark = JokboMark & { before: JokboMarkBefore };
 
+/** 문항의 「내 메모」·별표 한 줄(`GET /api/jokbo/notes`, 2026-12-03-jokbo-memo-star). */
+export type JokboItemNote = { itemId: string; eventId: string; memo: string; starred: boolean };
+
 /** 오답노트 한 줄(`GET /api/jokbo/wrong-notes`). 화면이 강의별로 묶는다. */
 export type JokboNoteEntry = {
   mark: JokboMark;
+  memo: string;
+  starred: boolean;
   lecture: { eventId: string; number: string; title: string; date: string };
   kind: JokboSectionKind;
   professors: string[];

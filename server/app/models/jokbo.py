@@ -13,11 +13,14 @@ band  오답노트 표시. high 틀림 · mid 좁혀서 · low 헷갈림 · NULL
 `jokbo_run`(2026-12-02-jokbo-run-sync): 끝나지 않은 족보 판(이어풀기) = 사람·자리마다 한 줄.
 자리는 `mix`(모아풀기, 하나) 또는 `event:<칸>`(강의 하나 족보). payload는 웹의 저장 판(문항 키 순서·결과)이고
 서버는 해석하지 않는다. 폰·PC가 같은 판을 이어 푼다. 끝 화면에 닿으면 웹이 지운다.
+
+`jokbo_note`(2026-12-03-jokbo-memo-star): 사람·족보 문항마다 「내 메모」와 별표. 풀이 기록(`jokbo_mark`)과 따로 둔다 —
+Z로 답을 취소해 풀이 줄이 지워져도 메모·별표는 남고, 표가 새것이라 옛 서버 코드가 읽는 표는 그대로다.
 """
 
 from datetime import datetime
 
-from sqlalchemy import DDL, JSON, DateTime, Index, Integer, String, event
+from sqlalchemy import DDL, JSON, DateTime, Index, Integer, String, Text, event
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -63,7 +66,20 @@ class JokboRun(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
 
 
+class JokboNote(Base):
+    __tablename__ = "jokbo_note"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    item_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    memo: Mapped[str | None] = mapped_column(Text, nullable=True)
+    starred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+
+    __table_args__ = (Index("ix_jokbo_note_user_event", "user_id", "event_id"),)
+
+
 # Supabase 공개 API에서는 못 읽는다. 서버 DB 역할은 RLS를 우회하고 HTTP 경로가 소유자를 확인한다.
-for _table in (JokboMark.__table__, JokboRound.__table__, JokboRun.__table__):
+for _table in (JokboMark.__table__, JokboRound.__table__, JokboRun.__table__, JokboNote.__table__):
     event.listen(_table, "after_create",
                  DDL(f"ALTER TABLE {_table.name} ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"))
