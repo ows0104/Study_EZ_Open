@@ -47,7 +47,7 @@ def main(name, runs):
             row = db.get(RootContent, (subject, rid, revision))
             gen = db.get(RootGeneration, revision.removeprefix('auto-'))
             folder = OUT / rid / name
-            assert name != 'before' or not (folder / 'meta.json').exists(), f'{folder}: 작업 원본이 이미 있다 — 덮어쓰지 않는다'
+            assert not name.startswith('before') or not (folder / 'meta.json').exists(), f'{folder}: 작업 원본이 이미 있다 — 덮어쓰지 않는다'
             folder.mkdir(parents=True, exist_ok=True)
             meta = {'subject': subject, 'runId': rid, 'revision': revision, 'digest': row.digest, 'generationId': gen.id if gen else None,
                     'resultDigest': gen.result_digest if gen else None,

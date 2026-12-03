@@ -100,6 +100,10 @@ def test_정답이_한글_영문_병기면_오답도_병기해야_한다():
     q = _q("Q", answer="폐렴사슬알균(S. pneumoniae)")
     assert contract.cue_errors(contract.correct_texts(q), "S. dysgalactiae") == ["표기 방식이 정답과 다름(정답은 한글·영문 병기)"]
     assert contract.cue_errors(contract.correct_texts(q), "고름사슬알균(S. pyogenes)") == []
+    # 한글 용어에 라틴 글자가 섞여도 병기다(2026-12-03: 「X-연관열성유전(XR)」을 병기가 아니라고 보아 뺐다)
+    q = _q("G", answer="상염색체 우성(AD)")
+    assert contract.cue_errors(contract.correct_texts(q), "X-연관열성유전(XR)") == []
+    assert contract.cue_errors(contract.correct_texts(q), "미토콘드리아 유전") == ["표기 방식이 정답과 다름(정답은 한글·영문 병기)"]
 
 
 def test_길이와_단정_표현_단서():
