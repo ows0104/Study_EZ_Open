@@ -40,8 +40,8 @@ assert client.post(URL, json={**NEW, 'pipeline': 'map-tree/5', 'requestId': 'unk
 print('PASS an unknown pipeline name is still refused')
 
 import inspect
-assert 'pipeline=map_tree.PIPELINE3' in inspect.getsource(routes.auto_request)
-print('PASS the automatic request still names map-tree/3')
+assert 'pipeline=map_tree.PIPELINE6' in inspect.getsource(routes.auto_request)   # 2026-12-02: 자동 요청은 v6 (docs/changes/2026-12-02-auto-request-v6)
+print('PASS the automatic request names map-tree/6')
 
 meta = {'pipelineVersion': 'root-generation/5', 'addRounds': 0, 'fixes': [], 'notReady': [{'direction_id': 'D2'}], 'mergedDuplicates': [],
         'unplacedQuestions': [], 'importanceNotes': [], 'coverageFallback': [{'question_id': 'Q1', 'direction_id': 'D1'}],

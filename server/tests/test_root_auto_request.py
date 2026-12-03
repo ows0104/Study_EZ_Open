@@ -19,7 +19,7 @@ from studyez_contracts.roots import map_tree
 
 RUNNER = {'Authorization': 'Bearer runner-token'}
 NEW = {'conceptMap': '', 'points': '', 'scope': '', 'examDate': None, 'inputMode': 'source', 'authoring': 'cli',
-       'parallelAuthoring': False, 'pipeline': map_tree.PIPELINE3, 'privatePilot': False, 'resume': False}
+       'parallelAuthoring': False, 'pipeline': map_tree.PIPELINE6, 'privatePilot': False, 'resume': False}
 
 with SessionLocal() as db:
     for slot, (run, title) in enumerate([('cbl', 'CBL 2'), ('pub', 'Published lecture'), ('md', 'Markdown notes'),
@@ -50,7 +50,7 @@ def jobs(run=None):
 # Other materials alone never ask.
 assert upload('demo', ('jokbo', 'jokbo.pdf')) is None and jobs() == []
 
-# The first upload of this year's notes asks once, as the button does: map-tree/3 from the lecture's own sources, public.
+# The first upload of this year's notes asks once: v6 (map-tree/6, 2026-12-02) from the lecture's own sources, public.
 queued = upload('demo', ('notes_current', 'notes.pdf'))
 assert queued and (queued['kind'], queued['state'], queued['origin'], queued['requestedBy']) == ('bank', 'queued', 'auto', ''), queued
 assert queued['stage'].startswith(root_generation.AUTO_WHY), queued
@@ -59,7 +59,7 @@ with SessionLocal() as db:
     first = row.id
     packet = row.packet
     assert (row.user_id, packet['owner'], row.job_id) == ('runner', 'runner', queued['id'])
-    assert (packet['pipeline'], packet['authoring'], packet['inputMode'], packet['privatePilot']) == (map_tree.PIPELINE3, 'cli', 'source', False)
+    assert (packet['pipeline'], packet['authoring'], packet['inputMode'], packet['privatePilot']) == (map_tree.PIPELINE6, 'cli', 'source', False)
     assert [s['kind'] for s in packet['sources']] == ['notes_current', 'jokbo'], packet['sources']
     assert row.request_id.startswith('auto-')
 

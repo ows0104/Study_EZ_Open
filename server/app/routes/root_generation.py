@@ -521,7 +521,11 @@ def submit(subject, run_id, payload, user, db, *, auto=None):
 
 
 def auto_request(db, lecture, user):
-    """올해 필기가 처음 등록된 강의에 버튼과 같은 요청(새 구조 2, CLI 원본, 학생 공개)을 넣는다.
+    """올해 필기가 처음 등록된 강의에 요청(v6 = map-tree/6, CLI 원본, 학생 공개)을 넣는다.
+
+    2026-12-02 사용자 결정(docs/changes/2026-12-02-auto-request-v6): 자동 요청의 출제 길을 map-tree/3에서 map-tree/6로.
+    11-30·12-01 강의 10편은 손으로 v6를 요청했는데 자동 요청은 map-tree/3에 고정돼 있어, 12-02 강의 5편이 기본 길로 나갔다.
+    관리자 버튼의 기본(새 구조 2)은 그대로다 — 버튼은 「v6로 출제」를 체크했을 때 v6다.
 
     2026-11-24 사용자 결정(docs/changes/2026-11-24-auto-main-quiz-on-notes): 첫 필기 업로드가 강의마다 누르던 버튼을 대신한다.
     **한 번도 요청된 적 없고 공개된 판도 없는 강의만** 건드린다 — 필기를 바꿔 올려도 이미 있는 요청·공개판은 그대로다.
@@ -537,7 +541,7 @@ def auto_request(db, lecture, user):
         if db.scalars(select(RootGeneration.id).where(RootGeneration.subject == subject, RootGeneration.run_id == run_id).limit(1)).first():
             return None
         payload = RequestIn(requestId=AUTO_REQUEST + uuid4().hex, inputMode='source', authoring='cli',
-                            pipeline=map_tree.PIPELINE3, privatePilot=False)
+                            pipeline=map_tree.PIPELINE6, privatePilot=False)
         made = submit(subject, run_id, payload, user, db, auto=AUTO_WHY)
         return job_row(db.get(PrequizJob, made['generation']['jobId']))
     except HTTPException as error:

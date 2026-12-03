@@ -48,8 +48,8 @@ with SessionLocal() as db:
 print('PASS a map-tree/6 request is stored with its own packet format and reaches the runner')
 
 import inspect
-assert 'pipeline=map_tree.PIPELINE3' in inspect.getsource(routes.auto_request)
-print('PASS the automatic request still names map-tree/3')
+assert 'pipeline=map_tree.PIPELINE6' in inspect.getsource(routes.auto_request)   # 2026-12-02: 자동 요청은 v6 (docs/changes/2026-12-02-auto-request-v6)
+print('PASS the automatic request names map-tree/6')
 
 base = '/api/admin/root-generation/' + job['id']
 packet = client.get(base + '/input').json()['packet']
