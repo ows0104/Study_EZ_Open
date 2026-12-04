@@ -23,7 +23,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
 # 이 도구 뒤에 시간표 원본을 바꾼 검토 기록. 이 20칸은 바꾸지 않았다.
-LATER = [ROOT / "docs/changes/2026-11-29-research1-timetable/source.json"]
+LATER = [ROOT / "docs/changes/2026-11-29-research1-timetable/source.json",
+         ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json"]
 COLUMNS = ("date", "start_time", "end_time", "title", "details", "professor", "category",
            "course", "course_key", "slot")
 
