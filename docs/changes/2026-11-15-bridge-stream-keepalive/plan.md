@@ -27,3 +27,14 @@
   `test_web_versions.cjs`는 새 worktree에 `web/node_modules`가 없어 처음 실패, 메인 폴더 모듈을 잠시 연결해 8개 통과.
 - `python -m pytest tests/bridge`: 9개 통과.
 - 실제 Chrome에서 큰 PDF로 확인은 아직. 관리자가 Profile 1 확장을 이 코드로 다시 로드한 뒤 확인한다.
+
+## 마무리 확인 (2026-12-05)
+
+- 최신 master(e06aec5d)를 합쳤다. 충돌 없음. 11-15 이후 master의 브리지 변경은 입력창 선택자(530abbab)와 1.3.25
+  버전 올림(d6fc0bfa)뿐이고 자료 전달 길(`studyez-file-stream`, `fetchFile`)은 그대로다. 다른 PR로 고쳐진 것이 없어
+  증상의 원인 경로는 남아 있다. 11-15 이후 재발 여부는 저장소·대시보드 기록으로는 알 수 없다.
+- `node --test tests/bridge/*.cjs`: 116개 통과(`test_web_versions.cjs`는 메인 폴더 `web/node_modules`를 잠시 연결해 8개 통과).
+  `python -m pytest tests/bridge`: 9개 통과.
+- 학생판(`user-edition.mjs`)도 `chatgpt-bridge.js`·`background.js`를 그대로 싣는다. 학생에게 닿으려면 1.3.25보다 높은
+  버전으로 스토어에 따로 제출해야 한다(이 PR 범위 밖).
+- 실제 Chrome에서 큰 PDF 확인은 여전히 관리자 Profile 1 확장을 다시 로드한 뒤.
