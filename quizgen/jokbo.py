@@ -117,6 +117,10 @@ RE_FIGURE_WORD = re.compile(
 RE_BANK_HEAD = re.compile(r"^\s*\[\s*(?:문항\s*)?(\d{1,3}(?:\s*[,·]\s*\d{1,3})*|\d{1,3}\s*[-~–]\s*\d{1,3})\s*\]")
 RE_BANK_SPAN = re.compile(r"답가지\s*\(?\s*(\d{1,3})\s*[-~–]\s*(\d{1,3})\s*\)?")
 # 묶음의 공용 보기를 `1) Autosomal dominant` 처럼 괄호 번호로 적는 판(생식·성장·발달 1 TBL)
+# `1) …` 보기 줄. 이것과 `⑤ …` 보기 줄(`RE_OPTION`)은 **섹션 머리로 읽지 않는다** — 의학연구 1
+# 2026판 「다음 논문의 초록을 읽고 가장 적절한 연구설계를 고르시오」의 보기 `④ 환자-대조군 연구` ·
+# `5) 코호트 연구` 가 정규화하면(`norm` 이 ⑤ 를 5 로 편다) 머리 `4 환자대조군 연구` · `5 코호트 연구`
+# 와 같아져, 3번(사례군·단면) 문항 20여 개가 4·5번으로 넘어갔다.
 RE_PAREN_ITEM = re.compile(r"^\s*(\d{1,2})\)\s*(\S.*)$")
 # 번호만 있는 줄 — 묶음 안에서 그림만으로 묻는 문항이다(`[1-5] 아래 가계도에 …` / `1.` / 그림)
 RE_BARE_QNO = re.compile(r"^\s*(R?\d{1,3})\s*\.\s*$")
@@ -298,8 +302,10 @@ def _has_questions(page: fitz.Page) -> bool:
 # 2020판은 한 줄이다(`TBL 가계도 분석과 위험도 계산` / `2019`). **제목이 숫자로 시작하면 머리가
 # 아니다.** 감염과 면역 2026판은 `★` / `CBL 4. 인수공통감염…` / `2025` 로 적는다 — 그 줄을
 # 머리로 보면 `★` 가 제목을 잃고 CBL 단원 문항이 이웃 단원으로 옮겨 간다.
+# 대문자 한 글자도 머리 번호다(의학연구 1 2026판 `B` / `통계학` / `2025`). **혼자 선 줄일 때만** —
+# 면역 2020판 `B 세포의 활성화와 항체생산` 은 `15` 머리의 제목이다.
 RE_BODY_HEAD = re.compile(
-    r"^(★|[TCP]BL(?=$|\s+[^\d\s])|\d{1,2}(?:\s*-\s*\d{1,2})?)(?:\s+([^\s):.,\]].*))?$")
+    r"^(★|[TCP]BL(?=$|\s+[^\d\s])|[A-Z](?=$)|\d{1,2}(?:\s*-\s*\d{1,2})?)(?:\s+([^\s):.,\]].*))?$")
 RE_BARE_SESSION = re.compile(r"^[TCP]BL$")
 MAX_TITLE_LINES = 2       # 본문 머리의 제목이 몇 줄까지 접히는가(`중추신경계 … 약리` / `학`)
 
@@ -466,8 +472,12 @@ def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | No
     # 서로 다른 행(예: 16과 17-18)이 합쳐지고 교수 정보도 이웃으로 이동한다.
     # `TBL`·`CBL`·`PBL` 도 행 번호 자리에 선다(생식·성장·발달 1 2026판). 행으로 안 세우면
     # 그 칸의 교수 세 명이 아래 행(`16 선천기형`)으로 흘러든다.
+    # 대문자 한 글자(`A`·`B`)도 행 번호다(의학연구 1 2026판: `A Critical appraisal` · `B 통계학`).
+    # 안 세우면 두 행이 위 행(`9 연구윤리`)의 제목에 붙어 본문 머리 `9 연구윤리`를 못 찾고,
+    # 연구윤리·통계학 문항이 통째로 8번 조각에 흡수된다. 맨 왼쪽 열만 보므로(`left + 25`)
+    # 제목 속 낱자는 걸리지 않는다.
     anchors = [w for w in words if (w[0] + w[2]) / 2 < title_x_max and w[1] > head_y + 8
-               and re.fullmatch(r"(?:★|\d{1,2}(?:-\d{1,2})?|[TCP]BL)", w[4])]
+               and re.fullmatch(r"(?:★|\d{1,2}(?:-\d{1,2})?|[TCP]BL|[A-Z])", w[4])]
     left = min((w[0] for w in anchors), default=0)
     anchors = [w for w in anchors if w[0] <= left + 25]
     # **마지막 행 아래의 안내문은 표가 아니다.** 이어 읽은 다음 쪽에 `- 2017, 2018,
@@ -519,7 +529,7 @@ def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | No
         joined = " ".join(r["parts"]).strip()
         if not joined or "문제 출처" in joined or "답안 출처" in joined or joined.startswith("★ 실습"):
             continue
-        m = re.match(r"^(★|[TCP]BL|\d{1,2}(?:\s*-\s*\d{1,2})?)\s+(.*)$", joined)
+        m = re.match(r"^(★|[TCP]BL|[A-Z]|\d{1,2}(?:\s*-\s*\d{1,2})?)\s+(.*)$", joined)
         if not m:                       # 번호가 가운데 줄에 있는 칸 (예: "종양의 ... / 24-25 / 발암의 원인")
             nums = [p for p in r["parts"] if re.fullmatch(r"\d{1,2}(-\d{1,2})?", p.strip())]
             if not nums:
@@ -867,6 +877,8 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
             # 최근 k줄을 이어붙여 섹션 제목과 대조 (긴 조합부터)
             hit = None
             for k in range(min(len(tail), MAX_HEADER_LINES), 0, -1):
+                if RE_PAREN_ITEM.match(tail[-k]) or RE_OPTION.match(tail[-k]):
+                    continue      # 보기 줄은 머리가 아니다(`RE_PAREN_ITEM` 주석)
                 joined = norm("".join(tail[-k:]))
                 if joined and joined in title_index:
                     hit = (k, title_index[joined])
@@ -1060,6 +1072,8 @@ def parse_answer_region(doc, pages, title_index) -> dict:
             del tail[:-MAX_HEADER_LINES]
             hit = None
             for k in range(min(len(tail), MAX_HEADER_LINES), 0, -1):
+                if RE_PAREN_ITEM.match(tail[-k]) or RE_OPTION.match(tail[-k]):
+                    continue      # 보기 줄은 머리가 아니다(`RE_PAREN_ITEM` 주석)
                 joined = norm("".join(tail[-k:]))
                 if joined and joined in title_index:
                     hit = title_index[joined]
@@ -1577,6 +1591,19 @@ def parse_edition(doc: fitz.Document) -> dict:
                 f"그 강의는 교수 교체 판정이 안 선다")
         lectures = body
     title_index = title_aliases(lectures)
+    # **표 행이 아래의 번호 없는 칸까지 끌어안으면 표 제목이 본문 머리보다 길어진다.**
+    # 의학연구 1 2026판 `B 통계학` 행 아래에 세부 강의 칸(`T 검정과 분산분석` …)이 번호 없이
+    # 이어져, 표 제목이 `통계학 T 검정과 분산분석`이 되었다. 본문 머리 `B 통계학`과 안 맞아
+    # 통계학 문항이 앞 섹션(9 연구윤리)으로 흡수됐다. 본문 머리를 별칭으로 둔다 —
+    # **번호가 같고 표 제목이 본문 머리로 시작할 때만.** 번호만 보면 안 된다: 면역 2026판은 본문
+    # 번호가 표와 어긋나(본문 `25 선천성 및 후천성 면역결핍` · 표 `25 이식면역학`) 면역결핍 문항이
+    # 이식면역학 조각에 붙는다. 이미 잡히는 머리는 건드리지 않는다.
+    keys = {k: t for k, t in lectures}
+    for bk, bt in body:
+        alias = norm(f"{bk}{bt}")
+        if (bk in keys and norm(bt) and alias not in title_index
+                and norm(keys[bk]).startswith(norm(bt))):
+            title_index[alias] = (bk, keys[bk])
 
     sections = parse_question_region(doc, regions["written_q"], title_index)
     # 본문에 헤더가 없는 강의의 문항은 앞 섹션으로 흡수된다. 목차 순서로 누가 섞였는지 계산한다.
