@@ -22,6 +22,9 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
+# 이 도구 뒤에 시간표 원본을 바꾼 검토 기록. 12-04 판은 이 30칸 중 13칸을 다시 고쳤다 —
+# 그 판에서는 패치·원본 대조를 건너뛰고 DB의 11-29 전·후 대조만 한다(12-04 판 DB면 멈춘다).
+LATER = [ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json"]
 COLUMNS = ("date", "start_time", "end_time", "title", "details", "professor", "category",
            "course", "course_key", "slot")
 
@@ -36,13 +39,13 @@ def fingerprint(value):
 
 def inputs():
     rows, patch = read(SOURCE), read(HERE / "timetable-patch.json")
-    assert read(HERE / "source.json")["after_sha256"] == hashlib.sha256(SOURCE.read_bytes()).hexdigest(), \
-        "시간표 원본이 검토한 판과 다르다"
+    own, current = read(HERE / "source.json")["after_sha256"], hashlib.sha256(SOURCE.read_bytes()).hexdigest()
+    assert current in {own} | {read(p)["after_sha256"] for p in LATER}, "시간표 원본이 검토한 판과 다르다"
     by_id = {r["id"]: r for r in rows}
     assert len(patch) == len({p["after"]["id"] for p in patch}) == 30
     for pair in patch:
         assert pair["before"]["id"] == pair["after"]["id"]
-        assert pair["after"] == by_id[pair["after"]["id"]], "패치가 원본과 다르다"
+        assert current != own or pair["after"] == by_id[pair["after"]["id"]], "패치가 원본과 다르다"
     return patch
 
 
