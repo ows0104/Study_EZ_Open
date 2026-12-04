@@ -1,5 +1,6 @@
 import type { JokboItem } from "../types/jokbo";
 import type { Verdict } from "./selection";
+import { useFigureFix } from "./figures";
 
 /**
  * 족보 문항 한 개의 본문 — 공통 지문·문제·그림·선지, 펴면 정답·선지별 해설·해설.
@@ -8,7 +9,7 @@ import type { Verdict } from "./selection";
  * 읽기 쉬움이 먼저다: 폭은 바깥(`jokbo.css`)이 좁히고, 선지는 번호 뒤 글이 한 덩어리로
  * 들여 감기도록 번호와 글을 나눠 둔다.
  */
-export function JokboBody({ item, picked, revealed, verdict, changed, onPick, eagerImages }: {
+export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pickKeys, eagerImages }: {
   item: JokboItem;
   picked: number[];
   revealed: boolean;
@@ -16,8 +17,12 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, ea
   verdict?: Verdict | null;
   changed?: Set<number>;
   onPick?: (n: number) => void;
+  /** n번 선지를 부르는 단축키의 `aria-keyshortcuts` 값(사용자가 바꾼 키, 2026-12-03). 없으면 번호 그대로. */
+  pickKeys?: (n: number) => string | undefined;
   eagerImages?: boolean;
 }) {
+  // 그림 서명 주소가 만료되면 새 주소로(2026-12-01-jokbo-resume). 오답노트처럼 context가 없으면 받은 주소 그대로.
+  const fix = useFigureFix();
   const x = item.explanation;
   const word = verdict === "correct" ? "맞음" : verdict === "wrong" ? "틀림"
     : verdict === "ungraded" || (revealed && item.answerStatus === "missing") ? "답안지에 답 없음" : null;
@@ -31,7 +36,8 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, ea
       {item.figures?.length ? (
         <div className="jokbo-figures">
           {item.figures.map(f => (f.url
-            ? <img key={f.file} src={f.url} alt="" width={f.w} height={f.h} loading={eagerImages ? "eager" : "lazy"} />
+            ? <img key={f.file} src={fix ? fix.src(f.file, f.url) : f.url} alt="" width={f.w} height={f.h}
+                loading={eagerImages ? "eager" : "lazy"} onError={fix ? () => fix.failed(f.file) : undefined} />
             : null))}
         </div>
       ) : null}
@@ -48,7 +54,7 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, ea
             <li key={n}>
               <button type="button" className={`bank-option${cls}${changed?.has(i) ? " is-changed" : ""}`}
                 disabled={revealed || !onPick} aria-pressed={selected}
-                aria-keyshortcuts={onPick && n <= 9 ? String(n) : undefined} onClick={() => onPick?.(n)}>
+                aria-keyshortcuts={!onPick || n > 9 ? undefined : pickKeys ? pickKeys(n) : String(n)} onClick={() => onPick?.(n)}>
                 <b>{n}</b><span>{choice}</span>
               </button>
               {note ? <p className="jokbo-choice-note">{note}</p> : null}

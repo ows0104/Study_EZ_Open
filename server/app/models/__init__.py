@@ -24,6 +24,7 @@ from app.models.accounts import (
     AppGrant,
     Notice,
     Profile,
+    UserShortcuts,
 )
 from app.models.bank import (
     BankPersonalEdit,
@@ -112,8 +113,8 @@ from app.models.spotter import (
 from .quiz_publication import QuizPublicationCheck
 
 __all__ = [
-    "UserNote",
-    "JokboMark",
+    "UserNote", "UserShortcuts",
+    "JokboMark", "JokboNote", "JokboRound", "JokboRun",
     "NoteRead",
     "LectureMemo",
     "BankVersion", "BankStateArchive",
@@ -144,4 +145,4 @@ from .root_learning import RootContent, RootControl, RootImage, RootSession, Roo
 
 from .root_generation import RootGeneration
 
-from .jokbo import JokboMark, JokboRound
+from .jokbo import JokboMark, JokboNote, JokboRound, JokboRun

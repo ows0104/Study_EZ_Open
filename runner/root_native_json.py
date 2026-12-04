@@ -83,17 +83,28 @@ def review_images(stage,work,ctx):
 # root-generation/3 (docs/changes/2026-11-10-root-generation-3): stage names `v3-<kind>…`; the input names the
 # pages it cites (`pages`: [[source_id, page], …]) and the stimuli of its questions; only those are attached (P3).
 V3_PROMPTS={'coverage':'coverage.md','map':'map-check.md','supplement':'point-supplement.md',
-    'supplement-normalize':'supplement-normalize.md','add':'add.md','review':'item-review.md','fix':'fix.md','brief':'brief-fix.md',
-    'context':'context.md'}
+    'supplement-normalize':'supplement-normalize.md','add':'add.md','review':'item-review.md','fix':'fix.md','split':'split.md','brief':'brief-fix.md',
+    'context':'context.md',
+    # presuppose/1 (docs/changes/2026-11-15-tree-edge-goals): /4 only, prompts in v4/.
+    'presuppose':'presuppose.md','presuppose-normalize':'supplement-normalize-presuppose.md',
+    # discriminate/1 (docs/changes/2026-11-16-reverse-discriminating): /4 only, prompts in v4/.
+    'discriminate':'discriminate.md','discriminate-normalize':'supplement-normalize-discriminate.md'}
 
 # root-generation/4 (docs/changes/2026-11-10-importance-at-authoring): the same stages named `v4-<kind>…`, with the /4
 # schemas and checks; a prompt in content/prompts/learning-links/v4 replaces the v3 one of the same name.
-STAGED=('v3-','v4-')
+# root-generation/5 (docs/changes/2026-11-30-main-quiz-v5): the /4 judgments once each, named `v5-<kind>…`. They read
+# the /4 schemas and checks; a prompt is looked up in v5, then v4, then v3.
+STAGED=('v3-','v4-','v5-')
+STAGED_POLICIES=('root-generation/3','root-generation/4','root-generation/5')
 
-def is_v4(stage):return stage.startswith('v4-')
+def is_v4(stage):return stage.startswith(('v4-','v5-'))   # the /4 output shapes and checks
+
+def prompt_folders(stage):return('v5','v4','v3')if stage.startswith('v5-')else('v4','v3')if is_v4(stage)else('v3',)
 
 def v3_kind(stage):
     require(stage.startswith(STAGED),'Not a v3/v4 stage')
+    if stage[3:].startswith('supplement-normalize-presuppose'):return 'presuppose-normalize'
+    if stage[3:].startswith('supplement-normalize-discriminate'):return 'discriminate-normalize'
     if stage[3:].startswith('supplement-normalize'):return 'supplement-normalize'
     kind=stage.split('-')[1]
     require(kind in V3_PROMPTS,'Unsupported v3 stage')
@@ -111,6 +122,12 @@ def v3_schema(stage,ctx=None):
     from studyez_contracts.roots import generation_v4 as v4
     kind=v3_kind(stage)
     if kind=='supplement-normalize':return v3.SUPPLEMENT_NORMALIZE_OUTPUT
+    if kind in('presuppose','presuppose-normalize'):
+        from studyez_contracts.roots import presuppose as pre
+        return pre.OUTPUT if kind=='presuppose'else pre.NORMALIZE_OUTPUT
+    if kind in('discriminate','discriminate-normalize'):
+        from studyez_contracts.roots import discriminate as dis
+        return dis.OUTPUT if kind=='discriminate'else dis.NORMALIZE_OUTPUT
     if kind=='brief':return v3.BRIEF_FIX_OUTPUT
     if is_v4(stage)and kind=='review':return v4.review_schema(ctx or {})
     if is_v4(stage)and kind=='add':return v4.add_schema(ctx or {})
@@ -121,7 +138,13 @@ def v3_check(stage,ctx,value,state=None,work=None):
     check_stage: the same merge and image render that run after the receipt, so their errors reach the model."""
     from studyez_contracts.roots import generation_v3 as v3
     kind=v3_kind(stage)
-    if state is not None and kind in('add','fix','supplement','supplement-normalize'):
+    if kind in('presuppose','presuppose-normalize')and not(state is not None and kind=='presuppose-normalize'):
+        from studyez_contracts.roots import presuppose as pre
+        return pre.check(value,ctx)if kind=='presuppose'else pre.check_normalize(value,ctx)
+    if kind in('discriminate','discriminate-normalize')and not(state is not None and kind=='discriminate-normalize'):
+        from studyez_contracts.roots import discriminate as dis
+        return dis.check(value,ctx)if kind=='discriminate'else dis.check_normalize(value,ctx)
+    if state is not None and kind in('add','fix','split','supplement','supplement-normalize','presuppose-normalize','discriminate-normalize'):
         if is_v4(stage):from quizbank.connection_generate_v4 import check_stage
         else:from quizbank.connection_generate_v3 import check_stage
         return check_stage(kind,value,ctx,state,Path(work)/'.check-render')
@@ -132,6 +155,9 @@ def v3_check(stage,ctx,value,state=None,work=None):
         if kind=='add':return v4.check_added(value,ctx)
         if kind=='fix':return v4.check_fixed(value,ctx)
         return v4.check_supplement(value,ctx)
+    if is_v4(stage)and kind=='split':
+        from studyez_contracts.roots import generation_v4 as v4
+        return v4.check_split(value,ctx)
     if kind=='context':return v3.check_context(value,ctx)
     if kind=='coverage':return v3.check_coverage(value,ctx['goals'],ctx['questions'])
     if kind=='map':return v3.check_map_input(value,ctx)
@@ -212,7 +238,7 @@ def redact(body):
 
 def remember_restriction(out,stage,evidence):
     """Bind a provider refusal to this immutable input; never resubmit it."""
-    out=Path(out);require(re.fullmatch(r'(normalize|generate|(?:source|medical|repair)-[0-3])',stage),'Invalid restricted stage')
+    out=Path(out);require(re.fullmatch(r'(normalize|generate|(?:source|medical|repair)-[0-3]|medical-presuppose)',stage),'Invalid restricted stage')
     classification=classify_error(ValueError(evidence))
     require(classification['kind']=='model_content_restricted','Evidence is not a provider content restriction')
     ledger=read(out/'ledger.json');packet=read(out/'packet.json');entry=ledger['stages'][stage]
@@ -334,18 +360,19 @@ only {"path":"result.json","sha256":"<actual lowercase SHA256>"}.
 '''
 
 V4_POLICY='root-generation/4'
+V4_NORMALIZE=(V4_POLICY,'root-generation/5')   # /5 normalizes as /4 does
 
 def task_for(stage,ctx=None):
     if stage.startswith(STAGED):
         kind=v3_kind(stage)
-        own=g.PROMPTS.parent/'v4'/V3_PROMPTS[kind]
-        task=(own if is_v4(stage)and own.is_file()else g.PROMPTS.parent/'v3'/V3_PROMPTS[kind]).read_text(encoding='utf-8')
+        own=next((p for p in(g.PROMPTS.parent/f/V3_PROMPTS[kind]for f in prompt_folders(stage))if p.is_file()),g.PROMPTS.parent/'v3'/V3_PROMPTS[kind])
+        task=own.read_text(encoding='utf-8')
         if kind in('add','fix','review'):task+='\n'+g.item_quality_guidance()
         return task+V3_TRANSPORT
     kind=stage.split('-')[0];name='extract-v2.md'if kind=='normalize'else'context-v2.md'if kind=='context'else'source-v2.md'if kind=='source'else'author-v2.md'
     # /4 keeps the stage name `normalize`, so the run's policy picks its own prompt: components one per
     # separately scored fact for the union coverage rule (docs/changes/2026-11-11-v4-normalize-components).
-    v4_normalize=stage=='normalize'and(ctx or{}).get('_pipeline_version')==V4_POLICY
+    v4_normalize=stage=='normalize'and(ctx or{}).get('_pipeline_version')in V4_NORMALIZE
     path=g.PROMPTS.parent/'v4'/'normalize.md'if v4_normalize else g.PROMPTS/name
     task=path.read_text(encoding='utf-8')+'\n'+g.item_quality_guidance()
     task+='''
@@ -465,11 +492,14 @@ def artifact(work,receipt):
     return body,loads(model_text(body))
 
 # Claude Code CLI reads the attached pages one by one; v4-add-0 of 261109_02 hit 2400s twice
-# (docs/changes/2026-11-15-claude-stage-timeout). Codex stages keep the original limit.
+# (docs/changes/2026-11-15-claude-stage-timeout).
 CLAUDE_TIMEOUT=7200
+# Codex stages: normalize of 261123_01 took 38 min after the OpenAI stream dropped four times and missed 2400s
+# by its final check (docs/changes/2026-11-23-stage-timeout-3600).
+CODEX_TIMEOUT=3600
 
 class NativeJson:
-    def __init__(self,out,*,invoke=None,timeout=2400):self.out=Path(out).resolve();self.invoke=invoke;self.timeout=timeout
+    def __init__(self,out,*,invoke=None,timeout=CODEX_TIMEOUT):self.out=Path(out).resolve();self.invoke=invoke;self.timeout=timeout
 
     def timeout_for(self,model):
         return max(self.timeout,CLAUDE_TIMEOUT)if g.codex.provider(model)=='claude'else self.timeout
@@ -479,13 +509,18 @@ class NativeJson:
         state=ctx.get('_check')   # P6: host check state, not stage input
         if '_check'in ctx:ctx={k:v for k,v in ctx.items()if k!='_check'}
         if stage.startswith('medical-'):
-            require(re.fullmatch(r'medical-[0-3]',stage),'Unsupported medical stage')
+            # medical-presuppose: presuppose-only/1 reviews only the questions it added (docs/changes/2026-11-15-tree-edge-goals).
+            require(re.fullmatch(r'medical-(?:[0-3]|presuppose)',stage),'Unsupported medical stage')
             try:return producer.call_model(stage,ctx,material,model)
             except BaseException as error:
                 failure(self.out/'.native'/stage,error);raise
         return self.file(stage,ctx,material,model,state)
 
     def file(self,stage,ctx,material,model,state=None):
+        # operator-stage-result/1 (docs/changes/2026-11-19-operator-normalize-import): a result a person brought from
+        # outside takes the model's place; the same seat, contract and checks, and a receipt that says who produced it.
+        from . import operator_stage_results as ops
+        imported=ops.entry(self.out,stage)
         schema=schema_for(stage,ctx);seat=self.out/'.native'/stage
         seat.mkdir(parents=True,exist_ok=False);work=seat/'work';work.mkdir()
         if 'bank'in ctx:visual.paths(ctx['bank'],material)
@@ -501,13 +536,14 @@ class NativeJson:
         if ctx.get('rejectedAuthoring'):
             task+='\nThis is the explicitly authorized repair of a completed but structurally rejected brief. Copy previousAuthoring.bank, visual_stimuli and clinical_conflicts EXACTLY using local code. Correct only the brief findings and their complete structural implications, preserve original points/source boundaries, set derived and explain the correction. The rejected brief is not a valid prior accepted map. Do not create or rewrite clinical questions in this recovery step.\n'
         # A Claude session runs check_result.py outside Codex's sandbox: the host interpreter works there as it is.
-        python=sys.executable if self.invoke is not None or g.codex.provider(model)=='claude' else sandbox_python(work)
+        python=sys.executable if imported is not None or self.invoke is not None or g.codex.provider(model)=='claude' else sandbox_python(work)
         (work/'task.md').write_text(task+check_instruction(python),encoding='utf-8')
         protected={name:sha(work/name)for name in('input.json','acceptance.schema.json','task.md','check_result.py','host-check.json')if(work/name).exists()}
         (seat/'adapter.py').write_bytes(Path(__file__).read_bytes())
         proof={'policy':POLICY,'stage':stage,'inputHash':document_hash(ctx),'cleanInputHash':document_hash(clean(ctx)),
             'schemaHash':document_hash(schema),'model':g.codex.model_name(model),'materialHashes':source_inventory,
             'protectedFiles':protected,'adapterSha256':sha(__file__)}
+        if imported is not None:return self.imported(stage,schema,seat,work,proof,imported)
         images=review_images(stage,work,ctx)
         if images:proof['attachedImages']=[{'file':p.name,'sha256':sha(p)}for p in images]
         g.write(seat/'journal.json',{'status':'started','proof':proof})
@@ -564,6 +600,30 @@ class NativeJson:
                 g.write(seat/'failure.json',summary)
             g.write(seat/'journal.json',{'status':'failed','proof':proof,'failure':summary});raise
 
+    def imported(self,stage,schema,seat,work,proof,imported):
+        """The operator's file is the stage answer: no model call, no session evidence, no follow-up. It passes the
+        same check_file as a model's file or the stage fails (the person brings a corrected file and resumes)."""
+        from . import operator_stage_results as ops
+        row,body,record_sha=imported
+        proof['operatorImport']={'policy':ops.POLICY,'entry':row,'recordSha256':record_sha}
+        g.write(seat/'journal.json',{'status':'started','proof':proof})
+        print('── 연결 파일 실행 '+stage+' · 운영자 제공 결과('+row['producer']+') — 모델을 부르지 않는다',flush=True)
+        try:
+            (work/'result.json').write_bytes(body);(seat/'output.json').write_bytes(body)
+            check_file(stage,work)
+            raw,projection=decode_for(stage,read_model(work/'result.json'),schema);jsonschema.validate(raw,schema)
+            if projection is not None:proof['tierProjection']=projection
+            proof.update(outputSha256=row['sha256'],rawHash=document_hash(raw))
+            receipt={'proof':proof,'proofHash':document_hash(proof)}
+            g.write(seat/'receipt.json',receipt);g.write(seat/'journal.json',{'status':'completed','proofHash':receipt['proofHash']})
+            return raw,{**IMPORTED_USAGE,'operatorImport':proof['operatorImport'],'fileReceipt':receipt}
+        except BaseException as error:
+            summary=failure(seat,error)
+            g.write(seat/'journal.json',{'status':'failed','proof':proof,'failure':summary});raise
+
+# A stage a person brought from outside carries no model usage (operator-stage-result/1).
+IMPORTED_USAGE={'usage':{},'cost_usd':0,'duration_ms':0,'models':[]}
+
 def validate_stage(out,entry,*,model):
     out=Path(out);name=entry['name'];usage=read(out/(name+'.usage.json'));row=usage.get('fileReceipt')
     require(entry.get('usageHash')==document_hash(usage),'Changed stage usage evidence')
@@ -580,10 +640,20 @@ def validate_stage(out,entry,*,model):
     require(sha(seat/'adapter.py')==proof['adapterSha256']and all(sha(work/k)==v for k,v in proof['protectedFiles'].items()),'Changed native adapter/input archive')
     require(read(work/'input.json')==clean(ctx)and read(work/'acceptance.schema.json')==schema,'Native archived inputs differ')
     require(inventory(work/'material')==proof['materialHashes']and all(sha(out/'material'/k)==v for k,v in proof['materialHashes'].items()),'Native original material differs')
-    response=read(seat/'provider.json');require(document_hash(response)==proof['providerHash']and response['session_id']==proof['nativeSessionId']
-        and type(response.get('turns'))is int and response['turns']>0,'Native provider completion differs')
-    follow=proof.get('followup')
-    if follow:
+    imported=proof.get('operatorImport');follow=proof.get('followup')
+    if imported is not None:
+        # operator-stage-result/1: the record and the file it names stand where the provider's answer would.
+        from . import operator_stage_results as ops
+        current=ops.entry(out,name)
+        require(imported.get('policy')==ops.POLICY and current is not None and current[0]==imported['entry']
+            and current[2]==imported['recordSha256']and imported['entry']['sha256']==proof['outputSha256']
+            and not(seat/'provider.json').exists()and not follow and usage.get('operatorImport')==imported,'Changed operator stage record')
+        merged=IMPORTED_USAGE
+    else:
+        response=read(seat/'provider.json');require(document_hash(response)==proof['providerHash']and response['session_id']==proof['nativeSessionId']
+            and type(response.get('turns'))is int and response['turns']>0,'Native provider completion differs')
+    if imported is not None:pass
+    elif follow:
         second=read(seat/'provider-followup.json')
         require(document_hash(second)==follow['providerHash']and second['session_id']==proof['nativeSessionId']
             and loads(response['text'])=={'path':'result.json','sha256':follow['firstOutputSha256']}
@@ -603,7 +673,7 @@ def validate_stage(out,entry,*,model):
 
 def validate_all(out,payload):
     require_unblocked(out)
-    if payload['manifest'].get('pipelineVersion')in('root-generation/3','root-generation/4'):
+    if payload['manifest'].get('pipelineVersion')in STAGED_POLICIES:
         # /3 (and /4) keeps its own resume archive (.resume-<k>/ with superseded entries); every completed stage is a receipt.
         for entry in payload['manifest']['stages']:
             if entry['status']=='completed':
@@ -669,18 +739,22 @@ def main():
     # duplicates-only/1 (docs/changes/2026-11-12-dedupe-published): the published /4 run this request judges again for duplicates only.
     p.add_argument('--duplicates-of',type=Path,metavar='GENERATION_DIR')
     # unplaced-only/1 (docs/changes/2026-11-15-unplaced-replace): the published /4 run whose unplaced questions this request places again.
-    p.add_argument('--unplaced-of',type=Path,metavar='GENERATION_DIR');a=p.parse_args()
+    p.add_argument('--unplaced-of',type=Path,metavar='GENERATION_DIR')
+    # presuppose-only/1 (docs/changes/2026-11-15-tree-edge-goals): the published /4 run this request adds existence goals to.
+    p.add_argument('--presuppose-of',type=Path,metavar='GENERATION_DIR')
+    # fill mode of presuppose-only/1 (docs/changes/2026-11-17-fill-recovery): the operator's record for this run.
+    p.add_argument('--fill',type=Path,metavar='JSON');a=p.parse_args()
     if a.rerun and not a.resume:p.error('--rerun needs --resume <reason>')
     try:
         require_unblocked(a.out,model=g.codex.model_name(a.model))
         from studyez_contracts.roots.parallel import is_v2_source
         packet=read(a.packet)
-        if packet.get('generationPolicy')in('root-generation/3','root-generation/4'):
+        if packet.get('generationPolicy')in STAGED_POLICIES:
             # Windows without long paths: the deepest file a stage folder or its resume archive holds must fit in
             # 259 characters. A copy of 261102_02 in a deeper folder failed in the middle of a late stage.
             deepest=a.out.resolve()/'.resume-99'/'.native'/'v3-coverage-fix-context-0'/'work'/'material'/('stimulus-'+'0'*64+'.png')
             require(os.name!='nt'or len(str(deepest))<260,f'실행 폴더 경로가 너무 깁니다({len(str(a.out.resolve()))}자). 단계 폴더의 파일이 Windows 경로 한도 259자를 넘습니다. 모델 호출 전에 멈춥니다.')
-        result=g.run(packet,a.out,model=a.model,invoke=NativeJson(a.out)if is_v2_source(packet)or packet.get('generationPolicy')in('root-generation/3','root-generation/4')else None,resume=a.resume,rerun=tuple(a.rerun),duplicates_of=a.duplicates_of,unplaced_of=a.unplaced_of)
+        result=g.run(packet,a.out,model=a.model,invoke=NativeJson(a.out)if is_v2_source(packet)or packet.get('generationPolicy')in STAGED_POLICIES else None,resume=a.resume,rerun=tuple(a.rerun),duplicates_of=a.duplicates_of,unplaced_of=a.unplaced_of,presuppose_of=a.presuppose_of,fill=read(a.fill)if a.fill else None)
         validate_all(a.out,result)
         if packet.get('parallelAuthoring'):
             from runner.parallel_status import refresh

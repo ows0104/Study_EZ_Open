@@ -36,6 +36,7 @@ python -m runner match --all
 확인한 연도별 매칭은 `runs/_pairs/<과목>.json`, 시간표 원본은 `data/timetable/`에 있다.
 족보의 옛 판은 `jokbo --older`, 실습 원본은 `--practical`로 지정한다.
 강의별 족보 풀이 자료는 `python -m runner.jokbo_solve build`(설계: [jokbo-solve](changes/2026-11-13-jokbo-solve/spec.md)).
+감염과 면역 2차는 `--edition 2026-2`(원천 만들기: [2차 기록](changes/2026-11-23-infection-jokbo-2nd/spec.md)).
 
 ## 덱 만들기
 
@@ -92,7 +93,7 @@ python -m runner bank 병리학 --run-id 261005_01
 ## 상시 러너
 
 바탕화면 프로그램은 `powershell -File scripts/install-runner-desktop.ps1`로 바로가기를 설치한다.
-`Study EZ 러너`를 열면 강의별 예습/복습을 시작·중지·취소하거나 전체 일시정지/재개할 수 있다.
+`Study EZ 러너`를 열면 러너를 켜고 끄거나(도는 작업은 끝내고 끄기 / 지금 멈추고 끄기) 강의별 예습/복습을 시작·중지·취소할 수 있다.
 입력이 없으면 1분 뒤 자료가 준비된 신규 작업을 자동 등록한다. 상태 전용 창은 기존 명령을 유지한다.
 
 ```powershell
@@ -110,3 +111,14 @@ Main-Quiz 한 요청만 다른 모델(예: Claude Code CLI)로 돌릴 때는 `ru
 ```
 
 러너 동시성·대기·재시도 정책은 [runner 안내](../runner/CLAUDE.md)를 본다.
+
+### 러너 기계 준비물: PowerShell 7.7+
+
+Codex 일꾼은 Windows PowerShell 5.1에서 파이프(`… | python -`)로 넘긴 한글을 `?`로 바꾼다.
+러너 기계에는 샌드박스 사용자가 실행할 수 있는 PowerShell 7.7 이상을 두고 `STUDYEZ_PWSH`로 알려 준다
+([근거](changes/2026-12-01-codex-pwsh7/spec.md)).
+
+- zip(`PowerShell-7.x-win-x64.zip`, 릴리스의 `hashes.sha256`과 대조)을 `Users`가 읽는 폴더에 푼다. 예: `C:\sez\pwsh7`.
+  winget이 까는 MSIX와 사용자 폴더(`%LOCALAPPDATA%`) 아래는 샌드박스가 실행하지 못한다.
+- 사용자 환경 변수 `STUDYEZ_PWSH=C:\sez\pwsh7`을 두고 러너를 다시 띄운다.
+- 못 찾으면 러너 로그에 「⚠ Codex 일꾼이 Windows PowerShell 5.1을 쓴다」가 찍히고 예전대로 돈다.

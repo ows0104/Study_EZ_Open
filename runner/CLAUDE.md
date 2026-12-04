@@ -20,6 +20,8 @@
   - 생성 단계의 첫 메시지에 `task.md`·스키마·`input.json` 내용을 싣는다(`root_native_json.inline_inputs`, 합 240,000바이트까지. 넘으면 지금처럼 파일을 읽는다). 파일·결과 파일·검사는 그대로다.
   - 앞 단계의 프롬프트는 `task.md`(불변) 뒤에 그 단계 입력 파일 내용을 붙인다(`root_front.inline_inputs`). 문제은행 단계는 여전히 포인트 산출물을 보지 않는다.
   - map-tree/3 앞 단계는 포인트가 확정되면 생성기의 `normalize`를 미리 부른다(`Front.early_normalize`, `--generation <gid>/generation`). 답은 `generation/.early/normalize.json`에 입력 지문과 함께 두고, 생성기가 차례에 지문이 같을 때만 쓴다(early-call/1, quizbank/CLAUDE.md). 이 호출의 문제는 앞 단계를 실패시키지 않는다.
+map-tree/4(`docs/changes/2026-11-30-main-quiz-v5/`)는 map-tree/3 앞 단계 그대로이고 두 가지만 다르다: 은행 작업 폴더에 족보 문항 색인 `exam-items.json`(족보 쪽 머리말에서 코드가 뽑음, `generation_v5.exam_index_of`)을 넣고 과제문을 `map-tree/bank-task-v5.md`로 쓴다. 유도 packet은 root-generation/5다. `root_native_json`은 `v5-` 단계를 /4 스키마·검사로 읽고 지시문을 `v5/` → `v4/` → `v3/` 순으로 찾는다. 기본 요청과 자동 요청은 map-tree/3 그대로다. 검사: `tests/runner/test_root_front_v5.py`.
+map-tree/6(`docs/changes/2026-12-01-main-quiz-v6-runner/`, Main-Quiz v6)은 지도·포인트 단계가 없다. `runner/root_v6.py`가 준비 → 최초 출제 → 채우기 → 형식 검사 → 선지 → 의학 검토 → 조립을 `<실행>/v6/`에서 돌고(`connection_generation._generate_v6`), 등급·순서·공개 문서는 `studyez_contracts/roots/generation_v6.py`가 만든다. 모델 단계는 재시도 1회, 최초 출제·형식 검사는 멈추고 채우기·선지·검토는 오류로 남기고 넘어간다. 문항을 빼지 않는다. 지시문 `content/prompts/learning-links/v6/`는 사용자가 문장 단위로 검토한 것이라 고치기 전에 묻는다. 게시 뒤 선지·순서 자산은 그 실행이 만들어 둔 것을 올리기만 한다.
 - 이 변경 전의 러너는 이 요청을 모델 호출 전에 거절한다.
 
 강의별 출제 모델 지정(2026-11-14, `docs/changes/2026-11-14-root-claude-provider/`): `runs/model-overrides.json`에
@@ -27,9 +29,17 @@ Main-Quiz 요청(generationId)마다 모델·이유·승인 발언·시각을 �
 `claude-…` 모델은 `studyez_llm.codex.run`이 Claude Code CLI(`studyez_llm/claude.py`, 이 PC의 로그인)로 넘긴다.
 프롬프트·스키마·검사·수정 상한은 같고, 원장·영수증에는 실제 모델이 남는다. 형식이 틀린 지정 파일은 그 일감을 보류한다.
 - 거절 표식(`content-block.json`)은 거절한 공급자만 막는다. 다른 공급자로 바꿔 이어 갈 때도 관리자 재개 이유가 필요하다.
+- Claude CLI는 안전 분류기 거절 뒤 세션을 한 번 이어 가고 `stop_reason`을 출력에 남기지 않는다. `claude.refusal_sign`이 CLI가 남기는
+  중단 tool_result·알림·안내 문구로 거절을 찾아 영수증이 있어도 보류한다(`docs/changes/2026-11-15-claude-refusal-classification/`).
 - 생성 단계 중 다른 모델로 완료된 단계가 있으면 모델을 바꿔 이어 가지 못한다(검증에서 멈춘다).
 - 복구 전용 도구(root_chunked_*, root_plan_repair, root_*_resume 등)는 Codex 기록 전용이다. 전역 `STUDYEZ_MODEL`을 Claude로 두지 않는다.
 - 강의 자료를 Anthropic으로 보내는 일이므로 지정 행을 쓰기 전에 사용자 확인을 받는다(docs/development/README.md 「사람에게 묻는 것」).
+
+강의별 채우기 기록(2026-11-17, `docs/changes/2026-11-17-fill-recovery/`): `runs/fill-goals.json`에 「과목/runId」마다 겨냥한 공개판·문항을 써 넣을 목표·다시 쓸 문항(지적 포함)·이유·승인 발언·시각을 적으면, 그 강의의 보강(presupposeOnly) 요청을 돌릴 때 러너가 실행 폴더에 `fill.json`으로 굳혀 생성기에 `--fill`로 넘긴다(`fill_goals.py`). 기록이 없으면 명령은 그대로다. 형식이 틀린 파일은 그 일감을 보류한다. 공개 문항을 다시 쓰는 기록은 그 문항의 학습 기록을 끊으므로 사용자 확인을 받고 쓴다.
+
+강의별 제외 쪽(2026-11-18, `docs/changes/2026-11-18-root-exclude-pages/`, page-withhold/1): `runs/page-exclusions.json`에 「과목/runId」마다 자료(자산 ID+원본 SHA-256)·뺄 쪽(원본 쪽 번호)·이유·승인 발언·시각을 적으면, 그 강의의 Main-Quiz 요청을 내려받을 때 러너가 사본 옆에 `<사본>.withheld-pages.json`으로 굳힌다(`page_exclusions.py`). 앞 단계·생성기·근거 보강은 `quizbank.withheld_pages`로 사본을 열어 그 쪽을 같은 크기의 빈 안내 쪽으로 읽는다. 쪽 수·번호·원본 지문·서버 packet은 그대로라 인용·그림·근거 지면이 원본 쪽 번호와 맞는다. 앞 단계 검사는 제외 쪽 인용을 거절하고, 생성 결과의 제외 쪽 인용은 `withheld-citations.json`에 세어 경고만 한다. 기록이 없으면 지금과 같다. 형식 오류·자료 불일치·이미 자료를 만든 실행이면 그 일감을 보류한다. 강의 자료를 덜 보내는 쪽의 기록이지만, 쪽을 고르는 것은 사용자 결정이다.
+
+운영자 제공 단계 결과(2026-11-19, `docs/changes/2026-11-19-operator-normalize-import/`, operator-stage-result/1): 생성 폴더 옆 `runs/_root-generation/<gid>/operator-stage-results.json`에 단계(지금은 `normalize`만)마다 같은 폴더의 결과 파일 이름·SHA-256·만든 곳(producer)·이유·승인 발언·시각을 적으면, 그 단계 차례에 모델을 부르지 않고 그 파일을 받는다(`operator_stage_results.py`, `NativeJson.imported`). 단계 자리·입력·스키마와 `check_file` 검사는 모델 단계와 같고 실패하면 되돌려 보내지 않고 그 단계가 실패한다. 영수증에는 모델 세션 증거 대신 `operatorImport`(기록 항목·기록 파일 SHA)가 남고 사용량은 0이다. 완료 결과 재검증은 기록과 파일이 그대로인지 본다. 기록이 없으면 지금과 같다. 웹 결과를 실행에 넣는 일이므로 사용자 확인을 받고 쓴다.
 
 `root_native_json.py`는 `v3-`로 시작하는 root-generation/3 단계도 실행한다(스키마·프롬프트·단계 검사는 `studyez_contracts.roots.generation_v3`). 그 단계는 입력의 `pages`와 그 문항의 자극 그림만 첨부한다. /2 단계 이름의 동작은 그대로다. `pipeline: map-tree/2`(형식 `source-assessment/2-map-tree/2`)는 앞 단계에서 지도·포인트와 함께 독립 문제은행(`bank/`, 지시문 `parallel/bank.md` + `map-tree/bank-task.md`)을 동시에 뽑고, 파생 packet이 root-generation/3으로 돈다. 셋 중 하나만 다시 돌아도 다른 둘은 다시 돌리지 않는다. 마지막 포인트 대조에 남은 지적의 포인트는 `openPoints`로 결과까지 간다.
 
@@ -44,10 +54,20 @@ Main-Quiz 요청(generationId)마다 모델·이유·승인 발언·시각을 �
 20초마다 단계·전체 경과 시간을 출력하며, 하위 프로세스 출력 버퍼를 끈다.
 숨김 실행 중인 러너는 `powershell -File scripts/runner-status.ps1`로 상태 창을 연다.
 `powershell -File scripts/install-runner-desktop.ps1`은 바탕화면에 `Study EZ 러너` 바로가기를 만든다.
-`pythonw -m runner.desktop`은 강의별 예습·복습 시작/중지/취소와 전체 일시정지를 제공한다.
-창은 흐름 순서로 나뉜다: 시작할 수 있는 강의(기본 접힘) → 대기열(서버 순서) → 실행 중 카드(카드마다 중지·취소) → 완료·실패(실패 먼저, 고르면 `runs/agent.<runId>.log` 끝 40줄). 구역마다 그 상태에 맞는 버튼만 둔다(2026-11-14, `docs/changes/2026-11-14-runner-flow-sections/`). 다른 세션 일괄 작업·별도 러너 보류는 「목록」 탭에 남는다.
-창을 연 뒤 60초 동안 시작·취소 선택이 없으면 준비된 신규 작업을 기존 자동 상한 내에서 등록한다.
-중지·취소·실패·완료 작업은 자동으로 되살리지 않으며, 전체 일시정지는 창을 닫아도 유지한다.
+`pythonw -m runner.desktop`은 러너 켜기·끄기와 강의별 예습·복습 시작/중지/취소를 제공한다(2026-11-29 개편, `docs/changes/2026-11-29-runner-one-app/`).
+- 러너는 여전히 자기 프로세스(`python -m runner agent`)다. 창이 켜고 끈다. 창은 runs 폴더마다 하나만 뜬다(`desktop-window.lock`).
+- **끄기는 러너를 죽이지 않는다.** `desktop-control.json`의 `stopping`을 적으면 러너가 새 일감·쓸기를 받지 않고, 묻거나 만들거나 쓸고 있는 실이 0이 되면 스스로 내려간다(`Agent.enter/leave/may_leave`). `stopping`은 `decision()`에 들지 않는다 — 도는 편을 멈추는 것은 지금처럼 `paused`·`jobs`뿐이다.
+- 작업이 도는 중에 끄면 고른다: 「끝나면 끄기」(`stopping`만) / 「지금 멈추고 끄기」(기존 전체 일시정지 `paused` + `stopping`). 「러너 켜기」는 `paused`였으면 기존 전체 재개를 하고 `stopping`을 지운 뒤 러너를 띄운다.
+- `stopping`이나 `paused`가 남아 있으면(사용자가 꺼 둔 것) 창을 열어도 자동 시작하지 않고 강의별 시작도 막는다. `stopping`인 채로 `runner agent`를 직접 띄우면 잠금을 잡지 않고 안내 한 줄을 남기고 끝난다.
+- 창을 닫을 때 러너가 켜져 있으면 한 번 묻는다: 러너도 끄기(도는 작업이 있으면 끝난 뒤) / 켜 둔 채 닫기 / 취소.
+- 화면은 왼쪽 메뉴의 다섯 쪽이다: 지금(실행 카드·대기 줄·확인 필요) / 이번 블럭 강의(고르면 시도 기록과 로그 끝 40줄) / 요청 현황(블럭을 가리지 않고 누가 언제 요청·시작했고 언제 끝나는지) / 지난 블럭 기록(과목 묶음 → 강의별 마지막 결과·시도 횟수) / 로그. 모양은 `desktop_ui.py`, 동작은 `desktop.py`.
+- 대기 줄과 요청 현황은 서버 보드 전체를 보인다(블럭 밖 일감 포함). 중지·취소 버튼은 이번 블럭 강의에만 붙는다 — 보조 스크립트가 그 범위만 다룬다.
+  「맨 앞·맨 뒤」(11-29)는 대기 줄 전부에 붙고 웹 관리자 화면과 같은 `move_prequiz_job`(queue_rank)을 부른다. 러너는 다음에 일감을 물을 때 그 순서를 따른다.
+- 창·작업 표시줄·바로가기 아이콘은 `runner/studyez.ico`(그리는 곳 `scripts/make_runner_icon.py`, Pillow). 창은 자기 AppUserModelID(`StudyEZ.Runner`)로 떠야 작업 표시줄이 Python 아이콘 대신 이것을 쓴다.
+- 보조 스크립트 `scripts/runner_desktop_jobs.py`는 **창이 도는 코드 옆의 것**을 쓴다(전에는 runs의 부모 폴더 것). 강의마다 `attempts`(일감 한 줄 = 시도 한 번, 최근 8개)와 보드 일감의 `requests`(강의 이름·요청자·시작·끝·Main-Quiz 여부)를 더 준다. 요청자는 메일의 @ 앞까지만 내보낸다.
+- 읽기 전용 상태 창(`status_window.py`, `scripts/runner-status.ps1`)은 그대로다. 실행 카드의 단계·남은 시간 계산은 그 창과 같은 `status_phases.py`를 쓴다.
+창을 연 뒤 15초 동안(2026-11-24 사용자 지시, 전에는 60초) 시작·취소 선택이 없으면 준비된 신규 작업을 기존 자동 상한 내에서 등록하고 러너를 켠다.
+중지·취소·실패·완료 작업은 자동으로 되살리지 않으며, 꺼 둔 상태(전체 일시정지 포함)는 창을 닫아도 유지한다.
 복습은 올해 필기와 저장된 웹 응답을 사용하는 기존 bank 후처리다. 구형 main 최초 출제는 하지 않는다.
 로컬 선택은 `runs/desktop-control.json`에 보존한다. 중지는 산출물을 보존하여 held로 보고하고,
 취소는 canceled로 보고한다. 전체 재개는 전체 일시정지로 보류한 줄만 풀며 개별 중지/취소는 유지한다.
@@ -57,7 +77,8 @@ Main-Quiz 요청(generationId)마다 모델·이유·승인 발언·시각을 �
 상태 창(2026-11-11 개편, `docs/changes/2026-11-11-runner-status-ui/`): 실행 중 강의마다 카드 하나, 모두 스크롤 없이 보인다.
 카드 = 강의명·경과 / 시간 비례 막대 / 남은 시간·완료 예상 시각 / 단계. Main-Quiz는 `status_phases.py`가
 `runs/_root-generation/<gid>/` 파일 시각으로 6구간(지도·포인트 → 커버 확인 → 추가 출제 → 검토·수정 → 의학 검토 → 게시)과
-지난 실행 12개의 구간별 중앙값으로 남은 시간을 낸다. 구간은 뒤로 가지 않는다. 막대는 경과 ÷ (경과 + 남은 시간)이고
+지난 실행 12개의 구간별 중앙값으로 남은 시간을 낸다.
+2026-11-29부터 표본은 **처음부터 끝까지 다 돈 실행** 12개뿐이다(보강·재개는 앞 단계를 건너뛰어 0분으로 셌다). 단계는 시간에 대강 비례하게 더 쪼갠다 — 검토·수정은 묶음을 하나씩 돌면 묶음마다 한 단계(약 13분), 동시에 돌면 한 단계, 끝의 「마무리 보충」은 따로(`generation/ledger.json`의 `batchPhases`로 묶음 수·방식을 안다). 러너는 Main-Quiz 일감(`explicit_root`)의 이 단계·남은 시간을 20초마다 서버에 올리고(`Agent.root_report`, 옛 덱 로그 기준 `eta` 대신), 학생의 Main-Quiz 칸이 그 값으로 「단계 · HH:MM쯤 끝」을 보인다(`web/src/bank/MainQuizWatch.tsx`). 예상을 못 세도 출제는 계속한다. 구간은 뒤로 가지 않는다. 막대는 경과 ÷ (경과 + 남은 시간)이고
 예상이 없으면 막대도 숫자도 없다. 평소보다 길어지면 주황 막대와 「평소보다 길어지는 중」. 단계 수(`단계 i/n`)는 글자로만 둔다.
 사용자 지시(2026-10-17): 상태 창에 `한 거 / 하는 거 / 할 거 / 확인 필요` 목록과 개수를
 함께 표시한다 — 개수는 맨 위 한 줄, 목록은 「목록」을 눌러 펼친다. 일괄 작업의 모든 강의 상태를 읽고 반영 완료와 실패·상한 도달을 구분한다.
@@ -67,7 +88,7 @@ Main-Quiz 요청(generationId)마다 모델·이유·승인 발언·시각을 �
 Main-Quiz가 아닌 작업의 예상 시간은 서버 etaSeconds, 없으면 최근 2일의 같은 과목·작업 종류 완료 기록 중 3분~3시간 실행의 중간 50% 범위다.
 재처리 여부가 같은 표본을 우선하고, 3개 미만이면 같은 종류를 사용한다. 2개 일꾼의 대기 순서도 반영한다.
 표본 부족·평소 범위 초과 시 숫자를 만들지 않고 계산 대기·지연으로 표시한다.
-창을 닫아도 기존 러너는 계속 실행된다. 텍스트 표시는 `-Console`, 한 번만 확인은 `-Once`다.
+상태 창은 닫아도 러너가 계속 실행된다(바탕화면 프로그램은 닫을 때 묻는다). 텍스트 표시는 `-Console`, 한 번만 확인은 `-Once`다.
 상태 창은 기본 설치의 `pythonw.exe`로 직접 연다. uv 가상환경의 프록시는 검은 콘솔을
 추가로 띄울 수 있으므로 `pyvenv.cfg`의 `home` 아래 실행 파일을 사용한다.
 다른 세션의 검수는 `runs/status-jobs/*.json`에 `id`, `label`, `owner`, 프로젝트 상대 경로
@@ -139,6 +160,8 @@ Main-Quiz가 아닌 작업의 예상 시간은 서버 etaSeconds, 없으면 최�
   업로드와 일감 처리를 중단하며 전체 과목으로 넓히지 않는다. 범위 밖의 일감은 보류한다.
   배포 사본에서는 `agent --timetable <원본 시간표 경로>`로 시간표 위치를 명시한다.
   예외는 서버 claim이 실제 버튼 작업·수신 완료 RootGeneration에 연결해 준 rootGenerationId뿐이다.
+  올해 필기 첫 업로드에 서버가 넣는 Main-Quiz 자동 요청(2026-11-24, `docs/changes/2026-11-24-auto-main-quiz-on-notes/`)도
+  같은 방식으로 연결돼 온다. 러너는 버튼 요청과 구분하지 않는다.
   이 요청은 해당 ID만 CLI로 전달해 현재 블럭 밖 강의도 처리한다. 일반 작업·자동 쓸기의 과목 범위,
   시간표 미확인 시 중단·개별/전체 중지·취소와 검수 상한은 그대로 유지한다.
 - `watch.DEFAULT_MAX_ITEMS` 같은 운영 상한은 사용자 결정 없이 바꾸지 않는다.
@@ -167,6 +190,7 @@ Main-Quiz가 아닌 작업의 예상 시간은 서버 etaSeconds, 없으면 최�
 
 새로 정리·첨부하는 족보는 [공통 PDF 형식](../docs/policies/jokbo-attachments.md)을 따른다.
 JSON·그림은 관리용으로 보존하고 검증된 교수우선 PDF를 첨부한다.
+쓸기는 `runs/_materials/<과목>/jokbo-pdf/manifest.json`이 같은 조각에서 만든 PDF(해시 일치)를 적어 두었으면 `.md` 조각 대신 그 PDF를 `jokbo`로 올린다(`bank_sources.jokbo_attachment`, 2026-11-30 — Main-Quiz 앞 단계는 PDF만 읽는다). 만드는 곳은 `docs/changes/2026-11-30-jokbo-pdf-sweep/build_pdfs.py`.
 
 원본 없음(`absent`)과 원본이 있지만 미분할(`uncut`)을 구분한다.
 미분할은 준비가 필요하며, 교수 변경으로 올해 출제분이 0인 경우와도 다르다.

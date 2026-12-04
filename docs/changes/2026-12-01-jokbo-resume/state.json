@@ -1,0 +1,166 @@
+{
+  "id": "2026-12-01-jokbo-resume",
+  "title": "족보 이어풀기·그림 만료 자동 갱신",
+  "area": "site",
+  "created_at": "2026-12-01T12:42:13.819547+00:00",
+  "required_checks": [
+    "web"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-12-01T13:04:14.264356+00:00",
+      "evidence": "사용자(2026-12-01 채팅): 「네, 진행해」(족보 이어풀기·그림 자동 갱신) 뒤 「오답노트 사진 만료도 고쳐 줘」",
+      "scope": "웹만: 족보 풀이 판 저장·복원, 이어풀기 버튼, 족보 풀이·모아풀기·오답노트 그림 주소 갱신, 이용방법 한 줄, 테스트. 서버·DB 변경 없음",
+      "evidence_version": 2,
+      "source_hash": "b902db8900c685dcc7cfdd2094fb4eada42ce70468b733908c83a05ea57904a4",
+      "plan_hash": "2186a75c5602d2b2b2f0d16b6c7e8ad79d5e02ab6f129a8275ffff1ce9be6141",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "release_hash": "b16b9eee01eddca3aef016a3dd1e76670a166ffc8a73a9c758378e9ba18675cf"
+    }
+  },
+  "checks": [
+    {
+      "name": "web",
+      "at": "2026-12-01T12:54:00.005556+00:00",
+      "command": [
+        "node",
+        "-e",
+        "const {execSync}=require('child_process');process.chdir('web');execSync('npm run typecheck',{stdio:'inherit'});execSync('npm run build',{stdio:'inherit'});execSync('node --test tests/jokbo-resume.test.cjs tests/jokbo-selection.test.cjs tests/bank-links.test.cjs',{stdio:'inherit'})"
+      ],
+      "exit_code": 2,
+      "evidence_version": 2,
+      "source_hash": "486e1afb86bdbb1e6dd9c25b6aa989c705fa9733c8e1345bf59ef4fa4c32d9bc",
+      "plan_hash": "376cc0d674ceec384b58421505d0cb9d04c4515d15535957f48763982d136b8b",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-01-jokbo-resume/1796129609688906100-web.log"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-01T12:54:45.184719+00:00",
+      "command": [
+        "node",
+        "-e",
+        "const {execSync}=require('child_process');process.chdir('web');execSync('npm run typecheck',{stdio:'inherit'});execSync('npm run build',{stdio:'inherit'});execSync('node --test tests/jokbo-resume.test.cjs tests/jokbo-selection.test.cjs',{stdio:'inherit'})"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "6a9bd4aff94405bd829b9fae24ee9387b17c5dfc936f4ea5d83258f837b9bc69",
+      "plan_hash": "376cc0d674ceec384b58421505d0cb9d04c4515d15535957f48763982d136b8b",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-01-jokbo-resume/1796129653216703100-web.log",
+      "web_artifact": "6e54962d2b106eaa1da1ffc06a103a015d8c520b727e4c802bf54763922753a3",
+      "web_environment": "508ac568315d056ba7d1efed62c09fc2b2f8f7056c8f17f54890d4e25084cbb2"
+    },
+    {
+      "name": "web",
+      "at": "2026-12-01T13:04:58.502679+00:00",
+      "command": [
+        "node",
+        "-e",
+        "const {execSync}=require('child_process');process.chdir('web');execSync('npm run typecheck',{stdio:'inherit'});execSync('npm run build',{stdio:'inherit'});execSync('node --test tests/jokbo-resume.test.cjs tests/jokbo-selection.test.cjs',{stdio:'inherit'})"
+      ],
+      "exit_code": 0,
+      "evidence_version": 2,
+      "source_hash": "b902db8900c685dcc7cfdd2094fb4eada42ce70468b733908c83a05ea57904a4",
+      "plan_hash": "2186a75c5602d2b2b2f0d16b6c7e8ad79d5e02ab6f129a8275ffff1ce9be6141",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "log": "runs/_development/2026-12-01-jokbo-resume/1796130255680515100-web.log",
+      "web_artifact": "66d52b1b73823c0bd3e438b4ff24129edfd62401e71d6269f3911b41b4badf4f",
+      "web_environment": "508ac568315d056ba7d1efed62c09fc2b2f8f7056c8f17f54890d4e25084cbb2"
+    }
+  ],
+  "review": {
+    "at": "2026-12-01T13:05:02.856789+00:00",
+    "summary": "추가분: 그림 갱신 훅을 문항 목록 기준으로 일반화, 오답노트는 목록을 다시 받아 그림 주소만 교체(목록·표시 상태 유지). 404 그림에서 재요청 1회·반복 없음을 격리 고정물로 확인. 이전 검토(저장 시점·복원 정합·Z 하한·회독·막대 폭) 유지. 무관한 기존 실패 bank-links(MainQuizWatch)는 범위 밖",
+    "evidence_version": 2,
+    "source_hash": "b902db8900c685dcc7cfdd2094fb4eada42ce70468b733908c83a05ea57904a4",
+    "plan_hash": "2186a75c5602d2b2b2f0d16b6c7e8ad79d5e02ab6f129a8275ffff1ce9be6141",
+    "inputs": [
+      ".github",
+      "bridge",
+      "content",
+      "data/timetable",
+      "platform",
+      "pyproject.toml",
+      "requirements.txt",
+      "scripts",
+      "server",
+      "studyez_contracts",
+      "tests/bridge",
+      "tests/contracts",
+      "tests/development",
+      "uv.lock",
+      "web"
+    ]
+  },
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-01T13:05:03.127674+00:00"
+}

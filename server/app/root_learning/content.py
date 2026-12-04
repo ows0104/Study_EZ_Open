@@ -108,25 +108,58 @@ def bank_hash(row):
     return value
 
 
+# revision -> existence_links of its generation (or None). A published revision never changes, so this never goes stale.
+_EXISTENCE_LINKS = {}
+
+
+def existence_links(db, row):
+    """Question-level existence prerequisites of a published revision (docs/changes/2026-11-18-existence-prereq-by-question
+    R3): the presuppose/1 records kept in `root_generation.result.manifest.presuppositions` of the generation that made
+    `auto-<id>`, read only. None for a revision without such records (photo import, older generation): the plan then keeps
+    the earlier goal-level rule."""
+    if row.revision in _EXISTENCE_LINKS:
+        return _EXISTENCE_LINKS[row.revision]
+    from app.models.root_generation import RootGeneration
+    from .planning import existence_links as links_of
+    records = None
+    if row.revision and row.revision.startswith('auto-'):
+        records = db.scalar(select(RootGeneration.result['manifest']['presuppositions']).where(
+            RootGeneration.id == row.revision[len('auto-'):], RootGeneration.subject == row.subject,
+            RootGeneration.run_id == row.run_id))
+    value = links_of(row.document, records) if isinstance(records, list) else None
+    _EXISTENCE_LINKS[row.revision] = value
+    return value
+
+
 # Columns availability never reads; still loaded on access if another caller needs them.
 _UNUSED_BANK_COLUMNS = (QuizBank.raw_response, QuizBank.validation, QuizBank.review, QuizBank.usage)
 
 
-def excluded_ids(events, revision):
+def excluded_ids(events, revision, carried=None):
     """Main-Quiz 「이 문제 제외」(2026-11-12): 이 판에서 제외한 문항 ID. Z로 되돌린 제외는 events_for가 이미 뺐다.
-    판(revision)별이다 — 새 판의 같은 ID에는 승계하지 않는다."""
-    return {e['payload']['question_id'] for e in events if e['kind'] == 'exclude' and e['revision'] == revision}
+    ID만 같다고 새 판에 승계하지 않는다. 이전 판의 제외는 그 판과 링크된 같은 지문의 문항에만 잇는다
+    (`carried`: 가벼운 문서의 `carried_questions`, docs/changes/2026-11-15-replace-carry-records R4)."""
+    carried = carried or {}
+    out = set()
+    for e in events:
+        if e['kind'] != 'exclude':
+            continue
+        qid = e['payload']['question_id'] if e['revision'] == revision else carried.get((e['revision'], e['payload']['question_id']))
+        if qid:
+            out.add(qid)
+    return out
 
 
 def availability(db, content, user_id):
+    """Each task's own state only. A task whose prerequisite is not available stays available: order_plan passes over
+    that prerequisite (docs/changes/2026-11-16-prereq-question-only; 2026-11-12 blocked the whole following target)."""
     doc = content.document
     tasks = {t['task_id']: t for t in doc['tasks']}
-    excluded = excluded_ids(events_for(db, content.subject, content.run_id, user_id), content.revision)
+    excluded = excluded_ids(events_for(db, content.subject, content.run_id, user_id), content.revision,
+                            getattr(doc, 'carried_questions', None))
     if doc['bank_source'] == 'standalone':
-        # Main-Quiz documents are standalone. They take the same prerequisite rule as a bank source
-        # (2026-11-12: an excluded prerequisite left its dependents available and order_plan raised 500).
-        return close_prerequisites(doc, {tid for tid, t in tasks.items() if t['question_id'] not in excluded},
-                                   {tid: '개인 제외' for tid, t in tasks.items() if t['question_id'] in excluded})
+        return ({tid for tid, t in tasks.items() if t['question_id'] not in excluded},
+                {tid: '개인 제외' for tid, t in tasks.items() if t['question_id'] in excluded})
     row = db.get(QuizBank, (content.subject, content.run_id), options=[defer(c) for c in _UNUSED_BANK_COLUMNS])
     if not row or not row.open_to_students or row.status != 'ready':
         return set(), {tid: '원래 문제은행 공개/준비 상태 변경' for tid in tasks}
@@ -150,22 +183,6 @@ def availability(db, content, user_id):
             problems[tid] = '개인 수정본과 연결 목표의 일치 미확인'
         else:
             available.add(tid)
-    return close_prerequisites(doc, available, problems)
-
-
-def close_prerequisites(doc, available, problems):
-    """/2·/4: a task whose prerequisite task is not available is not available either (transitively).
-    `planning.order_plan` requires every unassessed prerequisite of a planned task to be available."""
-    if doc.get('generation_policy') in ('root-generation/2', 'root-generation/4'):
-        from studyez_contracts.roots.generation_v2 import task_dependencies
-        deps = task_dependencies(doc)
-        while True:
-            blocked = {tid for tid in available if any(p not in available for p in deps[tid])}
-            if not blocked:
-                break
-            for tid in blocked:
-                problems[tid] = '명시적 선행 문항이 준비되지 않음'
-            available -= blocked
     return available, problems
 
 
@@ -181,8 +198,9 @@ def events_for(db, subject, run_id, user_id):
 def tiers_for(db, doc, user_id):
     """This learner's 「내 중요도」 on the active revision (tier events only)."""
     from .state import personal_tiers
+    revisions = {doc.revision, *(r for r, _ in getattr(doc.document, 'carried_questions', None) or {})}
     rows = db.scalars(select(RootEvent).where(RootEvent.user_id == user_id, RootEvent.subject == doc.subject,
-        RootEvent.run_id == doc.run_id, RootEvent.revision == doc.revision, RootEvent.kind == 'tier'))
+        RootEvent.run_id == doc.run_id, RootEvent.revision.in_(revisions), RootEvent.kind == 'tier'))
     return personal_tiers(doc.document, [{'id': e.request_id, 'revision': e.revision, 'kind': e.kind,
                                           'payload': e.payload, 'at': e.created_at} for e in rows])
 
@@ -210,19 +228,49 @@ def task_tiers(doc, tiers):
     return out
 
 
-def focus_for(db, subject, user_id):
-    """오늘 학습 중요도 필터(2026-11-12): this learner's last choice for the subject, else every tier."""
+# 처음 값(2026-11-25-lecture-tier-range L2, 사용자 「Essential - Important」): 강의에 선택이 없을 때.
+DEFAULT_FOCUS = ('Essential', 'Core', 'Important')
+
+
+def focus_for(db, subject, run_id, user_id):
+    """오늘 학습 중요도 필터(2026-11-12): this learner's last choice for the lecture (2026-11-25), else DEFAULT_FOCUS."""
     from .policy import TIERS
-    rows = focus_events(db, subject, user_id)
-    # `seq` orders choices saved at the same instant (request IDs are random), as 「내 중요도」 does.
-    row = max(rows, key=lambda e: (e.payload.get('seq', 0), e.created_at), default=None)
-    chosen = set(row.payload.get('tiers', [])) if row else set(TIERS)
+    row = _last_focus(db, subject, run_id, user_id)
+    chosen = set(row.payload.get('tiers', [])) if row else set(DEFAULT_FOCUS)
     return [t for t in TIERS if t in chosen] or list(TIERS)
 
 
-def focus_events(db, subject, user_id):
+def saved_focus(db, subject, run_id, user_id):
+    """The tiers this learner saved for the lecture, or None if they never chose (모아풀기 기본값, 2026-11-27-mix-lane-focus)."""
+    from .policy import TIERS
+    row = _last_focus(db, subject, run_id, user_id)
+    if row is None:
+        return None
+    chosen = set(row.payload.get('tiers', []))
+    return [t for t in TIERS if t in chosen] or None
+
+
+def focus_prereqs(db, subject, run_id, user_id):
+    """선행 문항 포함/미포함(2026-11-18-prereq-toggle): the same last choice. Older choices without it bring prerequisites in."""
+    row = _last_focus(db, subject, run_id, user_id)
+    return bool(row.payload.get('prereqs', True)) if row else True
+
+
+def focus_unseen_first(db, subject, run_id, user_id):
+    """미열람 먼저(2026-12-02-mix-unseen-first): the same last choice. Off until chosen."""
+    row = _last_focus(db, subject, run_id, user_id)
+    return bool(row and row.payload.get('unseenFirst', False))
+
+
+def _last_focus(db, subject, run_id, user_id):
+    # `seq` orders choices saved at the same instant (request IDs are random), as 「내 중요도」 does.
+    return max(focus_events(db, subject, run_id, user_id), key=lambda e: (e.payload.get('seq', 0), e.created_at), default=None)
+
+
+def focus_events(db, subject, run_id, user_id):
+    # 강의마다(2026-11-25-lecture-tier-range L1). 저장 행은 처음부터 run_id를 적었다.
     return db.scalars(select(RootEvent).where(RootEvent.user_id == user_id, RootEvent.subject == subject,
-                                              RootEvent.kind == 'focus')).all()
+                                              RootEvent.run_id == run_id, RootEvent.kind == 'focus')).all()
 
 
 def optional_events(db, user_id):
@@ -257,6 +305,8 @@ def front(q):
         result['clue']=q['clue']
     if q.get('personalEdited'):
         result['personalEdited']=True
+    if q.get('personalAdded'):
+        result['personalAdded']=True  # 내 문제(2026-11-15, mine.py)
     if q.get('personalTier'):
         result.update(personalTier=True, originalTier=q['originalTier'] or 'Core')
     return result

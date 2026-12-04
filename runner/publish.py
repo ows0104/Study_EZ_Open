@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import json
 import time
+import unicodedata
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -240,12 +241,16 @@ def _add_prev_year(plan: LecturePlan, run_dir: Path) -> None:
     슬라이드 이미지는 `pre_items`가 있을 때만 따라 올린다. 오답 해설이 그
     번호로 찾는 유일한 소비자이고, 없으면 아무도 읽지 않는다.
     """
+    # 이름은 NFC로 맞춰 비교한다. `preview_sources`는 NFC로 적는데 Synology 폴더의
+    # 파일명은 NFD로 올 수 있어서, 같은 파일이 「다른 원본」으로 읽혀 예습 문항이
+    # 통째로 보류됐다(2026-11-30 생식성장발달 1/261201_02).
+    nfc = lambda text: unicodedata.normalize('NFC', text or '')
     source = plan.preview_source or {}
     selected = source.get('selected') or {}
-    if selected and selected.get('filename') != source.get('baselineFilename'):
+    if selected and nfc(selected.get('filename')) != nfc(source.get('baselineFilename')):
         target = deck._load(run_dir / deck.TARGET_NAME) or {}
-        if (target.get('subject') != plan.subject or target.get('run_id') != plan.run_id
-                or Path(target.get('prev_pdf', '')).name != selected['filename']):
+        if (nfc(target.get('subject')) != nfc(plan.subject) or target.get('run_id') != plan.run_id
+                or nfc(Path(target.get('prev_pdf', '')).name) != nfc(selected['filename'])):
             plan.notes.append('예습 원본 변경 — 기존 대화·덱 보존, 새 원본의 대상 확인 전 재사용 보류')
             return
     apkg = _pre_apkg(run_dir)
@@ -533,7 +538,9 @@ def plan_subject(
     slices = bank_sources.jokbo_slices(runs_dir, subject, with_notes)
     for plan in plans:
         if plan.run_id in slices:
-            plan.uploads.append(Upload("jokbo", slices[plan.run_id]))
+            # 사이트에는 검증된 PDF가 있으면 PDF를 단다(Main-Quiz 앞 단계는 PDF만 읽는다). 출제 입력은 조각 그대로.
+            plan.uploads.append(Upload("jokbo", bank_sources.jokbo_attachment(
+                runs_dir, subject, plan.run_id, slices[plan.run_id])))
         # A periodic sweep must not publish a desktop-stopped half-built deck.
         hold_desktop(plan, runs_dir)
 

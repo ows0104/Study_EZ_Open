@@ -1,0 +1,46 @@
+{
+  "id": "2026-11-25-lecture-tier-range",
+  "title": "Main-Quiz 중요도 필터 강의별 저장·범위 슬라이더",
+  "area": "site",
+  "created_at": "2026-11-25T12:15:17.668888+00:00",
+  "required_checks": [
+    "web",
+    "server"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-11-25T14:03:54.210491+00:00",
+      "evidence": "사용자 2026-11-25 채팅(#261 병합 뒤, 스크린숏 첨부): 「여기에서 저 선분 간격 좀 벌려줘. 지금 글자가 너무 붙어있는듯. 그리고 숫자는 중요도 아래에 넣는거 어때?」",
+      "scope": "spec L5a: main-quiz.css 슬라이더·오늘 추천 글 칸 폭, 카드 수를 이름 아래로. 웹 표시만, Draft PR까지. master 병합 제외",
+      "evidence_version": 2,
+      "source_hash": "6137ddd3cbaec0f59685dcc1aec355ea034bd3cb182928df3a3a1301c727f8b3",
+      "plan_hash": "1c5db317e8716a1ae3c08185de5612f114edbda6b652d308737eb8836bc099ce",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "release_hash": "d814ed29a1b3b05bedfbf81406e7d36b35453287045afcd5a08a75b5714da2f0"
+    }
+  },
+  "checks": [],
+  "review": null,
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-11-25T14:04:11.079539+00:00"
+}

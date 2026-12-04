@@ -86,6 +86,23 @@ def decision(runs: Path, subject='', run_id='', kind='') -> str:
     return choice or ('paused' if value.get('paused') else '')
 
 
+def stopping(runs: Path) -> bool:
+    """「러너 끄기」가 걸려 있나. 도는 편은 건드리지 않는다 — 새 일감을 안 받고 한가해지면 러너가 내려간다.
+
+    지금 멈추게 하는 것은 `paused`·`jobs`이고 이 값은 그 판정(`decision`)에 들지 않는다."""
+    return bool(read(runs).get('stopping'))
+
+
+def set_stopping(runs: Path, value: bool) -> None:
+    with locked(runs):
+        state = read(runs)
+        if state.get('error'):
+            raise ValueError(state['error'])
+        if bool(state.get('stopping')) != value:
+            state['stopping'] = value
+            write(runs, state)
+
+
 def wait(runs: Path, seconds: float, job=None) -> str:
     deadline = time.monotonic() + seconds
     while True:
@@ -96,7 +113,7 @@ def wait(runs: Path, seconds: float, job=None) -> str:
 
 
 class AutoStart:
-    def __init__(self, now: float, seconds: float = 60):
+    def __init__(self, now: float, seconds: float = 15):
         self.deadline = now + seconds
         self.pending = True
 

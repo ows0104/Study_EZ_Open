@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useMe } from "../useMe";
 import type { BankNext, BankSession } from "../types/bank";
-import { StudyOverview, type StudyLecture } from "./StudyOverview";
+import { StudyOverview, eventIdOf, type StudyLecture } from "./StudyOverview";
 import { DeleteQuizDialog } from "./DeleteQuizDialog";
 import { BankSolve, type BatchStudy } from "./BankSolve";
 import { useBankUndo } from "./useBankUndo";
 import { useStudyTimetable } from "./useStudyTimetable";
-import { prefetchRootCatalog } from "./useRootCatalog";
+import { JOKBO_STARRED_HREF, jokboMixHref, mixHref } from "./mixLinks";
+import { MIX_RUN, readRun, runPosition, RUN_STATE, syncRun } from "../jokbo/resume";
+import "../jokbo/runSync";
 import "./batch.css";
 
 type Lecture = Pick<StudyLecture, "subject" | "runId" | "title" | "date">;
@@ -18,6 +20,23 @@ const keyOf = (lecture: Lecture) => `${lecture.subject}/${lecture.runId}`;
 /** 문항마다 서버가 고른 강의로 바뀐다. 기록과 복습 일정은 강의별로 유지한다. */
 export function BankBatchPage() {
   const me = useMe();
+  const navigate = useNavigate();
+  // 끝나지 않은 족보 모아풀기 판(2026-12-01-jokbo-resume). 목록을 열 때마다 읽는다.
+  const [jokboRun, setJokboRun] = useState(() => readRun(MIX_RUN));
+  // 폰↔웹(2026-12-02-jokbo-run-sync): 다른 기기에서 풀던 모아풀기 판도 막대에.
+  useEffect(() => {
+    let alive = true;
+    void syncRun(MIX_RUN).then(got => { if (alive) setJokboRun(got); });
+    return () => { alive = false; };
+  }, []);
+  // 별표한 족보 문항 수(2026-12-03-jokbo-memo-star). 있으면 막대에 「별표 모아풀기」.
+  const [jokboStars, setJokboStars] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    api<{ notes: unknown[] }>("/api/jokbo/notes?starred=true")
+      .then(got => { if (alive) setJokboStars(got.notes.length); }).catch(() => { /* 못 읽으면 단추 없이 */ });
+    return () => { alive = false; };
+  }, []);
   const storageKey = `studyez-batch:${me?.id ?? ""}`;
   const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -35,8 +54,6 @@ export function BankBatchPage() {
   });
   const [done, setDone] = useState(false);
   const { events, setEvents, error: loadError } = useStudyTimetable(refreshKey, !queue);
-  // Main-Quiz 요약은 느리다(운영 6–9 s). 시간표와 같이 출발시켜 행이 그려진 뒤 숫자 칸이 빨리 찬다.
-  useEffect(() => { if (!queue) prefetchRootCatalog(); }, [queue === null, refreshKey]);
   const [paused, setPaused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -128,9 +145,12 @@ export function BankBatchPage() {
     }} /> : null}
     {!events ? !loadError && <p className="notice" role="status">강의 목록을 불러오는 중…</p>
       : <StudyOverview events={events} hiddenKeys={hiddenKeys} managing={managing || auditing || deleting !== null}
-        onVisibility={(keys, hidden, count) => void setVisibility(keys, hidden, count)} onDeleteQuiz={me?.isAdmin ? setDeleting : undefined} onStart={chosen => {
-        setPaused(false); setDone(false);
-        setQueue({ lectures: chosen.map(({ subject, runId, title, date }) => ({ subject, runId, title, date })) });
+        onVisibility={(keys, hidden, count) => void setVisibility(keys, hidden, count)} onDeleteQuiz={me?.isAdmin ? setDeleting : undefined}
+        jokboResume={jokboRun ? { ...runPosition(jokboRun), onClick: () => navigate(jokboMixHref(jokboRun.eventIds), { state: { [RUN_STATE]: true } }) } : undefined}
+        jokboStarred={jokboStars ? { count: jokboStars, onClick: () => navigate(JOKBO_STARRED_HREF) } : undefined}
+        onStart={(chosen, kind) => {
+        // 2026-11-18부터 모아풀기는 Main-Quiz 강의를 섞는다(RootBatch). 족보 모아풀기는 고른 강의의 시간표 칸으로(JokboMix).
+        navigate(kind === "jokbo" ? jokboMixHref(chosen.flatMap(l => eventIdOf(l) ?? [])) : mixHref(chosen));
       }} adminActions={me?.isAdmin ? chosen => <>
         <button className="is-quiet" disabled={!chosen.length || auditing} onClick={() => void (async () => {
           setAuditing(true); setAuditMessage("");

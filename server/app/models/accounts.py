@@ -5,12 +5,15 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (
+    DDL,
+    JSON,
     Boolean,
     DateTime,
     Index,
     Integer,
     String,
     Text,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -70,6 +73,25 @@ class AppGrant(Base):
     granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     __table_args__ = (Index("ix_app_grant_app", "app", "role"),)
+
+
+class UserShortcuts(Base):
+    """풀이 화면 단축키(2026-12-03, docs/changes/2026-12-03-custom-shortcuts). 계정마다 한 줄.
+
+    bindings는 기본값에서 바꾼 행동만 담는다: {행동 ID: [키, …]}. 빈 목록은 「키 없음」이다.
+    **기본값을 여기에 복사해 두지 않는다** — 안 바꾼 행동은 화면의 기본값을 따라가야 한다.
+    행동 목록과 「같은 Phase에서 같은 키 금지」 판정은 화면(web/src/shortcuts)의 책임이고 서버는 모양만 본다."""
+
+    __tablename__ = "user_shortcuts"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    bindings: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+
+
+# Supabase 공개 API에서는 못 읽는다. 서버 DB 역할은 RLS를 우회하고 HTTP 경로가 소유자를 확인한다.
+event.listen(UserShortcuts.__table__, "after_create",
+             DDL("ALTER TABLE user_shortcuts ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"))
 
 
 class Notice(Base):

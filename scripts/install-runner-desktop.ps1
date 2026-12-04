@@ -17,8 +17,9 @@ $runnerShortcut = $runnerShell.CreateShortcut($runnerTemporaryPath)
 $runnerShortcut.TargetPath = $runnerPython
 $runnerShortcut.Arguments = '-m runner.desktop'
 $runnerShortcut.WorkingDirectory = $runnerRepo
-$runnerShortcut.Description = '강의별 예습·복습 시작, 중지, 취소와 전체 일시정지. 입력이 없으면 1분 뒤 자동 시작.'
-$runnerShortcut.IconLocation = "$runnerPython,0"
+$runnerShortcut.Description = '러너 켜기·끄기, 강의별 예습·복습 시작·중지·취소. 켜 둔 채 열면 15초 뒤 자동 시작.'
+$runnerIcon = Join-Path $runnerRepo 'runner/studyez.ico'
+$runnerShortcut.IconLocation = if (Test-Path -LiteralPath $runnerIcon) { "$runnerIcon,0" } else { "$runnerPython,0" }
 try {
     $runnerShortcut.Save()
     Move-Item -LiteralPath $runnerTemporaryPath -Destination $runnerShortcutPath -Force

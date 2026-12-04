@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { getMe } from "../src/firstScreen";
 import type { TimetableEvent } from "../src/types/lectures";
 import "../src/styles/base.css";
@@ -11,7 +11,8 @@ const requests: string[] = [];
 const progressRequests: { subject: string; runId: string }[][] = [];
 const releases: (() => void)[] = [];
 // Main-Quiz 요약(/api/root-learning). ?lazy에서는 releaseRoot()까지 붙잡는다 — 운영에서 가장 느린 요청.
-const rootRequests: string[] = [];
+// 요청마다 물은 강의 키(`lecture=과목/runId`, 2026-11-24-lecture-list-block-scope)를 남긴다.
+const rootRequests: string[][] = [];
 const rootReleases: (() => void)[] = [];
 Object.assign(window, { studyTest: { requests, progressRequests, release: () => releases.shift()?.(),
   rootRequests, releaseRoot: () => rootReleases.shift()?.() } });
@@ -33,6 +34,8 @@ const lazyEvents = (): TimetableEvent[] => [
   { ...events()[0], lectures: Array.from({ length: 10 }, (_, i) => ({ ...mainQuizLecture(), runId: String(i), title: `강의 ${i}` })) },
   { ...events()[0], id: "other", date: "2026-09-01", course: "다른 블록",
     lectures: [{ ...mainQuizLecture(), subject: "다른 과목", runId: "other", title: "다른 강의" }] },
+  // 족보만 있는 칸(필기 전, 2026-11-18-jokbo-mix): Main-Quiz가 없어도 족보 모아풀기로 고를 수 있다.
+  { ...events()[0], id: "j", date: "2026-10-02", title: "족보만", details: "족보만", lectures: [] },
 ];
 window.fetch = async (input, init) => {
   const url = new URL(String(input), location.origin);
@@ -55,14 +58,19 @@ window.fetch = async (input, init) => {
     result = { events: url.searchParams.get("include_study") === "false"
       ? rows.map(e => ({ ...e, lectures: e.lectures.map(l => ({ ...l, studyLoaded: false, mastery: null,
         cardProgress: null })) })) : rows };
+  } else if (path === "/api/jokbo/summaries") {
+    const ids: string[] = JSON.parse(String(init?.body ?? "{}")).eventIds ?? [];
+    result = { summaries: ids.filter(id => id === "0" || id === "j").map(eventId => ({ eventId, audience: "all", items: 5, sameItems: 3, otherItems: 2, unknownItems: 0 })) };
   } else if (path === "/api/root-learning") {
-    rootRequests.push(path);
+    const asked = url.searchParams.getAll("lecture");
+    rootRequests.push(asked);
     if (options.has("lazy")) await new Promise<void>(resolve => rootReleases.push(resolve));
     if (options.has("rootError")) return new Response(JSON.stringify({ detail: "요약 실패" }), { status: 500 });
-    result = { canManage: false, lectures: lazyEvents().flatMap(e => e.lectures).map(l => ({
+    result = { canManage: false, lectures: lazyEvents().flatMap(e => e.lectures)
+      .filter(l => !asked.length || asked.includes(`${l.subject}/${l.runId}`)).map(l => ({
       subject: l.subject, runId: l.runId, revision: "r1", title: l.title, policyReady: true, plan: null, sessionId: null,
       summary: { score: 50 },
-      questionProgress: { total: 100, unseen: 20, recognized: 15, retrieving: 40, retained: 25, reviewDue: 12 } })) };
+      questionProgress: { total: 100, unseen: 20, recognized: 15, retrieving: 40, retained: 25, reviewDue: 12, newToday: 7 } })) };
   } else if (path === "/api/timetable/study-progress") {
     const lectures = JSON.parse(String(init?.body)).lectures as { subject: string; runId: string }[];
     progressRequests.push(lectures);
@@ -97,4 +105,18 @@ window.fetch = async (input, init) => {
 if (options.has("lazy")) history.replaceState(null, "", "/study");
 await getMe();
 const { BankBatchPage } = await import("../src/bank/BankBatch");
-createRoot(document.getElementById("root")!).render(<MemoryRouter><main style={{ padding: 16 }}><BankBatchPage /></main></MemoryRouter>);
+const { readMix, readJokboMix } = await import("../src/bank/mixLinks");
+// 「모아풀기」는 Main-Quiz 모아풀기 주소로 간다(2026-11-18). 여기서는 그 주소가 고른 강의를 그대로 싣는지만 본다.
+function MixProbe() {
+  const { search } = useLocation();
+  return <p role="status" aria-label="모아풀기 주소">{JSON.stringify(readMix(new URLSearchParams(search)))}</p>;
+}
+function JokboMixProbe() {
+  const { search } = useLocation();
+  return <p role="status" aria-label="족보 모아풀기 주소">{JSON.stringify(readJokboMix(new URLSearchParams(search)))}</p>;
+}
+createRoot(document.getElementById("root")!).render(<MemoryRouter><main style={{ padding: 16 }}><Routes>
+  <Route path="/study/mix" element={<MixProbe />} />
+  <Route path="/study/jokbo-mix" element={<JokboMixProbe />} />
+  <Route path="*" element={<BankBatchPage />} />
+</Routes></main></MemoryRouter>);

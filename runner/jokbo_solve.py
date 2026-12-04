@@ -17,6 +17,7 @@ git 밖(`runs/_materials/<과목>/jokbo-solve/`)에만 쓴다.
     python -m runner.jokbo_solve pack <setId>  # 해설 작성용 입력 한 세트
     python -m runner.jokbo_solve check <setId> # 그 세트의 해설·소속만 검사
     python -m runner.jokbo_solve upload [--audience admin|all] [--only 18 "CBL 1"]
+    (모든 명령에 --edition 2026-2 를 붙이면 감염과 면역 2차 판, --edition repro-1 이면 생식·성장·발달 1)
 """
 
 from __future__ import annotations
@@ -43,18 +44,44 @@ SUBJECT = "감염과 면역"
 EDITION = "2026-1"
 BLOCK = "감염과 면역 1차"
 AMGI = Path.home() / "amgi"
+# 판 → 블럭 이름 · 원천 폴더. 2차(2026-11-23)는 같은 족보 책의 2차 구역(119~183쪽)을 amgi 도구로 읽어
+# amgi와 같은 꼴로 `jokbo-solve/source-2/`에 둔다(docs/changes/2026-11-23-infection-jokbo-2nd/build_source.py).
+# 생식·성장·발달 1(2026-12-01)은 우리 족보 절단 판을 amgi 꼴로 옮긴 원천을 쓴다
+# (docs/changes/2026-12-01-repro-jokbo-solve/build_source.py). 시간표 칸 제목이 강의 제목이라
+# 「과목 N」으로 못 찾으므로 원천의 `data/events.json`(세트 키 = 시간표 칸 run_id → 칸 id)으로 붙인다.
+EDITIONS = {
+    "2026-1": {"block": "감염과 면역 1차", "source": None},
+    "2026-2": {"block": "감염과 면역 2차", "source": "source-2"},
+    "repro-1": {"block": "생식·성장·발달 1", "source": "source", "subject": "생식성장발달 1"},
+}
 TIMETABLE = REPO / "data" / "timetable" / "2026_본1_2학기_시간표.json"
 NOTES = Path.home() / "SynologyDrive" / SUBJECT / "필기" / "2026"
 
 
-def default_root() -> Path:
+def edition_subject(edition: str) -> str:
+    return EDITIONS[edition].get("subject", SUBJECT)
+
+
+def edition_notes(edition: str) -> Path:
+    return Path.home() / "SynologyDrive" / edition_subject(edition) / "필기" / "2026"
+
+
+def default_root(subject: str = SUBJECT) -> Path:
     # worktree 안에서 돌려도 산출물은 원래 저장소의 runs/에 쌓는다 — worktree는 지워진다.
     repo = REPO
     for parent in REPO.parents:
         if parent.name == "worktrees" and parent.parent.name == ".claude":
             repo = parent.parent.parent
             break
-    return repo / "runs" / "_materials" / SUBJECT / "jokbo-solve"
+    else:
+        # 저장소 옆 폴더 worktree(../Study_EZ_<작업>)도 원래 저장소로: .git 파일이 가리키는 공용 git 폴더의 부모.
+        dotgit = REPO / ".git"
+        if dotgit.is_file():
+            m = re.match(r"gitdir:\s*(.+)", dotgit.read_text(encoding="utf-8").strip())
+            common = Path(m.group(1)).resolve().parents[1] if m else None
+            if common is not None and common.name == ".git":
+                repo = common.parent
+    return repo / "runs" / "_materials" / subject / "jokbo-solve"
 
 
 def read_json(path: Path) -> Any:
@@ -79,7 +106,13 @@ _SPECIAL = {"0a": ("CBL 1", "CBL 1"), "0b": ("CBL 2", "CBL 2"), "0c": ("CBL 3", 
             "0e": ("실습 1", "실습"), "0g": ("TBL 1", "TBL2")}
 
 
-def timetable_events(path: Path) -> dict[str, dict]:
+def timetable_events(path: Path, keyed: Path | None = None) -> dict[str, dict]:
+    """세트 키 → 시간표 칸. `keyed`(원천의 events.json)가 있으면 그 표로 붙인다 — 키는 칸의 run_id,
+    값에 `title`(강의 제목)·`group`(TBL처럼 분반이라 올해 교수가 하나로 서지 않는 칸)."""
+    if keyed is not None and keyed.exists():
+        by_id = {e["id"]: e for e in read_json(path)}
+        return {key: {**by_id[v["eventId"]], "_title": v.get("title"), "_group": bool(v.get("group"))}
+                for key, v in read_json(keyed).items()}
     out = {}
     for e in read_json(path):
         m = _EVENT.match(e.get("title", ""))
@@ -108,6 +141,15 @@ def event_run_id(ev: dict) -> str:
 
 
 _NOTE = re.compile(r"^\[(\d{6})_(\d{1,2})\][^(]*\(([^)]*)\)")
+_NAMES = re.compile(r"^[가-힣]{2,4}(?:\s*[,，]\s*[가-힣]{2,4})*$")
+
+
+def _note_professor_text(name: str, first: str) -> str:
+    """파일명의 괄호 가운데 교수 이름 꼴인 마지막 것. 제목에 괄호가 있는 강의
+    (「유전질환의 유전양식(I) 멘델성 유전질환(박찬욱)」)에서 「I」를 교수로 읽지 않게. 없으면 첫 괄호(예전 동작)."""
+    stem = name.rsplit("_", 1)[0] if "_" in name[10:] else name
+    names = [g.strip() for g in re.findall(r"\(([^()]*)\)", stem) if _NAMES.match(g.strip())]
+    return names[-1] if names else first
 
 
 def note_professors(notes_dir: Path | None) -> dict[str, list[str]]:
@@ -118,7 +160,8 @@ def note_professors(notes_dir: Path | None) -> dict[str, list[str]]:
     for f in sorted(notes_dir.iterdir()):
         m = _NOTE.match(unicodedata.normalize("NFC", f.name))
         if m:
-            profs = [p.strip() for p in re.split(r"[,，]", m.group(3)) if p.strip()]
+            text = _note_professor_text(unicodedata.normalize("NFC", f.name), m.group(3))
+            profs = [p.strip() for p in re.split(r"[,，]", text) if p.strip()]
             out.setdefault(f"{m.group(1)}_{int(m.group(2)):02d}", profs)
     return out
 
@@ -130,7 +173,7 @@ def lecture_info(key: str, events: dict[str, dict], notes: dict[str, list[str]],
     lm = lecture_map.get(f"L{int(key):02d}") if key.isdigit() else None
     if lm and run_id_of(lm.get("pdf")) not in (None, run_id):
         raise ValueError(f"run_id 불일치 {key}: 시간표 {run_id} / amgi {lm.get('pdf')}")
-    if not key.isdigit():
+    if ev.get("_group") or ("_group" not in ev and not key.isdigit()):
         # CBL·TBL·실습은 분반마다 교수가 달라 「올해 교수」가 하나로 서지 않는다.
         profs, source = [], "none"
     elif run_id in notes:
@@ -142,7 +185,7 @@ def lecture_info(key: str, events: dict[str, dict], notes: dict[str, list[str]],
     else:
         profs, source = [], "none"
     return {
-        "eventId": ev["id"], "runId": run_id, "number": key, "title": topic_of(ev),
+        "eventId": ev["id"], "runId": run_id, "number": key, "title": ev.get("_title") or topic_of(ev),
         "date": ev["date"], "currentProfessors": profs, "professorSource": source,
     }
 
@@ -438,10 +481,14 @@ def load_dup_decisions(path: Path, problems: list[str]) -> dict[frozenset, str]:
 
     기계 판정보다 앞선다. 애매한 쌍(review-duplicates.json)을 정하거나 기계가 잘못 합친 쌍을 떼는 데 쓴다.
     """
-    if not path.exists():
-        return {}
+    rows = read_json(path) if path.exists() else []
+    # 세트마다 따로 쓴 판정(dup-decisions/<setId>.json, 여러 작성자가 동시에 쓸 때)도 함께 읽는다.
+    extra = path.parent / "dup-decisions"
+    if extra.is_dir():
+        for f in sorted(extra.glob("*.json")):
+            rows += read_json(f)
     out = {}
-    for row in read_json(path):
+    for row in rows:
         ids, decision = row.get("ids") or [], row.get("decision")
         if len(ids) != 2 or decision not in ("duplicate", "variant", "distinct") or not row.get("note"):
             problems.append(f"중복 판정 무시 {ids}: ids 둘·decision·note 필수")
@@ -551,15 +598,23 @@ def merge_duplicates(entries: list[tuple[dict, list[str]]], current: list[str],
 
 # ─────────────────────────────────────────────── 빌드
 
-def build(amgi: Path, root: Path, timetable: Path, notes_dir: Path | None = None) -> dict:
+def edition_source(root: Path, edition: str, amgi: Path) -> Path:
+    """그 판의 원천(amgi 꼴) 폴더. 1차는 amgi 저장소, 2차는 jokbo-solve/source-2."""
+    sub = EDITIONS[edition]["source"]
+    return root / sub if sub else amgi
+
+
+def build(amgi: Path, root: Path, timetable: Path, notes_dir: Path | None = None, edition: str = EDITION) -> dict:
+    block = EDITIONS[edition]["block"]
+    subject = edition_subject(edition)
     src = amgi / "data" / "pastexam"
     fig_src = amgi / "webapp" / "public" / "pastexam-figures"
-    events = timetable_events(timetable)
+    events = timetable_events(timetable, amgi / "data" / "events.json")
     notes = note_professors(notes_dir)
     lecture_map = {l["id"]: l for l in read_json(amgi / "data" / "lecture-map.json")["lectures"]}
     figs = figures_index(fig_src)
     explain_dirs = [(root / "explain", "studyez"), (src / "explain", "amgi")]
-    out = root / EDITION
+    out = root / edition
     problems: list[str] = []
 
     sets = [read_json(src / m["file"]) if (src / m["file"]).exists() else read_json(src / Path(m["file"]).name)
@@ -620,7 +675,7 @@ def build(amgi: Path, root: Path, timetable: Path, notes_dir: Path | None = None
         src_sets = [s for s in sets if s["id"] in used]
         shared = [s["id"] for s in src_sets if len(s["lectures"]) > 1]
         doc = {
-            "schema": SCHEMA, "subject": SUBJECT, "block": BLOCK, "edition": EDITION,
+            "schema": SCHEMA, "subject": subject, "block": block, "edition": edition,
             "lecture": lec,
             "sources": [{"setId": s["id"], "ref": s["ref"], "title": s.get("title"),
                          "lectures": [str(n) for n in s["lectures"]]} for s in src_sets],
@@ -652,7 +707,7 @@ def build(amgi: Path, root: Path, timetable: Path, notes_dir: Path | None = None
 
     items_total = sum(len(s["items"]) for s in sets)
     summary = {
-        "schema": "jokbo-solve-index/1", "subject": SUBJECT, "block": BLOCK, "edition": EDITION,
+        "schema": "jokbo-solve-index/1", "subject": subject, "block": block, "edition": edition,
         "source": {"amgi": str(src), "timetable": timetable.name},
         "lectures": index,
         "unattachedSets": unattached,
@@ -716,7 +771,7 @@ def pack(amgi: Path, root: Path, set_id: str) -> dict:
     lecture_map = {l["id"]: l for l in read_json(amgi / "data" / "lecture-map.json")["lectures"]}
     notes = []
     for n in s["lectures"]:
-        lm = lecture_map.get(f"L{n:02d}") or {}
+        lm = (lecture_map.get(f"L{n:02d}") if isinstance(n, int) else None) or {}
         bundle = lm.get("bundle") or lm.get("prevBundle")
         if bundle and (amgi / bundle).exists():
             notes.append(str(amgi / bundle))
@@ -739,7 +794,8 @@ def pack(amgi: Path, root: Path, set_id: str) -> dict:
     }
 
 
-def upload(root: Path, base: str, token: str, audience: str, only: list[str] | None = None) -> dict:
+def upload(root: Path, base: str, token: str, audience: str, only: list[str] | None = None,
+           edition: str = EDITION) -> dict:
     """빌드 산출물을 서버에 올린다. 그림 먼저(크기가 같으면 건너뜀), 그다음 강의 문서.
 
     서버가 jokbo-solve/1 계약과 그림 존재를 다시 검사한다. `audience=admin`이면 관리자에게만 보인다.
@@ -749,7 +805,7 @@ def upload(root: Path, base: str, token: str, audience: str, only: list[str] | N
 
     from runner.transport import Client
 
-    out = root / EDITION
+    out = root / edition
     index = read_json(out / "index.json")
     client = Client(base, token)
     lectures = [l for l in index["lectures"] if not only or l["eventId"] in only or l["number"] in only]
@@ -790,19 +846,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("command", choices=["build", "status", "pack", "check", "upload"])
     p.add_argument("set_id", nargs="?")
     p.add_argument("--amgi", type=Path, default=AMGI)
+    p.add_argument("--edition", choices=sorted(EDITIONS), default=EDITION,
+                   help="2026-1: 감염과 면역 1차(amgi) · 2026-2: 2차(jokbo-solve/source-2) · "
+                        "repro-1: 생식·성장·발달 1(생식성장발달 1/jokbo-solve/source)")
     p.add_argument("--root", type=Path, default=None)
     p.add_argument("--timetable", type=Path, default=TIMETABLE)
-    p.add_argument("--notes", type=Path, default=NOTES, help="올해 필기 폴더(파일명으로 교수 확인)")
+    p.add_argument("--notes", type=Path, default=None, help="올해 필기 폴더(파일명으로 교수 확인). 기본: 판의 과목")
     p.add_argument("--api", default=None, help="API 주소(기본: STUDYEZ_API_BASE_URL 또는 운영)")
     p.add_argument("--token", default=None)
     p.add_argument("--audience", choices=["admin", "all"], default="admin",
                    help="admin: 관리자에게만(기본) · all: 학생에게도")
     p.add_argument("--only", nargs="*", help="올릴 강의 번호(18, 'CBL 1') 또는 eventId")
     a = p.parse_args(argv)
-    root = a.root or default_root()
+    root = a.root or default_root(edition_subject(a.edition))
+    amgi = edition_source(root, a.edition, a.amgi)
     if a.command == "build":
-        r = build(a.amgi, root, a.timetable, a.notes)
-        print(json.dumps({"out": str(root / EDITION), "totals": r["totals"], "lectures": len(r["lectures"]),
+        r = build(amgi, root, a.timetable, a.notes or edition_notes(a.edition), a.edition)
+        print(json.dumps({"out": str(root / a.edition), "totals": r["totals"], "lectures": len(r["lectures"]),
                           "unattached": r["unattachedSets"], "problems": r["problems"]}, ensure_ascii=False, indent=1))
     elif a.command == "upload":
         import os
@@ -811,13 +871,13 @@ def main(argv: list[str] | None = None) -> int:
         if not token:
             p.error("러너 토큰이 없다: --token, STUDYEZ_RUNNER_TOKEN, 또는 server/.env의 RUNNER_TOKEN")
         base = (a.api or os.getenv("STUDYEZ_API_BASE_URL") or DEFAULT_API_BASE).rstrip("/")
-        print(json.dumps(upload(root, base, token, a.audience, a.only), ensure_ascii=False, indent=1))
+        print(json.dumps(upload(root, base, token, a.audience, a.only, a.edition), ensure_ascii=False, indent=1))
     elif a.command == "status":
-        print(json.dumps(status(a.amgi, root), ensure_ascii=False, indent=1))
+        print(json.dumps(status(amgi, root), ensure_ascii=False, indent=1))
     else:
         if not a.set_id:
             p.error(f"{a.command} 에는 setId가 필요하다")
-        fn = pack(a.amgi, root, a.set_id) if a.command == "pack" else check(a.amgi, root, a.set_id)
+        fn = pack(amgi, root, a.set_id) if a.command == "pack" else check(amgi, root, a.set_id)
         print(json.dumps(fn, ensure_ascii=False, indent=1))
     return 0
 

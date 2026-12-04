@@ -13,7 +13,7 @@ from pathlib import Path
 from .execution import AlreadyRunning, claude_slot_limit, exclusive, run_process, slot, slot_limit
 from . import telemetry
 
-DEFAULT_MODEL = "gpt-6.1-sol"
+DEFAULT_MODEL = "gpt-6.2-sol"
 JUDGE_MODEL = DEFAULT_MODEL
 
 # 독립 평가에 사용자 커넥터·기억·브라우저·다른 에이전트를 싣지 않는다.
@@ -23,6 +23,18 @@ DISABLED_FEATURES = (
     "code_mode", "artifact", "image_generation", "workspace_dependencies",
     "skill_search", "shell_snapshot", "goals",
 )
+
+
+# 내장 `openai` 공급자는 응답이 300초 동안 조용하면 끊고 처음부터 다시 받는다(`idle timeout waiting for websocket`).
+# 구조화 출력·파일 쓰기 응답은 다 쓸 때까지 조용하고 출력은 초당 45~48토큰이라, 1.3만 토큰쯤부터 그 선에 걸려
+# 같은 호출이 5분에도 40분에도 끝났다(docs/changes/2026-11-24-main-quiz-speed-2). 내장 공급자의 값은 CLI가 못 바꾸게
+# 막으므로 같은 로그인·같은 전송을 쓰는 공급자를 하나 더 정의해 그 선만 늘린다. 단계 시한은 그대로 남는다.
+PROVIDER = "studyez"
+STREAM_IDLE_TIMEOUT_MS = 900_000
+# A session can only be resumed under the provider it was made with (`modelProviderMismatch`): one made before
+# this change, under the built-in provider, is resumed there, with the old 300-second limit.
+BUILT_IN_PROVIDER = "openai"
+PROVIDER_MISMATCH = "modelProviderMismatch"
 
 
 class SessionError(RuntimeError):
@@ -111,11 +123,78 @@ def child_env() -> dict[str, str]:
     AppData/Roaming/uv. Inherited by Codex, it makes every Python the model starts in the sandbox
     look there; the sandbox user cannot read it, so even a runnable Python dies with "No module named
     'encodings'" (26110901). It only describes the launcher itself, so children do not need it."""
+    env = _base_env()
+    folder = pwsh_dir()
+    if folder:
+        env["PATH"] = folder + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def _base_env() -> dict[str, str]:
     env = dict(os.environ)
     home = env.pop("UV_INTERNAL__PYTHONHOME", None)
     if home is not None and env.get("PYTHONHOME") == home:
         env.pop("PYTHONHOME")
     return env
+
+
+# Windows PowerShell 5.1은 파이프로 넘기는 글을 ASCII로 바꾼다(`$OutputEncoding`, 설정·환경 변수로 못 바꾸고
+# CLI가 `-NoProfile`로 띄워 프로필도 안 읽는다). 일꾼이 `@'…'@ | python -`로 고친 한글이 `?`가 된다
+# (docs/changes/2026-12-01-codex-pwsh7). CLI는 PATH에서 `pwsh`를 먼저 찾고, 7은 파이프가 UTF-8이다.
+# 7.7 미만은 샌드박스에서 루트 드라이브 읽기 권한을 요구한다(CLI 안내문).
+PWSH_MIN = (7, 7)
+_UNPROBED = object()
+_pwsh_dir: object = _UNPROBED
+
+
+def _windows() -> bool:
+    return os.name == "nt"
+
+
+def pwsh_candidates() -> list[Path]:
+    """`STUDYEZ_PWSH`(pwsh.exe 또는 그 폴더)가 먼저다. winget이 까는 MSIX 별칭(WindowsApps)은 샌드박스
+    사용자가 실행하지 못해 CLI가 5.1로 돌아가므로 PATH는 믿지 않는다."""
+    found = []
+    chosen = os.environ.get("STUDYEZ_PWSH")
+    if chosen:
+        path = Path(chosen)
+        found.append(path / "pwsh.exe" if path.is_dir() else path)
+    if os.environ.get("PROGRAMFILES"):
+        found.append(Path(os.environ["PROGRAMFILES"]) / "PowerShell" / "7" / "pwsh.exe")
+    return [path for path in found if path.is_file()]
+
+
+def pwsh_dir(run=subprocess.run) -> str | None:
+    """샌드박스 사용자가 실제로 실행할 수 있는 PowerShell 7.7+의 폴더. 프로세스마다 한 번 확인한다.
+
+    **샌드박스 안에서 띄워 본다.** 일꾼이 못 여는 pwsh를 PATH 앞에 두면 CLI가 5.1로 돌아가지 않고
+    모든 명령이 「액세스가 거부되었습니다」로 죽는다(사용자 폴더 아래에 푼 것이 그랬다)."""
+    global _pwsh_dir
+    if _pwsh_dir is not _UNPROBED:
+        return _pwsh_dir  # type: ignore[return-value]
+    _pwsh_dir = None
+    if not _windows():
+        return None
+    reason = "STUDYEZ_PWSH나 Program Files에 pwsh.exe가 없다"
+    for exe in pwsh_candidates():
+        try:
+            # 빈 임시 폴더에서 띄운다. `codex sandbox`는 cwd를 쓰기 허용 폴더로 준비하느라 그 아래 전체에
+            # 권한을 입힌다 — 저장소 루트에서는 2분 시한을 넘겼다(2026-12-01).
+            with tempfile.TemporaryDirectory(prefix="studyez-pwsh-", ignore_cleanup_errors=True) as tmp:
+                proc = run(sandbox_command([str(exe), "-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]),
+                           cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=_base_env())
+            version = tuple(int(part) for part in proc.stdout.strip().split(".")[:2])
+        except (OSError, ValueError, subprocess.TimeoutExpired, SessionError) as cause:
+            reason = f"{exe}: 샌드박스에서 실행하지 못했다 ({cause})"
+            continue
+        if proc.returncode == 0 and version >= PWSH_MIN:
+            _pwsh_dir = str(exe.parent)
+            return _pwsh_dir
+        reason = f"{exe}: 샌드박스 실행 결과 {proc.returncode}, 버전 {proc.stdout.strip() or '?'} (7.7 이상이어야 한다)"
+    print(f"⚠ Codex 일꾼이 Windows PowerShell 5.1을 쓴다 — 파이프(`… | python -`)가 한글을 ?로 바꾼다. {reason}. "
+          "docs/commands.md 「러너 기계 준비물」", flush=True)
+    return None
 
 
 def sandbox_command(args: list[str]) -> list[str]:
@@ -127,12 +206,18 @@ def sandbox_command(args: list[str]) -> list[str]:
 
 
 def command(*, model: str, blind: bool, resume: str | None = None,
-            writable: list[Path] | None = None) -> list[str]:
+            writable: list[Path] | None = None, provider: str = PROVIDER) -> list[str]:
     argv = [executable(), "exec", "--json", "--ignore-user-config", "--ignore-rules",
             "--skip-git-repo-check", "--model", model,
             "--sandbox", "read-only" if blind else "workspace-write"]
     config = {
-        "model_provider": "openai", "approval_policy": "never", "web_search": "disabled",
+        "model_provider": provider,
+        **({f"model_providers.{PROVIDER}.name": "OpenAI",
+            f"model_providers.{PROVIDER}.requires_openai_auth": True,
+            f"model_providers.{PROVIDER}.wire_api": "responses",
+            f"model_providers.{PROVIDER}.supports_websockets": True,
+            f"model_providers.{PROVIDER}.stream_idle_timeout_ms": STREAM_IDLE_TIMEOUT_MS} if provider == PROVIDER else {}),
+        "approval_policy": "never", "web_search": "disabled",
         "project_doc_max_bytes": 0, "mcp_servers": {},
         "sandbox_workspace_write.network_access": False,
         "features.shell_tool": not blind, "features.unified_exec": not blind,
@@ -221,7 +306,7 @@ def _run(prompt: str, *, blind: bool, cwd: Path | None = None, model: str | None
     selected = model_name(model)
     if resume and previous_usage is None:
         raise SessionError("Codex 세션 재개에는 이전 응답의 session_usage가 필요하다")
-    argv = command(model=selected, blind=blind, resume=resume, writable=writable)
+    argv = []
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="studyez-codex-", ignore_cleanup_errors=True) as tmp:
         work = Path(tmp) if blind else Path(cwd).resolve()
@@ -238,14 +323,19 @@ def _run(prompt: str, *, blind: bool, cwd: Path | None = None, model: str | None
             argv += ["--output-schema", str(schema_file)]
         for image in images or []:argv += ['--image',str(Path(image).resolve())]
         argv += ["-"]
-        try:
-            proc = run_process(argv, input=prompt, cwd=work, timeout=timeout,
-                                  capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=child_env())
-        except subprocess.TimeoutExpired as cause:
-            raise SessionError(f"{label or '세션'}: {timeout}초 안에 끝나지 않았다") from cause
-        except OSError as cause:
-            raise SessionError(f"{label or '세션'}: codex 실행 실패: {cause}") from cause
+        for provider in (PROVIDER, BUILT_IN_PROVIDER):
+            try:
+                proc = run_process(command(model=selected, blind=blind, resume=resume, writable=writable, provider=provider) + argv,
+                                   input=prompt, cwd=work, timeout=timeout,
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=child_env())
+            except subprocess.TimeoutExpired as cause:
+                raise SessionError(f"{label or '세션'}: {timeout}초 안에 끝나지 않았다") from cause
+            except OSError as cause:
+                raise SessionError(f"{label or '세션'}: codex 실행 실패: {cause}") from cause
+            # The CLI refuses the resume before any model call; nothing was asked or counted.
+            if not (resume and proc.returncode and PROVIDER_MISMATCH in (proc.stdout or "") + (proc.stderr or "")):
+                break
     if proc.returncode:
         tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()[-2000:]
         raise SessionError(f"{label or '세션'}: codex가 {proc.returncode}로 끝났다\n{tail}")

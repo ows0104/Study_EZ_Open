@@ -1,0 +1,21 @@
+{
+  "id": "2026-12-01-card-count-today-all",
+  "title": "Main-Quiz: 오늘 학습을 나누지 않기 · 카드 수로 보이기 · 완료와 추가 학습",
+  "area": "site",
+  "created_at": "2026-12-01T00:00:00+09:00",
+  "required_checks": [
+    "server",
+    "web"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-12-01",
+      "evidence": "사용자 2026-12-01 이 세션: 「아니야 나눠주지 마. 그리고 이제부터 학습목표 숫자는 싹 없애주고, 카드 기준으로 하자. 그냥 목표에 도달하면 완료! 느낌이 나게 해주고, 추가 학습을 할 수 있게 해줘.」 · 계획 제시 뒤 추가 학습 내용에 「Early review, weakest first」",
+      "scope": "server planning(새 목표 몫)·state.summary(cards)·overview, web Main-Quiz 시작·마침 화면·모아풀기 결과·강의 패널·캘린더 칩·강의 학습률 문구·안내"
+    }
+  },
+  "deploy": {
+    "approved": false,
+    "note": "master 병합(=API·웹 배포)은 사용자 승인 대기"
+  }
+}

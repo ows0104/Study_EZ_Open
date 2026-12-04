@@ -1,0 +1,163 @@
+{
+  "type": "object",
+  "required": [
+    "questions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "format",
+          "question",
+          "answers",
+          "options",
+          "explanation",
+          "learning_page",
+          "prerequisites",
+          "exam",
+          "forecast",
+          "image",
+          "emphasis"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^Q[0-9]{3}$"
+          },
+          "format": {
+            "enum": [
+              "basic",
+              "list",
+              "cloze",
+              "ox",
+              "sequence",
+              "mcq"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "text"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "learning_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exam": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "forecast": {
+            "type": "string"
+          },
+          "image": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "source_id",
+              "page",
+              "crop"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "source_id": {
+                "type": "string"
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "crop": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          },
+          "emphasis": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "page"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "learning_objective",
+                    "slide_emphasis",
+                    "professor_remark",
+                    "writer_stamp",
+                    "writer_mark",
+                    "last_year_emphasis"
+                  ]
+                },
+                "page": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "case": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

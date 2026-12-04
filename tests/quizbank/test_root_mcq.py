@@ -100,6 +100,19 @@ def test_정답이_한글_영문_병기면_오답도_병기해야_한다():
     q = _q("Q", answer="폐렴사슬알균(S. pneumoniae)")
     assert contract.cue_errors(contract.correct_texts(q), "S. dysgalactiae") == ["표기 방식이 정답과 다름(정답은 한글·영문 병기)"]
     assert contract.cue_errors(contract.correct_texts(q), "고름사슬알균(S. pyogenes)") == []
+    # 한글 용어에 라틴 글자가 섞여도 병기다(2026-12-03: 「X-연관열성유전(XR)」을 병기가 아니라고 보아 뺐다)
+    q = _q("G", answer="상염색체 우성(AD)")
+    assert contract.cue_errors(contract.correct_texts(q), "X-연관열성유전(XR)") == []
+    assert contract.cue_errors(contract.correct_texts(q), "미토콘드리아 유전") == ["표기 방식이 정답과 다름(정답은 한글·영문 병기)"]
+    q = _q("V", answer="Folic acid(엽산)")
+    assert contract.cue_errors(contract.correct_texts(q), "Vitamin E(비타민 E)") == []          # 괄호 안에 라틴 글자가 섞여도 병기다
+    assert contract.cue_errors(contract.correct_texts(q), "Tetralogy of Fallot(TOF, 팔로사징)") == []
+    assert contract.cue_errors(contract.correct_texts(q), "Vitamin E") == ["표기 방식이 정답과 다름(정답은 한글·영문 병기)"]
+    # 식의 괄호·문장 가운데의 괄호는 병기가 아니다
+    q = _q("F", answer="가족 내 발생 / (가족 내 발생 + de novo 발생)")
+    assert contract.cue_errors(contract.correct_texts(q), "가족 내 발생 / de novo 발생") == []
+    q = _q("M", answer="산모의 aneuploidy(이수성) 또는 질환")
+    assert contract.cue_errors(contract.correct_texts(q), "산모 혈청의 AFP 농도 상승") == []
 
 
 def test_길이와_단정_표현_단서():
@@ -283,6 +296,34 @@ def test_항목별_정답이면_묶음으로_나누고_빈칸_여럿도_빈칸�
     assert contract.groups(_q("X", "list", "a", ["감염: x", "감염: y"])) is None          # 항목 이름이 겹치면 나누지 않는다
 
 
+def _tb():
+    return _q("TB", "cloze", "", ["첫 2개월: isoniazid, rifampicin, pyrazinamide, ethambutol", "다음 4개월: isoniazid, rifampicin"],
+              question="약제감수성 결핵의 기본 6개월 치료에서 각 시기의 약제를 채우시오.\n\n| 시기 | 약제 구성 |\n|---|---|\n"
+                       "| 첫 2개월 | {첫 2개월: isoniazid, rifampicin, pyrazinamide, ethambutol} |\n"
+                       "| 다음 4개월 | {다음 4개월: isoniazid, rifampicin} |")
+
+
+def test_빈칸_정답의_항목_머리가_발문에_있으면_선지에는_값만_보인다():
+    # 2026-11-16 사용자 「답인 보기에만 앞에 저게 붙어있어」 — 정답 선지에만 「첫 2개월:」이 붙어 답이 티 났다.
+    q = _tb()
+    assert contract.groups(q) == [{"label": "빈칸 1", "correct": "isoniazid, rifampicin, pyrazinamide, ethambutol"},
+                                  {"label": "빈칸 2", "correct": "isoniazid, rifampicin"}]
+    entry = contract.entry_v2(q, [_gw(0, "isoniazid, rifampicin"), _gw(0, "isoniazid, rifapentine, moxifloxacin, pyrazinamide"),
+                                  _gw(1, "isoniazid, rifampicin, pyrazinamide, ethambutol"), _gw(1, "isoniazid, rifapentine, moxifloxacin")])
+    picked = contract.select(q, entry, "s")
+    assert not any(":" in c["text"] for c in picked["choices"])
+    # 머리가 발문에 없거나·글자가 없거나(비율)·일부만 머리가 있으면 원문 그대로 둔다.
+    assert contract.groups(_q("X", "cloze", "", ["가: x", "나: y"], question="{가: x} 와 {나: y}"))[0]["correct"] == "가: x"
+    ratio = _q("R", "cloze", "", ["1:1", "2:1"], question="비율 1 은 {1:1}, 비율 2 는 {2:1}")
+    assert [g["correct"] for g in contract.groups(ratio)] == ["1:1", "2:1"]
+    half = _q("H", "cloze", "", ["첫 2개월: a", "b"], question="첫 2개월 {첫 2개월: a} 다음 {b}")
+    assert [g["correct"] for g in contract.groups(half)] == ["첫 2개월: a", "b"]
+    # 이름 안의 쌍점(혈청형 O157:H7)은 발문에 있는 가장 긴 머리까지 뗀다 — 「H7: …」이 남으면 그것이 또 단서다.
+    sero = _q("E", "cloze", "", ["E. coli O157:H7: 혈청형", "EHEC: 병원형"],
+              question="| 표기 | 축 |\n|---|---|\n| E. coli O157:H7 | {혈청형} |\n| EHEC | {병원형} |")
+    assert [g["correct"] for g in contract.groups(sero)] == ["혈청형", "병원형"]
+
+
 def test_묶음_문항은_오답마다_묶음이_필요하고_묶음_정답과_견준다():
     q = _bal()
     assert contract.row_errors(q, _w("10^5 CFU/mL")) == ["나눠 묻는 문항은 오답마다 묶음 번호(group) 필요"]
@@ -392,3 +433,45 @@ def test_깨진_그림은_그_그림만_뺀다():
     import hashlib
     digest = hashlib.sha256(b"\x89PNG").hexdigest()[:12]
     assert list(files) == [f"images/B1-2-{digest}.png"]
+
+
+# ── 묶음 크기(docs/changes/2026-11-24-main-quiz-speed) ───────────────────────
+
+def test_묶음은_12문항씩이고_함께_도는_수는_Codex_자리_수다(tmp_path):
+    from studyez_llm import execution
+    assert root_mcq.BATCH == 12 and root_mcq.WORKERS == execution.DEFAULT_SLOTS
+    document = {"revision": "rev-1", "title": "리케치아", "bank_snapshot": {"questions": [
+        _q(f"B{i:02d}", answer="Fe2+") for i in range(31)]}}
+    seen = []
+
+    def write(rows):
+        return {"proposals": [{"question_id": q["question_id"], "wrong": _good("B1")[:3], "skip_reason": ""}
+                              for q in rows["questions"]]}
+    asset = root_mcq.build(document, tmp_path, "r", call=_fake(write, seen=seen), rounds=1)
+    assert sorted(len(rows["questions"]) for rows in seen) == [7, 12, 12]
+    assert asset["counts"]["written"] == 31 and asset["counts"]["failedBatches"] == 0
+    assert sorted(p.name for p in (tmp_path / "round-1").iterdir()) == ["batch-0", "batch-1", "batch-2"]
+
+
+def test_족보가_아닌_오답의_jokbo_칸은_null로_받는다(tmp_path):
+    import jsonschema
+
+    def write(rows):
+        out = _all_good(rows)
+        for proposal in out["proposals"]:
+            for w in proposal["wrong"]:
+                w.setdefault("group", -1)
+                if w["source"] != "jokbo":
+                    w["jokbo"] = None
+        jsonschema.validate(out, root_mcq.PROPOSALS)   # 모델이 받는 출력 스키마가 null을 허용한다
+        return out
+    document = _document()
+    asset = root_mcq.build(document, tmp_path, "r", call=_fake(write))
+    assert sorted(asset["questions"]) == ["B1", "C1", "C2", "L1", "S1"] and asset["counts"]["failedBatches"] == 0
+    assert asset["counts"]["sources"]["jokbo"] == 1
+    jokbo = next(w for w in asset["questions"]["B1"]["wrong"] if w["source"] == "jokbo")
+    assert jokbo["jokbo"]["year"] == "2022" and jokbo["jokbo"]["number"] == "45"
+    assert all("jokbo" not in w for q in asset["questions"].values() for w in q["wrong"] if w["source"] != "jokbo")
+    contract.validate_v2(asset, document)
+    # 족보에서 온 오답은 여전히 연도·번호가 있어야 한다
+    assert contract.row_errors(document["bank_snapshot"]["questions"][0], {**_w("Fe3+", source="jokbo"), "jokbo": None})

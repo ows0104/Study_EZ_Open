@@ -518,3 +518,38 @@ def test_markdown_file_is_revalidated_and_preserves_exact_bytes(tmp_path, monkey
     monkeypatch.setattr(subprocess, 'run', lambda *a, **k: (_ for _ in ()).throw(AssertionError('tampered file must stop')))
     assert bank.run(client, tmp_path, '약리학', '261006_02', '2026', '2025', tmp_path) == 1
     assert '파일 확인' in client.calls[-1][2]['message']
+
+
+def _jokbo_pdf(runs: Path, subject: str, run_id: str, slice_md: Path, body: bytes = b"%PDF-1.7 test") -> Path:
+    import hashlib
+    folder = runs / "_materials" / subject / bank_sources.JOKBO_PDF_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    pdf = folder / f"[{run_id}] 족보.pdf"
+    pdf.write_bytes(body)
+    (folder / "manifest.json").write_text(json.dumps({"runs": {run_id: {
+        "file": pdf.name, "slice": str(slice_md), "sha256": hashlib.sha256(body).hexdigest()}}}, ensure_ascii=False),
+        encoding="utf-8")
+    return pdf
+
+
+def test_같은_조각으로_만든_족보_PDF가_있으면_PDF를_단다(tmp_path):
+    slice_md = _cut(tmp_path) / "L12-13.md"
+    pdf = _jokbo_pdf(tmp_path, "약리학", "261002_02", slice_md)
+    assert bank_sources.jokbo_attachment(tmp_path, "약리학", "261002_02", slice_md) == pdf
+    # 다른 편·PDF 없는 과목은 조각 그대로
+    assert bank_sources.jokbo_attachment(tmp_path, "약리학", "261002_03", slice_md) == slice_md
+    assert bank_sources.jokbo_attachment(tmp_path, "병리학", "261002_02", slice_md) == slice_md
+
+
+def test_족보를_다시_잘랐거나_PDF가_바뀌면_조각으로_돌아간다(tmp_path):
+    cut = _cut(tmp_path)
+    slice_md = cut / "L12-13.md"
+    pdf = _jokbo_pdf(tmp_path, "약리학", "261002_02", slice_md)
+    recut = cut / "새판" / "L12-13.md"
+    recut.parent.mkdir()
+    recut.write_text("# 족보", encoding="utf-8")
+    assert bank_sources.jokbo_attachment(tmp_path, "약리학", "261002_02", recut) == recut
+    pdf.write_bytes(b"%PDF-1.7 changed")
+    assert bank_sources.jokbo_attachment(tmp_path, "약리학", "261002_02", slice_md) == slice_md
+    (pdf.parent / "manifest.json").write_text("{", encoding="utf-8")
+    assert bank_sources.jokbo_attachment(tmp_path, "약리학", "261002_02", slice_md) == slice_md

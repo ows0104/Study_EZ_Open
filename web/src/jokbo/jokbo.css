@@ -17,6 +17,8 @@
 .jokbo-scope .mq-focus{margin-top:0}
 .jokbo-scope .jokbo-years{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .main-quiz-learning .jokbo-years button{height:30px;padding:0 12px;font-size:13px}
+.jokbo-scope .jokbo-order{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.main-quiz-learning .jokbo-order button{height:30px;padding:0 12px;font-size:13px}
 @media (max-width:640px){.jokbo-scope{flex-direction:column;align-items:stretch}}
 
 /* ── 풀이 ─────────────────────────────────────────── */
@@ -27,6 +29,16 @@
 .jokbo-who.is-same{border-color:var(--ink);color:var(--ink);font-weight:700}
 .jokbo-num{color:var(--ink-3);font-variant-numeric:tabular-nums}
 .jokbo-repeat{padding:2px 10px;border-radius:999px;background:var(--exam-soft);color:var(--exam-ink);font-size:12.5px;font-weight:600}
+/* 별표(2026-12-03-jokbo-memo-star). 머리줄 오른쪽 끝. */
+.jokbo-star{display:inline-flex;align-items:center;gap:5px;margin-left:auto;height:26px;padding:0 10px;border:1px solid var(--line-strong);border-radius:999px;background:transparent;color:var(--ink-3);font:inherit;font-size:12.5px;cursor:pointer}
+.jokbo-star:hover{background:var(--hover)}
+.jokbo-star>span:first-child{font-size:14px;line-height:1}
+.jokbo-star.is-on{border-color:#d9a400;color:var(--ink);font-weight:600}
+.jokbo-star.is-on>span:first-child{color:#d9a400}
+.jokbo-star kbd{font-size:11px}
+.jokbo-star-start>span:first-child,.jokbo-star-link>span:first-child{color:#d9a400}
+.jokbo-star-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.jokbo-card .mq-memo{margin-top:20px}
 
 /* 본문(JokboBody). 풀이·끝·오답노트가 같이 쓴다. */
 .jokbo-shared{margin:0 0 14px;padding:12px 16px;border-radius:10px;background:var(--surface-2);font-size:15.5px;line-height:1.75;white-space:pre-wrap;word-break:keep-all}
@@ -60,6 +72,11 @@
 .jokbo-rate.is-caution{border-color:color-mix(in srgb,#ad7115 35%,var(--line));color:#986315;background:color-mix(in srgb,#ad7115 5%,var(--surface))}
 .jokbo-rate.is-fine{border-color:color-mix(in srgb,#27815b 35%,var(--line));color:#21704e;background:color-mix(in srgb,#27815b 5%,var(--surface))}
 .jokbo-rate.is-default{box-shadow:inset 0 0 0 1.5px currentColor}
+/* 표시 단계 없앰(2026-12-03-jokbo-no-rating): 「다음」 하나와, 오답노트에 있을 때만 빼기 단추. */
+.jokbo-dock .jokbo-put,.jokbo-dock .jokbo-drop{flex:0 1 300px}
+.jokbo-dock .jokbo-dock-star{flex:0 0 auto;height:auto;margin:0;padding:10px 16px;border-radius:12px;font-size:14px;background:var(--surface)}
+.jokbo-removed-note{font-size:12.5px;color:var(--ink-3)}
+.jokbo-rating.is-removed{border-style:dashed}
 .jokbo-rate:hover{filter:brightness(.97)}
 
 /* 변형(2026-11-13): 앞서 푼 문제와 달라진 선지. 고르기 전에도 보인다 — 어디가 바뀌었는지 보는 것이 목적이다. */
@@ -123,3 +140,9 @@
   .jokbo-kept-card,.jokbo-note{padding:18px 14px}
   .main-quiz-learning .jokbo-show-all{margin-left:0}
 }
+
+/* 이어풀기(2026-12-01-jokbo-resume): 끝나지 않은 판이 있으면 「이어풀기」가 앞, 「시작」은 한 단계 낮춘다. */
+.jokbo-start-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;flex:none}
+.main-quiz-learning .mq-start-button.is-quiet{background:var(--surface);color:var(--accent-ink,var(--accent));border:1px solid var(--accent-line);box-shadow:none}
+.main-quiz-learning .mq-start-button.is-quiet:hover:not(:disabled){background:var(--hover)}
+@media(max-width:640px){.jokbo-start-actions{width:100%}.jokbo-start-actions .mq-start-button{flex:1 1 auto}}

@@ -18,6 +18,7 @@ _lock = threading.Lock()
 _load_lock = threading.Lock()
 _cache: OrderedDict[tuple[str, str], dict] = OrderedDict()
 
+SERVE = 'review-relations/3'   # studyez_contracts.roots.generation_v4.REVIEW_PLACEMENT3
 REPLACEMENT_POLICIES = ('verified-main-quiz-replacement/1', 'verified-main-quiz-curation/1')
 
 
@@ -27,7 +28,18 @@ def extract(result: dict) -> dict:
         from app.root_learning.replacement_import import report
         summary = report(result)
         return {'notes': summary['questionNotes'], 'issues': summary['issues']}
-    medical = '의학 검토' if (result.get('manifest') or {}).get('medicalFinal') else '독립 정답 검수'
+    meta = result.get('manifest') or {}
+    medical = '의학 검토' if meta.get('medicalFinal') else '독립 정답 검수'
+    if (meta.get('placement') or {}).get('policy') == SERVE:
+        # 흠 표시 후 서비스(docs/changes/2026-11-29-points-never-dropped): 문항 검토가 정답에 남긴 지적만 학생에게
+        # 「검토 의견」으로 보인다(opinion). 모양(설계) 지적은 관리자 보고에만 있다. 원본 대조 판정에는 모양 지적이
+        # 섞여 있으므로(recall_units) 문항 검토 기록에서 정답 판정만 읽는다.
+        notes = [{'source': '원본 대조', 'question_id': r['question_id'], 'verdict': r['verdict'], 'note': r['note'],
+                  'suggested_answer': r['suggested_answer'], 'opinion': True}
+                 for r in meta['itemReviews'] if r['verdict'] != 'ok']
+        notes += [{'source': medical, **r} for r in result['medical']['reviews'] if r['verdict'] != 'ok']
+        issues = result['sourceAudit']['input_issues'] + result['validation']['errors'] + result['validation']['warnings']
+        return {'notes': notes, 'issues': issues}
     notes = [{'source': label, **r}
              for label, checks in [('원본 대조', result['sourceAudit']['question_checks']), (medical, result['medical'])]
              for r in checks['reviews'] if r['verdict'] != 'ok']

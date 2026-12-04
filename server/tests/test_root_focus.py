@@ -33,10 +33,11 @@ tiered['bank_snapshot']['questions'][1]['tier'] = 'Optional'
 assert content.task_tiers(tiered, {}) == {'task1': 'Essential', 'task2': 'Optional', 'task3': 'Core'}
 assert content.task_tiers(tiered, {'Q2': {'tier': 'Important', 'originalTier': 'Optional'}})['task2'] == 'Important'
 
-# ── Default: every tier, the former plan and session ID ──
+# ── Default (2026-11-25-lecture-tier-range L2): Essential~Important for a lecture without a choice ──
+NARROW = ['Essential', 'Core', 'Important']
 user('a')
 before = overview()
-assert before['focus'] == {'tiers': ALL, 'counts': {'Essential': 0, 'Core': 3, 'Important': 0, 'Optional': 0}}
+assert before['focus'] == {'tiers': NARROW, 'prereqs': True, 'unseenFirst': False, 'counts': {'Essential': 0, 'Core': 3, 'Important': 0, 'Optional': 0}}
 assert plan_questions(before) == ['Q1', 'Q2', 'Q3']
 base_total = before['summary']['total']
 
@@ -60,7 +61,10 @@ assert client.put(BASE + '/questions/Q3/tier', json={'requestId': 'f1', 'tier': 
 info = overview()
 assert plan_questions(info) == ['Q1', 'Q2'], info['plan']['tasks']
 assert info['summary']['total'] == base_total
-assert info['questionProgress'] == before['questionProgress']
+# Stage counts stay; 「오늘 새 카드」(newToday, 2026-11-24) is today's load, so it follows the narrowed plan like reviewDue.
+stages = lambda p: {k: v for k, v in p.items() if k != 'newToday'}
+assert stages(info['questionProgress']) == stages(before['questionProgress'])
+assert (before['questionProgress']['newToday'], info['questionProgress']['newToday']) == (3, 2), info['questionProgress']
 
 # ── One stream a day (2026-11-14 continuous-today, replaces 11-12 R5): a tier change keeps the session ──
 def tasks_of(sid):
@@ -94,12 +98,30 @@ assert focus('mm-third', ALL).status_code == 200
 assert overview()['focus']['tiers'] == ALL
 assert focus('f5', ['Optional']).status_code == 200
 
-# ── Per learner and per subject: another account keeps every tier ──
+# ── Per learner and per lecture: another account starts from the default ──
 user('b')
 other = overview()
-assert other['focus']['tiers'] == ALL and plan_questions(other) == ['Q1', 'Q2', 'Q3']
+assert other['focus']['tiers'] == NARROW and plan_questions(other) == ['Q1', 'Q2', 'Q3']
 
-# The all-tier session of a learner without a choice has the former ID (no focus in its key or state).
+# ── Per lecture (2026-11-25-lecture-tier-range L1): another lecture of the same subject is its own choice ──
+from datetime import timedelta
+from app.models.root_learning import RootEvent
+from tests.root_support import NOW
+with SessionLocal() as db:
+    db.add(RootEvent(user_id='b', request_id='b-other', session_id='', subject='test', run_id='other', revision='x',
+                     kind='focus', payload={'tiers': ['Optional'], 'prereqs': False, 'seq': 9}, result={},
+                     created_at=NOW + timedelta(minutes=1)))
+    db.commit()
+    assert content.focus_for(db, 'test', 'other', 'b') == ['Optional'] and not content.focus_prereqs(db, 'test', 'other', 'b')
+    assert content.focus_for(db, 'test', 'demo', 'b') == NARROW and content.focus_prereqs(db, 'test', 'demo', 'b')
+assert overview()['focus']['tiers'] == NARROW and overview()['focus']['prereqs'] is True
+# seq counts within the lecture: the other lecture's seq 9 does not make this the 10th.
+assert focus('b-all', ALL).status_code == 200
+with SessionLocal() as db:
+    assert db.get(RootEvent, ('b', 'b-all')).payload['seq'] == 1
+    assert content.focus_for(db, 'test', 'other', 'b') == ['Optional']
+
+# Every tier chosen: the former session ID (no focus in its key or state).
 sid_b = start(client, 'b1')
 with SessionLocal() as db:
     row = db.get(RootSession, sid_b)
@@ -160,7 +182,8 @@ with SessionLocal() as db:
         assert error.status_code == 409
 assert tasks_of(sid) == ['Q1', 'Q2', 'Q3']
 
-# ── 더 풀기: a finished stream grows at its end; numbering continues; a later tier change keeps the extra goal ──
+# ── 날수로 나누지 않는다(docs/changes/2026-12-01-card-count-today-all): 시험이 한 달 뒤여도 준비된 안 본 목표 전부가 오늘 몫 ──
+# (그 전: 하루 새 목표 하나 → 「더 풀기」로 뒤에 붙였다.) 칩을 바꿔도 푼 앞부분과 번호는 그대로다.
 lone = document()
 lone['revision'] = 'v2'
 lone['prerequisites'] = []
@@ -169,16 +192,17 @@ publish(client, user, lone)
 user('e')
 sid = start(client, 'e-s1')
 first = tasks_of(sid)
-assert first == ['Q3'], first  # one new goal today; the exam-important T2 comes first
+assert first == ['Q3', 'Q1', 'Q2'], first  # every prepared unseen goal today; the exam-important T2 comes first
 assert action(client, sid, 'e-r1', 'reveal', attempted=True).status_code == 200
 assert action(client, sid, 'e-g1', 'rate', selfRating='Good').status_code == 200
 info = overview()
-assert info['sessionId'] is None and info['todayDone'] == 1 and plan_questions(info) == ['Q1', 'Q2']
-assert start(client, 'e-s2') == sid
+assert info['sessionId'] == sid and info['todayDone'] == 1
+# 요약의 카드 수는 강의 목록 칸과 같은 값이다.
+cards = info['summary']['cards']
+assert cards == {k: info['questionProgress'][k] for k in ('total', 'unseen', 'recognized', 'retrieving', 'retained')}, cards
+assert cards['total'] - cards['unseen'] == 1, cards
 v = view(client, sid)
-assert tasks_of(sid) == ['Q3', 'Q1', 'Q2'] and v['position'] == 1 and v['count'] == 3
-with SessionLocal() as db:
-    assert db.get(RootSession, sid).state['extraGoals'] == 1
+assert v['position'] == 1 and v['count'] == 3 and v['summary']['cards'] == cards
 assert focus('e-f1', ['Core']).status_code == 200  # Q1–Q3 are Core for this learner: nothing changes
 assert tasks_of(sid) == ['Q3', 'Q1', 'Q2']
 assert focus('e-f2', ALL).status_code == 200

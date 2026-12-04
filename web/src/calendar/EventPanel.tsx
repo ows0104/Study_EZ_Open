@@ -12,7 +12,7 @@ import { FeedbackButton } from "../feedback/FeedbackButton";
 import { type LectureDetail, type LectureFile, type LectureRef } from "../types/lectures";
 import type { CardProgress } from "../types/mastery";
 import { categoryLabel, type CalendarEntry } from "./entries";
-import { fullCode, splitSubject, type DisplayInfo } from "./kinds";
+import { entryTitle, fullCode, type DisplayInfo } from "./kinds";
 import { ReviewMeter } from "./ChipLearning";
 import { rootRate } from "../bank/useRootCatalog";
 import { DeckSlot } from "./DeckSlot";
@@ -72,7 +72,7 @@ export function EventPanel({
     };
   }, [onClose]);
 
-  const primary = splitSubject(entry.detail).title || entry.title;
+  const primary = entryTitle(entry).title;
   const isAdmin = Boolean(useMe()?.isAdmin);
   const source = detail ? detail.previewSource : lecture?.previewSource;
   const group = info?.kind === "tbl" || info?.kind === "cbl";
@@ -360,7 +360,8 @@ function KeyActions({
           <Link className="action-button is-quiz is-review" to={bankHref(lecture)}>
             ▶ 복습 퀴즈{questions?.reviewDue ? <b>{questions.reviewDue}</b> : null}
           </Link>
-          <Link className="action-button" to={mapHref(lecture)}>개념 지도</Link>
+          {/* 개념 지도가 없는 판이면 그리지 않는다(2026-12-01-question-map-split). 옛 응답(칸 없음)은 있는 것으로 본다. */}
+          {overview?.conceptMap !== false && <Link className="action-button" to={mapHref(lecture)}>개념 지도</Link>}
         </>) : (<>
           <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 복습 퀴즈</span>
           <span className="action-button is-disabled" aria-disabled="true">개념 지도</span>

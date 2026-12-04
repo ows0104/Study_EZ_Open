@@ -128,6 +128,41 @@ def main():
         assert any(r['subject'] == '다른 과목' for r in records)
         assert all('requestedBy' not in row and 'worker' not in row for row in records)
         assert [(j.id, j.state, j.message) for j in db.scalars(select(PrequizJob))] == before
+        # Each job row is one try: the lecture list says when it was tried and by whom, newest first.
+        rows = tasks(db, SUBJECTS, RUNS, WINDOW)
+        first = next(r for r in rows if r['runId'] == '261102_01' and r['kind'] == 'pre')
+        assert first['attemptCount'] == len(first['attempts']) == 1
+        assert first['attempts'][0]['by'] == 'original-admin' and first['attempts'][0]['createdAt']
+        untried = next(r for r in rows if r['runId'] == '261102_06' and r['kind'] == 'bank')
+        assert untried['attempts'] == [] and untried['attemptCount'] == 0
+        # The request list covers every block, names the lecture and never carries a full address.
+        from app.jobs.views import board
+        listed = service.requests(db, board(db)['jobs'])
+        mine = next(r for r in listed if r['id'] == pre.id)
+        assert mine['title'] == '강의 1' and mine['by'] == 'original-admin' and mine['rootGeneration'] == ''
+        assert any(r['subject'] == '다른 과목' and r['title'] == '같은 날짜 다른 과목' for r in listed)
+        assert any(r['by'] == 'private' for r in listed) and '@' not in json.dumps(listed)
+        assert any(r['origin'] == 'auto' and r['by'] == '' for r in listed)
+        assert service.who('runner: explicit import') == '러너' and service.requests(db, []) == []
+        assert [(j.id, j.state, j.message) for j in db.scalars(select(PrequizJob))] == before
+        # Move: any waiting line, block or not, first or last — the web board's queue_rank rule.
+        waiting = [PrequizJob(subject='다른 과목', run_id=f'261103_0{n}', kind='pre', state='queued') for n in (1, 2)]
+        db.add_all(waiting)
+        db.commit()
+        with control.locked(RUNS):
+            operate(db, user, RUNS, SUBJECTS, dict(action='move', jobId=waiting[1].id, to='front'), WINDOW)
+        assert waiting[1].queue_rank < min(j.queue_rank for j in db.scalars(select(PrequizJob).where(
+            PrequizJob.state == 'queued', PrequizJob.id != waiting[1].id)))
+        with control.locked(RUNS):
+            operate(db, user, RUNS, SUBJECTS, dict(action='move', jobId=waiting[1].id, to='back'), WINDOW)
+        assert waiting[1].queue_rank > 0
+        try:
+            with control.locked(RUNS):
+                operate(db, user, RUNS, SUBJECTS, dict(action='move', jobId=older[0].id, to='front'), WINDOW)
+        except ValueError as error:
+            assert '기다리는' in str(error)
+        else:
+            raise AssertionError('a finished job must not move')
     print('Desktop queue checks passed: scope, material readiness, kind isolation, duplicate requests, stop/resume, cancellation, auto cap and preservation.')
 
 

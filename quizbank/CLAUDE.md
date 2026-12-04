@@ -15,6 +15,7 @@
 `--resume <이유>`(stage-resume/1, 같은 날 「중간 성공한 부분까지는 저장되게 해서 안된 부분부터」)는 사람이 명시한 재개다. 입력이 같고 현재 수용 검사가 같은 결과를 내는 완료 단계는 모델 없이 그대로 쓰고, 나머지만 `.resume-<k>/`에 보관한 뒤 다시 돌린다. 회차 번호가 고정이라 회차를 늘리거나 상한을 초기화하지 않는다. 다른 복구 기록이 있는 실행은 거절한다. 완료된 실행은 `--rerun <단계>`로 다시 돌릴 완료 단계를 지정할 때만 열고, 기존 결과는 `.resume-<k>/`로 옮긴다.
 연결 목표(role branch/root)의 중요도는 importance-basis/1 계산값을 쓴다. 원본 대조는 이어진 포인트 근거와 연결 내용이 원본에 맞는지만 판정하고, 전이 승인 여부로 unknown·conflict를 내지 않는다(2026-11-09 사용자 「계산값 쓰고 내용만 검토」).
 root-generation/3(`connection_generate_v3.py`, 2026-11-10 사용자 설계, `docs/changes/2026-11-10-root-generation-3/`)은 packet의 `generationPolicy`로만 열리는 별도 판이다. 독립 문제은행을 받아 커버 확인 → 지도 확인 → 목표 밖 문항의 포인트 보충 → 빈 목표만 추가(≤2) → 묶음 문항 검토·지적 문항만 고치기(문항당 ≤2, 나빠지면 그 고치기가 가져온 충돌·그림까지 되돌림) → 임상 정리(충돌 기록마다 판정, 일치가 아니면 인용 문항 보완 한 번 뒤 그 기록만 다시, 그래도 아니면 그 사실만 의학 검토에 안 보냄) → 조립 → 의학 검토 한 번 순으로 돈다. 판정 값은 강의를 멈추지 않고 그 목표·문항·충돌 기록에만 미친다(`docs/changes/2026-11-10-gen3-item-scope/`). 멈추는 것은 단계 실패와 「과제 0개」뿐이고, 목표별 이유는 `readiness.json`에 있다. 단계 입력은 `studyez_contracts.roots.generation_v3`의 입력 함수가 만든 칸만, 프롬프트는 `content/prompts/learning-links/v3/`(판정 규칙은 /2 문단을 그대로 옮김)를 쓴다. 같은 내용 문항의 판정은 다시 묻지 않는다. /2 실행·재개·검증은 바꾸지 않는다. 검사: `tests/quizbank/test_root_generation_v3.py`.
+root-generation/5(`connection_generate_v5.py`, 2026-11-30 사용자 「최초출제를 어느정도 믿고 나머지를 최소화」, `docs/changes/2026-11-30-main-quiz-v5/`)는 packet의 `generationPolicy`로만 열린다(요청 파이프라인 `map-tree/4`). 최초 은행에 범위 판정·지도 확인·문항 검토·맥락 판정을 한 번씩만 하고 /4 조립(`serve`)으로 낸다. 추가·수정·보충·나누기·재판정이 없다. 문항은 접수 형식 오류·사람이 뺀 것·진짜 중복으로만 빠진다. 지도 관계 결함은 경고이고 실행을 멈추지 않는다. ledger 정책 스위치를 두지 않는다 — 동작을 바꾸면 판 이름을 올린다. 공개 문서의 `generation_policy`는 `root-generation/4`다(문서 모양이 같다). 단계 이름은 `v5-<종류>`, 결과 검사는 `generation_v5.validate_result`(/4 증명에 /5 이름), 검사는 `tests/quizbank/test_root_generation_v5.py`. 족보 대조·채우기·전제·역방향은 같은 작업의 뒤 단계(plan.md)다.
 /3·/4의 새 실행은 묶음 검토·고치기를 같은 시작 사본에서 동시에(최대 6, `STUDYEZ_ROOT_WORKERS`; 2026-11-11까지 3) 돌리고 묶음 순서로 합친다(`connection_batches.py`, `docs/changes/2026-11-11-root-batch-parallel/`). 묶음 사이에 충돌 기록·선행 연결이 걸치면 그 실행은 순차로 돌고 `batchPhases`에 이유를 남긴다. 동시 묶음의 새 충돌 ID는 묶음 접두어(`CF-B<n>-`)로 시작하고 다른 묶음 충돌의 사실은 다시 쓰지 않는다. `batchMode`가 없는 이전 ledger는 순차 그대로다. 검사: `tests/quizbank/test_root_batch_parallel.py`.
 early-call/1(`Stages.start_early`, 2026-11-11 사용자 「겹치기까지 같이」, `docs/changes/2026-11-11-pipeline-overlap/`): 입력이 이미 정해진 단계를 차례 전에 부른다. 답은 `.early/<단계>.json`에 입력 지문과 함께 두고, 차례가 왔을 때 그때 만든 입력의 지문이 같을 때만 모델 호출 대신 쓴다. 단계 이름·입력·ledger 단계 기록·결과는 차례에 부른 것과 같다.
 - 대상: 앞 단계가 부르는 `normalize`(runner/CLAUDE.md), 접수 문항 40개로 찬 묶음의 `v4-review-<b>-0`(추가 회차와 나란히, 새 실행만), 커버 재확인이 필요할 때의 `v4-context-0`.
@@ -29,6 +30,32 @@ early-call/1(`Stages.start_early`, 2026-11-11 사용자 「겹치기까지 같�
 - 중복 묶음은 component를 온전히 답하지 못한 문항끼리도 남긴다. 남길 문항은 `merged_duplicates` 그대로다.
 - 커버 지시문은 component에 섞인 해석상 주의(일반화 한계·예외 단서)를 판정에 넣지 않는다. 주의만 빠졌다는 이유로 목표가 계속 missing이면 추가 출제가 같은 문항을 다시 쓴다(261111_02 D077: 같은 문항 3개).
 - 표시가 없는 ledger는 입력과 묶음 규칙이 이전 그대로다. 결과 manifest와 서버 검증은 바뀌지 않았다. 검사: `tests/quizbank/test_goal_duplicates.py`.
+/4의 새 실행(ledger `presuppositions`, presuppose/1, `docs/changes/2026-11-15-tree-edge-goals/`, 사용자 「B→C를 안다고 A→B를 아는 게 아니다」)은 발문이 전제로 준 상위 연결을 판정한다.
+- `v4-presuppose-<k>`(40문항씩)가 첫 커버 확인·지도 확인과 나란히 돈다. 문항마다 발문이 사실로 준 연결(A→B)과, 그 연결을 답으로 묻는 문항(`recalled_by`)을 적는다.
+- 아무도 묻지 않는 연결은 출처 `presupposition`의 포인트가 되고, `v4-supplement-normalize-presuppose`가 존재 목표로 정규화한다. 이 단계만 새 내용 관계(association, `RQP…`)를 더할 수 있다. 부모-자식 소속은 지도 관계가 아니라서다. 그 뒤 `v4-coverage-presuppose`·`v4-map-check-presuppose`를 거쳐 빈 목표 추가(기존 ≤2 회차)가 문항을 쓴다.
+- 조립(`make_document`)은 판정 기록에서 선행 연결을 결정적으로 만든다. 존재 목표 → 전제를 가진 문항의 목표이고, 관계 종류는 `prerequisite`, ID는 `PRE-…`다. 순환·개념 공유·과제 없는 목표는 건너뛴다.
+- manifest `presuppositions`(선택 키)에 남는다. 표시가 없는 ledger는 이전 그대로다. 측정은 `python -m quizbank.presuppose_report <생성 폴더>`, 검사는 `tests/quizbank/test_presuppose.py`.
+- 이미 공개된 판은 presuppose-only/1(`connection_presuppose.py`, `--presuppose-of`, 요청 `presupposeOnly`)로 보강한다. 사용자 「옛날꺼는 보강만」에 따른 것이다.
+  - 공개 실행을 이어받아 전제 판정 → 존재 목표 → 그 문항만 추가·검토·고치기 → 새 문항만 의학 검토(`medical-presuppose`) → 선행 연결 순서로 돈다.
+  - 기존 문항·과제·검토·의학 판정은 그대로다. 새 문항은 임상 충돌 기록을 더하지 않는다.
+  - 결과 계약은 presupposeOnly 기록이 있을 때만 의학 검토를 「이전 검토 + 새 문항 검토」로 증명한다.
+  - 검사: `tests/quizbank/test_connection_presuppose.py`.
+  - 채우기 모드(`fill`, `docs/changes/2026-11-17-fill-recovery/`, 사용자 「얹기로 하자」·「11-16 네 편 복구해줘」): 이미 판정을 거친 판(처음부터 presuppose/1로 출제)은 다시 판정하지 않는다. 운영자 기록(`--fill`)이 적은 목표의 빈 원소에만 문항을 쓰고(`goals`), 지적과 함께 적은 공개 문항만 고치기 단계가 다시 쓴다(`rewrite` — 그 문항의 기록만 새로 시작). 기록이 없으면 그런 판은 지금처럼 거절한다. 자동으로 목표를 고르지 않는다.
+/4의 새 실행(ledger `discriminations`, discriminate/1, `docs/changes/2026-11-16-reverse-discriminating/`, 사용자 「역방향도 넣자」)은 거꾸로 물어야 하는 목표에 역방향 목표를 만든다.
+- `v4-discriminate-<k>`(목표 30개씩)가 전제 판정과 나란히 돈다. 판정 단위는 **그 강의의 학습 목표**다 — 지도 구조로 거르지 않는다(첫 판은 「균→범주→원소」로 박아 둬서 미생물 모양만 찾았다. 사용자 「역방향을 사실 정말 다양한 게 있을 수 있잖아」).
+- 목표마다 `reversible`·역방향 단서(`cue`)·회상할 답(`answer`)·헷갈릴 다른 후보(`competitors`)·이미 거꾸로 묻는 문항(`asked_by`)·정방향 문항(`forward_by`)을 적는다. **`competitors`가 비면 거꾸로 묻지 않는다** — 문항 수를 지키는 자리가 구조가 아니라 이 판정이다(사용자 「문제가 너무 많아질까봐」).
+- 치료제·검사 소견도 범위 안이다(사용자 「치료·검사도 넣기」).
+- 아무도 거꾸로 묻지 않는 목표는 출처 `discrimination` 포인트 → `v4-supplement-normalize-discriminate` → 역방향 목표(관계 `RQD…`). component는 답 하나이고 소속은 강제하지 않는다.
+- **역방향 목표의 빈자리는 범위 점검이 아니라 `discriminate.gaps`(그 목표로 쓴 문항이 있는가)로 정한다.** 정방향 문항이 같은 내용을 이미 답해서 범위 점검은 covered로 본다. 새 목표에 add 전 범위 점검을 부르지 않고 `blank_rows`를 쓴다.
+- 발문이 답 쪽을 흘리지 않는 규칙은 add·검토·고치기 프롬프트가 지키고, 어긴 문항은 막지 않고 `report`의 `answerInStem`으로 센다. 학습 순서는 정방향 목표 → 역방향 목표(`REV-` 간선).
+- 보강(presuppose-only/1)도 같은 실행에서 존재 목표와 역방향 목표를 함께 만든다. 검사: `tests/quizbank/test_discriminate.py`.
+/4의 새 실행(ledger `answerLevel`, answer-level/1, `docs/changes/2026-11-26-answer-holds-the-link/`, 사용자 「가장 중요한 부분을 답으로써 물어보지 않고」)은 가장 무거운 연결이 답 자리에 오게 한다. 새 단계는 없다.
+- 전제 판정이 발문이 사실로 준 **판단·다음 할 일**도 상위 연결로 적는다(증례의 자료는 전제가 아니고, 그 자료에서 나오는 결론은 전제다). 지시문만 바뀐다.
+- 문항 검토가 문항마다 `off_level_exam_years`를 적는다: 그 문항이 근거로 든 족보(`current_exam`) 가운데, 족보 정답 선지가 말한 판단보다 잘게 바꿔 물은 연도다. 입력에 `exam_level`이 있을 때만이다.
+- 조립이 등급표 `importance-basis/3`을 계산한다. 그 연도의 족보 줄은 점수에서 빠지고(근거는 적힌 대로 남는다), 다른 문항이 발문에 준 연결을 답으로 묻는 문항은 그 문항들의 최고 등급까지 오른다(규칙 `carries`, `v4.carried_by`: 전제 줄의 `recalled_by`와 존재 목표를 통째로 답하는 문항). `exam_exclusion`은 그대로 Optional이다.
+- 접수는 선행 문항이 없다는 이유만으로 통합(integration) 문항을 빼지 않는다(첫 은행은 선행을 쓰지 않는다). 보충 정규화 입력에 포인트를 만든 문항(`origin_questions`)이 들어간다.
+- manifest `answerLevel`(선택 키)이 없는 판은 이전 계산 그대로다. 보강·재배치·중복 재판정은 이어받는 판의 표시를 따른다. 검사: `tests/contracts/test_answer_level.py`.
+/4 고치기는 같은 question_id로 다른 물음을 쓰지 않는다(`docs/changes/2026-11-23-fix-same-question/`). ID에 학습 기록이 이어지기 때문이다. 같은 물음 안의 셋(정답 교체·같은 범주 목록의 빠진 원소·줄이거나 나누기)만 답을 바꾸고, 검토는 다른 물음을 note의 「별도 문항: …」으로 남긴다. 지시문 규칙이며 코드는 막지 않는다. 검사: `tests/quizbank/test_fix_same_question.py`.
 기존 /1 요청·완료 결과·동일 입력의 상한은 재요청/프로토콜 변경으로 초기화하지 않는다. 상세 계약·회귀 검사는 `docs/changes/2026-11-05-root-pipeline-guards/`에 있다.
 초기 원본 지도에 기계적으로 확인된 참조/선행 오류가 있으면 첫 문항 정리에 오류를 함께 전달한다. 초기 원문은 보존하고 질문을 본 교정 지도는 derived다. 검수 전 선행 상태는 허용하되 최종 채택에는 실제 검수 근거를 요구한다.
 새 실행 정책(2026-11-09 사용자 설계 결정, `docs/changes/2026-11-09-main-quiz-runner-pipeline/`)은 새 ledger가 `runPolicies`로 적는다.
@@ -116,7 +143,8 @@ wrong·doubt와 후보별 검수 hash는 그대로 보존하고, 누락·깨진 
 | 핵심 근거·족보 지면 | `evidence.py`·`slide_focus.py`·`jokbo_pages.py` | CLI가 최종 문항·정답과 원본을 대조해 기본 한 장을 선택하고 실제 족보 PDF 지면을 연결. 다시 고를 대상이 40개를 넘으면 40개씩 최대 3묶음 동시 |
 | Main-Quiz 판 근거 | `root_evidence.py` | 판의 bank_snapshot·고정 원본에 위 함수를 그대로 적용. review-evidence/1 판은 문항 검토의 근거 쪽을 `authored`로 넘겨 그 문항은 다시 고르지 않는다. 정리본 족보는 쪽 머리 `연도 \| 교수 \| N번`으로 색인(모델 없음). 결과 `root-evidence/1` |
 | Main-Quiz 선지 보기 | `root_choices.py` | 판의 단답·나열 문항에 덧붙일 오답만 40문항씩 받고(강의 밖 일반 의학 지식 허용), 독립 호출의 의학 검토 한 번(`choices-medical/1`)이 지적한 오답을 뺀 뒤 계약 검사 통과분만 `root-choices/1`에 담는다. 문항·판은 읽기만. 강의 PDF는 보내지 않는다. 좋은 오답이 없으면 건너뛴다. 2026-11-14 choices-merge부터 게시 직후 기본 실행은 `root_mcq.py`가 맡고, 이 모듈은 수동 명령으로만 남는다. 기존 판은 `python -m runner.root_choices --run-id <강의>`로 따로 돌린다(`docs/changes/2026-11-12-recall-choices/`). 묶음 3개·강의 `--workers`개가 함께 돌고, `--all-published --subject <과목>`은 이 PC가 게시한 그 과목 강의 전부(`docs/changes/2026-11-12-dedupe-published/`), `--missing`을 더하면 현재 판에 올린 기록이 없는 강의만 |
-| Main-Quiz 선지(주관식 V·객관식 모드 공용) | `root_mcq.py`, `jokbo_pool.py` | 판의 basic·list·cloze·sequence 문항에 오답 풀을 40문항씩 받는다. 출처는 같은 강의·다른 강의·족보(PDF를 코드로 읽음, 모델 호출 없음)·직접 작성. 표기 언어·병기·길이·단정 표현으로 티 나는 오답은 코드가 빼고, 마지막 독립 의학 검토(`mcq-medical/2`)가 선을 넘는 오답을 뺀다. 오답 수는 맞추지 않고 남은 오답이 하나라도 있으면 싣는다. 통과한 오답이 없는 문항만 이유를 주고 한 번 더. 결과 `root-mcq/2`(서버가 풀이마다 4~5개를 고름). 러너가 게시 직후 기본으로 부르고, 기존 판은 `python -m runner.root_mcq --all-published --subject <과목> --missing`(`docs/changes/2026-11-14-choices-merge/`) |
+| Main-Quiz 선지(주관식 V·객관식 모드 공용) | `root_mcq.py`, `jokbo_pool.py` | 판의 basic·list·cloze·sequence 문항에 오답 풀을 12문항씩, 묶음 8개를 함께 받는다(한 응답이 300초를 넘으면 Codex가 처음부터 다시 받는다, `docs/changes/2026-11-24-main-quiz-speed/`). 출처는 같은 강의·다른 강의·족보(PDF를 코드로 읽음, 모델 호출 없음)·직접 작성. 표기 언어·병기·길이·단정 표현으로 티 나는 오답은 코드가 빼고, 마지막 독립 의학 검토(`mcq-medical/2`)가 선을 넘는 오답을 뺀다. 오답 수는 맞추지 않고 남은 오답이 하나라도 있으면 싣는다. 통과한 오답이 없는 문항만 이유를 주고 한 번 더. 결과 `root-mcq/2`(서버가 풀이마다 4~5개를 고름). 러너가 게시 직후 기본으로 부르고, 기존 판은 `python -m runner.root_mcq --all-published --subject <과목> --missing`(`docs/changes/2026-11-14-choices-merge/`) |
+| Main-Quiz 순서 맞추기 판정 | `root_order.py`, `content/prompts/learning-links/order/judge.md` | 판의 나열 문항(단위 3~12개, 「항목: 값」 묶음 제외) 중 순서가 곧 내용인 문항을 Codex 한 번에 판정하고, 올바른 차례(단위 번호 순열)와 근거를 코드가 검사한 줄만 `root-order/1`에 담는다. 키워드 규칙은 쓰지 않는다. 문항·판·선지는 읽기만. 서버는 순서형 문항에 선지 대신 섞은 단계를 붙인다. 러너가 게시 뒤 선지 작성과 나란히 기본으로 부르고, 기존 판은 `python -m runner.root_order --all-published --subject <과목> --missing`(`docs/changes/2026-11-18-ordering-screen/`) |
 | 공개 판 중복 재판정 | `connection_dedupe.py` | duplicates-only/1. 「중복만 다시 판정」 요청(`restart`+`replacePublished`+`duplicatesOnly`)에서 러너가 교체할 게시 실행을 `--duplicates-of`로 넘긴다. 이전 영수증을 하드 링크로 이어받아 근거 문항이 둘 이상인 목표만 커버 재판정하고 그 `duplicates` 묶음만 받아 새 판으로 다시 조립한다. 문항·검토·중요도·의학 검토는 그대로(`docs/changes/2026-11-12-dedupe-published/`) |
 
 실행: `python -m quizbank.run --help`.

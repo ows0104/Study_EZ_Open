@@ -57,6 +57,9 @@ def check_bank_schema_identity():
 #
 # 같은 날 둘이 더 — `GET|PUT /api/admin/bank-feedback`. 학생이 누른 「문제 있음」을 관리자가
 # 편을 가로질러 보고 반영했다·그대로 둔다를 적는다(관리 화면 「Quiz Bank 신고」 탭).
+# 2026-11-23 에 둘이 늘었다 — `GET …/card-review/count` 와 `GET …/bank-feedback/count`. 관리 화면이 뜰 때
+# 탭 이름 옆 숫자만 읽고 목록은 탭을 열 때 읽게 했다(신고 목록이 Main-Quiz 원본 82 MB를 읽어 화면 전체를 늦췄다).
+# 2026-12-03 에 둘이 늘었다 — `GET`·`PUT /api/me/shortcuts`. 풀이 화면 단축키를 계정마다 저장한다.
 # 2026-10-06: 개인 복습 대화를 예습과 별도로 저장하는 my-review 경로.
 # 2026-11-06: Main Quiz 공통 진입에서 기존 공개·계정·중지 조건을 지키며
 # 검토된 새 자료와 기존 은행을 고르는 읽기 전용 경로 하나를 추가한다.
@@ -113,8 +116,10 @@ DELETE /api/lectures/{subject}/{run_id}/mainquiz/attempts
 DELETE /api/lectures/{subject}/{run_id}/prequiz/attempts
 DELETE /api/spotter/comments/{comment_id}
 GET /api/admin/bank-feedback
+GET /api/admin/bank-feedback/count
 GET /api/admin/card-edits
 GET /api/admin/card-review
+GET /api/admin/card-review/count
 GET /api/admin/feedback
 GET /api/admin/feedback/{feedback_id}/screenshots/{index}
 GET /api/admin/lectures/{subject}/{run_id}/bank
@@ -146,6 +151,7 @@ GET /api/local-storage/{object_key}
 GET /api/me
 GET /api/me/preview-prompt
 GET /api/me/review-prompt
+GET /api/me/shortcuts
 GET /api/notices
 GET /api/spotter/admin/reports
 GET /api/spotter/admin/subjects/{subject}/manifest
@@ -220,6 +226,7 @@ PUT /api/lectures/{subject}/{run_id}/my-preview
 PUT /api/local-storage/{object_key}
 PUT /api/me/preview-prompt
 PUT /api/me/review-prompt
+PUT /api/me/shortcuts
 """
 
 
@@ -235,16 +242,31 @@ def main() -> None:
     # 2026-11-13: jokbo — 강의(시간표 칸)별 족보 풀이 읽기·러너 업로드(routes/jokbo.py, 문서는 R2).
     # 2026-11-14: 오답노트 — 푼 결과·상중하 표시(jokbo_mark 표), 강의를 가리지 않는 오답노트.
     # 2026-11-14: 족보 회독 — 끝 화면에 닿으면 1회독(jokbo_round 표).
+    # 2026-11-18: 족보 모아풀기 — 여러 시간표 칸의 족보 요약(읽기).
+    # 2026-11-24: 족보 풀이 Z로 고른 답 취소 — answer가 준 before로 jokbo_mark 한 줄을 돌린다.
+    # 2026-12-02: 족보 이어풀기 폰↔웹 — 끝나지 않은 판 읽기·저장·지우기(jokbo_run 표).
+    # 2026-12-03: 족보 내 메모·별표(jokbo_note 표) — 읽기, 메모 쓰기, 별표 붙이기·떼기.
     jokbo_routes = """GET /api/jokbo/events/{event_id}
 GET /api/jokbo/events/{event_id}/summary
+POST /api/jokbo/summaries
 GET /api/jokbo/marks
 GET /api/jokbo/wrong-notes
 POST /api/jokbo/events/{event_id}/items/{item_id}/answer
+POST /api/jokbo/events/{event_id}/items/{item_id}/answer/undo
 PUT /api/jokbo/events/{event_id}/items/{item_id}/mark
+GET /api/jokbo/notes
+PUT /api/jokbo/events/{event_id}/items/{item_id}/memo
+PUT /api/jokbo/events/{event_id}/items/{item_id}/star
 POST /api/jokbo/events/{event_id}/rounds
+GET /api/jokbo/run
+PUT /api/jokbo/run
+DELETE /api/jokbo/run
 PUT /api/admin/jokbo/events/{event_id}
 GET /api/admin/jokbo/figures/{name}
 PUT /api/admin/jokbo/figures/{name}"""
+    # 2026-11-23: root-learning questions·questions/{question_id}/detail — 강의 문항 전체 보기(읽기 전용).
+    # 2026-11-18: root-learning lectures/{subject}/{run_id}/mix·mix-sessions — 모아풀기 시작 화면 선택지(root_session state.mix).
+    # 2026-11-15: root-learning mine·mine-draft·memo — 내 문제(추가·복사 후 수정)와 뒷면 메모(root_event kind='mine'·'memo').
     # 2026-11-13: root-learning/optional — Optional 계산 제외(계정 단위, root_event kind='optional').
     # 2026-11-12: root-learning lectures/{subject}/{run_id}/focus — 오늘 학습 중요도 필터(root_event kind='focus').
     # 2026-11-09: root-learning questions/{question_id}/tier — 풀이 중 「내 중요도」(root_event kind='tier').
@@ -272,9 +294,17 @@ GET /api/root-learning/lectures/{subject}/{run_id}/sources/{source_id}
 GET /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/personal
 PUT /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/personal
 PUT /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/tier
+GET /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/mine-draft
+PUT /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/memo
+POST /api/root-learning/lectures/{subject}/{run_id}/mine
+PUT /api/root-learning/lectures/{subject}/{run_id}/mine/{mine_id}
 PUT /api/root-learning/lectures/{subject}/{run_id}/focus
+GET /api/root-learning/lectures/{subject}/{run_id}/mix
+POST /api/root-learning/lectures/{subject}/{run_id}/mix-sessions
 GET /api/root-learning/optional
-PUT /api/root-learning/optional"""
+PUT /api/root-learning/optional
+GET /api/root-learning/lectures/{subject}/{run_id}/questions
+GET /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/detail"""
     want = sorted(line for line in (ROUTES + '\n' + connection_routes + '\n' + root_routes + '\n' + jokbo_routes).strip().split("\n") if line)
     got = current()
     missing = [r for r in want if r not in got]

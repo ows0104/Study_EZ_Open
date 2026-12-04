@@ -38,7 +38,7 @@
 전부 막혔다.** 2026-08-31에 기생충학/260831_01이 「필기 중심으로 만들까요?」에서
 45분을 잠들어 있었는데, 그동안 큐에 선 편도 올릴 것도 아무것도 안 움직였다.
 
-지금은 일꾼이 둘이고(`WORKERS`), 쓸기가 따로 돈다. 겹쳐 도는 것을 서버도 같은
+지금은 일꾼이 넷이고(`WORKERS`), 쓸기가 따로 돈다. 겹쳐 도는 것을 서버도 같은
 값으로 막는다(`routes/prequiz_jobs.MAX_RUNNING`).
 
 **같은 편을 둘이 만들지 않는다**는 것을 세 겹으로 지킨다.
@@ -60,7 +60,7 @@
 붙는다. 이 값이 서버에서 오는 이유는 노트북이 판정할 수 없기 때문이다 — 여기에
 산출물이 남아 있는 것과 사람이 다시 만들라고 한 것은 다른 사실이다.
 
-일감이 없으면 `SWEEP_SECONDS`마다 `publish`를 한 번 돌린다. 06:00 쓸기가 받던 것들이
+켠 뒤 `FIRST_SWEEP_SECONDS`(30초)에 한 번, 그다음은 `SWEEP_SECONDS`마다 `publish`를 돌린다. 06:00 쓸기가 받던 것들이
 그대로 여기로 온다 — 강의록, 복습 덱, 끊긴 업로드, `release`로 풀린 편.
 
 **한 번에 한 편이다.** 한 편이 이미 빈 세션 넷을 띄운다(`runner.watch.build`와
@@ -121,6 +121,7 @@ from pathlib import Path
 
 from . import ahead, blocks, deck, eta, gate, prequeue, publish, watch
 from . import desktop_control
+from . import status_phases
 from . import model_overrides
 
 # Quiz Bank(2026-10-04). 만드는 것은 ChatGPT 이고 러너는 받은 응답을 정리·검토해 올린다 —
@@ -131,6 +132,7 @@ BANK_POINTS = "points"
 POLL_SECONDS = 15         # 일감을 물어보는 간격
 STAGE_SECONDS = 20        # 하위 로그를 훑어 단계를 올리는 간격
 SWEEP_SECONDS = 600       # 남은 것을 쓸어 올리는 간격
+FIRST_SWEEP_SECONDS = 30  # 켠 뒤 첫 쓸기까지(2026-11-24 사용자 「켜지자마자 30초 후」)
 BUILD_TIMEOUT = 3 * 3600  # 이 시간을 넘기면 그 편을 버린다
 # Claude로 지정한 Main-Quiz 편은 단계마다 느리다(261109_02가 3시간에 review 중 끊김).
 # docs/changes/2026-11-15-claude-stage-timeout
@@ -146,8 +148,9 @@ def build_timeout(argv: list[str], default: int) -> int:
 # (`routes/prequiz_jobs.MAX_RUNNING`) — 둘 중 작은 쪽이 실제 상한이 된다.
 #
 # **편당 비용은 안 변한다.** 한 편이 쓰는 세션 수도 시간도 그대로이고, 벽시계만
-# 줄어든다. 대신 최대 여덟 개 세션이 겹친다(한 편이 재현 검사에서 넷을 띄운다).
-WORKERS = 2
+# 줄어든다. 대신 최대 열여섯 개 세션이 겹친다(한 편이 재현 검사에서 넷을 띄운다).
+# 2편 → 4편: 2026-11-16 사용자 「상한 4편」(docs/changes/2026-11-16-presuppose-faster).
+WORKERS = 4
 
 CLAIM = "/api/admin/prequiz-jobs/claim"
 
@@ -228,6 +231,12 @@ class Agent:
         self.building: dict[str, str] = {}
         self._guard = threading.Lock()
         self._stop = threading.Event()
+        # 일감을 묻거나 만들거나 쓸고 있는 실의 수. 「러너 끄기」는 이것이 0일 때만 러너를 내린다 —
+        # 일감을 받아 오는 사이를 「한가함」으로 읽으면 받아 온 편이 주인 없이 running으로 남는다.
+        self.active = 0
+        # Main-Quiz 진행 보고(`root_report`): 평소 단계 길이와 일감마다 마지막으로 올린 단계.
+        self._root_typical: tuple[dict, float] = ({}, 0.0)
+        self._root_posted: dict[int, str] = {}
         # **올리는 것은 한 번에 하나다.** 무엇을 올렸는지 적는 표가 파일 하나이고
         # (`publish.LEDGER_NAME`) 통째로 읽어 통째로 다시 쓴다. 두 `publish`가
         # 겹치면 나중에 끝난 쪽이 앞의 기록을 지우고, 다음 회차가 수백 MB를 다시
@@ -252,6 +261,7 @@ class Agent:
     def release(self, job: Job) -> None:
         with self._guard:
             self.building.pop(job.run_id, None)
+            self._root_posted.pop(job.id, None)
 
     # ── 서버와 주고받기 ───────────────────────────────────────────────
     def claim(self, slot: str = "w1") -> Job | None:
@@ -285,6 +295,41 @@ class Agent:
         except publish.PublishError as cause:
             self.say(f"    (진행을 못 적었다 — {cause})")
             return {}
+
+    def root_typical(self, gid: str) -> dict:
+        """평소 단계 길이(완주한 Main-Quiz 최근 12편). 폴더를 훑으므로 10분에 한 번만 다시 센다."""
+        typical, at = self._root_typical
+        if time.monotonic() >= at:
+            typical = status_phases.durations(self.runs_dir / '_root-generation', exclude={gid})
+            self._root_typical = (typical, time.monotonic() + 600)
+        return typical
+
+    def root_report(self, job: Job, started: float, now: float) -> dict:
+        """Main-Quiz 일감의 지금 단계와 남은 시간을 올린다(러너 창과 같은 `status_phases`).
+
+        2026-11-29 사용자 「현재 진행단계와 예상 종료시간」을 학생 화면에도 — 학생이 받는 줄(`watch_row`)이
+        이 값을 그대로 쓴다. 단계는 시간과 대강 비례하게 나눈다(검토·수정은 묶음마다 한 단계).
+        예상 표본이 없으면 0을 올리고 화면은 시각을 비운다."""
+        folder = self.runs_dir / '_root-generation' / job.root_generation_id
+        if not folder.is_dir():
+            return self.report(job)
+        try:
+            step = status_phases.progress(folder, started, now, self.root_typical(job.root_generation_id))
+        except Exception as cause:                          # noqa: BLE001
+            # **표시가 넘어져도 출제는 간다.** 이 고리에서 샌 예외는 하위 프로세스를 내린다(아래 `except`).
+            self.say(f"    (진행 예상을 못 셌다 — {type(cause).__name__}: {cause})")
+            step = None
+        if step is None:
+            return self.report(job)
+        eta_seconds = int(step.remaining) if step.remaining is not None else 0
+        with self._guard:
+            changed = self._root_posted.get(job.id) != step.label
+            self._root_posted[job.id] = step.label
+        if changed:
+            self.say(f"[{stamp()}] {job.label} — {step.label} ({step.index}/{step.total}단계)")
+            return self.report(job, stage=step.label, stageIndex=step.index, stageTotal=step.total,
+                               etaSeconds=eta_seconds)
+        return self.report(job, stageIndex=step.index, stageTotal=step.total, etaSeconds=eta_seconds)
 
     @staticmethod
     def stop_asked(answer: dict) -> bool:
@@ -349,38 +394,43 @@ class Agent:
                     # 그 편을 만드는 동안 계속 만진다. 쓸기가 이 표시를 보고 이번
                     # 회차에서 그 자리를 뺀다(`gate.building_reason`).
                     self.mark_building(job)
-                    stage = self.stage_of(log, job)
-                    if stage and stage != posted:
-                        if posted:
-                            # **지난 단계가 얼마나 걸렸는지 여기서만 알 수 있다.**
-                            # 다음 편의 「남은 시간」이 이 값에서 나온다.
-                            eta.observe(self.runs_dir, job.kind, posted, now - stage_at)
-                        posted, stage_at = stage, now
-                        self.say(f"[{stamp()}] {job.label} — {stage_prefix}{stage}")
-                        guess = eta.estimate(self.runs_dir, job.kind, stage,
-                                             elapsed=now - started, stage_elapsed=0)
-                        answer = self.report(job, stage=stage_prefix + stage,
-                                             stageIndex=guess.index, stageTotal=guess.total,
-                                             etaSeconds=guess.eta_seconds)
-                    elif posted:
-                        self.say(f"[{stamp()}] {job.label} — {stage_prefix}{posted} 진행 중"
-                                 f" · 단계 {int(now - stage_at) // 60}분 {int(now - stage_at) % 60}초"
-                                 f" · 전체 {int(now - started) // 60}분")
-                        # 단계가 그대로여도 한 번은 말을 건다. **이것이 박동이다** —
-                        # 한 편을 잡으면 15분 동안 `claim`을 안 부르므로, 여기서 안
-                        # 두드리면 화면이 도는 중인 러너를 죽었다고 말한다.
-                        #
-                        # 남은 시간만 다시 셈해 얹는다. 단계 글이 그대로라 서버는 단계
-                        # 시계를 안 건드리고(`update_prequiz_job`), 화면의 「남은 약
-                        # N분」이 20초마다 줄어든다.
-                        live = eta.estimate(self.runs_dir, job.kind, posted,
-                                            elapsed=now - started, stage_elapsed=now - stage_at)
-                        answer = self.report(job, etaSeconds=live.eta_seconds)
+                    if job.explicit_root:
+                        # Main-Quiz는 생성 폴더의 파일로 단계·예상을 낸다. 옛 덱 로그의 단계 차례로
+                        # 셈한 값은 이 일감에 안 맞는다(2026-11-29) — 폴더가 서기 전에는 박동만 보낸다.
+                        answer = self.root_report(job, started, now)
                     else:
-                        # 아직 첫 단계도 안 찍혔다. 살아 있다는 것만 알린다.
-                        self.say(f"[{stamp()}] {job.label} — 첫 단계 출력 대기"
-                                 f" · 경과 {int(now - started)}초 · 하위 프로세스 실행 중")
-                        answer = self.report(job)
+                        stage = self.stage_of(log, job)
+                        if stage and stage != posted:
+                            if posted:
+                                # **지난 단계가 얼마나 걸렸는지 여기서만 알 수 있다.**
+                                # 다음 편의 「남은 시간」이 이 값에서 나온다.
+                                eta.observe(self.runs_dir, job.kind, posted, now - stage_at)
+                            posted, stage_at = stage, now
+                            self.say(f"[{stamp()}] {job.label} — {stage_prefix}{stage}")
+                            guess = eta.estimate(self.runs_dir, job.kind, stage,
+                                                 elapsed=now - started, stage_elapsed=0)
+                            answer = self.report(job, stage=stage_prefix + stage,
+                                                 stageIndex=guess.index, stageTotal=guess.total,
+                                                 etaSeconds=guess.eta_seconds)
+                        elif posted:
+                            self.say(f"[{stamp()}] {job.label} — {stage_prefix}{posted} 진행 중"
+                                     f" · 단계 {int(now - stage_at) // 60}분 {int(now - stage_at) % 60}초"
+                                     f" · 전체 {int(now - started) // 60}분")
+                            # 단계가 그대로여도 한 번은 말을 건다. **이것이 박동이다** —
+                            # 한 편을 잡으면 15분 동안 `claim`을 안 부르므로, 여기서 안
+                            # 두드리면 화면이 도는 중인 러너를 죽었다고 말한다.
+                            #
+                            # 남은 시간만 다시 셈해 얹는다. 단계 글이 그대로라 서버는 단계
+                            # 시계를 안 건드리고(`update_prequiz_job`), 화면의 「남은 약
+                            # N분」이 20초마다 줄어든다.
+                            live = eta.estimate(self.runs_dir, job.kind, posted,
+                                                elapsed=now - started, stage_elapsed=now - stage_at)
+                            answer = self.report(job, etaSeconds=live.eta_seconds)
+                        else:
+                            # 아직 첫 단계도 안 찍혔다. 살아 있다는 것만 알린다.
+                            self.say(f"[{stamp()}] {job.label} — 첫 단계 출력 대기"
+                                     f" · 경과 {int(now - started)}초 · 하위 프로세스 실행 중")
+                            answer = self.report(job)
 
                     # **멈추라는 말이 여기로 온다.** 서버는 이 프로세스를 모르므로
                     # 표에 적어 두고, 진행을 적으러 온 이 자리에서 우리가 받아 간다.
@@ -783,8 +833,14 @@ class Agent:
     def sweep(self) -> None:
         """남은 것을 쓸어 올린다. 06:00 크론이 받던 자리다."""
         self.last_sweep = time.monotonic()
-        if desktop_control.decision(self.runs_dir):
+        if desktop_control.decision(self.runs_dir) or not self.enter():
             return
+        try:
+            self._sweep()
+        finally:
+            self.leave()
+
+    def _sweep(self) -> None:
         subjects, note = self.sweep_subjects()
         if note:
             self.say(f"[{stamp()}] 쓸기 — {note}")
@@ -792,7 +848,7 @@ class Agent:
             self.say(f"[{stamp()}] 쓸기 — 대상 과목을 확인할 수 없어 파일 처리를 중단한다")
             return
         for subject in subjects:
-            if desktop_control.decision(self.runs_dir):
+            if desktop_control.decision(self.runs_dir) or desktop_control.stopping(self.runs_dir):
                 return
             argv = [sys.executable, "-m", "runner", "publish", subject,
                     "--runs", str(self.runs_dir), "--timetable", str(self.timetable)]
@@ -810,9 +866,37 @@ class Agent:
 
         **쓸기는 여기 없다**(2026-09-01). 따로 도는 실이 맡는다(`sweep_loop`) —
         같이 두면 한 편을 만드는 45분 동안 아무것도 안 올라간다.
+
+        「러너 끄기」(2026-11-29)가 걸려 있으면 새 일감을 묻지 않는다. 도는 편은 끝까지 간다.
         """
-        if desktop_control.decision(self.runs_dir):
+        if desktop_control.decision(self.runs_dir) or not self.enter():
             return False
+        try:
+            return self._tick(slot)
+        finally:
+            self.leave()
+
+    def enter(self) -> bool:
+        """일을 시작해도 되나. 꺼지는 중이면 False, 아니면 하는 중으로 센다(`leave`와 짝)."""
+        with self._guard:
+            if desktop_control.stopping(self.runs_dir):
+                return False
+            self.active += 1
+            return True
+
+    def leave(self) -> None:
+        with self._guard:
+            self.active -= 1
+
+    def may_leave(self) -> bool:
+        """「러너 끄기」가 걸려 있고 묻거나 만들거나 쓸고 있는 실이 없다.
+
+        `enter`와 같은 잠금 안에서 표시를 읽는다 — 그래야 「안 꺼지는 줄 알고 일을 집은 일꾼」과
+        「아무도 없는 줄 알고 내려간 러너」가 동시에 생기지 않는다."""
+        with self._guard:
+            return self.active == 0 and desktop_control.stopping(self.runs_dir)
+
+    def _tick(self, slot: str) -> bool:
         subjects, note = self.sweep_subjects()
         if not subjects:
             self.say(f"[{stamp()}] {slot} 일감 처리 중단 — {note or '이번 블럭의 대상 과목이 없다'}")
@@ -872,9 +956,15 @@ class Agent:
                 self._stop.wait(poll)
 
     def sweep_loop(self) -> None:
-        """쓸기. **빌드와 겹쳐 돈다** — 앞의 편이 막혀도 올릴 것은 올라간다."""
+        """쓸기. **빌드와 겹쳐 돈다** — 앞의 편이 막혀도 올릴 것은 올라간다.
+
+        첫 쓸기는 켠 뒤 `FIRST_SWEEP_SECONDS`, 그다음부터 `sweep_seconds`마다(2026-11-24).
+        켜기 전에 들어온 올해 필기가 10분을 기다리지 않고 올라가 Main-Quiz 자동 요청이 바로 선다.
+        """
+        wait = min(FIRST_SWEEP_SECONDS, self.sweep_seconds)
         while not self._stop.is_set():
-            self._stop.wait(self.sweep_seconds)
+            self._stop.wait(wait)
+            wait = self.sweep_seconds
             if self._stop.is_set():
                 return
             try:
@@ -924,6 +1014,9 @@ class Agent:
         실을 쓰지만 안에서 하는 일은 하위 프로세스를 기다리는 것뿐이라, GIL이
         무는 자리가 없다. 진짜 부담은 그 하위 프로세스들이 띄우는 빈 세션이다.
         """
+        if desktop_control.stopping(self.runs_dir):
+            self.say(f"[{stamp()}] 러너가 꺼져 있다 — 프로그램에서 「러너 켜기」를 누르면 붙는다")
+            return 0
         if not self.take_lock():
             return 3
         subjects, note = self.sweep_subjects()
@@ -954,7 +1047,14 @@ class Agent:
         try:
             while any(thread.is_alive() for thread in crew):
                 self.touch_lock()
-                time.sleep(min(poll, LOCK_STALE // 3))
+                rest = time.monotonic() + min(poll, LOCK_STALE // 3)
+                while True:
+                    if self.may_leave():
+                        self.say(f"[{stamp()}] 프로그램에서 러너를 껐다 — 도는 일감이 없어 러너를 접는다")
+                        return 0
+                    if time.monotonic() >= rest:
+                        break
+                    time.sleep(1)
             self.say(f"[{stamp()}] 일꾼이 다 내려갔다 — 러너를 접는다")
             return 1
         except KeyboardInterrupt:

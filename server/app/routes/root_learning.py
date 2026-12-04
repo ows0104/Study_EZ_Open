@@ -12,12 +12,13 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, defer
 from studyez_contracts.roots import document_hash
+from studyez_contracts.roots.media import photo_import
 from app.auth import CurrentUser, require_admin, require_approved_user
 from app.database import get_db
 from app import bank_personal
 from app.models import BankFeedback, BankPersonalEdit, Lecture
 from app.models.root_learning import RootContent, RootControl, RootSession, RootEvent
-from app.root_learning import content, light, policy, state, planning
+from app.root_learning import content, edit_format, light, mine, policy, state, planning
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -35,6 +36,31 @@ class Strict(BaseModel):
 
 class Start(Strict):
     requestId: str = Field(pattern=r'^[A-Za-z0-9_-]{1,64}$')
+
+
+class StartSession(Start):
+    # 사진 반입 판의 문항 순서(2026-11-15 사용자 「처음할 때 랜덤으로 섞어서」). 다른 판은 무시하고 계획 순서 그대로.
+    # 없으면(옛 화면) 새 회차는 순서대로, 진행 중 회차는 지금 순서를 그대로 둔다.
+    order: Literal['ordered', 'random'] | None = None
+
+
+def orderable(document):
+    """「순서대로/랜덤」을 고를 수 있는 판: 사진 반입 판이고 선행 연결이 없다(섞어도 배우는 길이 안 깨진다)."""
+    questions = (document.get('bank_snapshot') or {}).get('questions', [])
+    return photo_import(document) and not document.get('prerequisites') and not any(q.get('prerequisites') for q in questions)
+
+
+def shuffle_seed(user_id, revision, day):
+    """랜덤 순서의 seed: 사용자·판·학습일. 같은 날의 시작·이어 풀기·칩 변경·더 풀기가 모두 같은 순서를 쓴다."""
+    return document_hash([user_id, revision, day])
+
+
+def ordered_rest(doc, session, tasks, order):
+    """사진 반입 판의 남은 과제를 고른 순서로. 랜덤은 고정 seed 순서, 순서대로는 판 문서의 과제 순서."""
+    if order == 'random':
+        return planning.shuffled(tasks, shuffle_seed(session.user_id, session.revision, session.day))
+    position = {t['task_id']: i for i, t in enumerate(doc.document['tasks'])}
+    return sorted(tasks, key=lambda t: position.get(t['task_id'], len(position)))
 
 
 class Action(Start):
@@ -88,6 +114,18 @@ def current_exam_date(db, row):
     return registered_exam_date(db, lecture) if lecture else None
 
 
+def with_mine(db, doc, user_id, events):
+    """계획·풀이용 (덧붙인 사본, 준비된 과제, 준비 안 된 까닭) — 내 문제(2026-11-15, mine.py)를 붙인다.
+    학습률·카드 수·목표 요약은 이것 대신 원래 사본과 `content.availability`를 쓴다(내 문제를 세지 않는다)."""
+    available, problems = content.availability(db, doc, user_id)
+    return mine.overlay(doc, events, available, problems)
+
+
+def with_memo(answer, notes, q):
+    """답면에 내 뒷면 메모(2026-11-15). 나만 본다."""
+    return {**answer, 'memo': notes.get(q['question_id'], '')}
+
+
 def overview_data(db, row, user, when):
     configured = policy.configured_policy()
     if configured is None:
@@ -95,24 +133,38 @@ def overview_data(db, row, user, when):
                 'message': '초기 추천·복습 정책 선택 대기', 'summary': None, 'plan': None, 'sessionId': None}
     events = content.events_for(db, row.subject, row.run_id, user.id)
     available, problems = content.availability(db, row, user.id)
+    # 내 문제(2026-11-15)는 계획에만 붙는다. 요약·카드 수·칩 개수는 원래 사본과 원래 준비 상태로 센다.
+    mine_row, mine_ready, _ = mine.overlay(row, events, available, problems)
     stream = today_stream(db, row, user, when, configured)
     # 오늘 학습 중요도 필터(2026-11-12): only today's plan is filtered; summary and progress keep every task.
-    document = {**row.document, 'exam_date': current_exam_date(db, row)}
-    chosen = content.focus_for(db, row.subject, user.id)
-    tiers = content.task_tiers(row.document, state.personal_tiers(row.document, events))
+    exam_date = current_exam_date(db, row)
+    document = {**row.document, 'exam_date': exam_date}
+    chosen = content.focus_for(db, row.subject, row.run_id, user.id)
+    prereqs = content.focus_prereqs(db, row.subject, row.run_id, user.id)
+    unseen_first = content.focus_unseen_first(db, row.subject, row.run_id, user.id)
+    tiers = content.task_tiers(mine_row.document, state.personal_tiers(row.document, events))
     narrowed = len(chosen) < len(policy.TIERS)
     # 오늘 학습 이어 풀기(2026-11-14): 칩 조합과 상관없이 오늘 흐름 하나를 이어 푼다. 끝났으면 「더 풀기」(start)가 뒤에 붙인다.
     pending = stream if stream is not None and stream.state['index'] < len(stream.tasks) else None
-    focused = {t for t in available if tiers[t] in chosen} if narrowed else None
-    planned = planning.plan(document, events, available, when, configured, focus=focused)
+    focused = {t for t in mine_ready if tiers[t] in chosen} if narrowed else None
+    planned = planning.plan({**mine_row.document, 'exam_date': exam_date}, events, mine_ready, when, configured, focus=focused,
+                            links=content.existence_links(db, row), prereqs=prereqs, unseen_first=unseen_first)
+    counted = {**planned, 'tasks': [t for t in planned['tasks'] if not mine.is_mine(t['task_id'])]}
     # Optional 계산 제외(2026-11-13): 집계만 거른다. available·계획은 그대로다(선행 문항 500 재발 방지).
     skip = content.optional_excluded(db, user.id)
+    progress = state.question_progress(document, events, available, when, configured, counted, skip)
     return {'revision': row.revision, 'title': row.document['title'], 'policyReady': True, 'policy': configured,
-            'scope': content.learner_scope(row.document), 'summary': state.summary(document, events, available, when, configured, skip),
+            'scope': content.learner_scope(row.document),
+            # 개념 지도가 없는 판이면 강의 패널이 버튼을 그리지 않는다(2026-12-01-question-map-split R4).
+            'conceptMap': row.document.get('concept_map') != 'none',
+            'summary': state.summary(document, events, available, when, configured, skip, cards=progress),
             'plan': planned,
-            'focus': {'tiers': chosen, 'counts': {name: sum(tiers[t] == name for t in available) for name in policy.TIERS}},
-            'questionProgress': state.question_progress(document, events, available, when, configured, planned, skip),
+            'focus': {'tiers': chosen, 'prereqs': prereqs, 'unseenFirst': unseen_first, 'counts': {name: sum(tiers[t] == name for t in available) for name in policy.TIERS}},
+            'questionProgress': progress,
             'sessionId': pending.id if pending else None, 'todayDone': stream.state['index'] if stream is not None else 0,
+            # 사진 반입 판이면 시작 화면에 「순서대로/랜덤」을 보인다. 진행 중 회차의 지금 순서도 함께 준다.
+            'orderChoice': orderable(row.document),
+            'order': (pending.state.get('order', 'ordered') if pending else None),
             'preparationProblems': len(problems)}
 
 
@@ -122,7 +174,8 @@ def today_stream(db, row, user, when, configured):
     sessions = db.scalars(select(RootSession).where(RootSession.user_id == user.id,
         RootSession.subject == row.subject, RootSession.run_id == row.run_id, RootSession.revision == row.revision,
         RootSession.day == policy.study_day(when, configured).isoformat()).order_by(RootSession.created_at.desc())).all()
-    return next((s for s in sessions if s.policy == configured), None)
+    # 모아풀기 회차(state.mix, docs/changes/2026-11-18-mix-options R7)는 오늘 학습 흐름이 아니다.
+    return next((s for s in sessions if s.policy == configured and not s.state.get('mix')), None)
 
 
 def replace_tasks(db, stream, tasks, session_state=None):
@@ -164,16 +217,23 @@ def refocus_stream(db, doc, user, when):
     touched_ids = {e['id'] for e in touched_today}
     morning = [e for e in events if e['id'] not in touched_ids]
     seen = {t['task_id'] for t in keep} | {e['payload'].get('task_id') for e in touched_today if e['revision'] == doc.revision}
-    document = {**doc.document, 'exam_date': current_exam_date(db, doc)}
-    available, _ = content.availability(db, doc, user.id)
-    chosen = content.focus_for(db, doc.subject, user.id)
-    tiers = content.task_tiers(doc.document, state.personal_tiers(doc.document, events))
+    mine_doc, available, _ = with_mine(db, doc, user.id, events)
+    document = {**mine_doc.document, 'exam_date': current_exam_date(db, doc)}
+    chosen = content.focus_for(db, doc.subject, doc.run_id, user.id)
+    prereqs = content.focus_prereqs(db, doc.subject, doc.run_id, user.id)
+    unseen_first = content.focus_unseen_first(db, doc.subject, doc.run_id, user.id)
+    tiers = content.task_tiers(mine_doc.document, state.personal_tiers(doc.document, events))
     focused = {t for t in available if tiers[t] in chosen} if len(chosen) < len(policy.TIERS) else None
-    planned = planning.plan(document, morning, available, when, configured, focus=focused)
+    links = content.existence_links(db, doc)
+    planned = planning.plan(document, morning, available, when, configured, focus=focused, links=links, prereqs=prereqs,
+                            unseen_first=unseen_first)
     if stream.state.get('extraGoals'):
-        planned = planning.plan(document, morning, available, when, configured, focus=focused,
-                                new_goals=planned['newGoalQuota'] + stream.state['extraGoals'])
-    tasks = keep + [t for t in planned['tasks'] if t['task_id'] not in seen]
+        planned = planning.plan(document, morning, available, when, configured, focus=focused, links=links, prereqs=prereqs,
+                                new_goals=planned['newGoalQuota'] + stream.state['extraGoals'], unseen_first=unseen_first)
+    rest = [t for t in planned['tasks'] if t['task_id'] not in seen]
+    if stream.state.get('order') == 'random' and orderable(doc.document):
+        rest = ordered_rest(doc, stream, rest, 'random')
+    tasks = keep + rest
     if tasks != stream.tasks:
         replace_tasks(db, stream, tasks)
 
@@ -191,12 +251,27 @@ def main_quiz_entry(subject: str, run_id: str, user: CurrentUser = Depends(requi
     return {'mode': 'legacy'}
 
 
+def wanted_lectures(values):
+    """`과목/runId` 목록 → 키 집합. runId에는 `/`가 없어 마지막 `/`에서 나눈다. 모양이 틀린 값은 버린다."""
+    keys = set()
+    for value in values:
+        subject, _, run_id = value.rpartition('/')
+        if subject and run_id:
+            keys.add((subject, run_id))
+    return keys
+
+
 @router.get('/root-learning')
-def catalog(user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
+def catalog(lecture: list[str] = Query([]), user: CurrentUser = Depends(require_approved_user),
+            db: Session = Depends(get_db)):
+    """열린 Main-Quiz 강의마다 overview_data. 강의 하나에 약 0.2 s라, 전부 세면 강의 수만큼 늘었다
+    (운영 11-23 중앙값 8.1 s, 42편). 강의 목록은 고른 블럭의 강의만 `lecture=과목/runId`로 묻는다
+    (docs/changes/2026-11-24-lecture-list-block-scope). 인자가 없으면 전부다."""
     rows = []
-    if content.globally_enabled():
+    wanted = wanted_lectures(lecture) if lecture else None
+    if content.globally_enabled() and wanted != set():
         keys = [(c.subject, c.run_id) for c in db.scalars(select(RootControl).where(RootControl.enabled.is_(True)))
-                if content.allowed(db, c.subject, c.run_id, user)]
+                if (wanted is None or (c.subject, c.run_id) in wanted) and content.allowed(db, c.subject, c.run_id, user)]
         # 그림 바이트를 뺀 판별 사본(light.py). 요약·계획 계산은 그림을 읽지 않는다.
         docs = light.current_rows(db, keys)
         for key in keys:
@@ -345,9 +420,9 @@ def read_source(subject: str, run_id: str, source_id: str, range_header: str | N
 
 
 @router.post(BASE + '/sessions')
-def start(subject: str, run_id: str, payload: Start, user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
+def start(subject: str, run_id: str, payload: StartSession, user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
     row = active(db, subject, run_id, user)
-    request = payload.model_dump()
+    request = payload.model_dump(exclude_none=True)   # 순서를 안 고른 요청은 예전과 같은 모양
     previous = db.get(RootEvent, (user.id, payload.requestId))
     if previous:
         if (previous.kind, previous.subject, previous.run_id, previous.payload.get('_request')) != ('start', subject, run_id, request):
@@ -360,8 +435,15 @@ def start(subject: str, run_id: str, payload: Start, user: CurrentUser = Depends
     existing = db.get(RootSession, info['sessionId']) if info['sessionId'] else None
     stream = None if existing else today_stream(db, row, user, when, info['policy'])
     version = None
+    photo = orderable(row.document)
     if existing:
         session = existing
+        # 이어 풀 때 순서를 바꿨으면 아직 안 푼 뒷부분만 다시 놓는다. 앞부분·답을 연 지금 문항·되돌리기 위치는 그대로.
+        if photo and payload.order and payload.order != existing.state.get('order', 'ordered'):
+            index = existing.state['index']
+            cut = index + (1 if index < len(existing.tasks) and existing.tasks[index]['task_id'] in existing.state['reveals'] else 0)
+            tasks = existing.tasks[:cut] + ordered_rest(row, existing, existing.tasks[cut:], payload.order)
+            version = replace_tasks(db, existing, tasks, {**existing.state, 'order': payload.order})
     elif stream is not None:
         # 더 풀기(R3): 다 푼 오늘 흐름 뒤에 지금 칩의 새 계획을 붙인다. 이미 흐름에 있는 과제는 다시 넣지 않는다.
         seen = {t['task_id'] for t in stream.tasks}
@@ -370,6 +452,9 @@ def start(subject: str, run_id: str, payload: Start, user: CurrentUser = Depends
             raise HTTPException(409, '오늘 더 풀 과제가 없습니다.')
         session = stream
         grown = {**stream.state, 'extraGoals': stream.state.get('extraGoals', 0) + info['plan']['newGoalQuota']}
+        if photo:
+            grown['order'] = payload.order or stream.state.get('order', 'ordered')
+            extra = ordered_rest(row, stream, extra, grown['order'])
         version = replace_tasks(db, stream, stream.tasks + extra, grown)
     else:
         tasks = info['plan']['tasks']
@@ -384,6 +469,19 @@ def start(subject: str, run_id: str, payload: Start, user: CurrentUser = Depends
         if len(info['focus']['tiers']) < len(policy.TIERS):
             fresh['focus'] = info['focus']['tiers']
             key.append({'focus': info['focus']['tiers']})
+            # 선행 문항 미포함(2026-11-18-prereq-toggle)은 다른 회차다. 기본(포함)은 예전 ID 그대로.
+            if not info['focus'].get('prereqs', True):
+                fresh['prereqs'] = False
+                key.append({'prereqs': False})
+        if photo and payload.order == 'random':
+            # 랜덤 회차는 순서대로 회차와 다른 회차다. seed는 사용자·판·학습일 — 같은 날 다시 시작해도 같은 순서.
+            key.append({'order': 'random'})
+            fresh['order'] = 'random'
+            tasks = planning.shuffled(tasks, shuffle_seed(user.id, row.revision, day))
+        elif photo:
+            # 순서대로 = 판 문서의 과제 순서(사진 판은 강의 순서대로 엮었다: 병리 1 → 병리 2 → 실습).
+            tasks = ordered_rest(row, None, tasks, 'ordered')
+        key[6] = tasks   # key = [user, subject, run, revision, day, policy, tasks, …]
         identity = document_hash(key)
         session = db.get(RootSession, identity)
         if session is None:
@@ -404,27 +502,36 @@ def start(subject: str, run_id: str, payload: Start, user: CurrentUser = Depends
 
 
 def project_session(db, row, doc, user, when):
+    events = content.events_for(db, row.subject, row.run_id, user.id)
     available, problems = content.availability(db, doc, user.id)
+    mine_doc, ready, problems = mine.overlay(doc, events, available, problems)
     index = row.state['index']
     task = row.tasks[index] if index < len(row.tasks) else None
     expired = row.day != policy.study_day(when, row.policy).isoformat()
-    events = content.events_for(db, row.subject, row.run_id, user.id)
     blocked = '학습일이 바뀌었습니다. 오늘 학습을 다시 계획하세요.' if expired else problems.get(task['task_id']) if task else None
     out = {'sessionId': row.id, 'revision': row.revision, 'version': row.version, 'day': row.day, 'policy': row.policy,
            'position': index, 'count': len(row.tasks), 'finished': task is None, 'blocked': blocked,
            'canUndo': bool(undo_stack(row.state)) and not expired, 'mapSeen': row.state['mapSeen'], 'task': None,
+           'mineEnabled': state.per_task(doc.document),
            'summary': state.summary(doc.document, events, available, when, row.policy,
                                     content.optional_excluded(db, user.id))}
-    if task and task['task_id'] in available and not expired:
-        q = content.question(doc.document, task)
+    if task and task['task_id'] in ready and not expired:
+        q = content.question(mine_doc.document, task)
         shown = content.with_tier(with_personal(q, personal_edits(db, doc, user.id)), state.personal_tiers(doc.document, events))
         reveal = row.state['reveals'].get(task['task_id'])
         out['task'] = {'id': task['task_id'], 'question': learner_front(doc, shown, db, user.id),
-                       'answer': revealed_answer(db, doc, shown) if reveal else None,
+                       'answer': with_memo(revealed_answer(db, doc, shown), mine.memos(events, doc.revision), q) if reveal else None,
                        'response': reveal['response'] if reveal else None,
                        'attempted': reveal['attempted'] if reveal else None,
-                       'helped': row.state['mapSeen'] or (reveal['helped'] if reveal else prior_exposure(doc.document, task, q, row.state))}
+                       'helped': row.state['mapSeen'] or (reveal['helped'] if reveal else prior_exposure(doc.document, task, q, row.state)),
+                       'prerequisite': is_prerequisite(task)}
     return out
+
+
+def is_prerequisite(task):
+    """이 과제가 뒤 과제의 선행이라 오늘 목록에 들어왔는가(order_plan의 「명시적 선행 문항」). 풀이 화면에 「선행 문항」으로 보인다
+    (docs/changes/2026-11-16-prereq-question-only)."""
+    return task.get('reason') == '명시적 선행 문항'
 
 
 def active_generation(db, doc, *, light=True):
@@ -495,10 +602,12 @@ class RootPersonalEdit(Strict):
     action: Literal['save', 'reset'] = 'save'
     revision: str = Field(min_length=64, max_length=64)
     question: str = Field(min_length=1, max_length=12000)
-    answer: str = Field(min_length=1, max_length=12000)
+    # 형식을 바꾸면(structure) 빈칸·객관식처럼 서버가 정답 글을 채우므로 빈 값을 받는다. 글만 고칠 때는 아래에서 막는다.
+    answer: str = Field(default='', max_length=12000)
     report: bool = False
     category: str = Field(default='content', max_length=16)
     comment: str = Field(default='', max_length=2000)
+    structure: edit_format.Structure | None = None
 
 
 @router.get(BASE + '/questions/{question_id}/personal')
@@ -509,10 +618,11 @@ def read_personal(subject: str, run_id: str, question_id: str, user: CurrentUser
     edit = db.get(BankPersonalEdit, (user.id, subject, run_id, question_id)) if personal_editable(doc) else None
     valid = edit is not None and bank_personal.same_source(edit.original, original)
     current = bank_personal.apply_edit(original, edit) if valid else original
-    return {'original': {'question': original['question'], 'answer': original['answer'], 'explanation': original.get('explanation', '')},
-            'draft': {'question': current['question'], 'answer': current['answer'], 'explanation': current.get('explanation', '')},
+    # 형식 바꾸기(2026-11-17): 수정 가능한 판만 여섯 형식을 고른다. 원래 형식이 그 밖이면 글만 고친다.
+    formats = list(edit_format.FORMATS) if personal_editable(doc) and original.get('format', 'basic') in edit_format.FORMATS else []
+    return {'original': edit_format.shape(original), 'draft': edit_format.shape(current),
             'edited': valid, 'comment': edit.comment if valid else '', 'revision': bank_personal.revision(original),
-            'personalAdded': False, 'editable': personal_editable(doc)}
+            'personalAdded': False, 'editable': personal_editable(doc), 'formats': formats}
 
 
 @router.put(BASE + '/questions/{question_id}/personal')
@@ -526,9 +636,15 @@ def save_personal(subject: str, run_id: str, question_id: str, payload: RootPers
     if payload.revision != bank_personal.revision(original):
         raise HTTPException(409, '문항이 바뀌었습니다. 수정창을 다시 열어 주세요.')
     question, answer = payload.question.strip(), payload.answer.strip()
+    structure = None
+    original_format = original.get('format', 'basic')
+    if payload.action == 'save' and payload.structure and payload.structure.format != original_format:
+        if original_format not in edit_format.FORMATS:
+            raise HTTPException(422, '이 문항은 형식을 바꿀 수 없습니다.')
+        structure, answer = edit_format.build(payload.structure, question, answer)
     if not question or not answer:
         raise HTTPException(422, '발문과 정답을 비워 둘 수 없습니다.')
-    changed = question != original['question'] or answer != original['answer']
+    changed = question != original['question'] or answer != original['answer'] or structure is not None
     editable = personal_editable(doc)
     if changed and not editable:
         raise HTTPException(409, '이 Main-Quiz는 문제은행과 연결된 판이라 개인 수정은 할 수 없습니다. 제보만 보낼 수 있습니다.')
@@ -544,20 +660,25 @@ def save_personal(subject: str, run_id: str, question_id: str, payload: RootPers
                 edit = BankPersonalEdit(user_id=user.id, subject=subject, run_id=run_id, question_id=question_id)
                 db.add(edit)
             edit.original, edit.question, edit.answer, edit.comment = original, question, answer, comment
+            edit.structure = structure
     reported = payload.action == 'save'
     if reported:
         correction = None
         note = comment
         if changed:
-            note += f"\n\n[개인 수정 제안]\n발문: {question}\n정답: {answer}"
-            correction = {'original': original, 'proposed': {'question': question, 'answer': answer},
-                          'changedFields': [k for k, v in (('question', question), ('answer', answer)) if v != original[k]]}
+            kind = f"\n형식: {edit_format.LABELS[original_format]} → {edit_format.LABELS[structure['format']]}" if structure else ''
+            note += f"\n\n[개인 수정 제안]{kind}\n발문: {question}\n정답: {answer}"
+            correction = {'original': original, 'proposed': {'question': question, 'answer': answer, **(structure or {})},
+                          'changedFields': [k for k, v in (('question', question), ('answer', answer)) if v != original[k]]
+                                           + (['format'] if structure else [])}
         db.add(BankFeedback(user_id=user.id, subject=subject, run_id=run_id, build_id=feedback_build(doc),
                             question_id=question_id, category=payload.category, comment=note.strip(),
                             highlighted=payload.report, correction=correction))
     db.commit()
     current = content.with_tier(bank_personal.apply_edit(original, edit), content.tiers_for(db, doc, user.id))
-    return {'question': learner_front(doc, current, db, user.id), 'answer': revealed_answer(db, doc, current),
+    notes = mine.memos(content.events_for(db, subject, run_id, user.id), doc.revision)
+    return {'question': learner_front(doc, current, db, user.id),
+            'answer': with_memo(revealed_answer(db, doc, current), notes, current),
             'reported': reported, 'highlighted': reported and payload.report}
 
 
@@ -605,6 +726,156 @@ def save_tier(subject: str, run_id: str, question_id: str, payload: RootTier,
     return result
 
 
+# ── 내 문제와 뒷면 메모 (2026-11-15) ────────────────────────────────────────
+# docs/changes/2026-11-15-root-personal-questions. 내 계정·이 판에만. append-only root_event(kind='mine'·'memo'),
+# 표 추가 없음. 내 문제는 기준 문항 옆(같은 방향)에서 복습 일정을 받고 학습률·카드 수에는 세지 않는다(mine.py).
+# 원본 문항·기록은 건드리지 않으므로 문제은행과 연결된 판에서도 만들 수 있다.
+
+class MineText(Start):
+    question: str = Field(min_length=1, max_length=mine.TEXT_LIMIT)
+    answer: str = Field(min_length=1, max_length=mine.TEXT_LIMIT)
+    explanation: str = Field(default='', max_length=mine.TEXT_LIMIT)
+
+
+class MineCreate(MineText):
+    anchorQuestionId: str = Field(min_length=1, max_length=128)
+    copied: bool = Field(default=False, alias='copy')  # 「복사해서 고치기」(BaseModel.copy와 이름이 겹쳐 별칭)
+
+
+class MineSave(Start):
+    action: Literal['save', 'delete'] = 'save'
+    question: str = Field(default='', max_length=mine.TEXT_LIMIT)
+    answer: str = Field(default='', max_length=mine.TEXT_LIMIT)
+    explanation: str = Field(default='', max_length=mine.TEXT_LIMIT)
+
+
+class Memo(Start):
+    text: str = Field(default='', max_length=mine.MEMO_LIMIT)
+
+
+def replayed(db, user, request_id, kind, request):
+    """같은 requestId의 재전송은 처음 결과를, 다른 작업이면 409."""
+    previous = db.get(RootEvent, (user.id, request_id))
+    if previous is None:
+        return None
+    if previous.kind != kind or previous.payload.get('_request') != request:
+        raise HTTPException(409, '같은 요청 ID의 다른 작업입니다.')
+    return previous.result
+
+
+def mine_enabled(doc):
+    if not state.per_task(doc.document):
+        raise HTTPException(409, '이 Main-Quiz 판은 아직 내 문제를 지원하지 않습니다. 메모는 쓸 수 있습니다.')
+
+
+def visible_question(db, doc, user_id, events, question_id):
+    """내게 보이는 문항(개인 수정·내 중요도·내 문제 포함). 판에 없으면 404."""
+    live, _ = mine.current(events, doc.revision)
+    if mine.is_mine(question_id):
+        p = live.get(question_id)
+        if p is None:
+            raise HTTPException(404, '내 문제를 찾을 수 없습니다.')
+        return mine.question_of(p)
+    q = next((q for q in doc.document['bank_snapshot']['questions'] if q['question_id'] == question_id), None)
+    if q is None:
+        raise HTTPException(404, '문항을 찾을 수 없습니다.')
+    return content.with_tier(with_personal(q, personal_edits(db, doc, user_id)), state.personal_tiers(doc.document, events))
+
+
+def mine_text(payload):
+    question, answer = payload.question.strip(), payload.answer.strip()
+    if not question or not answer:
+        raise HTTPException(422, '발문과 정답을 비워 둘 수 없습니다.')
+    return {'question': question, 'answer': answer, 'explanation': payload.explanation.strip()}
+
+
+def store_mine(db, doc, user, request_id, kind, data, result, when):
+    db.add(RootEvent(user_id=user.id, request_id=request_id, session_id='', subject=doc.subject, run_id=doc.run_id,
+                     revision=doc.revision, kind=kind, payload=data, result=result, created_at=when))
+    db.flush()
+    if kind == 'mine':
+        # 오늘 흐름의 안 푼 뒷부분을 다시 고른다(칩 바꿀 때와 같다): 새 내 문제가 붙고 지운 것은 빠진다.
+        refocus_stream(db, doc, user, when)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, '동시 요청이 있습니다. 다시 시도하세요.')
+    return result
+
+
+@router.get(BASE + '/questions/{question_id}/mine-draft')
+def read_mine_draft(subject: str, run_id: str, question_id: str, user: CurrentUser = Depends(require_approved_user),
+                    db: Session = Depends(get_db)):
+    """내 문제면 그 글, 아니면 복사에 쓸 지금 보이는 글."""
+    doc = active(db, subject, run_id, user)
+    events = content.events_for(db, subject, run_id, user.id)
+    q = visible_question(db, doc, user.id, events, question_id)
+    return {**mine.draft_text(q), 'mine': mine.is_mine(question_id), 'enabled': state.per_task(doc.document)}
+
+
+@router.post(BASE + '/mine', status_code=201)
+def create_mine(subject: str, run_id: str, payload: MineCreate, user: CurrentUser = Depends(require_approved_user),
+                db: Session = Depends(get_db)):
+    request = payload.model_dump()
+    if (done := replayed(db, user, payload.requestId, 'mine', request)) is not None:
+        return done
+    doc = active(db, subject, run_id, user)
+    mine_enabled(doc)
+    events = content.events_for(db, subject, run_id, user.id)
+    live, _ = mine.current(events, doc.revision)
+    if len(live) >= mine.LIMIT:
+        raise HTTPException(409, f'이 강의의 내 문제는 {mine.LIMIT}개까지 만들 수 있습니다.')
+    source = visible_question(db, doc, user.id, events, payload.anchorQuestionId)
+    anchor = mine.anchor_task(doc.document, live, payload.anchorQuestionId)
+    if anchor is None:
+        raise HTTPException(404, '기준 문항이 이 판의 과제에 없습니다.')
+    mine_id = mine.PREFIX + uuid4().hex[:16]
+    data = {'_request': request, 'action': 'save', 'mine_id': mine_id, 'anchor_task_id': anchor['task_id'],
+            'source_question_id': (live[payload.anchorQuestionId].get('source_question_id') if mine.is_mine(payload.anchorQuestionId)
+                                   else payload.anchorQuestionId) if payload.copied else None,
+            **mine_text(payload), 'tier': source.get('tier') or content.original_tier(source) or 'Core',
+            # 그림은 바이트 없이 sha256만(사본·hydrate가 같은 그림을 되붙인다).
+            'stimuli': [{k: v for k, v in s.items() if k != 'png_base64'} for s in source.get('stimuli', [])] if payload.copied else [],
+            'seq': mine.next_seq(events, 'mine')}
+    when = now()
+    result = {'mineId': mine_id, 'question': learner_front(doc, mine.question_of(data), db, user.id)}
+    return store_mine(db, doc, user, payload.requestId, 'mine', data, result, when)
+
+
+@router.put(BASE + '/mine/{mine_id}')
+def save_mine(subject: str, run_id: str, mine_id: str, payload: MineSave, user: CurrentUser = Depends(require_approved_user),
+              db: Session = Depends(get_db)):
+    request = {**payload.model_dump(), 'mine_id': mine_id}
+    if (done := replayed(db, user, payload.requestId, 'mine', request)) is not None:
+        return done
+    doc = active(db, subject, run_id, user)
+    mine_enabled(doc)
+    events = content.events_for(db, subject, run_id, user.id)
+    live, _ = mine.current(events, doc.revision)
+    if mine_id not in live:
+        raise HTTPException(404, '내 문제를 찾을 수 없습니다.')
+    data = {**live[mine_id], '_request': request, 'action': payload.action, 'seq': mine.next_seq(events, 'mine')}
+    if payload.action == 'save':
+        data.update(mine_text(payload))
+    result = {'question': learner_front(doc, mine.question_of(data), db, user.id) if payload.action == 'save' else None}
+    return store_mine(db, doc, user, payload.requestId, 'mine', data, result, now())
+
+
+@router.put(BASE + '/questions/{question_id}/memo')
+def save_memo(subject: str, run_id: str, question_id: str, payload: Memo, user: CurrentUser = Depends(require_approved_user),
+              db: Session = Depends(get_db)):
+    request = {**payload.model_dump(), 'question_id': question_id}
+    if (done := replayed(db, user, payload.requestId, 'memo', request)) is not None:
+        return done
+    doc = active(db, subject, run_id, user)
+    events = content.events_for(db, subject, run_id, user.id)
+    visible_question(db, doc, user.id, events, question_id)
+    text = payload.text.strip()
+    data = {'_request': request, 'question_id': question_id, 'text': text, 'seq': mine.next_seq(events, 'memo')}
+    return store_mine(db, doc, user, payload.requestId, 'memo', data, {'memo': text}, now())
+
+
 # ── Optional 계산 제외 (2026-11-13) ──────────────────────────────────────────
 # 계정 단위 토글. 켜면 사이트 전체의 Main-Quiz 학습률·카드 수·목표 요약에서 Optional 문항을 없는 것처럼 센다.
 # 문항·풀이·기록·계획은 그대로다. append-only root_event(kind='optional', subject·run_id 빈 값, 표 추가 없음).
@@ -640,12 +911,16 @@ def save_optional(payload: RootOptional, user: CurrentUser = Depends(require_app
 
 
 # ── 오늘 학습 중요도 필터 (2026-11-12) ─────────────────────────────────────────
-# 과목마다 마지막 선택을 append-only root_event(kind='focus')로 남긴다(표 추가 없음).
+# 강의마다(2026-11-25, 처음은 과목마다) 마지막 선택을 append-only root_event(kind='focus')로 남긴다(표 추가 없음).
 # 오늘 계획만 거른다. 학습 목표·진척·기록·복습 일정은 그대로다(docs/changes/2026-11-12-tier-filter).
 # 2026-11-14부터 칩을 바꾸면 오늘 흐름의 안 푼 뒷부분만 다시 고른다(docs/changes/2026-11-14-continuous-today).
 
 class RootFocus(Start):
     tiers: list[Literal['Essential', 'Core', 'Important', 'Optional']] = Field(min_length=1, max_length=4)
+    # 선행 문항 포함/미포함(2026-11-18-prereq-toggle). 생략하면 지난 선택을 그대로 둔다.
+    prereqs: bool | None = None
+    # 미열람 먼저(2026-12-02-mix-unseen-first): 오늘 학습에서 본 적 없는 문항을 모두 앞에. 생략하면 지난 선택을 그대로 둔다.
+    unseenFirst: bool | None = None
 
 
 @router.put(BASE + '/focus')
@@ -655,17 +930,24 @@ def save_focus(subject: str, run_id: str, payload: RootFocus,
     if len(set(payload.tiers)) != len(payload.tiers):
         raise HTTPException(422, '같은 중요도가 두 번 있습니다.')
     request = payload.model_dump()
+    if request['prereqs'] is None:
+        request.pop('prereqs')  # 예전 요청과 같은 모양
+    if request['unseenFirst'] is None:
+        request.pop('unseenFirst')
     previous = db.get(RootEvent, (user.id, payload.requestId))
     if previous:
         if previous.kind != 'focus' or previous.payload.get('_request') != request:
             raise HTTPException(409, '같은 요청 ID의 다른 작업입니다.')
         return overview_data(db, doc, user, now())
     tiers = [t for t in policy.TIERS if t in payload.tiers]
-    seq = 1 + max((e.payload.get('seq', 0) for e in content.focus_events(db, subject, user.id)), default=0)
+    prereqs = content.focus_prereqs(db, subject, run_id, user.id) if payload.prereqs is None else payload.prereqs
+    unseen_first = content.focus_unseen_first(db, subject, run_id, user.id) if payload.unseenFirst is None else payload.unseenFirst
+    seq = 1 + max((e.payload.get('seq', 0) for e in content.focus_events(db, subject, run_id, user.id)), default=0)
     when = now()
     db.add(RootEvent(user_id=user.id, request_id=payload.requestId, session_id='', subject=subject, run_id=run_id,
-                     revision=doc.revision, kind='focus', payload={'_request': request, 'tiers': tiers, 'seq': seq},
-                     result={'tiers': tiers}, created_at=when))
+                     revision=doc.revision, kind='focus',
+                     payload={'_request': request, 'tiers': tiers, 'prereqs': prereqs, 'unseenFirst': unseen_first, 'seq': seq},
+                     result={'tiers': tiers, 'prereqs': prereqs, 'unseenFirst': unseen_first}, created_at=when))
     db.flush()
     refocus_stream(db, doc, user, when)
     try:
@@ -758,7 +1040,9 @@ def prepare(session_id: str, start: int | None = Query(None, ge=0), count: int =
     if row.day != policy.study_day(now(), row.policy).isoformat():
         return out
     begin = row.state['index'] if start is None else start
-    available, problems = content.availability(db, doc, user.id)
+    events = content.events_for(db, row.subject, row.run_id, user.id)
+    mine_doc, available, problems = with_mine(db, doc, user.id, events)
+    notes = mine.memos(events, doc.revision)
     generation = active_generation(db, doc)
     edits = personal_edits(db, doc, user.id)
     tiers = content.tiers_for(db, doc, user.id)
@@ -766,11 +1050,12 @@ def prepare(session_id: str, start: int | None = Query(None, ge=0), count: int =
         task = row.tasks[position]
         frame = {'position': position, 'taskId': task['task_id'], 'blocked': problems.get(task['task_id']), 'task': None}
         if task['task_id'] in available:
-            q = content.question(doc.document, task)
+            q = content.question(mine_doc.document, task)
             shown = content.with_tier(with_personal(q, edits), tiers)
             frame['task'] = {'id': task['task_id'], 'question': learner_front(doc, shown, db, user.id),
-                             'answer': revealed_answer(db, doc, shown, generation),
-                             'helped': row.state['mapSeen'] or prior_exposure(doc.document, task, q, row.state)}
+                             'answer': with_memo(revealed_answer(db, doc, shown, generation), notes, q),
+                             'helped': row.state['mapSeen'] or prior_exposure(doc.document, task, q, row.state),
+                             'prerequisite': is_prerequisite(task)}
         out['frames'].append(frame)
     return out
 
@@ -810,8 +1095,11 @@ def act(session_id: str, payload: Action, user: CurrentUser = Depends(require_ap
         raise HTTPException(409, '다른 탭에서 변경되었습니다. 서버 기록을 다시 불러오세요.')
     session_state = copy.deepcopy(row.state)
     task = row.tasks[session_state['index']] if session_state['index'] < len(row.tasks) else None
-    available, _ = content.availability(db, doc, user.id)
-    excluded = content.excluded_ids(content.events_for(db, row.subject, row.run_id, user.id), row.revision)
+    events = content.events_for(db, row.subject, row.run_id, user.id)
+    mine_doc, available, _ = with_mine(db, doc, user.id, events)
+    # 지운 내 문제(2026-11-15)도 제외한 문항처럼 건너뛴다.
+    excluded = (content.excluded_ids(events, row.revision, getattr(doc.document, 'carried_questions', None))
+                | mine.current(events, row.revision)[1])
     start_index = session_state['index']
     data = {'_request': request, 'policy': row.policy, 'exam_date': current_exam_date(db, doc)}
     if payload.kind == 'map':
@@ -836,16 +1124,16 @@ def act(session_id: str, payload: Action, user: CurrentUser = Depends(require_ap
         set_undo_stack(session_state, undo_stack(session_state) + [
             {'requestId': payload.requestId, 'kind': payload.kind, 'index': session_state['index']}])
         session_state['index'] += 1
-        data.update(task_id=task['task_id'], direction_id=task['direction_id'], **task_fingerprint(doc.document, task))
+        data.update(task_id=task['task_id'], direction_id=task['direction_id'], **task_fingerprint(mine_doc.document, task))
         if payload.kind == 'exclude':
             data['question_id'] = task['question_id']
             excluded.add(task['question_id'])
     else:
         if task['task_id'] not in available:
             raise HTTPException(409, '문항/개인 설정이 바뀌었습니다. 연결을 다시 확인하거나 이 과제를 보류하세요.')
-        q = content.question(doc.document, task)
+        q = content.question(mine_doc.document, task)
         reveal = session_state['reveals'].get(task['task_id'])
-        data.update(task_id=task['task_id'], direction_id=task['direction_id'], **task_fingerprint(doc.document, task))
+        data.update(task_id=task['task_id'], direction_id=task['direction_id'], **task_fingerprint(mine_doc.document, task))
         if payload.kind == 'reveal':
             if reveal:
                 raise HTTPException(409, '이미 답을 확인했습니다.')
@@ -878,7 +1166,7 @@ def act(session_id: str, payload: Action, user: CurrentUser = Depends(require_ap
             if payload.selfRating is not None:
                 data.update(selfRating=payload.selfRating, ratingPolicy=policy.TARGET_RATING_POLICY,
                             ratingParameters=copy.deepcopy(policy.FOUR_RATING_PARAMETERS),
-                            targetParameters=policy.target_parameters())
+                            targetParameters=policy.target_parameters(), curveParameters=policy.curve_parameters())
             set_undo_stack(session_state, undo_stack(session_state) + [
                 {'requestId': payload.requestId, 'kind': 'rate', 'index': session_state['index']}])
             session_state['index'] += 1
@@ -910,11 +1198,20 @@ def read_map(session_id: str, user: CurrentUser = Depends(require_approved_user)
     task = row.tasks[row.state['index']] if row.state['index'] < len(row.tasks) else None
     current = next((t['concept_ids'] for t in state.targets(doc.document) if task and
                     any(d['direction_id'] == task['direction_id'] for d in t['directions'])), [])
-    return map_payload(doc, current)
+    return map_payload(doc, current, learner_question(db, doc, user.id))
 
 
-def map_payload(doc, current):
-    return {'concepts': doc.document['review']['concepts'], 'relations': doc.document['review']['relations'], 'currentConceptIds': current,
+def learner_question(db, doc, user_id):
+    """문항 → 이 학습자에게 보이는 문항(개인 수정·내 중요도). 문항 목록과 같은 규칙."""
+    edits, tiers = personal_edits(db, doc, user_id), content.tiers_for(db, doc, user_id)
+    return lambda q: content.with_tier(with_personal(q, edits), tiers)
+
+
+def map_payload(doc, current, shown=lambda q: q):
+    # 문항 지도(2026-12-01-question-map-split): 같은 응답에 싣는다. 그래서 열람 기록은 개념 지도와 한 경로다.
+    from app.root_learning import question_map
+    return {'conceptMap': question_map.has_concept_map(doc.document), 'questionMap': question_map.rows(doc.document, shown),
+            'concepts': doc.document['review']['concepts'], 'relations': doc.document['review']['relations'], 'currentConceptIds': current,
             'targets': state.targets(doc.document), 'scope': content.learner_scope(doc.document),
             'readyDirectionIds':sorted({t['direction_id']for t in doc.document['tasks']}),
             'points': doc.document['review']['points'], 'coverage': doc.document['review']['coverage']}
@@ -946,4 +1243,152 @@ def lecture_map(subject: str, run_id: str, payload: Start, user: CurrentUser = D
             db.commit()
         except IntegrityError:
             db.rollback()  # A concurrent view stored the same record.
-    return map_payload(doc, [])
+    return map_payload(doc, [], learner_question(db, doc, user.id))
+
+
+# ── 모아풀기 시작 화면 선택지 (2026-11-18, docs/changes/2026-11-18-mix-options) ─────────────────
+# 강의마다 고른 조건의 과제로 모아풀기 회차를 연다. 회차는 기존 root_session 행이고 state.mix로 표시한다.
+# 오늘 학습 흐름(today_stream)은 이 회차를 건너뛴다. 풀이·되돌리기는 기존 sessions/{id} 경로 그대로.
+
+class MixStart(Start):
+    tiers: list[Literal['Essential', 'Core', 'Important', 'Optional']] = Field(min_length=1, max_length=4)
+    unseen: bool = False
+    ignoreSchedule: bool = False
+    order: Literal['ordered', 'random'] = 'ordered'
+    # 선행 문항 포함(2026-11-18-prereq-toggle): 고른 문항의 선행 문항을 중요도·체크 밖에서도 함께 낸다.
+    prereqs: bool = False
+    # 미열람 먼저(2026-12-02-mix-unseen-first): 미열람 묶음을 복습 대상보다 먼저. 미열람 문항 보기가 켜졌을 때만 뜻이 있다.
+    unseenFirst: bool = False
+
+
+def mix_inputs(db, row, user, when):
+    """(정책, 분류, 과제별 중요도). 내 문제는 넣지 않는다 — 강의 목록 칸과 같은 단위(R1)."""
+    from app.root_learning import mix
+    configured = policy.configured_policy()
+    if configured is None:
+        raise HTTPException(409, '초기 추천·복습 정책 선택 대기')
+    events = content.events_for(db, row.subject, row.run_id, user.id)
+    available, _ = content.availability(db, row, user.id)
+    # 복습일은 시험일에 맞춰 당겨진다(overview_data와 같다). 사본은 가벼운 문서의 지문 속성을 그대로 들고 간다.
+    document = copy.copy(row.document)
+    document['exam_date'] = current_exam_date(db, row)
+    classes, urgency = mix.classify_urgency(document, events, available, when, configured)
+    tiers = content.task_tiers(row.document, state.personal_tiers(row.document, events))
+    return configured, classes, tiers, urgency
+
+
+def mix_sessions(db, row, user, when, configured):
+    """오늘 학습일의 모아풀기 회차, 최근 것부터."""
+    day = policy.study_day(when, configured).isoformat()
+    sessions = db.scalars(select(RootSession).where(RootSession.user_id == user.id, RootSession.subject == row.subject,
+        RootSession.run_id == row.run_id, RootSession.revision == row.revision, RootSession.day == day)
+        .order_by(RootSession.created_at.desc())).all()
+    return [s for s in sessions if s.policy == configured and s.state.get('mix')]
+
+
+def open_mix_sessions(db, row, user, when, configured):
+    return [s for s in mix_sessions(db, row, user, when, configured) if s.state['index'] < len(s.tasks)]
+
+
+@router.get(BASE + '/mix')
+def mix_overview(subject: str, run_id: str, user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
+    """모아풀기 시작 화면의 강의 한 줄(읽기 전용): 중요도마다 미열람·복습 대상·나중 수, 오늘 안 끝난 모아풀기 회차."""
+    from app.root_learning import mix
+    row = active(db, subject, run_id, user)
+    when = now()
+    configured, classes, tiers, _ = mix_inputs(db, row, user, when)
+    sessions = mix_sessions(db, row, user, when, configured)
+    # closed: 오늘 다 푼 모아풀기 회차. 새로고침 전에 끝낸 강의도 마침 화면에 결과로 남긴다(#219 e198b5c8와 같은 뜻).
+    return {'revision': row.revision, 'title': row.document['title'], 'counts': mix.counts(classes, tiers),
+            # focus: 이 강의에 저장한 오늘 학습 중요도. 시작 화면의 강의별 기본값이다(2026-11-27-mix-lane-focus). 고른 적 없으면 null.
+            'focus': content.saved_focus(db, row.subject, row.run_id, user.id),
+            # phases: 복습 대상·미열람·복습 주기 이전 묶음(2026-11-19-mix-urgency-order). 옛 회차는 없다.
+            'open': [{'sessionId': s.id, 'options': s.state['mix'], 'left': len(s.tasks) - s.state['index'],
+                      **({'phases': s.state['mixPhases']} if s.state.get('mixPhases') else {})}
+                     for s in sessions if s.state['index'] < len(s.tasks)],
+            'closed': [{'sessionId': s.id, 'options': s.state['mix'], 'count': len(s.tasks)}
+                       for s in sessions if s.state['index'] >= len(s.tasks)]}
+
+
+@router.post(BASE + '/mix-sessions')
+def mix_start(subject: str, run_id: str, payload: MixStart, user: CurrentUser = Depends(require_approved_user),
+              db: Session = Depends(get_db)):
+    from app.root_learning import mix
+    row = active(db, subject, run_id, user)
+    if len(set(payload.tiers)) != len(payload.tiers):
+        raise HTTPException(422, '같은 중요도가 두 번 있습니다.')
+    request = payload.model_dump()
+    if not request['prereqs']:
+        request.pop('prereqs')  # 예전 요청과 같은 모양
+    if not request['unseenFirst']:
+        request.pop('unseenFirst')
+    previous = db.get(RootEvent, (user.id, payload.requestId))
+    if previous:
+        if (previous.kind, previous.subject, previous.run_id, previous.payload.get('_request')) != ('start', subject, run_id, request):
+            raise HTTPException(409, '같은 요청 ID의 다른 작업입니다.')
+        return previous.result
+    when = now()
+    configured, classes, tiers, urgency = mix_inputs(db, row, user, when)
+    options = {'tiers': [t for t in policy.TIERS if t in payload.tiers], 'unseen': payload.unseen,
+               'ignoreSchedule': payload.ignoreSchedule, 'order': payload.order}
+    if payload.prereqs:
+        options['prereqs'] = True  # 끈 회차는 예전 조건 그대로라 열린 회차를 잇는다.
+    unseen_first = payload.unseen and payload.unseenFirst
+    if unseen_first:
+        options['unseenFirst'] = True  # 미열람을 안 보면 순서가 같아 예전 조건 그대로다.
+    day = policy.study_day(when, configured).isoformat()
+    # 같은 학습일·같은 조건의 안 끝난 회차는 그대로 잇는다(R6).
+    session = next((s for s in open_mix_sessions(db, row, user, when, configured) if s.state['mix'] == options), None)
+    if session is None:
+        tasks = mix.select(row.document, classes, tiers, options['tiers'], payload.unseen, payload.ignoreSchedule,
+                           prereqs=payload.prereqs, links=content.existence_links(db, row) if payload.prereqs else None)
+        if not tasks:
+            raise HTTPException(409, '고른 조건에 맞는 문항이 없습니다.')
+        # 복습 대상 → 미열람 → 복습 주기 이전(급한 순) 묶음(2026-11-19-mix-urgency-order). 웹이 강의를 건너 같은 묶음 순으로 낸다.
+        # 미열람 먼저면 미열람 → 복습 대상 → 복습 주기 이전(2026-12-02-mix-unseen-first).
+        tasks, phases = mix.arrange(row.document, tasks, classes, urgency, payload.order,
+                                    document_hash([user.id, row.revision, day, payload.requestId]), unseen_first=unseen_first)
+        seen = db.get(RootEvent, (user.id, map_view_id(subject, run_id, row.revision, day))) is not None
+        fresh = {'index': 0, 'reveals': {}, 'mapSeen': seen, 'undo': None, 'exposedRelations': [], 'mix': options,
+                 'mixPhases': phases}
+        identity = document_hash([user.id, subject, run_id, row.revision, day, configured, tasks,
+                                  {'mix': options, 'request': payload.requestId}])
+        session = RootSession(id=identity, user_id=user.id, subject=subject, run_id=run_id, revision=row.revision,
+                              day=day, policy=configured, tasks=tasks, state=fresh, version=0)
+        db.add(session)
+    result = {'sessionId': session.id, 'version': session.version, 'count': len(session.tasks),
+              **({'phases': session.state['mixPhases']} if session.state.get('mixPhases') else {})}
+    db.add(RootEvent(user_id=user.id, request_id=payload.requestId, session_id=session.id, subject=subject,
+        run_id=run_id, revision=row.revision, kind='start', payload={'_request': request}, result=result, created_at=when))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, '다른 탭에서 시작되었습니다. 다시 불러오세요.')
+    return result
+
+
+# ── 강의 문항 전체 보기 (2026-11-23) ───────────────────────────────────────
+# docs/changes/2026-11-23-lecture-question-list. 읽기 전용: 세션·root_event·개인 수정 표에 쓰지 않는다.
+# 목록은 가벼운 사본만 읽고(그림·슬라이드 없음, 쪽 번호만), 한 문항을 누르면 상세가 풀이 화면과 같은 앞면·답면을 준다.
+# 편집은 기존 개인 수정(…/personal)·내 중요도(…/tier)를 그대로 쓴다.
+
+@router.get(BASE + '/questions')
+def question_list(subject: str, run_id: str, user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
+    from app.root_learning import question_list as listing
+    doc = active(db, subject, run_id, user)
+    edits, tiers = personal_edits(db, doc, user.id), content.tiers_for(db, doc, user.id)
+    return {'revision': doc.revision, 'title': doc.document['title'], 'editable': personal_editable(doc),
+            'sources': listing.sources(doc.document),
+            'questions': listing.rows(doc.document, lambda q: content.with_tier(with_personal(q, edits), tiers))}
+
+
+@router.get(BASE + '/questions/{question_id}/detail')
+def question_detail(subject: str, run_id: str, question_id: str, user: CurrentUser = Depends(require_approved_user),
+                    db: Session = Depends(get_db)):
+    doc = active(db, subject, run_id, user)
+    current = content.with_tier(with_personal(snapshot_question(db, doc, question_id), personal_edits(db, doc, user.id)),
+                                content.tiers_for(db, doc, user.id))
+    notes = mine.memos(content.events_for(db, subject, run_id, user.id), doc.revision)
+    return {'question': learner_front(doc, current, db, user.id),
+            'answer': with_memo(revealed_answer(db, doc, current), notes, current)}

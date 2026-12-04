@@ -44,10 +44,11 @@ class Model:
     """D1 is asked by both Q1 and Q2 (one asks it whole, one too); D2 has no question until an add stage writes Q003.
     `duplicate`: the coverage judgment calls Q1 and Q2 the same recall in other words."""
 
-    def __init__(self, duplicate=False, design_doubt=('Q1',), relations=None):
+    def __init__(self, duplicate=False, design_doubt=('Q1',), relations=None, presupposes=None):
         self.calls, self.inputs = [], {}
         self.duplicate, self.design_doubt = duplicate, set(design_doubt)
         self.relations = relations  # review-relations/1: question -> [(relation_id, part)] the item review names
+        self.presupposes = presupposes or {}  # presuppose/1: question -> links its stem gives (none by default)
 
     def __call__(self, stage, ctx, material, model):
         self.calls.append(stage)
@@ -73,6 +74,15 @@ class Model:
                 rows.append({'direction_id': goal['direction_id'], 'status': 'covered' if ev else 'missing', 'evidence': ev,
                              'duplicates': dup, 'reason': 'Synthetic'})
             return {'rows': rows}, {}
+        if stage.startswith('v4-discriminate'):
+            # discriminate/1: no goal is worth reversing by default — test_discriminate.Discriminating is the
+            # suite's exception.
+            return {'rows': [{'direction_id': g['direction_id'], 'reversible': False, 'cue': '', 'answer': '',
+                              'competitors': [], 'asked_by': [], 'forward_by': [], 'point': None,
+                              'reason': 'Synthetic: no competing candidate'} for g in ctx['goals']]}, {}
+        if stage.startswith('v4-presuppose'):
+            return {'rows': [{'question_id': q['question_id'], 'presupposes': copy.deepcopy(self.presupposes.get(q['question_id'], []))}
+                             for q in ctx['questions']]}, {}
         if stage.startswith('v4-map-check'):
             assert all('importance_basis' not in t for t in ctx['targets'])
             return {'relation_checks': [{'relation_id': r['relation_id'], 'status': 'supported', 'reason': 'x'} for r in ctx['relations']],
@@ -94,6 +104,14 @@ class Model:
                         'prerequisite_checks': [{'prerequisite_id': p, 'status': 'supported', 'reason': 'x'}
                                                 for p in q.get('prerequisites', [])]}
                        for q in ctx['questions']]
+            if ctx.get('exam_level'):
+                # answer-level/1: the years a question is off the level of (none unless the test names them)
+                for r in reviews:
+                    r['off_level_exam_years'] = list(getattr(self, 'off_level', {}).get(r['question_id'], []))
+            if ctx.get('fix_kinds'):
+                # fix-kind/1: what a design remark asks for (a stem fix unless the test says otherwise)
+                for r in reviews:
+                    r['fix_kind'] = getattr(self, 'fix_kinds', {}).get(r['question_id'], 'stem') if r['design'] != 'ok' else 'none'
             if 'map_relations' in ctx:
                 # review-relations/1: the same relations the coverage judgment names (Q1/Q2 recall R1, Q003 R2).
                 recalls = self.relations or {'Q1': [('R1', 'whole')], 'Q2': [('R1', 'whole')], 'Q003': [('R2', 'whole')]}
@@ -116,11 +134,24 @@ class Model:
         raise AssertionError(stage)
 
 
-def run(tmp_path, model=None, placement='review'):
-    """`placement=None` runs as a ledger made before review-relations/1 (no placement key: the evidence rule)."""
+def run(tmp_path, model=None, placement='review', policy=None):
+    """`placement=None` runs as a ledger made before review-relations/1 (no placement key: the evidence rule).
+    `policy` runs as a ledger made under that placement policy (an earlier review-relations rule)."""
     tmp_path.mkdir(exist_ok=True)
     p = packet(tmp_path)
     model = model or Model()
+    if policy is not None:
+        from quizbank import connection_generate_v4 as gen
+        current = gen.Stages
+
+        class Earlier(current):
+            def __init__(self, *a, fresh=None, **kw):
+                super().__init__(*a, fresh={**(fresh or {}), 'placement': {'policy': policy}}, **kw)
+        gen.Stages = Earlier
+        try:
+            return p, model, g.run(p, tmp_path / 'out', invoke=model)
+        finally:
+            gen.Stages = current
     if placement is None:
         from quizbank import connection_generate_v4 as gen
         from quizbank.connection_generate_v3 import Stages
@@ -308,3 +339,42 @@ def test_a_completed_fix_round_replays_with_its_recorded_targets(tmp_path):
     assert not any(c.startswith('v4-fix') or c.startswith('v4-review') for c in again.calls)
     assert [x['question_id'] for x in result['manifest']['fixes']] == ['Q1']
     assert 'Q1' not in {q['question_id'] for q in result['document']['bank_snapshot']['questions']}
+
+
+# ---------------------------------------------------------------- answer-level/1 (docs/changes/2026-11-26-answer-holds-the-link)
+def test_a_new_run_raises_the_question_a_must_know_question_stands_on(tmp_path):
+    """Q1 (Must-Know by the forecast) gives in its stem a link that Q2 (Optional) asks: Q2 is carried to Must-Know,
+    the manifest names the policy and the consumer rebuilds the same document."""
+    link = {'a': 'A', 'b': 'B', 'link': 'A에 B가 있다.', 'recalled_by': ['Q2'], 'point': None, 'reason': 'Synthetic'}
+    p, model, result = run(tmp_path, Model(presupposes={'Q1': [link]}))
+    meta = result['manifest']
+    assert meta['answerLevel'] == {'policy': v4.ANSWER_LEVEL}
+    reviews = [ctx for stage, ctx in model.inputs.items() if stage.startswith('v4-review')]
+    assert reviews and all(ctx['exam_level'] is True for ctx in reviews)
+    assert all(r['off_level_exam_years'] == [] for r in meta['itemReviews'])
+    tiers = {q['question_id']: q['tier'] for q in result['document']['bank_snapshot']['questions']}
+    assert tiers == {'Q1': 'Essential', 'Q2': 'Essential', 'Q003': 'Core'}
+    proof = meta['importanceProjection']
+    assert proof['policy'] == 'importance-basis/5' and proof['table']['carries'] == {'Q2': ['Q1']}
+    assert meta['importanceWarnings']['carriedFloor'] == ['Q2']
+    assert meta['importanceWarnings']['carriedUnplaced'] == []          # Q2 has its task
+    assert consume(result, p) == result['document']
+
+
+def test_intake_keeps_an_integration_question_only_under_the_answer_level_policy(tmp_path):
+    """The intake bank never names prerequisites, so the old check dropped every integration question of it."""
+    from quizbank import connection_generate_v4 as gen
+    p = packet(tmp_path)
+    p['intakeBank']['bank']['questions'][0]['retrieval_direction'] = 'integration'
+    kept = gen._intake(p, tmp_path / 'a', keep_integration=True)
+    dropped = gen._intake(p, tmp_path / 'b')
+    assert [q['question_id'] for q in kept[0]['questions']] == ['Q1', 'Q2'] and kept[3] == []
+    assert [q['question_id'] for q in dropped[0]['questions']] == ['Q2']
+    assert dropped[3][0]['error'].endswith(gen.INTEGRATION_WITHOUT_BASE)
+
+
+def test_a_supplement_goal_is_written_with_the_question_it_comes_from():
+    from quizbank import connection_generate_v4 as gen
+    bank = f.old.bank()
+    got = gen._origin_questions(bank, [{'point_id': 'P9', 'origin_question_id': 'Q2'}])
+    assert [q['question_id'] for q in got] == ['Q2'] and 'answer' in got[0] and 'question' in got[0]

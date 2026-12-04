@@ -45,7 +45,7 @@ def completed_result(out,packet):
     payload=json.loads((out/'result.json').read_text(encoding='utf-8'))
     validate_result(payload,packet)
     ledger=json.loads((out/'ledger.json').read_text(encoding='utf-8'));meta=payload['manifest']
-    budget='addRounds'if meta.get('pipelineVersion')in('root-generation/3','root-generation/4')else'repairRounds'  # /3 and /4 have add rounds, not repair rounds
+    budget='addRounds'if meta.get('pipelineVersion')in('root-generation/3','root-generation/4','root-generation/5')else'repairRounds'  # /3, /4 and /5 record add rounds (/5: always 0), not repair rounds
     if ledger.get('identity')!=meta['runtimeHash']or ledger.get(budget)!=meta[budget]:
         raise ValueError('완료 결과의 원래 실행 지문/상한이 다릅니다.')
     if meta.get('normalizationRecoveries',[])!=ledger.get('normalizationRecoveries',[]):raise ValueError('초기 지도 재검증 이력이 다릅니다.')
@@ -189,6 +189,10 @@ def run_generation(client, subject, run_id, runs_dir, generation_id, *, model=No
         frozen_source(path,url,source)
         del source['downloadUrl']
         source['localPath'] = str(path.resolve())
+    # Pages the administrator withheld from this lecture's model input (docs/changes/2026-11-18-root-exclude-pages):
+    # frozen once beside the downloaded copies; the front, the generator and the evidence read those pages blank.
+    from . import page_exclusions
+    withheld = page_exclusions.freeze(out, packet, runs_dir)
     packet_path = out / 'packet.json'
     packet_path.write_text(json.dumps(packet, ensure_ascii=False, indent=2), encoding='utf-8')
     if packet.get('parallelAuthoring'):
@@ -202,16 +206,58 @@ def run_generation(client, subject, run_id, runs_dir, generation_id, *, model=No
     used = json.loads(used_path.read_text(encoding='utf-8'))['used'] if used_path.exists() else 0
     if resume is None and len(reasons) > used: resume = reasons[-1]
     try:
-        return _generate(client, subject, run_id, base, packet, packet_path, out, model=model, resume=resume)
+        return _generate(client, subject, run_id, base, packet, packet_path, out, model=model, resume=resume, withheld=withheld)
     finally:
         if len(reasons) > used: used_path.write_text(json.dumps({'used': len(reasons)}), encoding='utf-8')
 
 
-def _generate(client, subject, run_id, base, packet, packet_path, out, *, model=None, resume=None):
+def _generate_v6(client, subject, run_id, base, packet, packet_path, out, *, model=None, withheld=None):
+    """map-tree/6 (Main-Quiz v6, docs/changes/2026-12-01-main-quiz-v6-runner): 지도·포인트 단계 없이 `runner.root_v6`가 끝까지 돈다.
+
+    결과 검사는 서버와 같은 것(받은 문항으로 문서를 다시 조립해 대조)이다. 선지·순서 자산은 그 실행이 이미 만들어 둔 것을
+    올리기만 한다 — 게시 뒤에 모델을 다시 부르지 않는다. 자산 올리기가 실패해도 게시 결과는 그대로다."""
+    result_path = out / 'v6' / 'result.json'
+    if not result_path.exists():
+        args = [sys.executable, '-m', 'runner.root_v6', '--packet', str(packet_path.resolve()), '--out', str(out.resolve())]
+        if model: args += ['--model', model]
+        result = run_forwarded(args, cwd=Path(__file__).resolve().parents[1])
+        if result.returncode: return result.returncode
+    payload = json.loads(result_path.read_text(encoding='utf-8'))
+    validate_result(payload, packet)
+    if withheld:
+        from .page_exclusions import cited
+        hits = cited(payload.get('document'), withheld)
+        (out / 'withheld-citations.json').write_text(json.dumps(hits, ensure_ascii=False, indent=2), encoding='utf-8')
+        if hits: print(f'Quiz Bank {run_id}: 경고 — 제외 쪽을 가리키는 인용 {len(hits)}곳 (withheld-citations.json)', flush=True)
+    posted = client.call('PUT', base + '/result', payload)
+    if posted.get('status') != 'ready': raise ValueError('게시 완료 응답을 받지 못했습니다.')
+    (out / 'published.json').write_text(json.dumps(posted, ensure_ascii=False), encoding='utf-8')
+    print(f'Quiz Bank {run_id}: v6 문항 → 뿌리 학습 게시 완료', flush=True)
+    revision = payload['document']['revision']
+    from . import root_mcq, root_order
+    for module, name, label in ((root_mcq, 'mcq.json', '선지'), (root_order, 'order.json', '순서 맞추기')):
+        try:
+            folder = out / module.FOLDER
+            folder.mkdir(exist_ok=True)
+            path = folder / f'{revision}.json'
+            path.write_bytes((out / 'v6' / name).read_bytes())
+            module.upload(client, subject, run_id, path)
+            module._mark(path, revision)
+            print(f'Quiz Bank {run_id}: {label} 업로드 완료 ({path.name})', flush=True)
+        except Exception as error:  # noqa: BLE001 — 게시를 되돌리지 않는다
+            print(f'Quiz Bank {run_id}: {label} 업로드 실패 — {error}', flush=True)
+    return 0
+
+
+def _generate(client, subject, run_id, base, packet, packet_path, out, *, model=None, resume=None, withheld=None):
+    if packet.get('pipeline') == 'map-tree/6':
+        return _generate_v6(client, subject, run_id, base, packet, packet_path, out, model=model, withheld=withheld)
     # map-tree/1 runs the front stages first; the generator then works in <run>/generation on the derived packet.
     gen_out, gen_packet, gen_packet_path = out, packet, packet_path
-    # duplicates-only/1 and unplaced-only/1 (docs/changes/2026-11-15-unplaced-replace) start from the published run.
-    previous = duplicates_front(packet, out) if packet.get('duplicatesOnly') or packet.get('unplacedOnly') else None
+    # duplicates-only/1, unplaced-only/1 (docs/changes/2026-11-15-unplaced-replace) and presuppose-only/1
+    # (docs/changes/2026-11-15-tree-edge-goals) start from the published run.
+    flag = '--presuppose-of' if packet.get('presupposeOnly') else '--unplaced-of' if packet.get('unplacedOnly') else '--duplicates-of'
+    previous = duplicates_front(packet, out) if packet.get('duplicatesOnly') or packet.get('unplacedOnly') or packet.get('presupposeOnly') else None
     if packet.get('pipeline') is not None:
         gen_packet = map_tree_front(packet, out, model=model, resume=resume)
         if gen_packet is None: return 1
@@ -223,8 +269,14 @@ def _generate(client, subject, run_id, base, packet, packet_path, out, *, model=
     if previous is not None:
         # A map-tree packet is a source-assessment/2 packet: the native transport runs it (runner.root_native_json).
         if module != 'runner.root_native_json': raise ValueError('중복 재판정·못 붙은 문항 재배치는 map-tree 생성 packet만 받습니다.')
-        args += ['--unplaced-of' if packet.get('unplacedOnly') else '--duplicates-of', str(previous.resolve())]
-    if previous is None and (gen_out/'result.json').exists() and resume and gen_packet.get('generationPolicy')in('root-generation/3','root-generation/4'):
+        args += [flag, str(previous.resolve())]
+        if packet.get('presupposeOnly'):
+            # Fill mode (docs/changes/2026-11-17-fill-recovery): the operator's record for this lecture, if any, is
+            # frozen in the run folder the first time and passed to the generator. A malformed file holds the job.
+            from . import fill_goals
+            record = fill_goals.frozen(out, subject, run_id)
+            if record is not None: args += ['--fill', str(record.resolve())]
+    if previous is None and (gen_out/'result.json').exists() and resume and gen_packet.get('generationPolicy')in('root-generation/3','root-generation/4','root-generation/5'):
         set_aside_stale_result(gen_out,gen_packet,packet,resume)
     if (gen_out/'result.json').exists():payload=completed_result(gen_out,gen_packet)
     else:
@@ -233,6 +285,12 @@ def _generate(client, subject, run_id, base, packet, packet_path, out, *, model=
         payload = completed_result(gen_out,gen_packet)if is_v2_source(gen_packet)else json.loads((gen_out / 'result.json').read_text(encoding='utf-8'))
     validate_result(payload, packet)  # map-tree/1: re-derives gen_packet from the request, as the server does
     validate_continuations(gen_out,payload)
+    if withheld:
+        # No model saw those pages; a reference to one is reported, not blocked (the page shows only the notice).
+        from .page_exclusions import cited
+        hits = cited(payload.get('document'), withheld)
+        (out / 'withheld-citations.json').write_text(json.dumps(hits, ensure_ascii=False, indent=2), encoding='utf-8')
+        if hits: print(f'Quiz Bank {run_id}: 경고 — 제외 쪽을 가리키는 인용 {len(hits)}곳 (withheld-citations.json)', flush=True)
     posted = client.call('PUT', base + '/result', payload)
     if posted.get('status') != 'ready': raise ValueError('게시 완료 응답을 받지 못했습니다.')
     (out / 'published.json').write_text(json.dumps(posted, ensure_ascii=False), encoding='utf-8')
@@ -241,12 +299,22 @@ def _generate(client, subject, run_id, base, packet, packet_path, out, *, model=
         refresh(out,'published')
     print(f'Quiz Bank {run_id}: Concept map·포인트 → 뿌리 학습 게시 완료', flush=True)
     # Quiz Bank와 같은 핵심 근거·족보 지면(2026-11-08). 실패해도 게시 결과는 그대로다.
-    if previous is None or not reuse_evidence(client, subject, run_id, previous, gen_out, payload):
+    # presuppose-only/1 adds questions: their evidence is built as after any publication.
+    if previous is None or packet.get('presupposeOnly') or not reuse_evidence(client, subject, run_id, previous, gen_out, payload):
         from .root_evidence import publish as publish_evidence
         publish_evidence(client, subject, run_id, gen_out, gen_packet, payload, model=model, run=run_forwarded)
     # 선지도 게시 직후 기본으로 붙인다(2026-11-14 사용자 「기본으로 설정해줘」, docs/changes/2026-11-14-choices-by-default).
     # 같은 날 주관식 「선지 보기」와 객관식 모드의 선지를 하나로 합쳐(docs/changes/2026-11-14-choices-merge)
     # root_choices 대신 root_mcq(`root-mcq/2`)를 부른다. 실패해도 게시 결과는 그대로다.
+    # 순서 맞추기 판정(2026-11-18, docs/changes/2026-11-18-ordering-screen). 실패해도 게시 결과·선지는 그대로다.
+    # 둘은 게시된 판만 읽고 서로의 결과를 쓰지 않는다: 나란히 돌려 판정이 선지를 기다리지 않게 한다
+    # (docs/changes/2026-11-24-main-quiz-speed). 둘 다 실패를 예외로 올리지 않는다.
+    from concurrent.futures import ThreadPoolExecutor
     from .root_mcq import publish as publish_choices
-    publish_choices(client, subject, run_id, out, payload, model=model, run=run_forwarded)
+    from .root_order import publish as publish_order
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        after = [pool.submit(step, client, subject, run_id, out, payload, model=model, run=run_forwarded)
+                 for step in (publish_choices, publish_order)]
+        for step in after:
+            step.result()
     return 0

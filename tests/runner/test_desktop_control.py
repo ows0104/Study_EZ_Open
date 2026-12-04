@@ -13,8 +13,8 @@ from runner import agent, desktop_control as control
 
 def test_auto_start_boundary_and_once_only():
     timer = control.AutoStart(100)
-    assert not timer.due(159.999)
-    assert timer.due(160)
+    assert not timer.due(114.999)
+    assert timer.due(115)
     assert not timer.due(500)
 
 
@@ -80,6 +80,69 @@ def test_pause_prevents_claim_and_sweep(tmp_path):
     worker.sweep_subjects = lambda: pytest.fail('must not sweep')
     assert worker.tick() is False
     worker.sweep()
+
+
+def test_runner_off_takes_no_new_work_and_leaves_running_work_alone(tmp_path):
+    """「러너 끄기」는 멈춤이 아니다: 새 일감·쓸기만 막고 도는 편의 판정(decision)은 그대로다."""
+    worker = agent.Agent(None, tmp_path, tmp_path, announce=lambda *_: None)
+    control.set_stopping(tmp_path, True)
+    assert control.stopping(tmp_path) and control.decision(tmp_path) == ''
+    assert control.decision(tmp_path, '과목', '261102_01', 'pre') == ''
+    worker.claim = lambda *args: pytest.fail('must not claim')
+    worker.sweep_subjects = lambda: pytest.fail('must not sweep')
+    assert worker.tick() is False
+    worker.sweep()
+    assert worker.active == 0 and worker.may_leave()
+    control.set_stopping(tmp_path, False)
+    assert not worker.may_leave()
+    assert control.read(tmp_path) == {'paused': False, 'jobs': {}, 'stopping': False}
+
+
+def test_runner_off_waits_for_the_job_in_hand_before_leaving(tmp_path):
+    """일을 집은 일꾼이 있으면 러너는 안 내려간다 — 내려가면 그 편이 주인 없이 running으로 남는다."""
+    worker = agent.Agent(None, tmp_path, tmp_path, announce=lambda *_: None)
+    seen = []
+    def claim(slot):
+        control.set_stopping(tmp_path, True)   # the user turns the runner off while this worker is asking
+        seen.append((worker.active, worker.may_leave()))
+        return None
+    worker.claim = claim
+    worker.sweep_subjects = lambda: (['과목'], '')
+    assert worker.tick() is False
+    assert seen == [(1, False)]
+    assert worker.active == 0 and worker.may_leave()
+
+
+def test_runner_started_while_off_does_not_take_the_lock(tmp_path):
+    said = []
+    worker = agent.Agent(None, tmp_path, tmp_path, announce=said.append)
+    control.set_stopping(tmp_path, True)
+    worker.sweep_subjects = lambda: pytest.fail('must not look for work')
+    assert worker.loop(poll=0) == 0
+    assert not worker.lock_path().exists() and any('러너 켜기' in line for line in said)
+
+
+def test_runner_loop_leaves_by_itself_once_turned_off(tmp_path):
+    said = []
+    worker = agent.Agent(Client(), tmp_path, tmp_path, sweep_seconds=0, workers=1, announce=said.append)
+    worker.sweep_subjects = lambda: (['과목'], '')
+    def claim(slot):
+        control.set_stopping(tmp_path, True)
+        return None
+    worker.claim = claim
+    done = []
+    thread = threading.Thread(target=lambda: done.append(worker.loop(poll=1)), daemon=True)
+    thread.start()
+    thread.join(timeout=15)
+    assert done == [0] and not worker.lock_path().exists()
+    assert any('러너를 껐다' in line for line in said)
+
+
+def test_unreadable_control_file_refuses_the_power_switch(tmp_path):
+    (tmp_path / control.CONTROL).write_text('{broken', encoding='utf-8')
+    with pytest.raises(ValueError):
+        control.set_stopping(tmp_path, True)
+    assert not control.stopping(tmp_path) and control.decision(tmp_path) == 'paused'
 
 
 def test_pause_interrupts_real_child_and_preserves_output(tmp_path, monkeypatch):

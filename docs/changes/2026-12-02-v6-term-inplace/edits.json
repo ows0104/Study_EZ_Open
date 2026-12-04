@@ -1,0 +1,1646 @@
+{
+ "261130_01": [
+  {
+   "qid": "Q060",
+   "before": "황체가 분비하여 자궁속막을 분비기(secretory phase)에 들게 하는 호르몬은?",
+   "after": "황체(corpus luteum)가 분비하여 자궁속막(endometrium)을 분비기(secretory phase)에 들게 하는 호르몬은?",
+   "terms": [
+    "자궁속막(endometrium)",
+    "황체(corpus luteum)"
+   ]
+  }
+ ],
+ "261130_02": [
+  {
+   "qid": "Q003",
+   "before": "배란 직후 난모세포는 어느 분열의 어느 단계에 있는가?",
+   "after": "배란 직후 난모세포(oocyte)는 어느 분열의 어느 단계에 있는가?",
+   "terms": [
+    "난모세포(oocyte)"
+   ]
+  },
+  {
+   "qid": "Q006",
+   "before": "접합자의 세포 수를 늘리는 첫 분열 과정은 무엇인가?",
+   "after": "접합자(zygote)의 세포 수를 늘리는 첫 분열 과정은 무엇인가?",
+   "terms": [
+    "접합자(zygote)"
+   ]
+  },
+  {
+   "qid": "Q007",
+   "before": "접합자는 분할하면서 어디를 지나 어느 곳으로 이동하는가?",
+   "after": "접합자(zygote)는 분할하면서 어디를 지나 어느 곳으로 이동하는가?",
+   "terms": [
+    "접합자(zygote)"
+   ]
+  },
+  {
+   "qid": "Q008",
+   "before": "분할 과정에서 수정 후 약 30시간에 관찰되는 단계는?",
+   "after": "분할(cleavage) 과정에서 수정 후 약 30시간에 관찰되는 단계는?",
+   "terms": [
+    "분할(cleavage)"
+   ]
+  },
+  {
+   "qid": "Q009",
+   "before": "분할을 거쳐 16세포기의 빽빽한 세포덩이가 된 단계를 무엇이라고 하는가?",
+   "after": "분할(cleavage)을 거쳐 16세포기의 빽빽한 세포덩이가 된 단계를 무엇이라고 하는가?",
+   "terms": [
+    "분할(cleavage)"
+   ]
+  },
+  {
+   "qid": "Q010",
+   "before": "오디배가 되는 시점은 수정 후 약 며칠인가?",
+   "after": "오디배(morula)가 되는 시점은 수정 후 약 며칠인가?",
+   "terms": [
+    "오디배(morula)"
+   ]
+  },
+  {
+   "qid": "Q011",
+   "before": "화살표가 가리키는 분할 단계는?",
+   "after": "화살표가 가리키는 분할(cleavage) 단계는?",
+   "terms": [
+    "분할(cleavage)"
+   ]
+  },
+  {
+   "qid": "Q013",
+   "before": "오디배의 세포 사이에 액체 공간이 생기면서 형성되는 다음 단계는?",
+   "after": "오디배(morula)의 세포 사이에 액체 공간이 생기면서 형성되는 다음 단계는?",
+   "terms": [
+    "오디배(morula)"
+   ]
+  },
+  {
+   "qid": "Q014",
+   "before": "자궁안 도착과 착상 시작 사이, 초기 주머니배가 관찰되는 시점은 수정 후 약 언제인가?",
+   "after": "자궁안 도착과 착상 시작 사이, 초기 주머니배(blastocyst)가 관찰되는 시점은 수정 후 약 언제인가?",
+   "terms": [
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q015",
+   "before": "초기 주머니배에서 착상에 앞서 사라지는 바깥층은?",
+   "after": "초기 주머니배(blastocyst)에서 착상에 앞서 사라지는 바깥층은?",
+   "terms": [
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q016",
+   "before": "자궁안에 도착한 주머니배가 자궁속막에 붙고 파고드는 과정은?",
+   "after": "자궁안에 도착한 주머니배(blastocyst)가 자궁속막에 붙고 파고드는 과정은?",
+   "terms": [
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q019",
+   "before": "오디배 세포들 사이에 액체가 모여 생긴 공간은?",
+   "after": "오디배(morula) 세포들 사이에 액체가 모여 생긴 공간은?",
+   "terms": [
+    "오디배(morula)"
+   ]
+  },
+  {
+   "qid": "Q020",
+   "before": "주머니배의 세포는 위치에 따라 어떤 두 덩이로 구분되는가?",
+   "after": "주머니배(blastocyst)의 세포는 위치에 따라 어떤 두 덩이로 구분되는가?",
+   "terms": [
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q021",
+   "before": "주머니배의 속세포덩이를 무엇이라 하는가?",
+   "after": "주머니배(blastocyst)의 속세포덩이(inner cell mass)를 무엇이라 하는가?",
+   "terms": [
+    "속세포덩이(inner cell mass)",
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q022",
+   "before": "주머니배의 바깥세포덩이를 무엇이라 하는가?",
+   "after": "주머니배(blastocyst)의 바깥세포덩이(outer cell mass)를 무엇이라 하는가?",
+   "terms": [
+    "바깥세포덩이(outer cell mass)",
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q023",
+   "before": "영양막은 장차 어떤 기관의 일부를 이루는가?",
+   "after": "영양막(trophoblast)은 장차 어떤 기관의 일부를 이루는가?",
+   "terms": [
+    "영양막(trophoblast)"
+   ]
+  },
+  {
+   "qid": "Q024",
+   "before": "영양막에서 분비하는 융모성 호르몬은?",
+   "after": "영양막(trophoblast)에서 분비하는 융모성 호르몬은?",
+   "terms": [
+    "영양막(trophoblast)"
+   ]
+  },
+  {
+   "qid": "Q025",
+   "before": "착상이 시작될 때 주머니배에서 자궁속막을 파고드는 세포는?",
+   "after": "착상이 시작될 때 주머니배(blastocyst)에서 자궁속막을 파고드는 세포는?",
+   "terms": [
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q026",
+   "before": "장차 태반이 될 부분으로 hCG를 분비하는 구조는 그림의 어느 부분인가?",
+   "after": "장차 태반이 될 부분으로 hCG(융모성 성선자극호르몬)를 분비하는 구조는 그림의 어느 부분인가?",
+   "terms": [
+    "hCG(융모성 성선자극호르몬)"
+   ]
+  },
+  {
+   "qid": "Q027",
+   "before": "그림의 왼쪽 주머니배에서 배아모체는 어느 부분인가?",
+   "after": "그림의 왼쪽 주머니배(blastocyst)에서 배아모체(embryoblast)는 어느 부분인가?",
+   "terms": [
+    "주머니배(blastocyst)",
+    "배아모체(embryoblast)"
+   ]
+  },
+  {
+   "qid": "Q028",
+   "before": "발생 2주에 주머니배의 변화가 ‘쌍’으로 나타나는 세 갈래는?",
+   "after": "발생 2주에 주머니배(blastocyst)의 변화가 ‘쌍’으로 나타나는 세 갈래는?",
+   "terms": [
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q029",
+   "before": "배아모체가 두 층으로 배열하여 이루는 원반은?",
+   "after": "배아모체(embryoblast)가 두 층으로 배열하여 이루는 원반은?",
+   "terms": [
+    "배아모체(embryoblast)"
+   ]
+  },
+  {
+   "qid": "Q030",
+   "before": "두겹배아원반을 이루는 두 층은?",
+   "after": "두겹배아원반(bilaminar germ disc)을 이루는 두 층은?",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)"
+   ]
+  },
+  {
+   "qid": "Q031",
+   "before": "창자배형성(gastrulation) 때 위판은 배아 본체의 어떤 배엽을 만드는가?",
+   "after": "창자배형성(gastrulation) 때 위판(epiblast)은 배아 본체의 어떤 배엽을 만드는가?",
+   "terms": [
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q032",
+   "before": "아래판이 기여하는 내배엽은 무엇인가?",
+   "after": "아래판(hypoblast)이 기여하는 내배엽은 무엇인가?",
+   "terms": [
+    "아래판(hypoblast)"
+   ]
+  },
+  {
+   "qid": "Q033",
+   "before": "발생 2주에 영양막이 나뉘는 두 층은?",
+   "after": "발생 2주에 영양막(trophoblast)이 나뉘는 두 층은?",
+   "terms": [
+    "영양막(trophoblast)"
+   ]
+  },
+  {
+   "qid": "Q034",
+   "before": "두 영양막 층 중 배아원반 주변의 경계를 이루는 층은?",
+   "after": "두 영양막(trophoblast) 층 중 배아원반(embryonic disc) 주변의 경계를 이루는 층은?",
+   "terms": [
+    "배아원반(embryonic disc)",
+    "영양막(trophoblast)"
+   ]
+  },
+  {
+   "qid": "Q035",
+   "before": "두 영양막 층 중 자궁속막을 뚫고 들어가는 층은?",
+   "after": "두 영양막(trophoblast) 층 중 자궁속막을 뚫고 들어가는 층은?",
+   "terms": [
+    "영양막(trophoblast)"
+   ]
+  },
+  {
+   "qid": "Q036",
+   "before": "발생 2주 초의 주머니배에서 구분하는 두 공간은?",
+   "after": "발생 2주 초의 주머니배(blastocyst)에서 구분하는 두 공간은?",
+   "terms": [
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q037",
+   "before": "양막공간(amniotic cavity)은 두겹배아원반의 어느 층 쪽에 생기는가?",
+   "after": "양막공간(amniotic cavity)은 두겹배아원반(bilaminar germ disc)의 어느 층 쪽에 생기는가?",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)"
+   ]
+  },
+  {
+   "qid": "Q038",
+   "before": "초기 주머니배의 주머니배공간에서 이어지는 공간은?",
+   "after": "초기 주머니배(blastocyst)의 주머니배공간(blastocele)에서 이어지는 공간은?",
+   "terms": [
+    "주머니배공간(blastocele)",
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q039",
+   "before": "원시난황주머니는 두겹배아원반의 어느 층 쪽에 있는가?",
+   "after": "원시난황주머니(primitive yolk sac)는 두겹배아원반(bilaminar germ disc)의 어느 층 쪽에 있는가?",
+   "terms": [
+    "원시난황주머니(primitive yolk sac)",
+    "두겹배아원반(bilaminar germ disc)"
+   ]
+  },
+  {
+   "qid": "Q041",
+   "before": "9일째 융합영양막에 나타나는 작은 공간은?",
+   "after": "9일째 융합영양막(syncytiotrophoblast)에 나타나는 작은 공간은?",
+   "terms": [
+    "융합영양막(syncytiotrophoblast)"
+   ]
+  },
+  {
+   "qid": "Q042",
+   "before": "영양막공간으로 들어오는 것은 모체와 배아 중 어느 쪽의 혈액인가?",
+   "after": "영양막공간(trophoblastic lacuna)으로 들어오는 것은 모체와 배아 중 어느 쪽의 혈액인가?",
+   "terms": [
+    "영양막공간(trophoblastic lacuna)"
+   ]
+  },
+  {
+   "qid": "Q043",
+   "before": "체강밖공간을 둘러싸는 결합조직은?",
+   "after": "체강밖공간(exocoelomic cavity)을 둘러싸는 결합조직은?",
+   "terms": [
+    "체강밖공간(exocoelomic cavity)"
+   ]
+  },
+  {
+   "qid": "Q044",
+   "before": "체강밖공간을 둘러싸는 배아밖중배엽이 자리할 위치는 그림의 어느 부분인가?",
+   "after": "체강밖공간(exocoelomic cavity)을 둘러싸는 배아밖중배엽(extraembryonic mesoderm)이 자리할 위치는 그림의 어느 부분인가?",
+   "terms": [
+    "배아밖중배엽(extraembryonic mesoderm)",
+    "체강밖공간(exocoelomic cavity)"
+   ]
+  },
+  {
+   "qid": "Q045",
+   "before": "그림에서 융합영양막 사이에 생긴 영양막공간을 가리키는 표지는?",
+   "after": "그림에서 융합영양막(syncytiotrophoblast) 사이에 생긴 영양막공간(trophoblastic lacuna)을 가리키는 표지는?",
+   "terms": [
+    "융합영양막(syncytiotrophoblast)",
+    "영양막공간(trophoblastic lacuna)"
+   ]
+  },
+  {
+   "qid": "Q046",
+   "before": "12일째 영양막공간이 서로 합쳐지고 모체 혈액이 흘러들면서 마련되는 순환은?",
+   "after": "12일째 영양막공간(trophoblastic lacuna)이 서로 합쳐지고 모체 혈액이 흘러들면서 마련되는 순환은?",
+   "terms": [
+    "영양막공간(trophoblastic lacuna)"
+   ]
+  },
+  {
+   "qid": "Q047",
+   "before": "12일째 증식하는 배아밖중배엽 사이사이에 생기는 공간은?",
+   "after": "12일째 증식하는 배아밖중배엽(extraembryonic mesoderm) 사이사이에 생기는 공간은?",
+   "terms": [
+    "배아밖중배엽(extraembryonic mesoderm)"
+   ]
+  },
+  {
+   "qid": "Q048",
+   "before": "13일째 여러 배아밖체강이 합쳐져 생긴 하나의 큰 공간은?",
+   "after": "13일째 여러 배아밖체강(extraembryonic coelom)이 합쳐져 생긴 하나의 큰 공간은?",
+   "terms": [
+    "배아밖체강(extraembryonic coelom)"
+   ]
+  },
+  {
+   "qid": "Q049",
+   "before": "13일째 일차난황주머니 벽을 따라 자라 들어가 그 벽을 덮는 것은 어느 층의 세포인가?",
+   "after": "13일째 일차난황주머니(primary yolk sac) 벽을 따라 자라 들어가 그 벽을 덮는 것은 어느 층의 세포인가?",
+   "terms": [
+    "일차난황주머니(primary yolk sac)"
+   ]
+  },
+  {
+   "qid": "Q050",
+   "before": "일차난황주머니의 벽이 아래판 세포로 덮인 뒤의 난황주머니는?",
+   "after": "일차난황주머니(primary yolk sac)의 벽이 아래판(hypoblast) 세포로 덮인 뒤의 난황주머니는?",
+   "terms": [
+    "일차난황주머니(primary yolk sac)",
+    "아래판(hypoblast)"
+   ]
+  },
+  {
+   "qid": "Q052",
+   "before": "13일째 주머니배에서 두겹배아원반의 위판 쪽 작은 공간, 아래판 쪽 주머니, 둘을 둘러싸는 큰 공간의 이름을 각각 쓰시오.",
+   "after": "13일째 주머니배(blastocyst)에서 두겹배아원반(bilaminar germ disc)의 위판(epiblast) 쪽 작은 공간, 아래판(hypoblast) 쪽 주머니, 둘을 둘러싸는 큰 공간의 이름을 각각 쓰시오.",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)",
+    "주머니배(blastocyst)",
+    "아래판(hypoblast)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q054",
+   "before": "그림에서 이차난황주머니와 융모막공간은 각각 어느 표지가 가리키는가?",
+   "after": "그림에서 이차난황주머니(secondary yolk sac)와 융모막공간(chorionic cavity)은 각각 어느 표지가 가리키는가?",
+   "terms": [
+    "이차난황주머니(secondary yolk sac)",
+    "융모막공간(chorionic cavity)"
+   ]
+  },
+  {
+   "qid": "Q055",
+   "before": "발생 14일 무렵, 여전히 납작한 두겹배아원반의 일부가 두꺼워질 때 그곳의 아래판 세포는 어떤 형태로 바뀌는가?",
+   "after": "발생 14일 무렵, 여전히 납작한 두겹배아원반(bilaminar germ disc)의 일부가 두꺼워질 때 그곳의 아래판(hypoblast) 세포는 어떤 형태로 바뀌는가?",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)",
+    "아래판(hypoblast)"
+   ]
+  },
+  {
+   "qid": "Q056",
+   "before": "발생 14일 무렵 두겹배아원반에 생겨 입의 위치를 표시하는 구조는?",
+   "after": "발생 14일 무렵 두겹배아원반(bilaminar germ disc)에 생겨 입의 위치를 표시하는 구조는?",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)"
+   ]
+  },
+  {
+   "qid": "Q057",
+   "before": "두겹배아원반에서 일부 아래판 세포가 columnar 형태로 바뀌어 두경부의 organizer가 된다. 이 구조는?",
+   "after": "두겹배아원반(bilaminar germ disc)에서 일부 아래판(hypoblast) 세포가 columnar 형태로 바뀌어 두경부의 organizer가 된다. 이 구조는?",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)",
+    "아래판(hypoblast)"
+   ]
+  },
+  {
+   "qid": "Q059",
+   "before": "넓은 융모막공간이 생긴 뒤에도 초기 배아를 융모막에 이어 주는 구조는?",
+   "after": "넓은 융모막공간(chorionic cavity)이 생긴 뒤에도 초기 배아를 융모막(chorion)에 이어 주는 구조는?",
+   "terms": [
+    "융모막공간(chorionic cavity)",
+    "융모막(chorion)"
+   ]
+  },
+  {
+   "qid": "Q060",
+   "before": "연결줄기는 장차 어떤 구조의 일부가 되는가?",
+   "after": "연결줄기(connecting stalk)는 장차 어떤 구조의 일부가 되는가?",
+   "terms": [
+    "연결줄기(connecting stalk)"
+   ]
+  },
+  {
+   "qid": "Q061",
+   "before": "배아밖체강이 나타나는 시기에 배아밖중배엽은 어떤 두 층으로 구분되는가?",
+   "after": "배아밖체강(extraembryonic coelom)이 나타나는 시기에 배아밖중배엽은 어떤 두 층으로 구분되는가?",
+   "terms": [
+    "배아밖체강(extraembryonic coelom)"
+   ]
+  },
+  {
+   "qid": "Q062",
+   "before": "배아밖중배엽 중 영양막과 양막 쪽을 덮는 층은?",
+   "after": "배아밖중배엽 중 영양막(trophoblast)과 양막(amnion) 쪽을 덮는 층은?",
+   "terms": [
+    "영양막(trophoblast)",
+    "양막(amnion)"
+   ]
+  },
+  {
+   "qid": "Q065",
+   "before": "처음 위판 쪽에 있던 양막공간이 배아 전체로 둘러싸는 범위를 넓혀 갈 때, 배아에서는 어떤 형태 변화가 일어나는가?",
+   "after": "처음 위판(epiblast) 쪽에 있던 양막공간(amniotic cavity)이 배아 전체로 둘러싸는 범위를 넓혀 갈 때, 배아에서는 어떤 형태 변화가 일어나는가?",
+   "terms": [
+    "양막공간(amniotic cavity)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q066",
+   "before": "배아접힘이 진행할 때 팽창하여 주된 공간이 되는 것은?",
+   "after": "배아접힘(embryonic folding)이 진행할 때 팽창하여 주된 공간이 되는 것은?",
+   "terms": [
+    "배아접힘(embryonic folding)"
+   ]
+  },
+  {
+   "qid": "Q067",
+   "before": "배아접힘 뒤 태아를 바로 둘러싸는 막은 양막과 융모막 중 무엇인가?",
+   "after": "배아접힘(embryonic folding) 뒤 태아를 바로 둘러싸는 막은 양막과 융모막(chorion) 중 무엇인가?",
+   "terms": [
+    "배아접힘(embryonic folding)",
+    "융모막(chorion)"
+   ]
+  },
+  {
+   "qid": "Q068",
+   "before": "융모막공간이 아직 남아 있는 시기에, 양막에 싸인 태아가 떠 있는 바깥쪽 공간은?",
+   "after": "융모막공간이 아직 남아 있는 시기에, 양막(amnion)에 싸인 태아가 떠 있는 바깥쪽 공간은?",
+   "terms": [
+    "양막(amnion)"
+   ]
+  },
+  {
+   "qid": "Q070",
+   "before": "양막공간의 팽창이 계속되면 바깥쪽 융모막공간은 어떻게 되는가?",
+   "after": "양막공간(amniotic cavity)의 팽창이 계속되면 바깥쪽 융모막공간(chorionic cavity)은 어떻게 되는가?",
+   "terms": [
+    "융모막공간(chorionic cavity)",
+    "양막공간(amniotic cavity)"
+   ]
+  },
+  {
+   "qid": "Q071",
+   "before": "분할(cleavage) 때 접합자의 세포 수를 늘리는 분열의 종류는?",
+   "after": "분할(cleavage) 때 접합자(zygote)의 세포 수를 늘리는 분열의 종류는?",
+   "terms": [
+    "접합자(zygote)"
+   ]
+  },
+  {
+   "qid": "Q072",
+   "before": "정자와 난자의 세포막이 융합한 뒤 난모세포에서 완료되는 분열은?",
+   "after": "정자와 난자의 세포막이 융합한 뒤 난모세포(oocyte)에서 완료되는 분열은?",
+   "terms": [
+    "난모세포(oocyte)"
+   ]
+  },
+  {
+   "qid": "Q073",
+   "before": "주머니배가 착상을 시작할 때 자궁속막은 어느 주기인가?",
+   "after": "주머니배(blastocyst)가 착상을 시작할 때 자궁속막은 어느 주기인가?",
+   "terms": [
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q074",
+   "before": "두겹배아원반의 두 층 중 배아 본체(embryo proper)의 기원이 되는 층은?",
+   "after": "두겹배아원반(bilaminar germ disc)의 두 층 중 배아 본체(embryo proper)의 기원이 되는 층은?",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)"
+   ]
+  },
+  {
+   "qid": "Q075",
+   "before": "국소 비후가 일어나기 전, 난황주머니에 접하는 아래판 세포는 어떤 모양인가?",
+   "after": "국소 비후가 일어나기 전, 난황주머니에 접하는 아래판(hypoblast) 세포는 어떤 모양인가?",
+   "terms": [
+    "아래판(hypoblast)"
+   ]
+  },
+  {
+   "qid": "Q076",
+   "before": "양막에 접하는 위판 세포는 어떤 모양인가?",
+   "after": "양막(amnion)에 접하는 위판(epiblast) 세포는 어떤 모양인가?",
+   "terms": [
+    "위판(epiblast)",
+    "양막(amnion)"
+   ]
+  },
+  {
+   "qid": "Q078",
+   "before": "prechordal plate가 형성될 때 두겹배아원반의 어느 층이 국소적으로 두꺼워지는가?",
+   "after": "prechordal plate가 형성될 때 두겹배아원반(bilaminar germ disc)의 어느 층이 국소적으로 두꺼워지는가?",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)"
+   ]
+  },
+  {
+   "qid": "Q079",
+   "before": "초기 양막공간의 지붕 쪽을 이루는 세포는?",
+   "after": "초기 양막공간(amniotic cavity)의 지붕 쪽을 이루는 세포는?",
+   "terms": [
+    "양막공간(amniotic cavity)"
+   ]
+  },
+  {
+   "qid": "Q081",
+   "before": "9일째 원시난황주머니의 벽에서 세포영양막 쪽을 따라 이어지는 얇은 막은?",
+   "after": "9일째 원시난황주머니(primitive yolk sac)의 벽에서 세포영양막(cytotrophoblast) 쪽을 따라 이어지는 얇은 막은?",
+   "terms": [
+    "원시난황주머니(primitive yolk sac)",
+    "세포영양막(cytotrophoblast)"
+   ]
+  },
+  {
+   "qid": "Q082",
+   "before": "체강밖공간을 둘러싸는 배아밖중배엽은 어느 두 층 사이에 자리하는가?",
+   "after": "체강밖공간(exocoelomic cavity)을 둘러싸는 배아밖중배엽(extraembryonic mesoderm)은 어느 두 층 사이에 자리하는가?",
+   "terms": [
+    "배아밖중배엽(extraembryonic mesoderm)",
+    "체강밖공간(exocoelomic cavity)"
+   ]
+  },
+  {
+   "qid": "Q083",
+   "before": "9일째 원시난황주머니와 같은 공간을 가리키는 다른 이름은?",
+   "after": "9일째 원시난황주머니(primitive yolk sac)와 같은 공간을 가리키는 다른 이름은?",
+   "terms": [
+    "원시난황주머니(primitive yolk sac)"
+   ]
+  },
+  {
+   "qid": "Q084",
+   "before": "영양막공간으로 모체 혈액이 들어오는 통로가 열리려면, 융합영양막이 자궁속막의 어떤 구조를 침식하는가?",
+   "after": "영양막공간(trophoblastic lacuna)으로 모체 혈액이 들어오는 통로가 열리려면, 융합영양막(syncytiotrophoblast)이 자궁속막의 어떤 구조를 침식하는가?",
+   "terms": [
+    "융합영양막(syncytiotrophoblast)",
+    "영양막공간(trophoblastic lacuna)"
+   ]
+  },
+  {
+   "qid": "Q085",
+   "before": "13일째 주머니배에서 융모막공간 안에 보이며 이차난황주머니와는 떨어져 있는 작은 주머니는?",
+   "after": "13일째 주머니배(blastocyst)에서 융모막공간(chorionic cavity) 안에 보이며 이차난황주머니(secondary yolk sac)와는 떨어져 있는 작은 주머니는?",
+   "terms": [
+    "이차난황주머니(secondary yolk sac)",
+    "융모막공간(chorionic cavity)",
+    "주머니배(blastocyst)"
+   ]
+  },
+  {
+   "qid": "Q086",
+   "before": "융모막(chorion)의 영양막 성분은 어느 두 층인가?",
+   "after": "융모막(chorion)의 영양막(trophoblast) 성분은 어느 두 층인가?",
+   "terms": [
+    "영양막(trophoblast)"
+   ]
+  },
+  {
+   "qid": "Q087",
+   "before": "13일째 융모막판(chorionic plate)에서 세포영양막 안쪽에 맞닿는 배아밖중배엽은?",
+   "after": "13일째 융모막판(chorionic plate)에서 세포영양막(cytotrophoblast) 안쪽에 맞닿는 배아밖중배엽(extraembryonic mesoderm)은?",
+   "terms": [
+    "배아밖중배엽(extraembryonic mesoderm)",
+    "세포영양막(cytotrophoblast)"
+   ]
+  },
+  {
+   "qid": "Q088",
+   "before": "일차융모의 중심부를 채우는 세포는?",
+   "after": "일차융모(primary villus)의 중심부를 채우는 세포는?",
+   "terms": [
+    "일차융모(primary villus)"
+   ]
+  },
+  {
+   "qid": "Q089",
+   "before": "두 화살표 사이에서 국소적으로 두꺼워진 노란색 세포층은 두겹배아원반의 어느 층인가?",
+   "after": "두 화살표 사이에서 국소적으로 두꺼워진 노란색 세포층은 두겹배아원반(bilaminar germ disc)의 어느 층인가?",
+   "terms": [
+    "두겹배아원반(bilaminar germ disc)"
+   ]
+  },
+  {
+   "qid": "Q091",
+   "before": "배아접힘이 진행된 뒤 양막공간은 배아의 어느 범위까지 둘러싸는가?",
+   "after": "배아접힘(embryonic folding)이 진행된 뒤 양막공간(amniotic cavity)은 배아의 어느 범위까지 둘러싸는가?",
+   "terms": [
+    "양막공간(amniotic cavity)",
+    "배아접힘(embryonic folding)"
+   ]
+  },
+  {
+   "qid": "Q092",
+   "before": "태반을 이루는 계통으로 분화하며 hCG를 분비하는 주머니배의 세포덩이는?",
+   "after": "태반을 이루는 계통으로 분화하며 hCG(융모성 성선자극호르몬)를 분비하는 주머니배(blastocyst)의 세포덩이는?",
+   "terms": [
+    "주머니배(blastocyst)",
+    "hCG(융모성 성선자극호르몬)"
+   ]
+  },
+  {
+   "qid": "Q093",
+   "before": "13일째 융합영양막의 혈액 찬 영양막공간과 이어지는 모체 혈관은?",
+   "after": "13일째 융합영양막(syncytiotrophoblast)의 혈액 찬 영양막공간(trophoblastic lacuna)과 이어지는 모체 혈관은?",
+   "terms": [
+    "융합영양막(syncytiotrophoblast)",
+    "영양막공간(trophoblastic lacuna)"
+   ]
+  },
+  {
+   "qid": "Q094",
+   "before": "13일째 주머니배 단면에서 배아원반 머리 쪽의 장차 입이 생길 경계에 표시되는 막은?",
+   "after": "13일째 주머니배(blastocyst) 단면에서 배아원반(embryonic disc) 머리 쪽의 장차 입이 생길 경계에 표시되는 막은?",
+   "terms": [
+    "주머니배(blastocyst)",
+    "배아원반(embryonic disc)"
+   ]
+  }
+ ],
+ "261130_03": [
+  {
+   "qid": "Q002",
+   "before": "창자배형성의 시작을 알리는 구조는?",
+   "after": "창자배형성(gastrulation)의 시작을 알리는 구조는?",
+   "terms": [
+    "창자배형성(gastrulation)"
+   ]
+  },
+  {
+   "qid": "Q005",
+   "before": "위판 표면에서 원시선이 나타나는 쪽은?",
+   "after": "위판(epiblast) 표면에서 원시선(primitive streak)이 나타나는 쪽은?",
+   "terms": [
+    "원시선(primitive streak)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q008",
+   "before": "원시선이 처음 나타날 때 위판 세포는 원반의 어디로 이동하는가?",
+   "after": "원시선(primitive streak)이 처음 나타날 때 위판(epiblast) 세포는 원반의 어디로 이동하는가?",
+   "terms": [
+    "원시선(primitive streak)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q009",
+   "before": "원시선의 머리쪽 끝에서 솟아오르는 구조는?",
+   "after": "원시선(primitive streak)의 머리쪽 끝에서 솟아오르는 구조는?",
+   "terms": [
+    "원시선(primitive streak)"
+   ]
+  },
+  {
+   "qid": "Q010",
+   "before": "원시결절 중심부의 깊은 함몰은?",
+   "after": "원시결절(primitive node) 중심부의 깊은 함몰은?",
+   "terms": [
+    "원시결절(primitive node)"
+   ]
+  },
+  {
+   "qid": "Q012",
+   "before": "창자배형성이 마련하는 세 배엽은?",
+   "after": "창자배형성(gastrulation)이 마련하는 세 배엽은?",
+   "terms": [
+    "창자배형성(gastrulation)"
+   ]
+  },
+  {
+   "qid": "Q013",
+   "before": "중배엽이 될 위판 세포는 원반의 어느 구조를 거쳐 안으로 들어가는가?",
+   "after": "중배엽이 될 위판(epiblast) 세포는 원반의 어느 구조를 거쳐 안으로 들어가는가?",
+   "terms": [
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q014",
+   "before": "위판 세포가 원시선을 거쳐 들어가면 어떤 세포 집단을 이루는가?",
+   "after": "위판(epiblast) 세포가 원시선(primitive streak)을 거쳐 들어가면 어떤 세포 집단을 이루는가?",
+   "terms": [
+    "원시선(primitive streak)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q015",
+   "before": "위판에서 먼저 함입해 아래판을 대체하는 세포는 어느 층을 이루는가?",
+   "after": "위판(epiblast)에서 먼저 함입해 아래판(hypoblast)을 대체하는 세포는 어느 층을 이루는가?",
+   "terms": [
+    "아래판(hypoblast)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q017",
+   "before": "함입하지 않고 표면에 남은 위판 세포가 이루는 층은?",
+   "after": "함입하지 않고 표면에 남은 위판(epiblast) 세포가 이루는 층은?",
+   "terms": [
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q018",
+   "before": "원시선이 나타난 뒤 확립되는 세 배엽을 형성 순서대로 쓰시오.",
+   "after": "원시선(primitive streak)이 나타난 뒤 확립되는 세 배엽을 형성 순서대로 쓰시오.",
+   "terms": [
+    "원시선(primitive streak)"
+   ]
+  },
+  {
+   "qid": "Q020",
+   "before": "위판과 아래판이 계속 맞닿아 있는 두 곳은?",
+   "after": "위판(epiblast)과 아래판(hypoblast)이 계속 맞닿아 있는 두 곳은?",
+   "terms": [
+    "아래판(hypoblast)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q021",
+   "before": "위판과 아래판이 접촉을 유지하는 머리쪽 척삭앞판 부위에는 장차 무엇이 생기는가?",
+   "after": "위판(epiblast)과 아래판(hypoblast)이 접촉을 유지하는 머리쪽 척삭앞판(prechordal plate) 부위에는 장차 무엇이 생기는가?",
+   "terms": [
+    "척삭앞판(prechordal plate)",
+    "아래판(hypoblast)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q027",
+   "before": "척삭의 기원이 되는 정중선의 중배엽은?",
+   "after": "척삭(notochord)의 기원이 되는 정중선의 중배엽은?",
+   "terms": [
+    "척삭(notochord)"
+   ]
+  },
+  {
+   "qid": "Q028",
+   "before": "정중선의 중간엽 세포에서 척삭이 되기까지 나타나는 구조를 순서대로 쓰시오.",
+   "after": "정중선의 중간엽 세포(mesenchymal cells)에서 척삭이 되기까지 나타나는 구조를 순서대로 쓰시오.",
+   "terms": [
+    "중간엽 세포(mesenchymal cells)"
+   ]
+  },
+  {
+   "qid": "Q029",
+   "before": "척삭판은 내배엽에 붙은 채로 척삭이 된다.",
+   "after": "척삭판(notochordal plate)은 내배엽에 붙은 채로 척삭(notochord)이 된다.",
+   "terms": [
+    "척삭판(notochordal plate)",
+    "척삭(notochord)"
+   ]
+  },
+  {
+   "qid": "Q030",
+   "before": "척삭은 배아 발달에서 어떤 세 가지 역할을 하는가?",
+   "after": "척삭(notochord)은 배아 발달에서 어떤 세 가지 역할을 하는가?",
+   "terms": [
+    "척삭(notochord)"
+   ]
+  },
+  {
+   "qid": "Q031",
+   "before": "척삭의 성인 잔여물은 무엇인가?",
+   "after": "척삭(notochord)의 성인 잔여물은 무엇인가?",
+   "terms": [
+    "척삭(notochord)"
+   ]
+  },
+  {
+   "qid": "Q035",
+   "before": "척삭 바로 위의 외배엽 세포는 척삭의 신호를 받아 무엇으로 분화하는가?",
+   "after": "척삭(notochord) 바로 위의 외배엽 세포는 척삭의 신호를 받아 무엇으로 분화하는가?",
+   "terms": [
+    "척삭(notochord)"
+   ]
+  },
+  {
+   "qid": "Q036",
+   "before": "신경외배엽 세포가 차지하는 두꺼워진 구역을 무엇이라 하는가?",
+   "after": "신경외배엽(neurectoderm) 세포가 차지하는 두꺼워진 구역을 무엇이라 하는가?",
+   "terms": [
+    "신경외배엽(neurectoderm)"
+   ]
+  },
+  {
+   "qid": "Q038",
+   "before": "신경주름이 만나 신경외배엽이 닫힐 때 신경관 바깥에서 서로 이어지는 외배엽은?",
+   "after": "신경주름(neural fold)이 만나 신경외배엽(neurectoderm)이 닫힐 때 신경관(neural tube) 바깥에서 서로 이어지는 외배엽은?",
+   "terms": [
+    "신경외배엽(neurectoderm)",
+    "신경주름(neural fold)",
+    "신경관(neural tube)"
+   ]
+  },
+  {
+   "qid": "Q039",
+   "before": "신경관이 장차 형성하는 두 중추신경계통 구조는?",
+   "after": "신경관(neural tube)이 장차 형성하는 두 중추신경계통 구조는?",
+   "terms": [
+    "신경관(neural tube)"
+   ]
+  },
+  {
+   "qid": "Q040",
+   "before": "신경관이 닫힐 때 신경관과 표면 외배엽 사이 경계에서 분리되는 세포는?",
+   "after": "신경관(neural tube)이 닫힐 때 신경관과 표면 외배엽 사이 경계에서 분리되는 세포는?",
+   "terms": [
+    "신경관(neural tube)"
+   ]
+  },
+  {
+   "qid": "Q041",
+   "before": "신경능선세포는 신경관 자체를 이루지 않는다.",
+   "after": "신경능선세포(neural crest cell)는 신경관(neural tube) 자체를 이루지 않는다.",
+   "terms": [
+    "신경능선세포(neural crest cell)",
+    "신경관(neural tube)"
+   ]
+  },
+  {
+   "qid": "Q042",
+   "before": "신경능선세포가 만드는 성분을 크게 두 갈래로 나누면?",
+   "after": "신경능선세포(neural crest cell)가 만드는 성분을 크게 두 갈래로 나누면?",
+   "terms": [
+    "신경능선세포(neural crest cell)"
+   ]
+  },
+  {
+   "qid": "Q043",
+   "before": "신경능선세포가 만드는 신경절 가운데 척수신경의 뒤뿌리에 있는 것은?",
+   "after": "신경능선세포(neural crest cell)가 만드는 신경절 가운데 척수신경의 뒤뿌리에 있는 것은?",
+   "terms": [
+    "신경능선세포(neural crest cell)"
+   ]
+  },
+  {
+   "qid": "Q044",
+   "before": "부신 속질에서 신경능선세포로부터 비롯되는 세포는?",
+   "after": "부신 속질에서 신경능선세포(neural crest cell)로부터 비롯되는 세포는?",
+   "terms": [
+    "신경능선세포(neural crest cell)"
+   ]
+  },
+  {
+   "qid": "Q045",
+   "before": "피부에서 신경능선세포로부터 비롯되는 세포는?",
+   "after": "피부에서 신경능선세포(neural crest cell)로부터 비롯되는 세포는?",
+   "terms": [
+    "신경능선세포(neural crest cell)"
+   ]
+  },
+  {
+   "qid": "Q046",
+   "before": "상아질모세포(odontoblast)는 신경능선세포 유래이다.",
+   "after": "상아질모세포(odontoblast)는 신경능선세포(neural crest cell) 유래이다.",
+   "terms": [
+    "신경능선세포(neural crest cell)"
+   ]
+  },
+  {
+   "qid": "Q047",
+   "before": "신경능선세포에서 유래하지 않는 것은?",
+   "after": "신경능선세포(neural crest cell)에서 유래하지 않는 것은?",
+   "terms": [
+    "신경능선세포(neural crest cell)"
+   ]
+  },
+  {
+   "qid": "Q048",
+   "before": "척삭 양쪽에서 중배엽이 분절되어 생기는 구조는?",
+   "after": "척삭(notochord) 양쪽에서 중배엽이 분절되어 생기는 구조는?",
+   "terms": [
+    "척삭(notochord)"
+   ]
+  },
+  {
+   "qid": "Q049",
+   "before": "몸분절로 분절되는 중배엽은?",
+   "after": "몸분절(somite)로 분절되는 중배엽은?",
+   "terms": [
+    "몸분절(somite)"
+   ]
+  },
+  {
+   "qid": "Q050",
+   "before": "배아 횡단면에서 몸분절을 가리키는 문자는?",
+   "after": "배아 횡단면에서 몸분절(somite)을 가리키는 문자는?",
+   "terms": [
+    "몸분절(somite)"
+   ]
+  },
+  {
+   "qid": "Q051",
+   "before": "발생 3주에 세 배엽과 신경계통의 초기 구조, 몸분절 외에 몸의 공간 및 순환계와 관련하여 형성이 시작되는 것은?",
+   "after": "발생 3주에 세 배엽과 신경계통의 초기 구조, 몸분절(somite) 외에 몸의 공간 및 순환계와 관련하여 형성이 시작되는 것은?",
+   "terms": [
+    "몸분절(somite)"
+   ]
+  },
+  {
+   "qid": "Q054",
+   "before": "두겹배아원반에서 위판 바로 아래에 놓이는 층은?",
+   "after": "두겹배아원반에서 위판(epiblast) 바로 아래에 놓이는 층은?",
+   "terms": [
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q055",
+   "before": "위판의 꼬리쪽 정중선에 생기는 원시선은 표면에서 어떤 모양인가?",
+   "after": "위판(epiblast)의 꼬리쪽 정중선에 생기는 원시선(primitive streak)은 표면에서 어떤 모양인가?",
+   "terms": [
+    "원시선(primitive streak)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q056",
+   "before": "원시선은 발생 며칠경에 처음 나타나는가?",
+   "after": "원시선(primitive streak)은 발생 며칠경에 처음 나타나는가?",
+   "terms": [
+    "원시선(primitive streak)"
+   ]
+  },
+  {
+   "qid": "Q057",
+   "before": "위판과 아래판이 꼬리쪽에서 맞닿는 배설강판 부위에는 장차 무엇이 생기는가?",
+   "after": "위판(epiblast)과 아래판(hypoblast)이 꼬리쪽에서 맞닿는 배설강판(cloacal plate) 부위에는 장차 무엇이 생기는가?",
+   "terms": [
+    "배설강판(cloacal plate)",
+    "아래판(hypoblast)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q058",
+   "before": "중배엽이 될 위판 세포가 원시선 부위에서 함입할 때 지나는 오목한 통로는?",
+   "after": "중배엽이 될 위판(epiblast) 세포가 원시선(primitive streak) 부위에서 함입할 때 지나는 오목한 통로는?",
+   "terms": [
+    "원시선(primitive streak)",
+    "위판(epiblast)"
+   ]
+  },
+  {
+   "qid": "Q059",
+   "before": "정중선의 중간엽 세포가 척삭 형성을 시작할 때 먼저 만드는 구조는?",
+   "after": "정중선의 중간엽 세포(mesenchymal cells)가 척삭 형성을 시작할 때 먼저 만드는 구조는?",
+   "terms": [
+    "중간엽 세포(mesenchymal cells)"
+   ]
+  },
+  {
+   "qid": "Q061",
+   "before": "꼬리측 창자배형성은 몸의 어느 부분의 바탕을 만드는가?",
+   "after": "꼬리측 창자배형성(gastrulation)은 몸의 어느 부분의 바탕을 만드는가?",
+   "terms": [
+    "창자배형성(gastrulation)"
+   ]
+  },
+  {
+   "qid": "Q062",
+   "before": "신경판이 접힐 때 신경고랑 양쪽에서 솟아 서로 만나는 구조는?",
+   "after": "신경판(neural plate)이 접힐 때 신경고랑(neural groove) 양쪽에서 솟아 서로 만나는 구조는?",
+   "terms": [
+    "신경고랑(neural groove)",
+    "신경판(neural plate)"
+   ]
+  },
+  {
+   "qid": "Q063",
+   "before": "신경관이 닫힐 때 피부외배엽과 신경외배엽 중 어느 쪽이 서로 붙어 신경관을 이루는가?",
+   "after": "신경관(neural tube)이 닫힐 때 피부외배엽(skin ectoderm)과 신경외배엽 중 어느 쪽이 서로 붙어 신경관을 이루는가?",
+   "terms": [
+    "피부외배엽(skin ectoderm)",
+    "신경관(neural tube)"
+   ]
+  },
+  {
+   "qid": "Q064",
+   "before": "신경능선세포는 어떤 두 조직이 만나는 경계에서 유래하는가?",
+   "after": "신경능선세포(neural crest cell)는 어떤 두 조직이 만나는 경계에서 유래하는가?",
+   "terms": [
+    "신경능선세포(neural crest cell)"
+   ]
+  },
+  {
+   "qid": "Q065",
+   "before": "배아 횡단면에서 몸분절과 가쪽판중배엽 사이의 중배엽은?",
+   "after": "배아 횡단면에서 몸분절(somite)과 가쪽판중배엽(lateral plate mesoderm) 사이의 중배엽은?",
+   "terms": [
+    "가쪽판중배엽(lateral plate mesoderm)",
+    "몸분절(somite)"
+   ]
+  },
+  {
+   "qid": "Q066",
+   "before": "가쪽판중배엽이 두 층으로 나뉠 때 그 사이에 생기는 공간은?",
+   "after": "가쪽판중배엽(lateral plate mesoderm)이 두 층으로 나뉠 때 그 사이에 생기는 공간은?",
+   "terms": [
+    "가쪽판중배엽(lateral plate mesoderm)"
+   ]
+  },
+  {
+   "qid": "Q067",
+   "before": "배아 횡단면에서 한 쌍의 몸분절 사이 등쪽 정중선에 놓이는, 가운데 내강이 있는 구조는?",
+   "after": "배아 횡단면에서 한 쌍의 몸분절(somite) 사이 등쪽 정중선에 놓이는, 가운데 내강이 있는 구조는?",
+   "terms": [
+    "몸분절(somite)"
+   ]
+  },
+  {
+   "qid": "Q069",
+   "before": "몸분절의 배쪽과 안쪽 벽 세포가 흩어져 나가 이루는 분절은?",
+   "after": "몸분절(somite)의 배쪽과 안쪽 벽 세포가 흩어져 나가 이루는 분절은?",
+   "terms": [
+    "몸분절(somite)"
+   ]
+  },
+  {
+   "qid": "Q070",
+   "before": "뼈분절 세포가 흩어져 나가 이루는 배아 조직은?",
+   "after": "뼈분절(sclerotome) 세포가 흩어져 나가 이루는 배아 조직은?",
+   "terms": [
+    "뼈분절(sclerotome)"
+   ]
+  },
+  {
+   "qid": "Q071",
+   "before": "표피의 기원이 외배엽인 것과 달리, 몸분절에서 해당 부위 진피를 형성하는 부분은?",
+   "after": "표피의 기원이 외배엽인 것과 달리, 몸분절(somite)에서 해당 부위 진피를 형성하는 부분은?",
+   "terms": [
+    "몸분절(somite)"
+   ]
+  },
+  {
+   "qid": "Q072",
+   "before": "몸분절에서 근육의 전구체가 되는 부분은?",
+   "after": "몸분절(somite)에서 근육의 전구체가 되는 부분은?",
+   "terms": [
+    "몸분절(somite)"
+   ]
+  }
+ ],
+ "261130_05": [
+  {
+   "qid": "Q099",
+   "before": "CRL로 임신 주수를 추정할 때 측정할 수 있는 마지막 주수는?",
+   "after": "CRL(머리엉덩길이)로 임신 주수를 추정할 때 측정할 수 있는 마지막 주수는?",
+   "terms": [
+    "CRL(머리엉덩길이)"
+   ]
+  }
+ ],
+ "261130_06": [
+  {
+   "qid": "Q010",
+   "before": "만 4세 이후 이차성징 발현 전 정상 연간 키 성장속도는?",
+   "after": "만 4세 이후 이차성징 발현 전 정상 연간 키 성장속도(Growth Velocity)는?",
+   "terms": [
+    "연간 키 성장속도(Growth Velocity)"
+   ]
+  },
+  {
+   "qid": "Q014",
+   "before": "여아에서 유방멍울이 나타나는 정상 연령 범위는?",
+   "after": "여아에서 유방멍울(breast budding)이 나타나는 정상 연령 범위는?",
+   "terms": [
+    "유방멍울(breast budding)"
+   ]
+  },
+  {
+   "qid": "Q017",
+   "before": "7세 여아에서 유방멍울이 관찰된다. 정상 발현 범위와 비교할 때 어떤 사춘기장애를 의심하는가?",
+   "after": "7세 여아에서 유방멍울(breast budding)이 관찰된다. 정상 발현 범위와 비교할 때 어떤 사춘기장애를 의심하는가?",
+   "terms": [
+    "유방멍울(breast budding)"
+   ]
+  },
+  {
+   "qid": "Q021",
+   "before": "연간 키 성장속도로 성인키 도달을 판단하는 기준은?",
+   "after": "연간 키 성장속도(Growth Velocity)로 성인키 도달을 판단하는 기준은?",
+   "terms": [
+    "연간 키 성장속도(Growth Velocity)"
+   ]
+  },
+  {
+   "qid": "Q033",
+   "before": "부당경량아 등의 따라잡기성장은 만삭아와 미숙아에서 각각 몇 세까지 가능한가?",
+   "after": "부당경량아 등의 따라잡기성장(Catch Up)은 만삭아와 미숙아에서 각각 몇 세까지 가능한가?",
+   "terms": [
+    "따라잡기성장(Catch Up)"
+   ]
+  },
+  {
+   "qid": "Q042",
+   "before": "BMI 최저점이 나타나 체지방반등으로 이어지는 정상 연령대는?",
+   "after": "BMI 최저점이 나타나 체지방반등(Adiposity Rebound)으로 이어지는 정상 연령대는?",
+   "terms": [
+    "체지방반등(Adiposity Rebound)"
+   ]
+  },
+  {
+   "qid": "Q043",
+   "before": "체지방반등이 정상보다 이르면 어떤 장기 위험이 높아지는가?",
+   "after": "체지방반등(Adiposity Rebound)이 정상보다 이르면 어떤 장기 위험이 높아지는가?",
+   "terms": [
+    "체지방반등(Adiposity Rebound)"
+   ]
+  },
+  {
+   "qid": "Q046",
+   "before": "체표면적은 소아에서 어떤 용량 계산이나 진단에 활용되는가?",
+   "after": "체표면적(BSA)은 소아에서 어떤 용량 계산이나 진단에 활용되는가?",
+   "terms": [
+    "체표면적(BSA)"
+   ]
+  },
+  {
+   "qid": "Q047",
+   "before": "10세, 약 30 kg인 소아의 체표면적은 대략 얼마인가?",
+   "after": "10세, 약 30 kg인 소아의 체표면적(BSA)은 대략 얼마인가?",
+   "terms": [
+    "체표면적(BSA)"
+   ]
+  },
+  {
+   "qid": "Q059",
+   "before": "두위를 잴 때 줄자가 지나야 할 지점과 재는 둘레는?",
+   "after": "두위(Head Circumference)를 잴 때 줄자가 지나야 할 지점과 재는 둘레는?",
+   "terms": [
+    "두위(Head Circumference)"
+   ]
+  },
+  {
+   "qid": "Q078",
+   "before": "그림에 표시된 길이 A, B, C로 심흉비를 어떻게 계산하는가?",
+   "after": "그림에 표시된 길이 A, B, C로 심흉비(cardiothoracic ratio)를 어떻게 계산하는가?",
+   "terms": [
+    "심흉비(cardiothoracic ratio)"
+   ]
+  },
+  {
+   "qid": "Q079",
+   "before": "1세 미만 영아에서 정상으로 간주하는 심흉비의 상한은?",
+   "after": "1세 미만 영아에서 정상으로 간주하는 심흉비(cardiothoracic ratio)의 상한은?",
+   "terms": [
+    "심흉비(cardiothoracic ratio)"
+   ]
+  },
+  {
+   "qid": "Q080",
+   "before": "1세 이후 소아에서 정상 심흉비의 상한은?",
+   "after": "1세 이후 소아에서 정상 심흉비(cardiothoracic ratio)의 상한은?",
+   "terms": [
+    "심흉비(cardiothoracic ratio)"
+   ]
+  },
+  {
+   "qid": "Q081",
+   "before": "생후 8개월 영아의 심흉비는 53%이다. 이 값만으로 정상 상한을 넘었다고 판단하는가?",
+   "after": "생후 8개월 영아의 심흉비(cardiothoracic ratio)는 53%이다. 이 값만으로 정상 상한을 넘었다고 판단하는가?",
+   "terms": [
+    "심흉비(cardiothoracic ratio)"
+   ]
+  },
+  {
+   "qid": "Q093",
+   "before": "신경형 성장에서 4세 무렵 두위는 성인의 약 몇 %에 이르는가?",
+   "after": "신경형(Neural type) 성장에서 4세 무렵 두위(Head Circumference)는 성인의 약 몇 %에 이르는가?",
+   "terms": [
+    "신경형(Neural type)",
+    "두위(Head Circumference)"
+   ]
+  },
+  {
+   "qid": "Q094",
+   "before": "신경형에 속하는 장기와 신체계측 지표의 대표 예는?",
+   "after": "신경형(Neural type)에 속하는 장기와 신체계측 지표의 대표 예는?",
+   "terms": [
+    "신경형(Neural type)"
+   ]
+  },
+  {
+   "qid": "Q096",
+   "before": "림프형 성장에 속하는 기관의 대표 예는?",
+   "after": "림프형(Lymphoid type) 성장에 속하는 기관의 대표 예는?",
+   "terms": [
+    "림프형(Lymphoid type)"
+   ]
+  },
+  {
+   "qid": "Q099",
+   "before": "일반형 성장에 속하는 신체 지표와 장기의 대표 예는?",
+   "after": "일반형(General type) 성장에 속하는 신체 지표와 장기의 대표 예는?",
+   "terms": [
+    "일반형(General type)"
+   ]
+  },
+  {
+   "qid": "Q100",
+   "before": "일반형 성장곡선에서는 영아기뿐 아니라 사춘기에도 급성장이 나타난다.",
+   "after": "일반형(General type) 성장곡선에서는 영아기뿐 아니라 사춘기에도 급성장이 나타난다.",
+   "terms": [
+    "일반형(General type)"
+   ]
+  },
+  {
+   "qid": "Q102",
+   "before": "생식형에 속하는 신체 부위의 대표 예는?",
+   "after": "생식형(Genital type)에 속하는 신체 부위의 대표 예는?",
+   "terms": [
+    "생식형(Genital type)"
+   ]
+  },
+  {
+   "qid": "Q122",
+   "before": "체표면적을 기준으로 한 부신피질호르몬(hydrocortisone)의 생리적 용량은?",
+   "after": "체표면적(BSA)을 기준으로 한 부신피질호르몬(hydrocortisone)의 생리적 용량은?",
+   "terms": [
+    "체표면적(BSA)"
+   ]
+  },
+  {
+   "qid": "Q133",
+   "before": "정상 소아청소년기 중 연간 키 성장속도가 가장 빠른 시기는?",
+   "after": "정상 소아청소년기 중 연간 키 성장속도(Growth Velocity)가 가장 빠른 시기는?",
+   "terms": [
+    "연간 키 성장속도(Growth Velocity)"
+   ]
+  }
+ ],
+ "261130_07": [
+  {
+   "qid": "Q023",
+   "before": "Synaptogenesis와 Synaptic pruning이 뒷받침하는, 뇌가 기능을 유지하며 환경에 적응하는 능력은?",
+   "after": "Synaptogenesis와 Synaptic pruning(시냅스 가지치기)이 뒷받침하는, 뇌가 기능을 유지하며 환경에 적응하는 능력은?",
+   "terms": [
+    "Synaptic pruning(시냅스 가지치기)"
+   ]
+  }
+ ],
+ "261130_08": [
+  {
+   "qid": "Q002",
+   "before": "상동염색체의 동일한 유전자좌에 있는 한 유전자의 서로 다른 버전을 무엇이라 하나?",
+   "after": "상동염색체의 동일한 유전자좌(locus)에 있는 한 유전자의 서로 다른 버전을 무엇이라 하나?",
+   "terms": [
+    "유전자좌(locus)"
+   ]
+  },
+  {
+   "qid": "Q003",
+   "before": "같은 유전자좌에 부계와 모계의 대립유전자가 같을 때 유전자형을 무엇이라 하나?",
+   "after": "같은 유전자좌(locus)에 부계와 모계의 대립유전자(allele)가 같을 때 유전자형을 무엇이라 하나?",
+   "terms": [
+    "대립유전자(allele)",
+    "유전자좌(locus)"
+   ]
+  },
+  {
+   "qid": "Q004",
+   "before": "같은 유전자좌에 부계와 모계의 대립유전자가 다를 때 유전자형을 무엇이라 하나?",
+   "after": "같은 유전자좌(locus)에 부계와 모계의 대립유전자(allele)가 다를 때 유전자형을 무엇이라 하나?",
+   "terms": [
+    "대립유전자(allele)",
+    "유전자좌(locus)"
+   ]
+  },
+  {
+   "qid": "Q011",
+   "before": "전형적인 상염색체 우성 가계도에서 환자의 세대 분포와 부자 간 전달은 각각 어떠한가?",
+   "after": "전형적인 상염색체 우성(AD) 가계도에서 환자의 세대 분포와 부자 간 전달은 각각 어떠한가?",
+   "terms": [
+    "상염색체 우성(AD)"
+   ]
+  },
+  {
+   "qid": "Q012",
+   "before": "상염색체 우성 변이가 전달되는데도 환자가 세대를 거르는 것처럼 보이는 두 가지 이유는?",
+   "after": "상염색체 우성(AD) 변이가 전달되는데도 환자가 세대를 거르는 것처럼 보이는 두 가지 이유는?",
+   "terms": [
+    "상염색체 우성(AD)"
+   ]
+  },
+  {
+   "qid": "Q013",
+   "before": "가족력이 없고 proband에서 새로운돌연변이로 질환이 생긴 것으로 보이면, 어떤 유전양식을 먼저 고려하는가?",
+   "after": "가족력이 없고 proband에서 새로운돌연변이(new mutation)로 질환이 생긴 것으로 보이면, 어떤 유전양식을 먼저 고려하는가?",
+   "terms": [
+    "새로운돌연변이(new mutation)"
+   ]
+  },
+  {
+   "qid": "Q014",
+   "before": "전형적인 상염색체 열성 가계도에서 환자가 모이는 세대와 남녀 발병 빈도의 특징은?",
+   "after": "전형적인 상염색체 열성(AR) 가계도에서 환자가 모이는 세대와 남녀 발병 빈도의 특징은?",
+   "terms": [
+    "상염색체 열성(AR)"
+   ]
+  },
+  {
+   "qid": "Q015",
+   "before": "전형적인 상염색체 열성 가계에서 환자의 부모가 둘 다 정상 표현형이라면 부모의 유전자형은?",
+   "after": "전형적인 상염색체 열성(AR) 가계에서 환자의 부모가 둘 다 정상 표현형이라면 부모의 유전자형은?",
+   "terms": [
+    "상염색체 열성(AR)"
+   ]
+  },
+  {
+   "qid": "Q016",
+   "before": "상염색체 열성 환자가 같은 유전자좌 양쪽에 동일한 변이를 갖는다면 어떤 유전자형인가?",
+   "after": "상염색체 열성(AR) 환자가 같은 유전자좌(locus) 양쪽에 동일한 변이를 갖는다면 어떤 유전자형인가?",
+   "terms": [
+    "상염색체 열성(AR)",
+    "유전자좌(locus)"
+   ]
+  },
+  {
+   "qid": "Q020",
+   "before": "상염색체 열성 가계에서 근친 간 결혼은 어떤 이환 유전자형이 생길 가능성을 높이는가?",
+   "after": "상염색체 열성(AR) 가계에서 근친 간 결혼은 어떤 이환 유전자형이 생길 가능성을 높이는가?",
+   "terms": [
+    "상염색체 열성(AR)"
+   ]
+  },
+  {
+   "qid": "Q023",
+   "before": "상염색체 열성 질환에서 정상 사본 하나와 변이 사본 하나를 가진 이형접합 여성은 전형적으로 보인자다.",
+   "after": "상염색체 열성(AR) 질환에서 정상 사본 하나와 변이 사본 하나를 가진 이형접합 여성은 전형적으로 보인자다.",
+   "terms": [
+    "상염색체 열성(AR)"
+   ]
+  },
+  {
+   "qid": "Q057",
+   "before": "생식세포 형성 때 한 유전자좌의 대립유전자 쌍은 어떻게 되는가?",
+   "after": "생식세포 형성 때 한 유전자좌(locus)의 대립유전자(allele) 쌍은 어떻게 되는가?",
+   "terms": [
+    "대립유전자(allele)",
+    "유전자좌(locus)"
+   ]
+  },
+  {
+   "qid": "Q058",
+   "before": "대립유전자 쌍이 생식세포에서 분리되는 것과 부합하는 정자 핵형의 예는?",
+   "after": "대립유전자(allele) 쌍이 생식세포에서 분리되는 것과 부합하는 정자 핵형의 예는?",
+   "terms": [
+    "대립유전자(allele)"
+   ]
+  },
+  {
+   "qid": "Q059",
+   "before": "상염색체 우성 환자(Dd)와 정상인(dd) 사이 자녀가 환자일 확률은?",
+   "after": "상염색체 우성(AD) 환자(Dd)와 정상인(dd) 사이 자녀가 환자일 확률은?",
+   "terms": [
+    "상염색체 우성(AD)"
+   ]
+  },
+  {
+   "qid": "Q060",
+   "before": "상염색체 우성 산발성 증례(Sporadic case)의 대부분은 부모에게서 기존 변이를 물려받은 경우다.",
+   "after": "상염색체 우성(AD) 산발성 증례(Sporadic case)의 대부분은 부모에게서 기존 변이를 물려받은 경우다.",
+   "terms": [
+    "상염색체 우성(AD)"
+   ]
+  },
+  {
+   "qid": "Q062",
+   "before": "상염색체 우성 가계도에서 붉은 네모로 표시된 남성이 왜 비이환자로 보이는가?",
+   "after": "상염색체 우성(AD) 가계도에서 붉은 네모로 표시된 남성이 왜 비이환자로 보이는가?",
+   "terms": [
+    "상염색체 우성(AD)"
+   ]
+  },
+  {
+   "qid": "Q065",
+   "before": "성별-제한적 표현형을 보이는 AD 성조숙증 질환의 대표적인 예는?",
+   "after": "성별-제한적 표현형(Sex-limited Phenotype)을 보이는 AD 성조숙증 질환의 대표적인 예는?",
+   "terms": [
+    "성별-제한적 표현형(Sex-limited Phenotype)"
+   ]
+  },
+  {
+   "qid": "Q073",
+   "before": "Incompletely dominant인 질환에서 이형접합체 환자와 변이 동형접합체 환자 중 누구의 표현형이 더 심한가?",
+   "after": "Incompletely dominant인 질환에서 이형접합체(heterozygote) 환자와 변이 동형접합체 환자 중 누구의 표현형이 더 심한가?",
+   "terms": [
+    "이형접합체(heterozygote)"
+   ]
+  },
+  {
+   "qid": "Q074",
+   "before": "변이 동형접합체의 표현형이 치사적일 수 있는 불완전우성 질환으로 어떤 예가 있는가?",
+   "after": "변이 동형접합체(homozygote)의 표현형이 치사적일 수 있는 불완전우성 질환으로 어떤 예가 있는가?",
+   "terms": [
+    "동형접합체(homozygote)"
+   ]
+  },
+  {
+   "qid": "Q075",
+   "before": "Achondroplasia가 있는 두 이형접합체 환자가 임신을 계획한다. 자녀가 치사적인 형태의 유전자형을 가질 확률은?",
+   "after": "Achondroplasia가 있는 두 이형접합체(heterozygote) 환자가 임신을 계획한다. 자녀가 치사적인 형태의 유전자형을 가질 확률은?",
+   "terms": [
+    "이형접합체(heterozygote)"
+   ]
+  },
+  {
+   "qid": "Q080",
+   "before": "DMD 여성 보인자에서 manifesting carrier는 어느 정도인가?",
+   "after": "DMD 여성 보인자에서 manifesting carrier(발현성 이형접합체)는 어느 정도인가?",
+   "terms": [
+    "manifesting carrier(발현성 이형접합체)"
+   ]
+  },
+  {
+   "qid": "Q089",
+   "before": "완전 penetrance를 보이는 상염색체 우성 질환에서 무증상인 같은 어머니가 두 정상 배우자와 각각 이환 자녀를 두었다. 가장 합당한 설명은?",
+   "after": "완전 penetrance를 보이는 상염색체 우성(AD) 질환에서 무증상인 같은 어머니가 두 정상 배우자와 각각 이환 자녀를 두었다. 가장 합당한 설명은?",
+   "terms": [
+    "상염색체 우성(AD)"
+   ]
+  },
+  {
+   "qid": "Q092",
+   "before": "상염색체 열성 환자에서 두 질환 변이는 한 유전자좌의 어느 사본에 있어야 하는가?",
+   "after": "상염색체 열성(AR) 환자에서 두 질환 변이는 한 유전자좌(locus)의 어느 사본에 있어야 하는가?",
+   "terms": [
+    "상염색체 열성(AR)",
+    "유전자좌(locus)"
+   ]
+  },
+  {
+   "qid": "Q093",
+   "before": "근친 관계가 아닌 보인자 부모에게서 태어난 AR 환자는 같은 변이의 동형접합체와 서로 다른 변이의 혼합이형접합체 중 어느 쪽이 더 흔한가?",
+   "after": "근친 관계가 아닌 보인자 부모에게서 태어난 AR 환자는 같은 변이의 동형접합체(homozygote)와 서로 다른 변이의 혼합이형접합체 중 어느 쪽이 더 흔한가?",
+   "terms": [
+    "동형접합체(homozygote)"
+   ]
+  },
+  {
+   "qid": "Q107",
+   "before": "같은 유전자좌의 두 대립유전자가 이형접합체에서 각자의 표현형을 드러내는 우성 유형은?",
+   "after": "같은 유전자좌(locus)의 두 대립유전자(allele)가 이형접합체(heterozygote)에서 각자의 표현형을 드러내는 우성 유형은?",
+   "terms": [
+    "이형접합체(heterozygote)",
+    "대립유전자(allele)",
+    "유전자좌(locus)"
+   ]
+  },
+  {
+   "qid": "Q108",
+   "before": "부계와 모계에서 각각 받은, 같은 유전자좌를 포함하는 염색체 사본의 변이 조합을 가리킬 때 어떤 용어를 사용하는가?",
+   "after": "부계와 모계에서 각각 받은, 같은 유전자좌(locus)를 포함하는 염색체 사본의 변이 조합을 가리킬 때 어떤 용어를 사용하는가?",
+   "terms": [
+    "유전자좌(locus)"
+   ]
+  }
+ ],
+ "261201_01": [],
+ "261201_02": [],
+ "261201_03": [
+  {
+   "qid": "Q021",
+   "before": "노쇠가 확인되기만 하면 장기요양시설에서 완화치료를 받아야 한다.",
+   "after": "노쇠(frailty)가 확인되기만 하면 장기요양시설에서 완화치료를 받아야 한다.",
+   "terms": [
+    "노쇠(frailty)"
+   ]
+  },
+  {
+   "qid": "Q023",
+   "before": "노쇠를 다섯 항목의 짧은 설문으로 평가하는 도구는?",
+   "after": "노쇠(frailty)를 다섯 항목의 짧은 설문으로 평가하는 도구는?",
+   "terms": [
+    "노쇠(frailty)"
+   ]
+  },
+  {
+   "qid": "Q030",
+   "before": "Loss of appetite는 K-FRAIL의 평가 항목에 포함된다.",
+   "after": "Loss of appetite(식욕 감소)는 K-FRAIL의 평가 항목에 포함된다.",
+   "terms": [
+    "Loss of appetite(식욕 감소)"
+   ]
+  },
+  {
+   "qid": "Q034",
+   "before": "K-FRAIL의 Resistance에서는 도움이나 휴식 없이 무엇을 하는 데 어려움이 있는지 묻는가?",
+   "after": "K-FRAIL의 Resistance(저항)에서는 도움이나 휴식 없이 무엇을 하는 데 어려움이 있는지 묻는가?",
+   "terms": [
+    "Resistance(저항)"
+   ]
+  },
+  {
+   "qid": "Q035",
+   "before": "K-FRAIL의 Ambulation에서는 도움 없이 혼자 몇 m를 이동하기 어려운지 묻는가?",
+   "after": "K-FRAIL의 Ambulation(이동)에서는 도움 없이 혼자 몇 m를 이동하기 어려운지 묻는가?",
+   "terms": [
+    "Ambulation(이동)"
+   ]
+  },
+  {
+   "qid": "Q036",
+   "before": "K-FRAIL의 Illness에서 몇 개 이상의 해당 질병이 있으면 1점인가?",
+   "after": "K-FRAIL의 Illness(질병)에서 몇 개 이상의 해당 질병이 있으면 1점인가?",
+   "terms": [
+    "Illness(질병)"
+   ]
+  },
+  {
+   "qid": "Q037",
+   "before": "K-FRAIL의 Loss of weight에서 1점에 해당하는 체중 변화는?",
+   "after": "K-FRAIL의 Loss of weight(체중 감소)에서 1점에 해당하는 체중 변화는?",
+   "terms": [
+    "Loss of weight(체중 감소)"
+   ]
+  },
+  {
+   "qid": "Q038",
+   "before": "K-FRAIL의 Fatigue에서 지난 한 달간 어느 정도 피곤했다고 답하면 1점인가?",
+   "after": "K-FRAIL의 Fatigue(피로)에서 지난 한 달간 어느 정도 피곤했다고 답하면 1점인가?",
+   "terms": [
+    "Fatigue(피로)"
+   ]
+  },
+  {
+   "qid": "Q045",
+   "before": "다중이환으로 환자의 질환과 약이 많아질 때 확인해야 하는 상호작용의 세 갈래는?",
+   "after": "다중이환(multimorbidity)으로 환자의 질환과 약이 많아질 때 확인해야 하는 상호작용의 세 갈래는?",
+   "terms": [
+    "다중이환(multimorbidity)"
+   ]
+  },
+  {
+   "qid": "Q046",
+   "before": "다중이환으로 여러 약을 함께 복용하게 되는 상황을 무엇이라 하는가?",
+   "after": "다중이환(multimorbidity)으로 여러 약을 함께 복용하게 되는 상황을 무엇이라 하는가?",
+   "terms": [
+    "다중이환(multimorbidity)"
+   ]
+  },
+  {
+   "qid": "Q047",
+   "before": "다중이환에서 여러 분과의 fragmented care를 대신할 관리 방식은?",
+   "after": "다중이환(multimorbidity)에서 여러 분과의 fragmented care를 대신할 관리 방식은?",
+   "terms": [
+    "다중이환(multimorbidity)"
+   ]
+  },
+  {
+   "qid": "Q049",
+   "before": "다중이환 환자의 치료를 정하기 전에 파악할 환자의 condition 세 가지는?",
+   "after": "다중이환(multimorbidity) 환자의 치료를 정하기 전에 파악할 환자의 condition 세 가지는?",
+   "terms": [
+    "다중이환(multimorbidity)"
+   ]
+  },
+  {
+   "qid": "Q050",
+   "before": "다중이환에서 기능에 가장 유리한 치료를 고를 때, 환자가 무엇을 중요하게 여기는지도 고려한다.",
+   "after": "다중이환(multimorbidity)에서 기능에 가장 유리한 치료를 고를 때, 환자가 무엇을 중요하게 여기는지도 고려한다.",
+   "terms": [
+    "다중이환(multimorbidity)"
+   ]
+  },
+  {
+   "qid": "Q065",
+   "before": "질병에 의한 노쇠는 원인 질환을 치료하면 호전될 수 있다.",
+   "after": "질병에 의한 노쇠(frailty)는 원인 질환을 치료하면 호전될 수 있다.",
+   "terms": [
+    "노쇠(frailty)"
+   ]
+  },
+  {
+   "qid": "Q067",
+   "before": "Clinical Frailty Scale에서 뚜렷한 노쇠는 없으나 기대여명이 6개월 미만이면 어느 단계인가?",
+   "after": "Clinical Frailty Scale에서 뚜렷한 노쇠(frailty)는 없으나 기대여명이 6개월 미만이면 어느 단계인가?",
+   "terms": [
+    "노쇠(frailty)"
+   ]
+  },
+  {
+   "qid": "Q070",
+   "before": "우리나라 고령사회에서 노후의 재정 여력 부족으로 두드러지는 문제는?",
+   "after": "우리나라 고령사회(Aged society)에서 노후의 재정 여력 부족으로 두드러지는 문제는?",
+   "terms": [
+    "고령사회(Aged society)"
+   ]
+  },
+  {
+   "qid": "Q079",
+   "before": "노쇠가 나타났지만 원인 질환이 치료 가능하고 기능 회복을 기대할 수 있다. 곧바로 장기요양시설과 완화치료를 결정하는 대신 어떤 치료 방향을 고려하는가?",
+   "after": "노쇠(frailty)가 나타났지만 원인 질환이 치료 가능하고 기능 회복을 기대할 수 있다. 곧바로 장기요양시설과 완화치료를 결정하는 대신 어떤 치료 방향을 고려하는가?",
+   "terms": [
+    "노쇠(frailty)"
+   ]
+  }
+ ]
+}

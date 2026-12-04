@@ -1,7 +1,8 @@
 """Replay immutable events; revealing an answer never implies successful recall."""
 from datetime import timedelta
 from .policy import (instant, study_day, day_start, transition, effective_due, GRADE_RATING, LEGACY_MASTERY,
-                     next_mastery, target_due, target_retention, utc)
+                     next_mastery, replay_parameters, target_retention, utc, curve_parameters, curve_schedule,
+                     canonical_tier)
 
 
 def targets(doc):
@@ -53,17 +54,24 @@ def counted_targets(doc, dropped=frozenset()):
 def personal_tiers(doc, events, now=None):
     """This revision's 「내 중요도」: the last tier event per question (tier null = 원래대로).
 
-    Other revisions are never read: a question ID alone does not carry a learner's choice."""
-    chosen = {}
-    rows = [e for e in events if e['kind'] == 'tier' and e['revision'] == doc['revision']
-            and (now is None or instant(e['at']) <= now)]
+    A question ID alone never carries a learner's choice. An earlier revision's choice counts only for the question its
+    equivalences link with the same question fingerprint (`doc.carried_questions`, light documents;
+    docs/changes/2026-11-15-replace-carry-records R4)."""
+    carried = getattr(doc, 'carried_questions', None) or {}
+    chosen, rows = {}, []
+    for e in events:
+        if e['kind'] != 'tier' or (now is not None and instant(e['at']) > now):
+            continue
+        qid = e['payload']['question_id'] if e['revision'] == doc['revision'] else carried.get((e['revision'], e['payload']['question_id']))
+        if qid:
+            rows.append((e, qid))
     # `seq` orders choices saved at the same instant (request IDs are random).
-    for event in sorted(rows, key=lambda e: (instant(e['at']), e['payload'].get('seq', 0), e['id'])):
+    for event, qid in sorted(rows, key=lambda r: (instant(r[0]['at']), r[0]['payload'].get('seq', 0), r[0]['id'])):
         p = event['payload']
         if p.get('tier') is None:
-            chosen.pop(p['question_id'], None)
+            chosen.pop(qid, None)
         else:
-            chosen[p['question_id']] = {'tier': p['tier'], 'originalTier': p['originalTier']}
+            chosen[qid] = {'tier': p['tier'], 'originalTier': p['originalTier']}
     return chosen
 
 
@@ -79,7 +87,7 @@ def per_task(doc):
 def _rate(value, event, p, when, task_questions, questions, plans, tiers):
     """One rating applied to one learner state (a direction's, or for /4 a task's). Mutates `value`."""
     # Mastery follows every rating (older ones too) so a target-scheduled rating starts from history.
-    params = p.get('targetParameters')
+    params = replay_parameters(p)   # /2 ratings are retimed with /3's mastery (2026-11-18 review-curve R3)
     mastery = next_mastery(value, p.get('selfRating') or GRADE_RATING[p['grade']], when, params or LEGACY_MASTERY)
     updated = transition(value, p['grade'], p['helped'], when, p['policy'], p.get('exam_date'),
                          p.get('selfRating'), p.get('ratingParameters'))
@@ -90,7 +98,11 @@ def _rate(value, event, p, when, task_questions, questions, plans, tiers):
         q = questions.get(qid, {})
         chosen = tiers.get(qid)
         target = target_retention(q, plans.get(q.get('concept_id')), params, chosen and chosen['tier'])
-        updated = target_due(updated, mastery, target, p['policy'], p.get('exam_date'))
+        # /4 curve (2026-11-18 review-curve-2): every such rating, older ones included, is retimed by the event's
+        # frozen curveParameters or, for events saved before them, the current CURVE. target_due is no longer used for replay.
+        tier = chosen['tier'] if chosen else canonical_tier(q) or 'Core'
+        updated = curve_schedule(value, updated, p['selfRating'], when, target, tier, p['policy'], p.get('exam_date'),
+                                 p.get('curveParameters') or curve_parameters())
     if updated['rating'] == 'independent':
         # Study days with a Good/Easy result: 「저장」 needs two, as Quiz Bank's card_progress does.
         day = study_day(when, p['policy']).isoformat()
@@ -237,8 +249,9 @@ def replay_tasks(doc, events, now, policy, exclude=None):
     return rows, directions, tasks
 
 
-def summary(doc, events, available, now, policy, skip_optional=False):
-    """`skip_optional`: Optional 계산 제외(2026-11-13). `available` itself is never narrowed."""
+def summary(doc, events, available, now, policy, skip_optional=False, cards=None):
+    """`skip_optional`: Optional 계산 제외(2026-11-13). `available` itself is never narrowed.
+    `cards`: 이미 센 `question_progress` 결과. 주면 다시 세지 않는다(강의 목록은 강의마다 이 함수를 부른다)."""
     exclude = optional_tasks(doc, events, now) if skip_optional else None
     rows, directions = replay(doc, events, now, policy, exclude)
     ready_directions = {t['direction_id'] for t in doc['tasks'] if t['task_id'] in available}
@@ -254,10 +267,15 @@ def summary(doc, events, available, now, policy, skip_optional=False):
     for row in [*before, *carried]:
         if row['id'] not in ready_ids:
             row['recalled'] = False
-    from .score import lecture_score  # score가 이 모듈을 쓰므로 여기서 부른다.
+    from .score import DISPLAY_TARGET_SCALE, lecture_score  # score가 이 모듈을 쓰므로 여기서 부른다.
+    # 화면은 카드(문항) 수로 보인다(docs/changes/2026-12-01-card-count-today-all). 강의 목록 칸과 같은 단위·같은 규칙.
+    if cards is None:
+        cards = question_progress(doc, events, available, now, policy, None, skip_optional)
     return {'total': len(rows), 'learned': sum(r['learned'] for r in rows), 'recalled': sum(r['recalled'] for r in rows),
-            # 사이트 학습률(2026-11-11): 목록·캘린더·패널·시험 계획과 같은 값.
-            'score': lecture_score(doc, events, policy, now, skip_optional=skip_optional)['score'],
+            'cards': {k: cards[k] for k in ('total', 'unseen', 'recognized', 'retrieving', 'retained')},
+            # 사이트 학습률(2026-11-11): 목록·캘린더·패널과 같은 보이는 값(목표치 절반 기준, 2026-11-14).
+            'score': lecture_score(doc, events, policy, now, skip_optional=skip_optional,
+                                   target_scale=DISPLAY_TARGET_SCALE)['score'],
             'unseen': sum(not r['learned'] for r in rows), 'unready': sum(not r['ready'] for r in rows),
             'importantUnseen': sum(r['important'] and not r['learned'] for r in rows),
             'newToday': sum(r['firstAt'] is not None and r['firstAt'] >= day_start(now, policy) for r in rows),
@@ -287,6 +305,8 @@ def question_progress(doc, events, available, now, policy, planned=None, skip_op
     - retained: Good/Easy on two study days or more, and mastery now >= the rating's target retention
     - retrieving: last result Good/Easy, not retained
     reviewDue counts today's plan tasks chosen as '복습 확인' (rated, due, not assessed today).
+    newToday counts today's plan tasks whose unit is still unseen — the new cards to do today
+    (docs/changes/2026-11-24-lecture-list-block-scope). Same plan as reviewDue, so the same focus chips apply.
     `skip_optional` (Optional 계산 제외) counts Optional tasks as if absent, reviewDue included."""
     owners = direction_owners(doc)
     exclude = optional_tasks(doc, events, now) if skip_optional else frozenset()
@@ -296,6 +316,7 @@ def question_progress(doc, events, available, now, policy, planned=None, skip_op
         _, _, values = replay_tasks(doc, events, now, policy)
         units = [values.get(t['task_id'], {}) for t in doc['tasks']
                  if t['task_id'] in available and t['direction_id'] in owners]
+        unit_of = lambda task: values.get(task.get('task_id'), {})
     else:
         _, values = replay(doc, events, now, policy)
         served = {}
@@ -303,9 +324,11 @@ def question_progress(doc, events, available, now, policy, planned=None, skip_op
             if task['task_id'] in available and task['direction_id'] in owners:
                 served.setdefault(task['direction_id'], task)
         units = [values.get(did, {}) for did in served]
+        unit_of = lambda task: values.get(task.get('direction_id'), {})
+    unseen = lambda value: not value.get('learned') and value.get('rating') is None
     counts = {'unseen': 0, 'recognized': 0, 'retrieving': 0, 'retained': 0}
     for value in units:
-        if not value.get('learned') and value.get('rating') is None:
+        if unseen(value):
             counts['unseen'] += 1
         elif value.get('rating') != 'independent':
             counts['recognized'] += 1
@@ -314,6 +337,7 @@ def question_progress(doc, events, available, now, policy, planned=None, skip_op
             counts['retained'] += 1
         else:
             counts['retrieving'] += 1
-    due = sum(t.get('reason') == '복습 확인' and t.get('task_id') not in exclude
-              for t in (planned or {}).get('tasks', []))
-    return {'total': len(units), **counts, 'reviewDue': due}
+    today = [t for t in (planned or {}).get('tasks', []) if t.get('task_id') not in exclude]
+    due = sum(t.get('reason') == '복습 확인' for t in today)
+    fresh = sum(t.get('reason') != '복습 확인' and unseen(unit_of(t)) for t in today)
+    return {'total': len(units), **counts, 'reviewDue': due, 'newToday': fresh}

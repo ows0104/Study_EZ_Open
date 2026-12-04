@@ -46,6 +46,10 @@ test('actual API: no textbox, preserved drafts/retries/conflicts, four ratings, 
    await page.getByText('Synthetic question 1?',{exact:true}).waitFor();await allRatings(page);await page.keyboard.press('3');
    await page.getByText('Synthetic question 2?',{exact:true}).waitFor();await page.getByText('더 보기',{exact:true}).click();
    await page.getByRole('button',{name:'답만 보기',exact:true}).click();await allRatings(page);
+   // 풀이 화면의 버튼은 문항 지도다(2026-12-01-question-map-split). 준비된 문항이 전부 그려지고, 고르면 옆에 전문이 나온다.
+   await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();
+   assert.equal(await page.locator('.mq-qmap-node').count(),3);await page.locator('.mq-qmap-node').first().click();
+   await page.locator('.mq-qmap-panel').waitFor();await page.locator('.mq-qmap-panel').getByRole('button',{name:'닫기'}).click();
    await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();
    // Lane view: every topic is on screen at a readable scale before any click; questions are status dots.
    // B has no question of its own but is in the hierarchy (A → B/C/D), so it is a topic too (2026-11-09).
@@ -75,8 +79,8 @@ test('actual API: no textbox, preserved drafts/retries/conflicts, four ratings, 
    await page.getByRole('button',{name:'문제로 돌아가기',exact:true}).click();await allRatings(page);
    await screenshot(page,'restored-answer-mobile');await page.getByRole('heading',{name:'문항 2 / 3'}).focus();await page.keyboard.press('4');
    await page.getByText('Synthetic question 3?',{exact:true}).waitFor();await enabled(page,'답 보기');await page.getByRole('heading',{name:'문항 3 / 3'}).focus();await page.keyboard.press('Space');
-   await allRatings(page);await page.keyboard.press('1');await page.getByRole('heading',{name:'오늘 목록을 마쳤어요'}).waitFor();
-   await page.getByText('학습 기록·남은 범위',{exact:true}).click();assert.match(await page.getByRole('region',{name:'Main Quiz 학습 현황'}).innerText(),/고유 목표 3개 · 첫 학습 2/);
+   await allRatings(page);await page.keyboard.press('1');await page.getByRole('heading',{name:'오늘 학습 완료!'}).waitFor();
+   await page.getByText('학습 기록·남은 범위',{exact:true}).click();assert.match(await page.getByRole('region',{name:'Main Quiz 학습 현황'}).innerText(),/전체 카드 3장 · 본 카드 3장/);
    assert.deepEqual(errors,[]);
  }catch(error){await screenshot(page,'failure');console.error((await page.locator('body').innerText()).slice(0,3500));throw error;}finally{await browser.close();}
 });
@@ -93,7 +97,7 @@ test('map from start, PDF failure and modal do not block four self-ratings',asyn
      map.concepts.push(...Array.from({length:126},(_,i)=>({concept_id:'large-'+i,label:'Synthetic concept '+i,parent_ids:[]})));
      map.currentConceptIds=['A'];return route.fulfill({json:map});
    });
-   await page.goto(url);await page.getByRole('button',{name:'개념 지도',exact:true}).click();
+   await page.goto(url);await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();await page.getByRole('button',{name:'개념 지도',exact:true}).click();
    // From the start screen the map opens without drawing the question screen on the way (2026-11-09).
    const sawQuestion=page.waitForSelector('text=Synthetic question',{timeout:4000}).then(()=>true,()=>false);
    await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();
@@ -135,7 +139,7 @@ test('stored conflict from an earlier refused start does not keep the map closed
    await context.route('**/api/root-learning/lectures/test/demo/sessions',route=>{if(route.request().method()==='POST')starts++;return route.continue();});
    const page=await context.newPage();await page.goto(url);
    await page.getByRole('button',{name:'보관 응답 확인 후 서버 기록 불러오기'}).waitFor();
-   await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();
+   await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();
    assert.equal(starts,0);
  }finally{await browser.close();}
 });
@@ -180,9 +184,11 @@ test('answers and next questions draw at once while saving is slow; PDF reads ra
   await quick(()=>page.keyboard.press('2'),()=>page.getByText('Synthetic question 3?',{exact:true}).waitFor());
   assert.equal(sessionReads,reads,'no session read between actions');
   await page.keyboard.press('Space');await enabled(page,'Easy');await page.keyboard.press('4');
-  await page.getByRole('heading',{name:'오늘 목록을 마쳤어요'}).waitFor();
+  await page.getByRole('heading',{name:'오늘 학습 완료!'}).waitFor();
   await page.getByText('학습 기록·남은 범위',{exact:true}).click();
-  assert.match(await page.getByRole('region',{name:'Main Quiz 학습 현황'}).innerText(),/고유 목표 3개 · 첫 학습 2 · 회상 가능 1/);
+  assert.match(await page.getByRole('region',{name:'Main Quiz 학습 현황'}).innerText(),/전체 카드 3장 · 본 카드 3장/);
+  // 추가 학습(2026-12-01-card-count-today-all): 마친 뒤 본 카드를 다시 푸는 회차가 열린다.
+  await page.getByRole('button',{name:'추가 학습'}).click();await enabled(page,'답 보기');
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('studyez:root-write:')).length),0,'every write confirmed');
   assert.ok(sources.length>0);assert.deepEqual(sources.filter(r=>!/^bytes=\d+-\d+$/.test(r)),[],'no full-file GET of the PDF');
   await context.close();
@@ -219,7 +225,7 @@ test('clicked toggles stay the default after reload: menu collapse and map quest
  const browser=await chromium.launch({headless:true,channel:'chrome'});const context=await contextFor(browser,{extraHTTPHeaders:{'X-Root-Test-User':'prefs-user'}});
  await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin:false}}));
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- const openMap=async()=>{await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();};
+ const openMap=async()=>{await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();};
  try{
    await page.goto(url);await page.getByRole('button',{name:'오늘 학습 시작'}).click();await enabled(page,'답 보기');
    await page.getByRole('button',{name:'메뉴 접기'}).click();await openMap();
@@ -231,6 +237,40 @@ test('clicked toggles stay the default after reload: menu collapse and map quest
    await page.getByRole('button',{name:'문항 접기'}).click();await page.reload();await resume(page);await enabled(page,'답 보기');await openMap();
    assert.equal(await page.getByRole('button',{name:'문항 펼치기'}).getAttribute('aria-pressed'),'false');
    assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('exclude draws the next question at once while saving is slow, and Z brings it back (2026-12-05-exclude-instant)',async()=>{
+ const browser=await chromium.launch({headless:true,channel:'chrome'});
+ try{
+  const context=await contextFor(browser,{extraHTTPHeaders:{'X-Root-Test-User':'slow-exclude'}});
+  let sessionReads=0;const kinds=[];
+  await context.route('**/api/root-learning/sessions/*/events',async route=>{kinds.push(route.request().postDataJSON().kind);
+    await new Promise(r=>setTimeout(r,1500));return route.continue();});
+  context.on('request',request=>{if(request.method()==='GET'&&/\/api\/root-learning\/sessions\/[^/?]+$/.test(request.url()))sessionReads++;});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const q=n=>page.getByText(`Synthetic question ${n}?`,{exact:true});
+  const key=async k=>{await page.getByRole('heading',{name:/^문항 /}).focus();await page.keyboard.press(k);};
+  const quick=async(step,ready)=>{const t=Date.now();await step();await ready();const ms=Date.now()-t;assert.ok(ms<1000,`drew in ${ms}ms, not after the 1.5s save`);};
+  const prepared=page.waitForResponse(r=>r.url().includes('/prepare?')&&r.status()===200);
+  await page.goto(url);await page.getByRole('button',{name:'오늘 학습 시작'}).click();await enabled(page,'답 보기');await prepared;
+  const reads=sessionReads;
+  await quick(()=>key('Delete'),()=>q(2).waitFor());
+  await page.getByRole('heading',{name:'문항 2 / 3'}).waitFor();
+  // Z: 제외도 바로 되돌아간다.
+  await quick(()=>key('z'),()=>q(1).waitFor());await enabled(page,'답 보기');
+  await quick(()=>key('Delete'),()=>q(2).waitFor());
+  await quick(()=>key('Space'),()=>enabled(page,'Good'));
+  await quick(()=>key('3'),()=>q(3).waitFor());
+  assert.equal(sessionReads,reads,'no session read between actions');
+  // 서버 기록도 같은 자리다: 다시 열면 3번, 제외한 1번은 안 나온다.
+  await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('studyez:root-write:')));
+  assert.deepEqual(kinds,['exclude','undo','exclude','reveal','rate']);
+  await page.reload();await resume(page);await enabled(page,'답 보기');await q(3).waitFor();
+  await page.getByRole('heading',{name:'문항 3 / 3'}).waitFor();
+  await key('Space');await enabled(page,'Good');await key('3');await page.getByRole('heading',{name:'오늘 학습 완료!'}).waitFor();
+  assert.deepEqual(errors,[]);
+  await context.close();
  }finally{await browser.close();}
 });
 

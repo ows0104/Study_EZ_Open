@@ -4,11 +4,14 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { useMe } from '../useMe';
+import { ROOT_TIERS } from '../types/rootLearning';
 import type { RootAction, RootMapData, RootOverview, RootTierName, RootView } from '../types/rootLearning';
 import { useRootStudyWrites } from './useRootStudyWrites';
 import { useRootFrames } from './useRootFrames';
+import { moveAhead, skipAfter } from './rootPredict';
 import { RootToday } from './RootToday';
 import { RootMap } from './RootMap';
+import { QuestionMap } from './QuestionMap';
 import { RootSolve } from './RootSolve';
 import { RootGenerationPanel } from './RootGenerationPanel';
 import { useBankLink } from './bankBridge';
@@ -25,7 +28,7 @@ export function RootEntry({subject,runId}:{subject:string;runId:string}) {
   useEffect(()=>{let live=true;api<RootOverview>(endpoint(subject,runId)).then(v=>{if(live)setInfo(v);}).catch(()=>{});return()=>{live=false;};},[subject,runId]);
   if(!info&&!admin)return null;
   return <p className="root-entry"><Link to={href(subject,runId)}>Main Quiz · 학습 현황과 오늘 추천 →</Link>
-    {info?.summary&&<span> 첫 학습 {info.summary.learned}/{info.summary.total} · 회상 가능 {info.summary.recalled} · 준비 전 {info.summary.unready}</span>}</p>;
+    {info?.questionProgress&&<span> 본 카드 {info.questionProgress.total-info.questionProgress.unseen}/{info.questionProgress.total} · 회상 가능 {info.questionProgress.retrieving+info.questionProgress.retained}</span>}</p>;
 }
 
 export function RootLearningPage() {
@@ -45,6 +48,9 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const [map,setMap]=useState<RootMapData|null>(null);
   const [error,setError]=useState('');
   const [tab,setTab]=useState<'learn'|'map'>('learn');
+  // 지도 둘(2026-12-01-question-map-split): 강의 패널(?map=1)은 개념 지도, 시작·풀이 화면의 버튼은 문항 지도.
+  // 같은 응답·같은 열람 기록이고, 어느 것을 그릴지만 다르다.
+  const [mapKind,setMapKind]=useState<'concept'|'question'>('concept');
   // ?map=1 (강의 패널 「개념 지도」, 2026-11-14): 지도부터 열고, 뒤로는 연 곳으로 돌아간다.
   const [search]=useSearchParams();
   const mapEntry=useRef(search.get('map')==='1');
@@ -52,12 +58,17 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const [advancing,setAdvancing]=useState(false);
   const viewRef=useRef(view);viewRef.current=view;
   // Views before each reveal/rating/skip of this session, so every Z draws at once (2026-11-11: unlimited, full undo).
-  const undoSnapshots=useRef<RootView[]>([]);
+  // excluded: 그 행동이 그린 제외의 문항 ID. Z로 되돌리면 건너뛸 목록에서 뺀다.
+  const undoSnapshots=useRef<{view:RootView;excluded?:string}[]>([]);
+  // 문항을 미리 받은 뒤 이 화면이 제외한 문항(2026-12-05-exclude-instant). 서버는 그 과제들을 건너뛴다.
+  const excludedHere=useRef<Set<string>>(new Set());
   // stale: only replace the screen if no newer action was drawn ahead of the server meanwhile.
   const loadSession=async(id:string,stale=false)=>{
     const next=await api<RootView>(`/api/root-learning/sessions/${id}`);
     if(stale&&viewRef.current&&viewRef.current.version!==next.version)return;
     undoSnapshots.current=[];viewRef.current=next;setView(next);
+    // 서버 기록을 받았다: 미리 받은 문항을 다시 받아 그 뒤의 제외를 서버 표시(막힘)로 읽는다.
+    if(excludedHere.current.size){excludedHere.current=new Set();forget();if(!next.finished)ensure(next.position,next.count);}
   };
   // resume: only after a retried write (the screen was already solving). Entering the page always draws the start screen (2026-11-12).
   async function refresh(resume=false) {
@@ -81,18 +92,12 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
       return {...current,version,canUndo:true,task:{...current.task,answer:frame.task.answer,attempted:!!action.attempted,
         response:action.response??'',helped:current.task.helped||!!action.helped||current.mapSeen}};
     }
-    if(action.kind==='rate'||action.kind==='skip') {
-      const position=current.position+1;
-      const moved={...current,version,position,canUndo:true,blocked:null};
-      if(position>=current.count)return {...moved,finished:true,task:null};
-      const frame=frames.get(position);
-      // 막힌 과제(제외 등)는 서버가 건너뛸 수 있다 — 서버 기록을 받아 그린다.
-      if(!frame||frame.blocked)return null;
-      return {...moved,blocked:frame.blocked,task:frame.task?{id:frame.task.id,question:frame.task.question,answer:null,response:null,
-        attempted:null,helped:current.mapSeen||frame.task.helped}:null};
+    if(action.kind==='rate'||action.kind==='skip'||action.kind==='exclude') {
+      const skip=skipAfter(current,action.kind,excludedHere.current);
+      return skip&&moveAhead(current,frames.get,skip);
     }
     if(action.kind==='undo') {
-      const before=undoSnapshots.current.at(-1);
+      const before=undoSnapshots.current.at(-1)?.view;
       if(!current.canUndo||!before||before.sessionId!==current.sessionId)return null;
       return {...before,version,mapSeen:current.mapSeen,summary:current.summary};
     }
@@ -106,15 +111,22 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     if(!confirmed)return;
     const next=predict(current,action);
     if(next) {
-      if(action.kind==='undo')undoSnapshots.current=undoSnapshots.current.slice(0,-1);
-      else if(action.kind!=='map')undoSnapshots.current=[...undoSnapshots.current,current];
+      if(action.kind==='undo'){
+        const undone=undoSnapshots.current.at(-1)?.excluded;
+        if(undone)excludedHere.current.delete(undone);
+        undoSnapshots.current=undoSnapshots.current.slice(0,-1);
+      }else if(action.kind!=='map'){
+        const excluded=action.kind==='exclude'?current.task?.question.question_id:undefined;
+        if(excluded)excludedHere.current.add(excluded);
+        undoSnapshots.current=[...undoSnapshots.current,{view:current,excluded}];
+      }
       viewRef.current=next;setView(next);
       // The finished screen shows the server's own summary once every event is stored.
       if(next.finished)void confirmed.then(r=>Promise.all([loadSession(r.sessionId,true),refresh()])).catch(()=>{});
       return;
     }
-    // 제외: 미리 받은 뒤 과제의 막힘 여부가 바뀐다. 다시 받고, Z가 이 화면으로 돌아오게 둔다.
-    if(action.kind==='exclude'){forget();undoSnapshots.current=[...undoSnapshots.current,current];}
+    // 제외를 미리 그리지 못했을 때: 미리 받은 뒤 과제의 막힘 여부가 바뀐다. 다시 받고, Z가 이 화면으로 돌아오게 둔다.
+    if(action.kind==='exclude'){forget();undoSnapshots.current=[...undoSnapshots.current,{view:current}];}
     // No prepared frame yet: confirm, then read the session (the former path).
     setAdvancing(true);
     void confirmed.then(r=>loadSession(r.sessionId)).catch(e=>{if(!(e instanceof ApiError))setError((e as Error).message);})
@@ -136,11 +148,23 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   // 정리 화면의 뒤로: 들어온 화면(강의 목록·캘린더)으로, 바로 열린 창이면 캘린더로.
   const navigate=useNavigate();
   const leave=()=>(window.history.state?.idx>0?navigate(-1):navigate('/'));
-  async function begin() {
-    const started=writes.run(base+'/sessions',{});
+  async function begin(order?:'ordered'|'random') {
+    const started=writes.run(base+'/sessions',order?{order}:{});
     if(!started)return;
     setAdvancing(true);
     try{const r=await started;await Promise.all([loadSession(r.sessionId),refresh()]);}
+    catch(e){if(!(e instanceof ApiError))setError((e as Error).message);}
+    finally{setAdvancing(false);}
+  }
+  // 추가 학습(2026-12-01-card-count-today-all): 오늘 몫을 마친 뒤 본 카드를 급한(기억이 약한) 순으로 다시 낸다.
+  // 이 강의 하나의 모아풀기 회차(복습 주기 이전 포함, 미열람 제외)다. 같은 조건의 안 끝난 회차는 서버가 이어 준다.
+  const [extraId,setExtraId]=useState<string|null>(null);
+  async function extra() {
+    const tiers=info?.focus?.tiers??[...ROOT_TIERS];
+    const started=writes.run(base+'/mix-sessions',{tiers,unseen:false,ignoreSchedule:true,order:'ordered'});
+    if(!started)return;
+    setAdvancing(true);
+    try{const r=await started;setExtraId(r.sessionId);await Promise.all([loadSession(r.sessionId),refresh()]);}
     catch(e){if(!(e instanceof ApiError))setError((e as Error).message);}
     finally{setAdvancing(false);}
   }
@@ -148,13 +172,16 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const focusSeq=useRef(0);
   // Start waits for the newest choice: the server plans from what it has stored.
   const [focusing,setFocusing]=useState(false);
-  async function changeFocus(tiers:RootTierName[]) {
+  async function changeFocus(tiers:RootTierName[],prereqs?:boolean,unseenFirst?:boolean) {
     const current=info;
     if(!current?.focus)return;
     const seq=++focusSeq.current;
-    setInfo({...current,focus:{...current.focus,tiers}});setFocusing(true);
+    // 선행 문항(2026-11-18-prereq-toggle)도 같은 저장값이다. 생략하면 서버가 지난 선택을 둔다.
+    // 미열람 먼저(2026-12-02-mix-unseen-first)도 같다.
+    const extra={...(prereqs===undefined?{}:{prereqs}),...(unseenFirst===undefined?{}:{unseenFirst})};
+    setInfo({...current,focus:{...current.focus,tiers,...extra}});setFocusing(true);
     try{
-      const next=await api<RootOverview>(base+'/focus',{method:'PUT',body:JSON.stringify({requestId:crypto.randomUUID(),tiers})});
+      const next=await api<RootOverview>(base+'/focus',{method:'PUT',body:JSON.stringify({requestId:crypto.randomUUID(),tiers,...extra})});
       // 미리 받은 문항은 옛 뒷부분이다. 비우고 남은 수를 다시 읽는다.
       forget();
       if(seq===focusSeq.current){setInfo(next);setRefocused(v=>v+1);}
@@ -164,8 +191,9 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   // The map tab is chosen at once (2026-11-09). Without a session the map is read per lecture and no
   // session is opened: with nothing left today that start was refused and blocked every write (2026-11-12).
   // The lecture map does not use the write queue, so stored conflicts do not keep it closed.
-  async function showMap() {
+  async function showMap(kind:'concept'|'question'='question') {
     if(advancing)return;
+    setMapKind(kind);
     let current=viewRef.current;
     // An open session today (start screen after 「뒤로」): the map goes through it so it is marked mapSeen.
     if(!current&&info?.sessionId){
@@ -196,7 +224,11 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     }catch(e){if(!(e instanceof ApiError&&e.status===409))setError((e as Error).message);}
     finally{setAdvancing(false);if(!shown)setTab('learn');}
   }
-  useEffect(()=>{if(info&&mapPending.current){mapPending.current=false;void showMap();}},[info]);
+  useEffect(()=>{if(info&&mapPending.current){mapPending.current=false;void showMap('concept');}},[info]);
+  // 문항 지도 재료가 없으면(옛 서버) 개념 지도를, 개념 지도가 없는 판이면 문항 지도를 그린다.
+  const drawQuestions=(data:RootMapData)=>data.questionMap!==undefined&&(mapKind==='question'||data.conceptMap===false);
+  const mapLabel=mapKind==='question'?'문항 지도':'개념 지도';
+  const toConcept=(data:RootMapData)=>data.conceptMap===false?undefined:()=>setMapKind('concept');
   const mapBack=()=>{if(mapEntry.current)leave();else setTab('learn');};
   useEffect(()=>{document.title='Main-Quiz · Study_EZ';},[]);
   useNoteLecture(info?.title);
@@ -239,11 +271,21 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     {notice&&<p role="status">{notice}</p>}
     {writes.slow&&<p className="bank-note main-quiz-save-status" role="status">저장 확인 중…</p>}
     {view?<>
-      {view.finished&&(writes.blocked||writes.queued>0)?<p role="status">마지막 저장과 미확인 요청을 확인 중입니다. 완료 현황은 확인 뒤 표시합니다.</p>:tab==='map'?map?<RootMap map={map} summary={view.summary} title={info?.title} backTo={mapEntry.current?'back':'question'} onBack={mapBack}/>:<p className="notice" role="status">개념 지도를 불러오는 중…</p>:
+      {view.finished&&(writes.blocked||writes.queued>0)?<p role="status">마지막 저장과 미확인 요청을 확인 중입니다. 완료 현황은 확인 뒤 표시합니다.</p>:tab==='map'?map?drawQuestions(map)?<QuestionMap map={map} title={info?.title} backTo={mapEntry.current?'back':'question'} onBack={mapBack} onConcept={toConcept(map)}/>
+        :<RootMap map={map} summary={view.summary} title={info?.title} backTo={mapEntry.current?'back':'question'} onBack={mapBack}/>:<p className="notice" role="status">{mapLabel}를 불러오는 중…</p>:
         <RootSolve view={view} title={info?.title} scope={scope} disabled={writes.blocked}
+          onExtra={()=>void extra()} doneTitle={view.sessionId===extraId?'추가 학습 완료!':undefined}
           editPath={qid=>`${base}/questions/${encodeURIComponent(qid)}/personal`}
           onEdited={result=>{forget();const current=viewRef.current;if(!current?.task)return;
-            const next={...current,task:{...current.task,question:result.question,answer:current.task.answer?result.answer:null}};
+            const next={...current,task:{...current.task,question:result.question,answer:current.task.answer?{...result.answer,memo:current.task.answer.memo}:null}};
+            viewRef.current=next;setView(next);if(!current.finished)ensure(current.position,current.count);}}
+          mineBase={base}
+          // 내 문제를 만들거나 고치거나 지우면 서버가 오늘 흐름의 남은 뒷부분을 다시 고른다: 회차를 다시 읽는다.
+          onMineChanged={()=>{forget();const current=viewRef.current;if(!current)return;
+            void loadSession(current.sessionId).catch(e=>setError((e as Error).message));}}
+          onMemo={(qid,memo)=>{forget();const current=viewRef.current;
+            if(!current?.task?.answer||current.task.question.question_id!==qid)return;
+            const next={...current,task:{...current.task,answer:{...current.task.answer,memo}}};
             viewRef.current=next;setView(next);if(!current.finished)ensure(current.position,current.count);}}
           tierPath={qid=>`${base}/questions/${encodeURIComponent(qid)}/tier`}
           onTier={question=>{forget();const current=viewRef.current;if(!current?.task||current.task.question.question_id!==question.question_id)return;
@@ -251,9 +293,10 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
             viewRef.current=next;setView(next);if(!current.finished)ensure(current.position,current.count);}} advancing={advancing} onAction={act} onError={setError} onMap={()=>void showMap()}
           onToday={()=>{setView(null);setMap(null);setTab('learn');void refresh().catch(e=>setError(e.message));}}/>}
       {view.blocked?.includes('학습일')&&<button disabled={writes.blocked} onClick={()=>{setView(null);void refresh().catch(e=>setError(e.message));}}>오늘 학습 다시 계획</button>}
-    </>:info&&tab==='map'?map&&info.summary?<RootMap map={map} summary={info.summary} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack}/>:<p className="notice" role="status">개념 지도를 불러오는 중…</p>
-    :info?<RootToday info={info} disabled={writes.blocked||advancing} mapDisabled={advancing||writes.blocked&&!!info.sessionId} starting={advancing} onStart={()=>{if(!focusing)void begin();}} onMap={()=>void showMap()}
-      onFocus={tiers=>void changeFocus(tiers)} focusing={focusing} lectureLink={lectureHref({subject,runId})} admin={adminTools}
+    </>:info&&tab==='map'?map&&info.summary?drawQuestions(map)?<QuestionMap map={map} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack} onConcept={toConcept(map)}/>
+      :<RootMap map={map} summary={info.summary} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack}/>:<p className="notice" role="status">{mapLabel}를 불러오는 중…</p>
+    :info?<RootToday info={info} disabled={writes.blocked||advancing} mapDisabled={advancing||writes.blocked&&!!info.sessionId} starting={advancing} onStart={order=>{if(!focusing)void begin(order);}} onExtra={()=>void extra()} onMap={()=>void showMap()}
+      onFocus={(tiers,prereqs,unseenFirst)=>void changeFocus(tiers,prereqs,unseenFirst)} focusing={focusing} lectureLink={lectureHref({subject,runId})} questionsLink={`${href(subject,runId)}/roots/questions`} admin={adminTools}
       resumeCount={info.sessionId&&openLeft?.id===info.sessionId?openLeft.left:undefined} onBack={leave}/>:!error&&<><p className="notice" role="status">Main-Quiz를 불러오는 중…</p>{adminTools}</>}
   </main>;
 }

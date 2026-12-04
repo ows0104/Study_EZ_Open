@@ -1,0 +1,502 @@
+[
+  {
+    "before": {
+      "id": "official-56beadf91637",
+      "date": "2026-11-30",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "개체 발생의 시작",
+      "details": "- 생식자 발생\n이지연",
+      "professor": "이지연",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-56beadf91637",
+      "date": "2026-11-30",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "개체 발생의 시작",
+      "course": "생식·성장·발달 1",
+      "details": "- 생식자 발생\n이지연",
+      "professor": "이지연",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-0e556c263790",
+      "date": "2026-11-30",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "발생 1~2주",
+      "details": "이지연",
+      "professor": "이지연",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-0e556c263790",
+      "date": "2026-11-30",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "발생 1~2주",
+      "course": "생식·성장·발달 1",
+      "details": "이지연",
+      "professor": "이지연",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-e842f9908153",
+      "date": "2026-11-30",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "발생 3주와 태반 형성",
+      "details": "이지연",
+      "professor": "이지연",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-e842f9908153",
+      "date": "2026-11-30",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "발생 3주와 태반 형성",
+      "course": "생식·성장·발달 1",
+      "details": "이지연",
+      "professor": "이지연",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-1e2cb95bd84c",
+      "date": "2026-11-30",
+      "startTime": "13:00",
+      "endTime": "14:00",
+      "title": "태아 성장과 발육 평가",
+      "details": "조희영",
+      "professor": "조희영",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-1e2cb95bd84c",
+      "date": "2026-11-30",
+      "startTime": "13:00",
+      "endTime": "14:00",
+      "title": "태아 성장과 발육 평가",
+      "course": "생식·성장·발달 1",
+      "details": "조희영",
+      "professor": "조희영",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-e6610f865b65",
+      "date": "2026-11-30",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "소아의 신체 발달",
+      "details": "이영아",
+      "professor": "이영아",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-e6610f865b65",
+      "date": "2026-11-30",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "소아의 신체 발달",
+      "course": "생식·성장·발달 1",
+      "details": "이윤정",
+      "professor": "이윤정",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-c8c4f917b54f",
+      "date": "2026-11-30",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "소아의 신경 발달",
+      "details": "임병찬",
+      "professor": "임병찬",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-c8c4f917b54f",
+      "date": "2026-11-30",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "소아의 신경 발달",
+      "course": "생식·성장·발달 1",
+      "details": "임병찬",
+      "professor": "임병찬",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-c175bd1548f2",
+      "date": "2026-12-01",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "Biology of Aging",
+      "details": "최정연",
+      "professor": "최정연",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-c175bd1548f2",
+      "date": "2026-12-01",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "Biology of Aging",
+      "course": "생식·성장·발달 1",
+      "details": "최정연",
+      "professor": "최정연",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-c82dbce50a65",
+      "date": "2026-12-01",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "나이에 따른 생리적 변화",
+      "details": "김광일",
+      "professor": "김광일",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-c82dbce50a65",
+      "date": "2026-12-01",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "나이에 따른 생리적 변화",
+      "course": "생식·성장·발달 1",
+      "details": "김광일",
+      "professor": "김광일",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-21f1862e4a45",
+      "date": "2026-12-01",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "노인의 건강관리",
+      "details": "김광일",
+      "professor": "김광일",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-21f1862e4a45",
+      "date": "2026-12-01",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "노인의 건강관리",
+      "course": "생식·성장·발달 1",
+      "details": "김광일",
+      "professor": "김광일",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-35ef94114699",
+      "date": "2026-12-02",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "유전질환의 유전양식(I)",
+      "details": "멘델성 유전질환\n박찬욱",
+      "professor": "박찬욱",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-35ef94114699",
+      "date": "2026-11-30",
+      "startTime": "16:00",
+      "endTime": "16:50",
+      "title": "유전질환의 유전양식(I)",
+      "course": "생식·성장·발달 1",
+      "details": "멘델성 유전질환\n박찬욱",
+      "professor": "박찬욱",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-a41a642bf48b",
+      "date": "2026-12-02",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "유전질환의 유전양식(II)",
+      "details": "비멘델성 유전질환\n고정민",
+      "professor": "고정민",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-a41a642bf48b",
+      "date": "2026-12-02",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "유전질환의 유전양식(II)",
+      "course": "생식·성장·발달 1",
+      "details": "비멘델성 유전질환\n고정민",
+      "professor": "고정민",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-74d39b1b1453",
+      "date": "2026-12-02",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "염색체이상질환",
+      "details": "고정민",
+      "professor": "고정민",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-74d39b1b1453",
+      "date": "2026-12-02",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "염색체이상질환",
+      "course": "생식·성장·발달 1",
+      "details": "고정민",
+      "professor": "고정민",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-deb16ca9279d",
+      "date": "2026-12-02",
+      "startTime": "13:00",
+      "endTime": "14:00",
+      "title": "유전질환의 검사법",
+      "details": "염색체/microarray/NGS\n성문우",
+      "professor": "성문우",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-deb16ca9279d",
+      "date": "2026-12-02",
+      "startTime": "13:00",
+      "endTime": "14:00",
+      "title": "유전질환의 검사법",
+      "course": "생식·성장·발달 1",
+      "details": "염색체/microarray/NGS\n성문우",
+      "professor": "성문우",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-d2495842c534",
+      "date": "2026-12-02",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "유전질환의 조기진단과",
+      "details": "유전상담\n박중신",
+      "professor": "박중신",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-d2495842c534",
+      "date": "2026-12-02",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "유전질환의 조기진단과",
+      "course": "생식·성장·발달 1",
+      "details": "유전상담\n박중신",
+      "professor": "박중신",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-8a3e67ae0f50",
+      "date": "2026-12-02",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "집단유전학",
+      "details": "김종일",
+      "professor": "김종일",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-8a3e67ae0f50",
+      "date": "2026-12-02",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "집단유전학",
+      "course": "생식·성장·발달 1",
+      "details": "김종일",
+      "professor": "김종일",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-c6966b87aef5",
+      "date": "2026-12-03",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "CBL/TBL",
+      "details": "(가계도 분석과\n위험도 계산)\n고정민\n문장섭\n김만진",
+      "professor": "고정민 문장섭 김만진",
+      "category": "practice",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-c6966b87aef5",
+      "date": "2026-12-03",
+      "startTime": "09:00",
+      "endTime": "11:50",
+      "title": "TBL",
+      "course": "생식·성장·발달 1",
+      "details": "(가계도 분석과\n위험도 계산)\n고정민\n문장섭\n김만진",
+      "professor": "고정민 문장섭 김만진",
+      "category": "practice",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-334a2a8e9e9d",
+      "date": "2026-12-03",
+      "startTime": "13:00",
+      "endTime": "14:00",
+      "title": "선천기형",
+      "details": "김은나",
+      "professor": "김은나",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-334a2a8e9e9d",
+      "date": "2026-12-03",
+      "startTime": "13:00",
+      "endTime": "14:00",
+      "title": "선천기형",
+      "course": "생식·성장·발달 1",
+      "details": "김은나",
+      "professor": "김은나",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-de37d0520157",
+      "date": "2026-12-03",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "죽음이란",
+      "details": "박혜윤",
+      "professor": "박혜윤",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-de37d0520157",
+      "date": "2026-12-03",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "죽음이란",
+      "course": "생식·성장·발달 1",
+      "details": "박혜윤",
+      "professor": "박혜윤",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-d1a7c725fe3c",
+      "date": "2026-12-03",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "흔한 유전질환",
+      "details": "김종일",
+      "professor": "김종일",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-d1a7c725fe3c",
+      "date": "2026-12-03",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "흔한 유전질환",
+      "course": "생식·성장·발달 1",
+      "details": "김종일",
+      "professor": "김종일",
+      "category": "lecture",
+      "sourcePage": "19"
+    }
+  },
+  {
+    "before": {
+      "id": "official-f3bd228f1fef",
+      "date": "2026-12-04",
+      "startTime": "13:00",
+      "endTime": "14:00",
+      "title": "평가",
+      "details": "(13:00~14:00, 60분)",
+      "professor": "",
+      "category": "lecture",
+      "sourcePage": "19"
+    },
+    "after": {
+      "id": "official-f3bd228f1fef",
+      "date": "2026-12-04",
+      "startTime": "13:00",
+      "endTime": "14:00",
+      "title": "생식·성장·발달 1 평가",
+      "course": "생식·성장·발달 1",
+      "details": "(13:00~14:00, 60분)",
+      "professor": "",
+      "category": "exam",
+      "sourcePage": "19"
+    }
+  }
+]

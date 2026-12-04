@@ -1220,7 +1220,13 @@ def check_result(value, packet, flavor):
         if qid in final and qid not in fixed:
             strip = lambda x: {k: ([p for p in v if p not in off] if k == 'prerequisites' else v) for k, v in x.items()
                                if k not in ('stimuli', 'tier', 'importance', 'concept_id', 'point_ids')}
-            require(strip(intake_form[qid]) == strip(q), f'result3: {qid} changed without a fix')
+            # prerequisite-moves/1 (/4): a prerequisite that will be merged away as a duplicate was moved to the
+            # question kept for it, by the recorded map; nothing else of the question changed.
+            moved = {m['from']: m['to'] for m in meta.get('prerequisiteMoves') or []}
+            was = strip(q)
+            if moved and 'prerequisites' in was:
+                was['prerequisites'] = list(dict.fromkeys(moved.get(p, p) for p in was['prerequisites']))
+            require(strip(intake_form[qid]) == was, f'result3: {qid} changed without a fix')
     tasks = {t['question_id'] for t in doc['tasks']}
     require(not tasks & off, 'result3: an out-of-scope question became a task')
     # The audit is the compile of the gathered judgments on the reviewed bank; the document is its assembly.
@@ -1269,6 +1275,46 @@ def _judgments3(value, packet, brief, reviewed, meta, doc):
 FLAVOR = {'policy': POLICY, 'keys': MANIFEST_KEYS, 'judgments': _judgments3}
 
 
+BACKFILL_MEDICAL = 'medical-presuppose'
+
+
+def _check_backfill_medical(value, packet, reviewed, meta, stages, POLICY, backfill):
+    """presuppose-only/1 (docs/changes/2026-11-15-tree-edge-goals R6): the published medical review (its stage record and
+    output carried over) stands for the published questions; `medical-presuppose` reviewed only the questions the run
+    added, with the same input a whole review would give them. The stored review holds exactly those rows.
+
+    Fill mode (docs/changes/2026-11-17-fill-recovery): `rewrittenQuestions` are published questions the run wrote again
+    from an operator's finding (each has a fix record that stands). They are reviewed with the added ones, and their
+    published verdict is replaced."""
+    added = backfill['addedQuestions']
+    rewritten = backfill.get('rewrittenQuestions') or []
+    prev, more = backfill['previousMedical'], backfill['addedMedical']
+    require(stages['medical-0']['outputHash'] == document_hash(prev), 'result3: the carried medical review is not the published one')
+    ids = [q['question_id'] for q in reviewed['questions']]
+    known = {r['question_id'] for r in prev['reviews']}
+    require(set(added) <= set(ids) and not set(added) & known,
+            'result3: added questions are not new questions of this bank')
+    require(len(rewritten) == len(set(rewritten)) and set(rewritten) <= known & set(ids)
+            and all(any(f['question_id'] == q and not f['reverted'] and '-fix-presuppose-' in f['stage'] for f in meta['fixes']) for q in rewritten),
+            'result3: rewritten questions are not published questions this run fixed')
+    fresh = set(added) | set(rewritten)
+    prev = {**prev, 'reviews': [r for r in prev['reviews'] if r['question_id'] not in set(rewritten)]}
+    if fresh:
+        sub = {**reviewed, 'questions': [q for q in reviewed['questions'] if q['question_id'] in fresh]}
+        sub_input, _ = medical_parts(sub, context_sent(meta['clinicalConflicts'], meta['clinicalContext']))
+        med_input = {'title': packet['title'], 'bank': sub, 'clinicalInput': sub_input, 'medicalFinal': True, '_pipeline_version': POLICY}
+        require(BACKFILL_MEDICAL in stages and stages[BACKFILL_MEDICAL]['inputHash'] == document_hash(med_input)
+                and stages[BACKFILL_MEDICAL]['outputHash'] == document_hash(more), 'result3: the added medical review is not of the added questions')
+        rows = [*prev['reviews'], *more['reviews']]
+    else:
+        require(BACKFILL_MEDICAL not in stages and more is None, 'result3: a medical review of no added question')
+        rows = list(prev['reviews'])
+    order = {q: i for i, q in enumerate(ids)}
+    require(set(r['question_id'] for r in rows) == set(ids), 'result3: the medical review does not cover this bank')
+    require(value['medical']['reviews'] == sorted(rows, key=lambda r: order[r['question_id']]),
+            'result3: the medical review is not the published review plus the added one')
+
+
 def _check_stages(value, packet, reviewed, meta, POLICY, X='v3-'):
     """X: the stage-name prefix of the policy (v3- for /3, v4- for /4)."""
     # Stage records: fingerprints of the stages whose output the result carries.
@@ -1293,10 +1339,14 @@ def _check_stages(value, packet, reviewed, meta, POLICY, X='v3-'):
                            repairs[0]['targets'] if repairs else ())
     require(merged == meta['clinicalContext'], 'result3: the clinical context is not the merged judgments')
     clinical_input, left_out = medical_parts(reviewed, context_sent(meta['clinicalConflicts'], meta['clinicalContext']))
-    med_input = {'title': packet['title'], 'bank': reviewed, 'clinicalInput': clinical_input,
-                 'medicalFinal': True, '_pipeline_version': POLICY}
-    require(stages['medical-0']['inputHash'] == document_hash(med_input) and stages['medical-0']['outputHash'] == document_hash(value['medical']),
-            'result3: the medical review is not of this bank')
+    backfill = meta.get('presupposeOnly')
+    if backfill is None:
+        med_input = {'title': packet['title'], 'bank': reviewed, 'clinicalInput': clinical_input,
+                     'medicalFinal': True, '_pipeline_version': POLICY}
+        require(stages['medical-0']['inputHash'] == document_hash(med_input) and stages['medical-0']['outputHash'] == document_hash(value['medical']),
+                'result3: the medical review is not of this bank')
+    else:
+        _check_backfill_medical(value, packet, reviewed, meta, stages, POLICY, backfill)
     unreviewed = {r['question_id'] for r in meta['medicalUnreviewed']}
     require(set(left_out) <= unreviewed, 'result3: a question left out of the medical review is not recorded')
     rows = {r['question_id']: r for r in value['medical']['reviews']}

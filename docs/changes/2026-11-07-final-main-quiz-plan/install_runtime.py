@@ -43,10 +43,10 @@ def install(sha):
     if shortcut.exists():shutil.copy2(shortcut,backup)
     temporary=desktop/('studyez-main-quiz-'+sha[:12]+'.lnk')
     assert temporary.parent.resolve()==shortcut.parent.resolve()==desktop.resolve()
-    config={'shortcut':str(shortcut),'temporary':str(temporary),'pythonw':str(OPERATING/'server/.venv/Scripts/pythonw.exe'),'arguments':'"'+str(launcher)+'"','workingDirectory':str(target)}
+    config={'shortcut':str(shortcut),'temporary':str(temporary),'pythonw':str(OPERATING/'server/.venv/Scripts/pythonw.exe'),'arguments':'"'+str(launcher)+'"','workingDirectory':str(target),'icon':str(target/'runner'/'studyez.ico')}
     assert Path(config['pythonw']).is_file()
     (target/'shortcut-config.json').write_text(json.dumps(config,ensure_ascii=False),encoding='utf-8')
-    ps="$c=Get-Content -LiteralPath '"+str(target/'shortcut-config.json').replace("'","''")+"' -Raw -Encoding UTF8 | ConvertFrom-Json; $s=New-Object -ComObject WScript.Shell; $l=$s.CreateShortcut($c.temporary); $l.TargetPath=$c.pythonw; $l.Arguments=$c.arguments; $l.WorkingDirectory=$c.workingDirectory; $l.Description='Study EZ CLI Main Quiz'; $l.Save(); Move-Item -LiteralPath $c.temporary -Destination $c.shortcut -Force"
+    ps="$c=Get-Content -LiteralPath '"+str(target/'shortcut-config.json').replace("'","''")+"' -Raw -Encoding UTF8 | ConvertFrom-Json; $s=New-Object -ComObject WScript.Shell; $l=$s.CreateShortcut($c.temporary); $l.TargetPath=$c.pythonw; $l.Arguments=$c.arguments; $l.WorkingDirectory=$c.workingDirectory; $l.Description='Study EZ runner'; if(Test-Path -LiteralPath $c.icon){$l.IconLocation=$c.icon+',0'}; $l.Save(); Move-Item -LiteralPath $c.temporary -Destination $c.shortcut -Force"
     subprocess.run(['powershell','-NoProfile','-Command',ps],check=True)
     assert shortcut.is_file()
     record={'revision':sha,'runtime':str(target),'shortcut':str(shortcut),'backup':str(backup)if backup.exists()else None,

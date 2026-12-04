@@ -225,7 +225,8 @@ def read_cells(source: Path) -> list[Cell]:
                 str(item.get("date", "")), start_time, _slot_from_time(start_time), title,
                 unicodedata.normalize("NFC", str(item.get("details", ""))),
                 str(item.get("professor", "")), str(item.get("category", "lecture")),
-                blocks.base_name(title), identities.get(str(item.get("id", "")), "")))
+                blocks.base_name(unicodedata.normalize("NFC", str(item.get("course") or "").strip()) or title),
+                identities.get(str(item.get("id", "")), "")))
     else:
         db = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
         try:

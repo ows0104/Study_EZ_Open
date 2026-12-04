@@ -29,6 +29,7 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 | (legacy) Quiz Bank 시작·개념 지도 | [BankStart.tsx](../web/src/bank/BankStart.tsx), [ConceptMap.tsx](../web/src/bank/ConceptMap.tsx) |
 | 뿌리 학습·목표 집계·오늘 추천 | [RootLearning.tsx](../web/src/bank/RootLearning.tsx), [전용 API](../server/app/routes/root_learning.py), [구현 기록](changes/2026-11-02-root-learning-product/implementation.md) |
 | Optional 계산 제외 토글(학습률·카드 수) | [state.py](../server/app/root_learning/state.py) `optional_tasks`, [score.py](../server/app/root_learning/score.py), [optionalExclusion.ts](../web/src/bank/optionalExclusion.ts), [설계](changes/2026-11-13-exclude-optional/spec.md) |
+| Main-Quiz 내 문제(새 문제·복사해서 고치기)·뒷면 메모 | [mine.py](../server/app/root_learning/mine.py), [API](../server/app/routes/root_learning.py) `create_mine`·`save_memo`, [MineQuestionDialog.tsx](../web/src/bank/MineQuestionDialog.tsx), [설계](changes/2026-11-15-root-personal-questions/spec.md) |
 | 강의별 연결 학습·근거·자료 등록 | [ConnectionLearning.tsx](../web/src/bank/ConnectionLearning.tsx), [서버 API](../server/app/routes/connections.py), [제품 구현 기록](changes/2026-11-03-connection-learning-product/implementation.md) |
 | (legacy) Quiz Bank 풀이·문항 표시 | [BankSolve.tsx](../web/src/bank/BankSolve.tsx), [BankQuestion.tsx](../web/src/bank/BankQuestion.tsx) |
 | (legacy) Quiz Bank 생성·공개 | [BankPanel.tsx](../web/src/bank/BankPanel.tsx), [publication.py](../server/app/routes/bank_api/publication.py) |
@@ -38,6 +39,8 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 | Main-Quiz 근거 쪽·인용 맞추기·게시 뒤 근거 | [검토 근거·인용 계약](../studyez_contracts/roots/generation_v4.py), [게시 뒤 근거](../quizbank/root_evidence.py), [재선택](../quizbank/slide_focus.py), [설계](changes/2026-11-11-evidence-from-citations/spec.md) |
 | Main-Quiz 단답·나열 「선지 보기」(2026-11-14부터는 아래 공용 선지가 먼저, 이 asset은 없는 판의 대신) | [선지 계약](../studyez_contracts/roots/choices.py), [선지 작성](../quizbank/root_choices.py), [게시 직후 실행·수동 명령](../runner/root_choices.py), [서버 붙이기](../server/app/root_learning/choices.py), [풀이 화면](../web/src/bank/RootSolve.tsx) | `tests/contracts/test_root_choices_contract.py`, `tests/quizbank/test_root_choices.py`, `tests/runner/test_root_choices_publish.py`, 서버 `-m tests recall_choices` |
 | Main-Quiz 선지(주관식 V·객관식 모드 공용, `root-mcq/2`: 족보·회전·답면 이유) | [계약](../studyez_contracts/roots/mcq.py), [선지 작성](../quizbank/root_mcq.py), [족보 읽기](../quizbank/jokbo_pool.py), [게시 직후 실행·수동 명령](../runner/root_mcq.py), [서버 붙이기](../server/app/root_learning/mcq.py), [모드](../web/src/bank/quizMode.ts), [설계](changes/2026-11-14-choices-merge/spec.md) | `tests/quizbank/test_root_mcq.py`, `tests/runner/test_root_mcq_publish.py`, 서버 `-m tests mcq_choices` |
+| Main-Quiz 새 판 root-generation/5 (요청 `map-tree/4`: 판정 1회씩, 추가·수정 없음) | [생성기](../quizbank/connection_generate_v5.py), [계약·족보 색인](../studyez_contracts/roots/generation_v5.py), [최초 출제 과제문](../content/prompts/learning-links/map-tree/bank-task-v5.md), [설계·계획](changes/2026-11-30-main-quiz-v5/spec.md) |
+| Main-Quiz v6 (요청 `map-tree/6`: 지도 없이 문항만, 등급·순서·문서는 코드) | [러너 단계](../runner/root_v6.py), [계약·조립](../studyez_contracts/roots/generation_v6.py), [지시문](../content/prompts/learning-links/v6/PROVENANCE.md), [기록](changes/2026-12-01-main-quiz-v6-runner/spec.md) |
 | Main-Quiz 문항 배치(검토 관계·회상 단위) | [배치 규칙 계약](../studyez_contracts/roots/generation_v4.py), [검토 지시문](../content/prompts/learning-links/v4/item-review.md), [설계](changes/2026-11-11-place-by-review/spec.md) |
 | Quiz Bank API 책임·검사 지도 | [bank_api/CLAUDE.md](../server/app/routes/bank_api/CLAUDE.md) |
 | Quiz Bank 생성 프롬프트 | [bankPrompt.md](../content/prompts/bank/bankPrompt.md) |
@@ -49,6 +52,7 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 | 공지·이용방법 | [web/src/notices](../web/src/notices), [notices.py](../server/app/routes/notices.py) |
 | 자유 노트(블록 편집기·태그) | [web/src/notes](../web/src/notes), [notes.py](../server/app/routes/notes.py), [구현 기록](changes/2026-11-07-free-notes/spec.md) |
 | 카드 수정과 덱 반영 | [cards.py](../server/app/routes/cards.py), [runner/site_edits.py](../runner/site_edits.py), [quizgen/site_edits.py](../quizgen/site_edits.py) |
+| 풀이 단축키(예습·Main-Quiz·족보) 행동 표·사용자 지정 | [catalog.ts](../web/src/shortcuts/catalog.ts), [지정 창](../web/src/shortcuts/ShortcutDialog.tsx), [저장](../web/src/shortcuts/store.ts), [API](../server/app/routes/me.py) `/me/shortcuts`, [설계](changes/2026-12-03-custom-shortcuts/spec.md) |
 | 로그인·API 요청 | [web/src/auth.tsx](../web/src/auth.tsx), [web/src/api.ts](../web/src/api.ts), [server/app/auth.py](../server/app/auth.py) |
 | 화면 색·여백 | [web/src/styles](../web/src/styles) |
 | 덱 모아받기 | [web/src/bundle](../web/src/bundle), [bundles.py](../server/app/routes/bundles.py) |

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { bankHref, lectureHref } from "../links";
 import { useMe } from "../useMe";
@@ -7,7 +7,7 @@ import type { LectureRef, PreviewSource, TimetableEvent } from "../types/lecture
 import type { CardProgress } from "../types/mastery";
 import { StudyPlanBoard } from "../calendar/StudyPlanBoard";
 import { toCalendarEntries } from "../calendar/entries";
-import { displayInfo, splitSubject, type DisplayKind } from "../calendar/kinds";
+import { displayInfo, entryTitle, type DisplayKind } from "../calendar/kinds";
 import { ProfTag } from "../calendar/ProfessorInfo";
 import { Icon } from "../shell/icons";
 import { BankBuildTimes } from "./BankBuildTimes";
@@ -19,13 +19,43 @@ import "./overview.css";
 import { useOptionalExclusion } from "./optionalExclusion";
 import { rootRate, useRootSummaries } from "./useRootCatalog";
 import type { RootQuestionProgress } from "../types/rootLearning";
+import type { JokboSummary } from "../types/jokbo";
+import { api } from "../api";
+
+/** 강의(행)가 붙은 시간표 칸. 족보는 칸에 붙는다. */
+export const eventIdOf = (l: Pick<StudyLecture, "key" | "eventKey">) =>
+  (l.eventKey ?? (l.key.startsWith("event:") ? l.key : "")).slice("event:".length) || null;
+
+/** 족보 모아풀기(2026-11-18-jokbo-mix): 이 블럭의 칸 중 족보가 있는 칸. 행·▶는 기다리지 않고 체크만 뒤에 붙는다. */
+function useJokboSummaries(eventIds: string[]) {
+  const [found, setFound] = useState<Map<string, JokboSummary>>(new Map());
+  const signature = [...new Set(eventIds)].sort().join(",");
+  useEffect(() => {
+    const ids = signature ? signature.split(",") : [];
+    if (!ids.length) return;
+    let alive = true;
+    void (async () => {
+      const got = new Map<string, JokboSummary>();
+      for (let i = 0; i < ids.length; i += 200) {
+        const part = await api<{ summaries: JokboSummary[] }>("/api/jokbo/summaries",
+          { method: "POST", body: JSON.stringify({ eventIds: ids.slice(i, i + 200) }) }).catch(() => ({ summaries: [] }));
+        for (const summary of part.summaries) got.set(summary.eventId, summary);
+      }
+      if (alive) setFound(got);
+    })();
+    return () => { alive = false; };
+  }, [signature]);
+  return found;
+}
+
+export type MixKind = "review" | "jokbo";
 
 // 캘린더와 같은 강의 패널. 행을 누를 때만 받는다.
 const EventPanel = lazy(() => import("../calendar/EventPanel").then(m => ({ default: m.EventPanel })));
 
 export type StudyLecture = Pick<LectureRef, "subject" | "runId" | "title" | "bankTimeline" | "mastery" | "cardProgress" | "studyLoaded"> & {
   date: string; course: string; ready: boolean; key: string; eventKey?: string;
-  /** 모아풀기에 섞을 수 있는가(Quiz Bank). Main-Quiz만 있는 강의는 열리지만 섞이지 않는다. */
+  /** 모아풀기에 섞을 수 있는가. 2026-11-18부터 Main-Quiz가 열린 강의(RootBatch). */
   batch?: boolean; mainQuiz?: boolean;
   /** 화면 계산값(2026-11 개편). DB에는 없다. */
   startTime?: string; kind?: DisplayKind; code?: string; professor?: string; field?: string;
@@ -41,20 +71,21 @@ function lectureRows(events: TimetableEvent[]): StudyLecture[] {
   for (const event of toCalendarEntries(events)) {
     const course = blocks.get(studyBlockKey(studyCourseOf(event, events))) || OTHER;
     const info = infos.get(event.id);
-    const split = splitSubject(event.detail);
+    const split = entryTitle(event);
     const shown = { startTime: event.startTime, kind: info?.kind, code: info?.code ?? "", professor: event.professor, field: split.subject };
     for (const l of event.lectures) {
       const key = `${l.subject}/${l.runId}`;
       // 캘린더 칸과 같은 제목: 한 칸에 강의 하나면 시간표 세부에서 분야 머리(「감염학)」)를 뗀 제목을 쓴다.
-      const title = event.lectures.length === 1 ? split.title || l.title : l.title;
+      const title = event.lectures.length === 1 ? split.lectureName || l.title : l.title;
       if (!rows.has(key)) rows.set(key, { ...l, ...shown, title, sources: [l.previewSource], key, eventKey: `event:${event.id}`,
         // 2026-11-11부터 Main-Quiz 하나. Quiz Bank(legacy)는 열림·모아풀기에 세지 않는다.
-        date: event.date, course, ready: Boolean(l.marks.mainQuiz), batch: false,
+        // 모아풀기는 2026-11-18부터 Main-Quiz 강의를 섞는다(RootBatch).
+        date: event.date, course, ready: Boolean(l.marks.mainQuiz), batch: Boolean(l.marks.mainQuiz),
         mainQuiz: Boolean(l.marks.mainQuiz) });
     }
     if (!event.lectures.length && ["lecture", "practice"].includes(event.category)) {
       const key = `event:${event.id}`;
-      rows.set(key, { ...shown, sources: [], key, subject: event.course, course, runId: "", title: split.title || event.title,
+      rows.set(key, { ...shown, sources: [], key, subject: event.course, course, runId: "", title: split.title,
         date: event.date, ready: false, batch: false });
     }
   }
@@ -124,7 +155,8 @@ function Check({ checked, label, disabled, onChange }: { checked: boolean; label
  * 학습률은 서버가 계산한 Main-Quiz 학습률(`summary.score`)이다 — 캘린더·패널·시험 계획과 같은 값.
  */
 function fromRoot(q: RootQuestionProgress | undefined): CardProgress | null {
-  return q ? { ...empty, ...q, seen: q.total - q.unseen } : null;
+  // 오늘 새 카드(2026-11-24): 오늘 계획의 아직 안 본 카드. Quiz Bank `newRemaining`과 같은 자리.
+  return q ? { ...empty, ...q, seen: q.total - q.unseen, newRemaining: q.newToday ?? 0 } : null;
 }
 
 type ListView = "type" | "order";
@@ -132,8 +164,12 @@ const VIEW_KEY = "studyez-list-view";
 const VIEWS = ["type", "order"] as const;
 
 /** 강의 목록: 블럭의 모든 강의와 카드 단계, 골라서 모아풀기. */
-export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], onVisibility, managing = false, onDeleteQuiz }: {
-  events: TimetableEvent[]; onStart: (lectures: StudyLecture[]) => void;
+export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], onVisibility, managing = false, onDeleteQuiz, jokboResume, jokboStarred }: {
+  events: TimetableEvent[]; onStart: (lectures: StudyLecture[], kind: MixKind) => void;
+  /** 끝나지 않은 족보 모아풀기 판(2026-12-01-jokbo-resume). 있으면 고른 강의가 없어도 막대에 「족보 이어풀기」. */
+  jokboResume?: { at: number; total: number; onClick: () => void };
+  /** 별표한 족보 문항 수(2026-12-03-jokbo-memo-star). 있으면 막대에 「별표 모아풀기」. */
+  jokboStarred?: { count: number; onClick: () => void };
   adminActions?: (lectures: StudyLecture[]) => React.ReactNode;
   hiddenKeys?: string[]; onVisibility?: (keys: string[], hidden: boolean, count: number) => void; managing?: boolean;
   onDeleteQuiz?: (lectures: StudyLecture[]) => void;
@@ -142,8 +178,6 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
   const navigate = useNavigate();
   const rows = useMemo(() => lectureRows(events), [events]);
   const hasMainQuiz = rows.some(l => l.mainQuiz);
-  // 행·제목·▶는 시간표만으로 바로 그린다. 숫자 칸만 Main-Quiz 요약(느린 요청)을 기다린다(2026-11-12).
-  const { rates: roots, progress: rootProgress, loaded: rootsLoaded } = useRootSummaries(hasMainQuiz);
   const entries = useMemo(() => toCalendarEntries(events), [events]);
   const infos = useMemo(() => displayInfo(events), [events]);
   const [view, changeView] = usePreference<ListView>(VIEW_KEY, "type", VIEWS);
@@ -182,6 +216,11 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
 
   const inCourse = rows.filter(l => !course || l.course === course);
   const scoped = inCourse.filter(l => !isHidden(l));
+  // 행·제목·▶는 시간표만으로 바로 그린다. 숫자 칸만 Main-Quiz 요약(느린 요청)을 기다린다(2026-11-12).
+  // 고른 블럭의 Main-Quiz 강의만 묻는다. 전부 물으면 강의 수만큼 느렸다(2026-11-24-lecture-list-block-scope).
+  // 숨긴 강의도 넣는다 — 숨김 관리 화면에서 숫자가 보이고, 숨기거나 풀 때 다시 묻지 않는다.
+  const { rates: roots, progress: rootProgress, loaded: rootsLoaded } =
+    useRootSummaries(inCourse.flatMap(l => l.mainQuiz ? [l.key] : []));
   const loading = !rootsLoaded && scoped.some(l => l.mainQuiz);
   // 복습이 열린 강의만 센다. 아직 열리지 않은 강의까지 넣으면 미열람이 늘 대부분을 덮는다.
   const openedRows = scoped.filter(l => l.ready && progressOf(l));
@@ -194,7 +233,11 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
   const score = rates.length ? Math.round(rates.reduce((sum, r) => sum + r, 0) / rates.length) : null;
   const display = (value: number) => loading ? "…" : number(value);
 
-  const selectable = scoped.filter(l => l.batch);
+  // 체크: Main-Quiz가 열렸거나 족보가 있는 강의. 막대에서 복습퀴즈·족보 모아풀기로 나눈다(2026-11-18-jokbo-mix).
+  const jokbo = useJokboSummaries(inCourse.flatMap(l => eventIdOf(l) ?? []));
+  const hasJokbo = (l: StudyLecture) => { const id = eventIdOf(l); return Boolean(id && jokbo.has(id)); };
+  const pickable = (l: StudyLecture) => Boolean(l.batch) || hasJokbo(l);
+  const selectable = scoped.filter(pickable);
   const chosen = selectable.filter(l => selected.has(l.key));
   const allPicked = selectable.length > 0 && selectable.every(l => selected.has(l.key));
   const pickedDue = chosen.reduce((sum, l) => sum + (l.cardProgress?.reviewDue ?? 0), 0);
@@ -240,6 +283,8 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
     </header>
 
     <div className="list-stats" aria-busy={loading}>
+      {/* 오늘 할 양(2026-11-24 사용자 「왼쪽에 새로운 카드 수도… 얼마나 해야하는지 보이니까」). */}
+      <div><span>오늘 새 카드</span><b className="is-new">{display(totals.newRemaining)}<small>장</small></b></div>
       <div><span>오늘 복습</span><b className="is-review">{display(totals.reviewDue)}<small>장</small></b></div>
       <div><span>학습률 평균</span><b>{loading ? "…" : score === null ? "—" : `${score}%`}</b></div>
       <div><span>전체 카드</span><b>{display(totals.total)}<small>장</small></b></div>
@@ -290,7 +335,7 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
               onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }}
               className={`list-row is-link${picked ? " is-picked" : ""}${closed ? " is-closed" : ""}${opened === l.key ? " is-active" : ""}`}>
               <span role="cell" onClick={e => e.stopPropagation()}>
-                {l.batch ? <Check checked={picked} label={`${l.title} 선택`} disabled={managing}
+                {pickable(l) ? <Check checked={picked} label={`${l.title} 선택`} disabled={managing}
                   onChange={checked => toggle(setSelected, [l.key], checked)} /> : null}
               </span>
               <span role="cell" className="list-code">{l.code}</span>
@@ -332,11 +377,20 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
     </div>
     {!scoped.length ? <p className="list-empty">강의 없음</p> : null}
 
-    {chosen.length ? <div className="pick-bar" role="region" aria-label="모아풀기">
-      <span><b>{chosen.length}개 강의</b> 선택 · 오늘 복습 {number(pickedDue)}장</span>
-      <span className="pick-spacer" />
-      <button type="button" className="pick-clear" onClick={() => setSelected(new Set())}>선택 해제</button>
-      <button type="button" className="pick-start" disabled={managing} onClick={() => onStart(chosen)}><Icon.play /> 모아풀기</button>
+    {chosen.length || jokboResume || jokboStarred ? <div className="pick-bar" role="region" aria-label="모아풀기">
+      {chosen.length ? <>
+        <span><b>{chosen.length}개 강의</b> 선택 · 오늘 복습 {number(pickedDue)}장</span>
+        <span className="pick-spacer" />
+        <button type="button" className="pick-clear" onClick={() => setSelected(new Set())}>선택 해제</button>
+        <button type="button" className="pick-start" disabled={managing || !chosen.some(l => l.batch)}
+          onClick={() => onStart(chosen.filter(l => l.batch), "review")}><Icon.play /> 복습퀴즈 모아풀기</button>
+        <button type="button" className="pick-start is-jokbo" disabled={managing || !chosen.some(hasJokbo)}
+          onClick={() => onStart(chosen.filter(hasJokbo), "jokbo")}><Icon.play /> 족보 모아풀기</button>
+      </> : null}
+      {jokboResume ? <button type="button" className="pick-start is-resume" disabled={managing} onClick={jokboResume.onClick}>
+        <Icon.play /> 족보 이어풀기 <b className="pick-count">{jokboResume.at} / {jokboResume.total}</b></button> : null}
+      {jokboStarred ? <button type="button" className="pick-start is-resume is-starred" disabled={managing} onClick={jokboStarred.onClick}>
+        <span aria-hidden="true">★</span> 별표 모아풀기 <b className="pick-count">{jokboStarred.count}</b></button> : null}
     </div> : null}
 
     <details className="list-more" onToggle={e => setMore(e.currentTarget.open)}>

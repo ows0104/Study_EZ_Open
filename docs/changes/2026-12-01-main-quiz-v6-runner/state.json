@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-01-main-quiz-v6-runner",
+  "title": "Main-Quiz v6를 러너의 출제 길로",
+  "area": "generation+site",
+  "created_at": "2026-12-01T00:00:00+09:00",
+  "required_checks": [
+    "contracts",
+    "runner",
+    "server",
+    "web"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-12-01",
+      "evidence": "사용자 2026-12-01 이 세션: 「러너도 업데이트하자. v6 기준으로.」 → 계획 제시 뒤 「좋은데 버전이 헷갈릴까봐 map-tree/6로 넘어가는건 어때? … 재시도 1회 후 오류로 남기고 넘어가자 … 문항이 인용한 쪽들, 족보는 보였으면 좋겠어 … (#294 병합) 어 해도 돼.」",
+      "scope": "새 출제 길 map-tree/6: 계약 generation_v6, 러너 root_v6·connection_generation 갈래·status_phases, 지시문 v6/, 서버 허용값·접수·보고·검토 의견, 웹 요청 화면. DB 변경 없음"
+    }
+  },
+  "deploy": {
+    "approved": false,
+    "note": "master 병합(=API·웹 배포)과 러너 설치본 교체는 각각 따로 승인"
+  }
+}

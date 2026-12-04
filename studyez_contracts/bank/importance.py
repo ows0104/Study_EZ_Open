@@ -10,6 +10,23 @@ from __future__ import annotations
 import json
 
 POLICY = "importance-basis/1"
+# /2 (docs/changes/2026-11-25-professor-marked-pages): a question whose answer is on a page the professor marked
+# ("시험은 햇살 슬라이드만") is at least Core. Used only when the lecture records marked pages; /1 is unchanged.
+POLICY2 = "importance-basis/2"
+POLICY3 = "importance-basis/3"    # answer-level/1: carried floors and off-level exam rows (2026-11-26)
+# /4 (docs/changes/2026-11-29-points-never-dropped, added-tier/1): on a question the add stage wrote to fill a gap, the
+# `clinical` and `structural` rows say why the gap is worth a question; they do not weigh. Told that a question without a
+# basis is left out, the add stage gave one of these to 69 of its 99 questions (2026-11-30 RA 재생: Optional → Important).
+POLICY4 = "importance-basis/4"
+# /5 (exam-floor/1, 사용자 결정 2026-11-30): an added question on a point that cites this year's professor's exam is at
+# least Important. The citation adds nothing to the score.
+POLICY5 = "importance-basis/5"
+EXAM_POINT_TIER = "Important"
+REASON_KINDS = ("clinical", "structural")
+MARKED_TIER = "Core"
+# marked-tier/1 (docs/changes/2026-11-30-main-quiz-v5, 사용자 2026-11-30 「별표한 슬라이드에서만 문제를 내셔 … Must-Know를 여기에
+# 투자」): the administrator's record of a lecture may name the floor of its marked pages. Without it the floor is Core.
+MARKED_TIERS = ("Core", "Essential")
 BANK_IMPORTANCE = {"Essential": 5, "Core": 4, "Important": 3, "Optional": 2}  # bank 3.3
 LABEL = {"Essential": "Must-Know", "Core": "Core", "Important": "Important", "Optional": "Optional"}
 WEIGHTS = {
@@ -28,6 +45,7 @@ OVERRIDES = ("exam_forecast", "exam_exclusion")
 FLOOR = "writer_mark"            # parts the professor read out: at least Important
 KINDS = (*OVERRIDES, FLOOR, *WEIGHTS)
 STYLES = ("slide", "verbal")     # verbal: the professor emphasises by speech, so writer marks count +1
+ORDER = {"Optional": 0, "Important": 1, "Core": 2, "Essential": 3}
 MUST_KNOW_SCORE, CORE_SCORE, IMPORTANT_SCORE = 4.0, 1.5, 1.0
 # 2026-11-08 live Quiz Bank, 35 lectures: per-lecture Must-Know share median 9%, p90 34%, max 63%.
 MUST_KNOW_SHARE_WARN = 0.34
@@ -64,8 +82,14 @@ def validate_basis(basis):
             _require(row["quote"].strip(), f"importance_basis: {row['kind']} needs the original wording")
 
 
-def score(basis, style="slide"):
-    """`{tier, importance, score, rule}` for one point. Same kinds count once; exam years each."""
+def score(basis, style="slide", marked=False):
+    """`{tier, importance, score, rule}` for one point. Same kinds count once; exam years each.
+
+    `marked` (/2): the answer is on a page the professor marked; the computed tier is raised to Core when lower —
+    or to the tier `marked` names (marked-tier/1: "Core" or "Essential").
+    An exclusion stays Optional (the professor's own words outrank the page)."""
+    floor = MARKED_TIER if marked is True else marked
+    _require(not marked or floor in MARKED_TIERS, "the floor of a marked page is Core or Essential")
     validate_basis(basis)
     _require(style in STYLES, "emphasis_style must be slide or verbal")
     kinds = {r["kind"] for r in basis}
@@ -82,10 +106,11 @@ def score(basis, style="slide"):
     rule = "sum"
     if FLOOR in kinds and tier == "Optional":
         tier, rule = "Important", "floor"
+    if marked and ORDER[tier] < ORDER[floor]:
+        tier, rule = floor, "marked_page"
     return {"tier": tier, "importance": BANK_IMPORTANCE[tier], "score": total, "rule": rule}
 
 
-ORDER = {"Optional": 0, "Important": 1, "Core": 2, "Essential": 3}
 
 
 def point_table(points, profile):
@@ -98,15 +123,96 @@ def point_table(points, profile):
     return {"policy": POLICY, "emphasis_style": profile["emphasis_style"], "points": table}
 
 
-def question_table(basis_by_question, profile):
+def _carry(rows, carries):
+    """Raise each trunk question to the highest tier among the questions standing on it, following chains to the end.
+    An excluded trunk stays Optional; a question never lowers another."""
+    changed = True
+    while changed:
+        changed = False
+        for trunk, leaves in carries.items():
+            if rows[trunk]["rule"] == "exclusion":
+                continue
+            top = max(leaves, key=lambda q: ORDER[rows[q]["tier"]])
+            tier = rows[top]["tier"]
+            if ORDER[rows[trunk]["tier"]] < ORDER[tier]:
+                rows[trunk].update(tier=tier, importance=BANK_IMPORTANCE[tier], rule="carries")
+                changed = True
+
+
+def question_table(basis_by_question, profile, marked=None, carries=None, off_level=None, reasons_only=None, exam_floor=None):
     """Per question (root-generation/4): the question's own basis and computed decision.
 
     From 2026-11-10 the authoring stages write the basis per question and the exam points carry none
-    (docs/changes/2026-11-10-importance-at-authoring R2). Kinds, weights and lines are the point table's."""
+    (docs/changes/2026-11-10-importance-at-authoring R2). Kinds, weights and lines are the point table's.
+
+    `marked` (a set of question ids, /2): questions answering a marked page; None keeps /1 exactly.
+
+    /3 (docs/changes/2026-11-26-answer-holds-the-link), only when `carries` or `off_level` is given:
+    `off_level` {question: [exam years]} — the item review found that this question asks something finer than what
+    those years' exam questions asked, so their `current_exam` rows do not count for it (the basis is kept as written).
+    `carries` {trunk question: [questions whose stem gives the link the trunk asks]} — the trunk is at least as
+    important as the questions standing on it (rule `carries`). An exclusion stays Optional.
+
+    /4 (added-tier/1), only when `reasons_only` is given: ids of the questions an add stage wrote. Their `clinical` and
+    `structural` rows are kept as written and are not counted (`reasonKindsNotCounted`); a marked page and the
+    questions standing on them raise them as they raise any question.
+
+    /5 (exam-floor/1), only when `exam_floor` is given: ids among `reasons_only` whose point cites this year's
+    professor's exam. Their tier is raised to Important when lower (rule `exam_point`); an exclusion stays Optional."""
     _require(type(profile) is dict and profile.get("emphasis_style") in STYLES, "notebook_profile.emphasis_style required")
     _require(type(basis_by_question) is dict, "question basis must map question_id to a basis")
-    rows = {qid: {"basis": basis, **score(basis, profile["emphasis_style"])} for qid, basis in basis_by_question.items()}
-    return {"policy": POLICY, "source": "question", "emphasis_style": profile["emphasis_style"], "questions": rows}
+    _require(marked is None or set(marked) <= set(basis_by_question), "marked questions must be questions of the table")
+    # marked-tier/1: the floor the lecture's record names for its marked pages (absent: Core, and the table is unchanged)
+    floor = (profile.get("marked_pages") or {}).get("tier") if marked is not None else None
+    _require(floor is None or floor in MARKED_TIERS, "marked_pages.tier is Core or Essential")
+    on_marked = lambda qid: (floor or True) if marked is not None and qid in marked else False   # noqa: E731
+    if carries is not None or off_level is not None or reasons_only is not None:
+        carries, off_level = carries or {}, off_level or {}
+        known = set(basis_by_question)
+        _require(reasons_only is None or type(reasons_only) is list and len(reasons_only) == len(set(reasons_only))
+                 and set(reasons_only) <= known, "reason-only questions must be distinct questions of the table")
+        soft = set(reasons_only or ())
+        _require(exam_floor is None or reasons_only is not None and type(exam_floor) is list
+                 and len(exam_floor) == len(set(exam_floor)) and set(exam_floor) <= soft,
+                 "exam-floor questions must be distinct reason-only questions")
+        floored = set(exam_floor or ())
+        _require(type(carries) is dict and set(carries) <= known and all(
+            type(v) is list and v and len(v) == len(set(v)) and set(v) <= known and k not in v for k, v in carries.items()),
+            "carries must map a question to the other questions standing on it")
+        _require(type(off_level) is dict and set(off_level) <= known, "off-level exam years must name questions of the table")
+        rows = {}
+        for qid, basis in basis_by_question.items():
+            years = off_level.get(qid, [])
+            _require(type(years) is list and years and len(years) == len(set(years)) or qid not in off_level,
+                     "off-level exam years must be a non-empty list of distinct years")
+            validate_basis(basis)
+            cited = {r["year"] for r in basis if r["kind"] == "current_exam"}
+            _require(set(years) <= cited, f"{qid}: off-level exam years the basis does not cite")
+            counted = [r for r in basis if not (r["kind"] == "current_exam" and r["year"] in years)]
+            reasons = sorted({r["kind"] for r in basis if r["kind"] in REASON_KINDS}) if qid in soft else []
+            counted = [r for r in counted if r["kind"] not in reasons]
+            rows[qid] = {"basis": basis, **score(counted, profile["emphasis_style"], on_marked(qid))}
+            if qid in floored and rows[qid]["rule"] != "exclusion" and ORDER[rows[qid]["tier"]] < ORDER[EXAM_POINT_TIER]:
+                rows[qid].update(tier=EXAM_POINT_TIER, importance=BANK_IMPORTANCE[EXAM_POINT_TIER], rule="exam_point")
+            if years:
+                rows[qid]["offLevelExamYears"] = sorted(years)
+            if reasons:
+                rows[qid]["reasonKindsNotCounted"] = reasons
+        _carry(rows, carries)
+        return {"policy": POLICY3 if reasons_only is None else POLICY4 if exam_floor is None else POLICY5, "source": "question",
+                "emphasis_style": profile["emphasis_style"],
+                **({"marked": sorted(marked)} if marked is not None else {}),
+                **({"markedTier": floor} if floor else {}),
+                "carries": {k: list(v) for k, v in sorted(carries.items())},
+                "offLevel": {k: sorted(v) for k, v in sorted(off_level.items())},
+                **({"reasonsOnly": sorted(soft)} if reasons_only is not None else {}),
+                **({"examFloor": sorted(floored)} if exam_floor is not None else {}), "questions": rows}
+    rows = {qid: {"basis": basis, **score(basis, profile["emphasis_style"], on_marked(qid))}
+            for qid, basis in basis_by_question.items()}
+    if marked is None:
+        return {"policy": POLICY, "source": "question", "emphasis_style": profile["emphasis_style"], "questions": rows}
+    return {"policy": POLICY2, "source": "question", "emphasis_style": profile["emphasis_style"],
+            "marked": sorted(marked), **({"markedTier": floor} if floor else {}), "questions": rows}
 
 
 def _rows(table):

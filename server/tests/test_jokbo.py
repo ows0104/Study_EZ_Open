@@ -76,6 +76,11 @@ def main():
     s = client.get("/api/jokbo/events/ev18/summary").json()
     assert s == {"eventId": "ev18", "audience": "all", "items": 2, "sameItems": 1, "otherItems": 1, "unknownItems": 0}, s
     assert client.get("/api/jokbo/events/ev18").json()["doc"]["items"][1]["answers"] == [2]
+    # 여러 칸 요약(족보 모아풀기 2026-11-18): 있는 칸만, 겹침·모양 틀린 ID는 빠진다. 1–200개.
+    summaries = lambda ids: client.post("/api/jokbo/summaries", json={"eventIds": ids})
+    assert summaries(["ev18", "nope", "ev18", "../x"]).json() == {"summaries": [s]}
+    assert summaries([]).status_code == 422
+    assert summaries([f"e{i}" for i in range(201)]).status_code == 422
 
     # 학생은 올릴 수 없다
     assert client.put("/api/admin/jokbo/events/ev18", json=DOC).status_code in (401, 403)
@@ -86,6 +91,24 @@ def main():
     mark = lambda item, band: client.put(f"/api/jokbo/events/ev18/items/{item}/mark", json={"band": band})
     assert ans("zz", "wrong").status_code == 404  # 없는 문항
     assert ans("a", "maybe").status_code == 422
+    # 족보 풀이 Z로 고른 답 취소(2026-11-24): answer가 준 before로 돌리고 횟수를 뺀다
+    undo = lambda item, result, before: client.post(f"/api/jokbo/events/ev18/items/{item}/answer/undo",
+                                                    json={"result": result, "before": before})
+    m = ans("a", "wrong").json()
+    assert m["band"] == "high" and m["before"] == {"band": None, "markedAt": None, "lastResult": None, "answeredAt": None}, m
+    assert undo("a", "correct", m["before"]).status_code == 409  # 마지막 풀이가 아니다
+    assert undo("a", "wrong", {"band": "top"}).status_code == 422
+    u = undo("a", "wrong", m["before"])
+    assert u.status_code == 200 and u.json()["wrongCount"] == 0 and u.json()["band"] is None, u.text
+    assert client.get("/api/jokbo/marks?eventId=ev18").json()["marks"] == []  # 처음 푼 문항은 기록이 없던 상태
+    assert undo("a", "wrong", m["before"]).status_code == 409
+    # 사람이 붙인 표시 위에서 틀렸다가 취소하면 그 표시·시각으로 돌아간다
+    marked = mark("a", "mid").json()
+    m = ans("a", "wrong").json()
+    assert m["band"] == "high" and m["before"]["band"] == "mid"
+    u = undo("a", "wrong", m["before"]).json()
+    assert u["band"] == "mid" and u["markedAt"] == marked["markedAt"] and u["wrongCount"] == 0 and u["answeredAt"] is None, u
+    assert mark("a", None).json()["band"] is None
     # 맞히면 기록만, 표시는 안 붙는다
     m = ans("a", "correct").json()
     assert m["band"] is None and m["rightCount"] == 1 and m["lastResult"] == "correct", m
@@ -94,6 +117,12 @@ def main():
     assert ans("b", "wrong").json()["band"] == "high"
     m = ans("b", "correct").json()
     assert m["band"] == "high" and m["wrongCount"] == 1 and m["rightCount"] == 1, m
+    # 두 번째 풀이만 취소: 앞 풀이의 결과·시각은 남는다
+    u = undo("b", "correct", m["before"]).json()
+    assert (u["rightCount"], u["wrongCount"], u["band"], u["lastResult"]) == (0, 1, "high", "wrong"), u
+    assert u["answeredAt"] == m["before"]["answeredAt"] is not None, u
+    m = ans("b", "correct").json()
+    assert m["wrongCount"] == 1 and m["rightCount"] == 1, m
     # 손으로 표시: a를 「헷갈림」
     assert mark("a", "low").json()["band"] == "low"
     assert mark("a", "top").status_code == 422
@@ -126,6 +155,10 @@ def main():
     assert client.put("/api/admin/jokbo/events/ev18", json=DOC, headers=RUNNER).status_code == 200
     login()
     assert client.get("/api/jokbo/wrong-notes").json() == {"items": [], "missing": 1}
+    assert summaries(["ev18"]).json() == {"summaries": []}  # 관리자만 족보는 학생 목록에 안 보인다
+    login(admin=True)
+    assert [x["eventId"] for x in summaries(["ev18"]).json()["summaries"]] == ["ev18"]
+    login()
     assert ans("a", "wrong").status_code == 404
     assert client.post("/api/jokbo/events/ev18/rounds").status_code == 404  # 안 보이는 족보에는 못 더한다
     print("jokbo: 모두 통과")

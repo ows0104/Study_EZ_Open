@@ -32,10 +32,20 @@ FORMAT2 = 'source-assessment/2-map-tree/2'
 # (exam-point-extract/4), the independent bank names each question's basis, and the derived packet runs root-generation/4.
 PIPELINE3 = 'map-tree/3'
 FORMAT3 = 'source-assessment/2-map-tree/3'
-FORMATS = {PIPELINE: FORMAT, PIPELINE2: FORMAT2, PIPELINE3: FORMAT3}
+# map-tree/4 (docs/changes/2026-11-30-main-quiz-v5): the map-tree/3 front stages; the bank job also reads an index of the
+# exam questions (exam-items.json) and its task asks each of them as an answer. The derived packet runs root-generation/5.
+PIPELINE4 = 'map-tree/4'
+FORMAT4 = 'source-assessment/2-map-tree/4'
+# map-tree/6 (docs/changes/2026-12-01-main-quiz-v6-runner): 지도·포인트 단계가 없다. 출제 → 채우기 → 형식 검사 → 선지 → 의학 검토,
+# 등급·순서·공개 문서는 코드(generation_v6). 이름은 v6와 숫자를 맞췄다 — map-tree/5는 없다. 유도 packet도 없다(derive_packet을 거치지 않는다).
+PIPELINE6 = 'map-tree/6'
+FORMAT6 = 'source-assessment/2-map-tree/6'
+FORMATS = {PIPELINE: FORMAT, PIPELINE2: FORMAT2, PIPELINE3: FORMAT3, PIPELINE4: FORMAT4, PIPELINE6: FORMAT6}
 GENERATION_POLICY2 = 'root-generation/3'
 GENERATION_POLICY3 = 'root-generation/4'
-WITH_BANK = (PIPELINE2, PIPELINE3)
+GENERATION_POLICY4 = 'root-generation/5'
+WITH_BANK = (PIPELINE2, PIPELINE3, PIPELINE4)
+CHECKLIST = (PIPELINE3, PIPELINE4)             # points without importance, a bank that names each question's basis
 GENERATION_FORMAT = 'source-assessment/2'       # the derived packet the generator runs
 FRONT_POLICY = 'map-tree-front/1'
 SOURCE_KINDS = {'S1': 'notes_current', 'S2': 'jokbo'}
@@ -114,7 +124,7 @@ def check_outputs(concept_map, points, title, pages, pipeline=PIPELINE):
     require(len(ids) == len(set(ids)) and all({r['from_id'], r['to_id']} <= set(ids) for r in m['relations']), 'map-tree: Map IDs')
     findings = concept_tree.tree_findings(m)
     require(not findings, 'map-tree: Map tree: ' + '; '.join(findings))
-    if pipeline == PIPELINE3:
+    if pipeline in CHECKLIST:
         # exam points are a coverage checklist: no importance (R1); the notebook profile stays
         from .generation_v4 import check_points
         require(p.get('title') == title, 'map-tree: points are not for this lecture')
@@ -164,9 +174,9 @@ def check_front(front, server, concept_map, points, bank=None):
     check_outputs(concept_map, points, server['title'], pages, server.get('pipeline'))
     if with_bank:
         from .validate import document_hash
-        parts = {'bank', 'visual_stimuli', 'clinical_conflicts'} | ({'question_importance'} if server.get('pipeline') == PIPELINE3 else set())
+        parts = {'bank', 'visual_stimuli', 'clinical_conflicts'} | ({'question_importance'} if server.get('pipeline') in CHECKLIST else set())
         require(type(bank) is dict and set(bank) == parts, 'map-tree: the independent bank is missing')
-        if server.get('pipeline') == PIPELINE3:
+        if server.get('pipeline') in CHECKLIST:
             from .generation_v4 import check_intake
             check_intake(bank)
         require(front['bankHash'] == document_hash(bank) and stages['bank']['outputSha256'] == front['bankHash'],
@@ -203,6 +213,8 @@ def derive_packet(server, concept_map, points, front, bank=None):
         value.update(generationPolicy=GENERATION_POLICY2, intakeBank=copy.deepcopy(bank))
     elif server['pipeline'] == PIPELINE3:
         value.update(generationPolicy=GENERATION_POLICY3, intakeBank=copy.deepcopy(bank))
+    elif server['pipeline'] == PIPELINE4:
+        value.update(generationPolicy=GENERATION_POLICY4, intakeBank=copy.deepcopy(bank))
     value['inputHash'] = packet_hash(value)
     return value
 

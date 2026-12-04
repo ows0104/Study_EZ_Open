@@ -31,6 +31,7 @@ from studyez_contracts.roots import generation_v3 as v3
 from studyez_contracts.roots import generation_v4 as v4
 from studyez_contracts.roots import map_tree
 from . import connection_dedupe as dedupe
+from . import source_update
 from .connection_generate_v3 import Stages
 from .connection_generate_v4 import _goals, check_stage
 
@@ -104,31 +105,48 @@ def run(packet, out, model, invoke, previous, resume=None):
     from . import connection_generate as g
     out, previous = Path(out), Path(previous)
     v3.require(packet.get('generationPolicy') == v4.POLICY, f'{LABEL}은 root-generation/4 packet만 받습니다.')
+    # R1: without the earlier revisions' fingerprints the new revision would start every learner over.
+    v3.require(packet.get('carrySources'), f'{LABEL}: 이전 판 문항 지문(carrySources)이 없어 학습 기록을 이을 수 없습니다. '
+               '새 서버에서 다시 요청하세요.')
     old_packet = json.loads((previous / 'packet.json').read_text(encoding='utf-8'))
     old = json.loads((previous / 'result.json').read_text(encoding='utf-8'))
     v4.validate_result(old, old_packet)
-    v3.require(dedupe.lecture_input(old_packet) == dedupe.lecture_input(packet), f'{LABEL}: 이전 실행과 강의 입력이 다릅니다.')
+    # notes-update/1 (docs/changes/2026-11-16-replace-updated-notes): only a source file may differ, with the same pages.
+    changed = source_update.changed_sources(dedupe.lecture_input(old_packet), dedupe.lecture_input(packet), LABEL)
+    update = source_update.compare(old_packet, packet, changed, LABEL) if changed else None
     v3.require(old['document']['revision'] != packet['revision'], f'{LABEL}: 새 판 이름이 이전 판과 같습니다.')
     v3.require(codex.model_name(model) == old['manifest']['model'],
                f"{LABEL}: 이전 실행의 모델({old['manifest']['model']})과 지금 모델({codex.model_name(model)})이 다릅니다.")
     meta, brief = old['manifest'], old['brief']
-    v3.require(meta.get('placement') in ({'policy': v4.REVIEW_PLACEMENT}, {'policy': v4.REVIEW_PLACEMENT2}),
+    v3.require(meta.get('placement') in [{'policy': p} for p in v4.PLACEMENT_RULE],
                f'{LABEL}: 문항 검토 배치(review-relations) 실행만 받습니다.')
+    # A revision made by review-relations/3 (every question served) stays so; an earlier one moves to /2 as before.
+    policy = v4.REVIEW_PLACEMENT3 if meta['placement'] == {'policy': v4.REVIEW_PLACEMENT3} else v4.REVIEW_PLACEMENT2
     dedupe.seed(previous, out, packet, model, old, key='unplacedOnly', policy=POLICY, label=LABEL,
-                extra={'placement': {'policy': v4.REVIEW_PLACEMENT2}})
+                extra={'placement': {'policy': policy}})
     # A late stage of a previous /2 run had another input (it was offered the existing points): it runs again, recorded.
     st = Stages(packet, out, model, invoke, resume or packet.get('restartReason') or LABEL, policy=v4.POLICY, prompts=('v3', 'v4'))
     ledger = st.ledger
     v3.require(ledger.get('unplacedOnly', {}).get('previousRevision') == old['document']['revision'],
                f'{LABEL}: 이 폴더는 다른 판에서 시작했습니다.')
 
-    placement = 'review-coverage'
+    if update:
+        # The brief, the material the stages read and every judgment stay the earlier file's (the stage receipts are
+        # checked against them); only the published document names the corrected file (spec R3).
+        for r in update['sources']:
+            print(f"── 필기 교체: {r['source_id']} {r['fromFilename']} → {r['toFilename']} · 바뀐 쪽 {r['changedPages']}", flush=True)
+
+    placement = v4.PLACEMENT_RULE[policy]
     bank = v2.restore_container_concepts(v2.restore_importance(old['document']['bank_snapshot'], meta.get('importanceProjection')),
                                          meta.get('bankProjection'))
     order = [q['question_id'] for q in bank['questions']]
     rows = {r['direction_id']: copy.deepcopy(r) for r in meta['coverage']}
     map_checks = [meta['mapCheck']]
     reviews = meta['itemReviews']
+    # answer-level/1 (docs/changes/2026-11-26-answer-holds-the-link): a revision made with it is assembled with it, from
+    # the same recorded judgments the consumer reads.
+    level = ({'answer_level': True, 'presuppositions': meta.get('presuppositions'), 'item_reviews': meta['itemReviews']}
+             if v4.answer_level_on(meta) else {})
     basis = meta['questionImportance']
     profile = v4.notebook_profile(packet, meta)
     context = v3.context_summary(meta['clinicalContext'])
@@ -145,7 +163,8 @@ def run(packet, out, model, invoke, previous, resume=None):
         raw = v4.assessment_raw(brief, bank, coverage_rows(), map_check, reviews, context, meta['sourceAssessment']['summary'], placement)
         audit = v4.compile_assessment(brief, bank, v2.envelope(brief, bank, raw), placement)
         doc, placed, proofs = v4.assemble(brief, bank, audit, coverage_rows(), basis, profile, revision=packet['revision'],
-                                          title=packet['title'], exam_date=packet['examDate'], placement=placement)
+                                          title=packet['title'], exam_date=packet['examDate'], placement=placement, **level,
+                                          reasons_only=v4.added_questions(meta), exam_floor=v4.exam_floor_pages(meta))
         return map_check, raw, audit, doc, placed, proofs
 
     before = len(meta['unplacedQuestions'])
@@ -229,7 +248,21 @@ def run(packet, out, model, invoke, previous, resume=None):
     kept = {t['question_id'] for t in old['document']['tasks']}
     v3.require(kept <= {t['question_id'] for t in doc['tasks']} | {m['question_id'] for m in placed['mergedDuplicates']},
                f'{LABEL}: 이전 판의 과제가 빠졌습니다.')
+    if update:
+        update['questionsOnChangedPages'], update['conflictsOnChangedPages'] = source_update.on_changed_pages(
+            update, doc['bank_snapshot'], reviews)
+        record['sourceUpdate'] = update
+        doc = v4.apply_source_update(doc, brief, packet, update)
+        print(f"── 필기 교체: 바뀐 쪽을 근거로 한 문항 {len(update['questionsOnChangedPages'])}개 "
+              f"{[q['question_id'] for q in update['questionsOnChangedPages']]} · 원본 충돌 기록 "
+              f"{[c['conflict_id'] for c in update['conflictsOnChangedPages']]} — 문항은 그대로입니다. 사람이 확인하세요.", flush=True)
     g.write(out / 'readiness.json', {'rows': ready_rows, **placed, 'importanceWarnings': proofs['importanceWarnings']})
+    doc['equivalences'], record['carry'] = v4.carry_links(doc, packet['carrySources'])
+    previous_carry = next((r for r in record['carry'] if r['revision'] == old['document']['revision']), None)
+    staying = {t['question_id'] for t in doc['tasks']}   # an old task merged as a duplicate stays off the task list
+    v3.require(previous_carry and previous_carry['tasks'] == sum(t['question_id'] in staying for t in old['document']['tasks']),
+               f'{LABEL}: 이전 판의 과제 중 같은 문항으로 이을 수 없는 것이 있습니다 — 학습 기록이 끊깁니다.')
+    print(f"── {LABEL} 학습 기록 승계: " + ', '.join(f"{r['revision']} {r['tasks']}/{r['of']}과제" for r in record['carry']), flush=True)
 
     manifest = copy.deepcopy(meta)
     for key in ('coverageFallback',):
@@ -240,7 +273,7 @@ def run(packet, out, model, invoke, previous, resume=None):
                     notReady=v4.not_ready(brief, rows_now, reviews), coverage=rows_now, mapCheck=map_check,
                     sourceAssessment=raw, readiness=ready_rows, importanceWarnings=proofs['importanceWarnings'],
                     importanceProjection=proofs['importanceProjection'], supplement=supplement,
-                    supplementPoints=points_doc if supplement else None, placement={'policy': v4.REVIEW_PLACEMENT2},
+                    supplementPoints=points_doc if supplement else None, placement={'policy': policy},
                     unplacedOnly=record, **placed)
     if ledger.get('stageResumes'):
         manifest['stageResumes'] = ledger['stageResumes']

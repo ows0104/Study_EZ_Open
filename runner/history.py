@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import queue
-import threading
 import uuid
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
@@ -87,19 +85,65 @@ def save(runs: Path, data: dict) -> Path:
     return path
 
 
+def day(row: dict) -> str:
+    if row.get('date'):
+        return row['date']
+    rid = row.get('runId', '').rsplit('/', 1)[-1]
+    try:
+        return datetime.strptime(rid[:6], '%y%m%d').date().isoformat()
+    except ValueError:
+        return ''
+
+
+def grouped(data: dict) -> list[dict]:
+    """지난 기록을 과목마다 한 묶음으로. 묶음 안은 강의·구분마다 한 줄 — 마지막 결과와 시도 횟수.
+
+    서버 일감 한 줄이 시도 한 번이라, 줄을 그대로 늘어놓으면 같은 강의가 시도한 만큼 되풀이된다."""
+    subjects: dict[str, dict] = {}
+    for row in data.get('server', []):
+        items = subjects.setdefault(row.get('subject', ''), {})
+        key = (row.get('runId', ''), row.get('kind', ''))
+        item = items.setdefault(key, dict(runId=key[0], kind=key[1], title=row.get('title') or key[0],
+                                          date=day(row), tries=[]))
+        item['tries'].append(row)
+    result = []
+    for subject, items in subjects.items():
+        lectures = []
+        for item in items.values():
+            tries = sorted(item.pop('tries'), key=lambda r: r.get('id', 0), reverse=True)
+            last = tries[0]
+            lectures.append(dict(item, state=last.get('state', ''), count=len(tries),
+                                 note=last.get('message') or last.get('stage', ''),
+                                 lastAt=(last.get('finishedAt') or last.get('startedAt')
+                                         or last.get('updatedAt') or last.get('createdAt', '')),
+                                 firstAt=tries[-1].get('createdAt', '')))
+        lectures.sort(key=lambda r: (r['date'], r['runId'], r['kind']), reverse=True)
+        days = sorted(r['date'] for r in lectures if r['date'])
+        counts: dict[str, int] = {}
+        for lecture in lectures:
+            counts[lecture['state']] = counts.get(lecture['state'], 0) + 1
+        result.append(dict(subject=subject, since=days[0] if days else '', until=days[-1] if days else '',
+                           counts=counts, lectures=lectures))
+    result.sort(key=lambda group: group['until'], reverse=True)
+    for board in data.get('batches', []):
+        lectures = [dict(runId=row.get('runId', ''), kind='batch', title=row.get('title') or row.get('runId', ''),
+                         date=day(row), state=group, count=1, lastAt='', firstAt='',
+                         note=row.get('stage', '') + (' · ' + row['error'] if row.get('error') else ''))
+                    for group in GROUPS for row in board.get(group, [])]
+        if lectures:
+            counts = {}
+            for lecture in lectures:
+                counts[lecture['state']] = counts.get(lecture['state'], 0) + 1
+            result.append(dict(subject='다른 세션 일괄 작업 · ' + str(board.get('label', '')), since='', until='',
+                               counts=counts, lectures=lectures, batch=True))
+    return result
+
+
 def rows(data: dict) -> list[tuple]:
     states = {'done': '완료', 'failed': '실패', 'canceled': '취소', 'held': '보류', 'queued': '대기',
               'running': '실행 중', 'active': '실행 중', 'attention': '확인 필요', 'pending': '대기'}
     kinds = {'pre': '예습', 'bank': '복습', 'main': '이전 복습', 'points': '포인트'}
     result = []
-    def day(row):
-        if row.get('date'):
-            return row['date']
-        rid = row.get('runId', '').rsplit('/', 1)[-1]
-        try:
-            return datetime.strptime(rid[:6], '%y%m%d').date().isoformat()
-        except ValueError:
-            return ''
     for row in data.get('server', []):
         result.append((day(row), row.get('subject', ''), row.get('title') or row['runId'],
                        kinds.get(row.get('kind'), row.get('kind', '')), states.get(row.get('state'), row.get('state', '')),
@@ -116,66 +160,3 @@ def rows(data: dict) -> list[tuple]:
             result.append(('', job.get('owner', ''), job['title'], job['kind'], '실행 중',
                            job['stages'][-1] if job.get('stages') else '', job['run_id']))
     return result
-
-
-def open_window(root, load):
-    """Read-only history window. All file/network work stays off the Tk thread."""
-    import tkinter as tk
-    from tkinter import ttk
-    from .status_window import BG, PANEL, TEXT, MUTED, FONT
-    window = tk.Toplevel(root)
-    window.title('Study EZ · 이전 블럭 기록')
-    window.geometry('1100x650')
-    window.configure(bg=BG)
-    tk.Label(window, text='이전 블럭 기록', bg=BG, fg=TEXT, font=(FONT, 17, 'bold')).pack(anchor='w', padx=20, pady=(20, 8))
-    status = tk.Label(window, text='기록을 조회하고 보관 중입니다…', bg=BG, fg=MUTED, font=(FONT, 10), anchor='w')
-    status.pack(fill='x', padx=20, pady=(0, 10))
-    frame = tk.Frame(window, bg=BG)
-    frame.pack(fill='both', expand=True, padx=20)
-    table = ttk.Treeview(frame, columns=('date', 'subject', 'title', 'kind', 'state', 'detail', 'id'),
-                         show='headings', style='Desktop.Treeview')
-    for name, caption, width in [('date', '강의일', 85), ('subject', '과목 / 작업', 140), ('title', '강의', 250),
-                                 ('kind', '구분', 70), ('state', '상태', 80), ('detail', '기록', 260), ('id', '작업 ID', 95)]:
-        table.heading(name, text=caption)
-        table.column(name, width=width, minwidth=40)
-    scroll = ttk.Scrollbar(frame, command=table.yview)
-    scroll.pack(side='right', fill='y')
-    table.configure(yscrollcommand=scroll.set)
-    table.pack(fill='both', expand=True)
-    detail = tk.Text(window, height=5, bg=PANEL, fg=TEXT, font=(FONT, 10), wrap='word', state='disabled')
-    detail.pack(fill='x', padx=20, pady=(10, 16))
-    def select(_):
-        values = table.item(table.selection()[0], 'values') if table.selection() else ()
-        detail.configure(state='normal')
-        detail.delete('1.0', 'end')
-        detail.insert('1.0', '\n'.join(values))
-        detail.configure(state='disabled')
-    table.bind('<<TreeviewSelect>>', select)
-    result = queue.Queue()
-    def read():
-        try:
-            data, path = load()
-            result.put((data, path, ''))
-        except Exception:
-            result.put(({}, None, '기록 조회 또는 보관에 실패했습니다. 원본 기록은 유지됩니다.'))
-    threading.Thread(target=read, daemon=True, name='runner-history-reader').start()
-    def poll():
-        if not window.winfo_exists():
-            return
-        try:
-            data, path, error = result.get_nowait()
-        except queue.Empty:
-            window.after(200, poll)
-            return
-        if error:
-            status.configure(text=error)
-            return
-        entries = rows(data)
-        for entry in entries:
-            table.insert('', 'end', values=entry)
-        status.configure(text=f'{len(entries)}건 · 이 PC에 조회본을 저장했습니다. 원본과 실행 중 작업은 유지됩니다.')
-        detail.configure(state='normal')
-        detail.insert('1.0', f'보관 위치: {path}')
-        detail.configure(state='disabled')
-    window.after(200, poll)
-    return window

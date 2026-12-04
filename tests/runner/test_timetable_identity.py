@@ -19,7 +19,7 @@ def test_moved_topics_take_their_current_timetable_numbers_in_json_and_sqlite(tm
         db.execute("create table timetable_event (id text, date text, start_time text, slot integer, title text, details text, professor text, category text, course text)")
         db.executemany("insert into timetable_event values (?,?,?,?,?,?,?,?,?)", [
             (r['id'], r['date'], r['startTime'], ahead._slot_from_time(r['startTime']), r['title'],
-             r['details'], r['professor'], r['category'], blocks.base_name(r['title'])) for r in rows])
+             r['details'], r['professor'], r['category'], blocks.base_name(r.get('course') or r['title'])) for r in rows])
     cells = ahead.read_cells(SOURCE)
     assert cells == ahead.read_cells(path)
     by_title = {c.title: c for c in cells if c.title.startswith('감염과 면역 ')}
