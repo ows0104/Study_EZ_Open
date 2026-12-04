@@ -1,0 +1,250 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../api";
+import { studyBlockKey } from "../bank/studyBlocks";
+import { extensionCompatible, extensionInstalled, requestPreview } from "../bridge/previewBridge";
+import { AUTO_SEND_MIN_VERSION } from "../bridge/version";
+import { renderPreviewPrompt } from "../lecture/previewPrompt";
+import { lectureBase, previewFiles } from "../lecture/previewRequest";
+import { readSharedPreviewPrompt } from "../lecture/useSharedPreviewPrompt";
+import type { LectureDetail } from "../types/lectures";
+import { notePreviewAction } from "../usage";
+import {
+  BLOCK_PREVIEW_GAP_MS,
+  blockPreviewTargets,
+  runBlockPreview,
+  type BlockPreviewTarget,
+  type SendOutcome,
+} from "./blockPreview";
+import type { CalendarEntry } from "./entries";
+import type { DisplayInfo } from "./kinds";
+import "../styles/blockPreview.css";
+
+type RowState =
+  | { phase: "idle" }
+  | { phase: "sending" }
+  | { phase: "sent" }
+  | { phase: "skipped"; reason: string }
+  | { phase: "failed"; reason: string };
+
+/**
+ * 「이번 블럭 예습 링크 만들기」(관리자).
+ *
+ * 블럭 안 오늘 이후 강의 중 기본 링크가 없고 작년 필기가 있는 편을 골라, 강의 패널의
+ * 「자동전송」을 60초 간격으로 차례로 누른다. 링크가 돌아와 저장되면 캘린더가 다시 읽고,
+ * 그 편의 줄이 「링크 저장됨」으로 바뀐다.
+ *
+ * **이 화면이 순서를 쥔다.** 캘린더를 떠나거나 탭을 닫으면 다음 편을 보내지 않는다.
+ * 이미 보낸 편은 확장이 끝까지 처리한다.
+ */
+export function BlockPreviewBatch({
+  block,
+  entries,
+  info,
+  todayKey,
+  onClose,
+}: {
+  block: string;
+  entries: CalendarEntry[];
+  info: Map<string, DisplayInfo>;
+  todayKey: string;
+  onClose: () => void;
+}) {
+  // 처음 연 때의 목록을 고정한다. 링크가 저장되면 상태 글자만 바꾼다.
+  const [targets] = useState(() => blockPreviewTargets(entries, info, block, todayKey, studyBlockKey));
+  const [picked, setPicked] = useState(() => new Set(targets.filter((t) => t.status === "make").map(key)));
+  const [rows, setRows] = useState<Record<string, RowState>>({});
+  const [running, setRunning] = useState(false);
+  const [until, setUntil] = useState(0);
+  const [clock, setClock] = useState(() => Date.now());
+  const [result, setResult] = useState("");
+  const stopRef = useRef(false);
+  const wakeRef = useRef<(() => void) | null>(null);
+
+  // 지금 캘린더에 링크가 저장된 강의. 링크가 오면 CalendarPage가 시간표를 다시 읽는다.
+  const linkedNow = useMemo(() => {
+    const out = new Set<string>();
+    for (const entry of entries) for (const lecture of entry.lectures) if (lecture.marks.preview) out.add(key(lecture));
+    return out;
+  }, [entries]);
+
+  // 화면을 떠나면 멈춘다. 쉬는 중이면 바로 깨워 끝낸다.
+  useEffect(() => () => {
+    stopRef.current = true;
+    wakeRef.current?.();
+  }, []);
+
+  // 도는 동안 탭을 닫으려 하면 한 번 묻는다.
+  useEffect(() => {
+    if (!running) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    const tick = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.clearInterval(tick);
+    };
+  }, [running]);
+
+  const extensionReady = extensionInstalled() && extensionCompatible(AUTO_SEND_MIN_VERSION);
+  // 다시 시작하면 아직 안 보낸 편만 간다.
+  const queue = targets.filter((t) => picked.has(key(t)) && !linkedNow.has(key(t)) && !["sent", "skipped"].includes(rows[key(t)]?.phase ?? ""));
+
+  function wait(ms: number) {
+    return new Promise<void>((resolve) => {
+      const timer = window.setTimeout(done, ms);
+      function done() {
+        window.clearTimeout(timer);
+        wakeRef.current = null;
+        resolve();
+      }
+      wakeRef.current = done;
+    });
+  }
+
+  async function start() {
+    if (running || !queue.length) return;
+    stopRef.current = false;
+    setRunning(true);
+    setResult("");
+    const items = queue;
+    try {
+      const template = await readSharedPreviewPrompt();
+      const outcome = await runBlockPreview(items, {
+        send: (target) => sendOne(target, template),
+        wait,
+        stopped: () => stopRef.current,
+        report: (report) => {
+          const id = key(items[report.index]);
+          if (report.phase === "waiting") { setUntil(report.until); return; }
+          setUntil(0);
+          setRows((old) => ({ ...old, [id]: report.phase === "skipped" || report.phase === "failed"
+            ? { phase: report.phase, reason: report.reason }
+            : { phase: report.phase } }));
+        },
+      });
+      setResult(outcome === "done" ? "모두 보냈습니다. 링크는 각 대화의 답이 끝나면 차례로 저장됩니다."
+        : outcome === "stopped" ? "멈췄습니다. 다시 시작하면 아직 안 보낸 편부터 이어 갑니다."
+          : "실패해서 멈췄습니다. 원인을 확인한 뒤 다시 시작하면 그 편부터 이어 갑니다.");
+    } catch (cause) {
+      setResult(`시작하지 못했습니다: ${(cause as Error).message}`);
+    } finally {
+      setRunning(false);
+      setUntil(0);
+    }
+  }
+
+  function stop() {
+    stopRef.current = true;
+    wakeRef.current?.();
+  }
+
+  const left = until ? Math.max(0, Math.ceil((until - clock) / 1000)) : 0;
+  const makeCount = targets.filter((t) => t.status === "make").length;
+
+  return (
+    <section className="block-preview" aria-label={`${block} 예습 링크 만들기`}>
+      <header className="block-preview-head">
+        <strong>{block} 예습 링크 만들기</strong>
+        <button type="button" className="block-preview-close" onClick={onClose} disabled={running} aria-label="닫기">×</button>
+      </header>
+      <p className="block-preview-note">
+        오늘 이후 강의 중 기본 링크가 없는 편을 ChatGPT 공통 대화로 하나씩 자동전송합니다. 한 편 보낸 뒤 {BLOCK_PREVIEW_GAP_MS / 1000}초 쉽니다.
+        이미 있는 링크는 덮지 않습니다. 도는 동안 이 캘린더 탭을 열어 두세요 — GPT 탭이 한 편마다 새로 열립니다.
+      </p>
+      {!extensionReady ? (
+        <p className="block-preview-warn">관리자용 브리지 {AUTO_SEND_MIN_VERSION} 이상이 필요합니다. 확장을 설치·다시 로드한 뒤 이 탭을 새로고침하세요.</p>
+      ) : null}
+      {targets.length === 0 ? <p className="block-preview-note">이 블럭에 오늘 이후 강의가 없습니다.</p> : (
+        <ol className="block-preview-list">
+          {targets.map((target) => {
+            const id = key(target);
+            const canPick = target.status === "make" && !linkedNow.has(id);
+            return (
+              <li key={id} className={`block-preview-row is-${rowTone(target, rows[id], linkedNow.has(id))}`}>
+                <label>
+                  <input type="checkbox" checked={canPick && picked.has(id)} disabled={!canPick || running}
+                    onChange={(event) => setPicked((old) => {
+                      const next = new Set(old);
+                      if (event.target.checked) next.add(id); else next.delete(id);
+                      return next;
+                    })} />
+                  <span className="block-preview-date">{shortDate(target.date)}</span>
+                  <span className="block-preview-code">{target.code}</span>
+                  <span className="block-preview-title">{target.title}</span>
+                </label>
+                <small>{rowLabel(target, rows[id], linkedNow.has(id))}</small>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <footer className="block-preview-actions">
+        {running ? (
+          <>
+            <button type="button" onClick={stop}>멈추기</button>
+            <small role="status">{left ? `다음 편까지 ${left}초` : "보내는 중…"}</small>
+          </>
+        ) : (
+          <>
+            <button type="button" className="is-primary" onClick={() => void start()} disabled={!extensionReady || !queue.length}>
+              {queue.length ? `${queue.length}편 시작` : makeCount ? "보낼 편이 없습니다" : "만들 편이 없습니다"}
+            </button>
+            {result ? <small role="status">{result}</small> : null}
+          </>
+        )}
+      </footer>
+    </section>
+  );
+}
+
+/**
+ * 한 편 보내기. 강의 패널의 `start("shared", true)`와 같은 자료·프롬프트다.
+ *
+ * 보내기 직전에 상세를 다시 읽는다 — 목록을 연 뒤 다른 관리자가 그 편의 링크를 만들었으면 덮지 않는다.
+ */
+async function sendOne(target: BlockPreviewTarget, template: string): Promise<SendOutcome> {
+  const base = lectureBase(target.subject, target.runId);
+  const detail = await api<LectureDetail>(base);
+  if (detail.preview?.shareUrl) return { kind: "skipped", reason: "그새 링크가 생겼습니다" };
+  if (!detail.files.some((file) => file.kind === "notes_prev")) return { kind: "skipped", reason: "작년 필기가 없습니다" };
+  if (detail.previewSource?.attachmentNeedsReview) return { kind: "skipped", reason: "예습 필기가 아직 준비되지 않았습니다" };
+  notePreviewAction(base, "screate");
+  const files = await previewFiles(base, detail);
+  await requestPreview({
+    requestId: `${target.runId}-block-${performance.now()}`,
+    lectureId: `${target.subject}/${target.runId}`,
+    provider: "chatgpt",
+    mode: "shared",
+    prompt: renderPreviewPrompt(template, detail),
+    files,
+    autoSend: true,
+  });
+  return { kind: "sent" };
+}
+
+function key(lecture: { subject: string; runId: string }) {
+  return `${lecture.subject}/${lecture.runId}`;
+}
+
+function shortDate(date: string) {
+  const [, month, day] = date.split("-");
+  return `${Number(month)}.${Number(day)}`;
+}
+
+function rowTone(target: BlockPreviewTarget, row: RowState | undefined, linked: boolean) {
+  if (linked) return "done";
+  if (row?.phase === "failed") return "failed";
+  if (row?.phase === "sending" || row?.phase === "sent") return "active";
+  return target.status === "make" ? "todo" : "muted";
+}
+
+function rowLabel(target: BlockPreviewTarget, row: RowState | undefined, linked: boolean) {
+  if (linked) return target.status === "linked" ? "링크 있음" : "링크 저장됨";
+  switch (row?.phase) {
+    case "sending": return "보내는 중…";
+    case "sent": return "보냄 · 링크 기다리는 중";
+    case "skipped": return `건너뜀 · ${row.reason}`;
+    case "failed": return `실패 · ${row.reason}`;
+    default: return target.status === "no-notes" ? "작년 필기 없음" : "만들 것";
+  }
+}

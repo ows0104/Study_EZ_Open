@@ -2,8 +2,8 @@ import { useState, type ReactNode } from "react";
 import { ChatSplit } from "./ChatSplit";
 import { api } from "../api";
 import { notePreviewAction } from "../usage";
+import { previewFiles } from "../lecture/previewRequest";
 import {
-  absoluteUrl,
   bumpPreviewVersion,
   extensionCompatible,
   extensionInstalled,
@@ -153,11 +153,7 @@ export function PreviewAction({
     notePreviewAction(base, mode === "personal" ? "create" : "screate");
     try {
       const template = mode === "shared" ? await readSharedPreviewPrompt() : promptStore.template;
-      const sources = [notesPrev, ...detail.files.filter((file) => file.kind === "jokbo")];
-      const files = await Promise.all(sources.map(async (file) => {
-        const { url } = await api<{ url: string }>(`${base}/files/${file.id}?purpose=preview_attach`);
-        return { id: file.id, filename: file.filename, downloadUrl: absoluteUrl(url), contentType: file.contentType };
-      }));
+      const files = await previewFiles(base, detail);
       await requestPreview({
         requestId: `${lecture.runId}-${performance.now()}`,
         lectureId,

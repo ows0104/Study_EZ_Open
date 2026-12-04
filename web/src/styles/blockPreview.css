@@ -1,0 +1,35 @@
+/* 「이번 블럭 예습 링크 만들기」(관리자). 캘린더 머리 아래에 펼쳐진다. */
+.block-preview-open {
+  flex: none; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line-soft);
+  background: var(--surface); color: var(--ink-2); font-size: 13px; cursor: pointer;
+}
+.block-preview-open:hover, .block-preview-open[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+
+.block-preview {
+  margin: 0 0 14px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--accent-line); background: var(--accent-soft);
+}
+.block-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.block-preview-close { border: 0; background: none; font-size: 18px; line-height: 1; color: var(--ink-3); cursor: pointer; }
+.block-preview-note { margin: 6px 0 8px; font-size: 12.5px; color: var(--ink-3); line-height: 1.5; }
+.block-preview-warn { margin: 6px 0 8px; font-size: 12.5px; color: var(--bad); }
+
+.block-preview-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+.block-preview-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 4px 6px; border-radius: 8px; font-size: 13px;
+}
+.block-preview-row label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.block-preview-row small { flex: none; color: var(--ink-3); }
+.block-preview-date { flex: none; width: 3.2em; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.block-preview-code { flex: none; min-width: 2.4em; color: var(--ink-2); }
+.block-preview-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.block-preview-row.is-muted { color: var(--ink-3); }
+.block-preview-row.is-active { background: var(--surface); }
+.block-preview-row.is-active small { color: var(--accent-ink); }
+.block-preview-row.is-done small { color: var(--accent-ink); }
+.block-preview-row.is-failed small { color: var(--bad); }
+
+.block-preview-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.block-preview-actions small { color: var(--ink-3); font-size: 12.5px; }
+.calendar-head .block-preview-open { margin-right: auto; }
