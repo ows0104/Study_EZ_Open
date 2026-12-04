@@ -3756,7 +3756,7 @@
     "title": "09:00~09:10 의학연구1 소개",
     "course": "의학연구 1",
     "details": "(책임교수: 신애선)\n--------------------------\n09:10-10:00 서론:\n연구방법론 총론\n(담당교수: 신애선)",
-    "professor": "",
+    "professor": "신애선",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3768,7 +3768,7 @@
     "title": "연구설계-1: 사례군연구,",
     "course": "의학연구 1",
     "details": "단면연구, 생태학적연구\n(담당교수: 이동욱)",
-    "professor": "",
+    "professor": "이동욱",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3780,7 +3780,7 @@
     "title": "연구설계-2: 환자대조군 연구",
     "course": "의학연구 1",
     "details": "(담당교수: 이동욱)",
-    "professor": "",
+    "professor": "이동욱",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3792,7 +3792,7 @@
     "title": "연구설계-3: 코호트연구",
     "course": "의학연구 1",
     "details": "(담당교수: 박수경)",
-    "professor": "",
+    "professor": "박수경",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3804,7 +3804,7 @@
     "title": "연구설계-4: 실험역학연구",
     "course": "의학연구 1",
     "details": "및 무작위배정임상시험\n(담당교수: 박수경)",
-    "professor": "",
+    "professor": "박수경",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3816,7 +3816,7 @@
     "title": "연구설계-5: 신뢰도/",
     "course": "의학연구 1",
     "details": "타당도 및 바이어스\n(담당교수: 신애선)",
-    "professor": "",
+    "professor": "신애선",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3828,7 +3828,7 @@
     "title": "인과성 평가와 연구의 타당도",
     "course": "의학연구 1",
     "details": "(담당교수: 신애선)",
-    "professor": "",
+    "professor": "신애선",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3840,7 +3840,7 @@
     "title": "조사도구(설문지)",
     "course": "의학연구 1",
     "details": "작성 및 입력\n(담당교수: 이동욱)",
-    "professor": "",
+    "professor": "이동욱",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3852,7 +3852,7 @@
     "title": "연구계획서 작성법 및",
     "course": "의학연구 1",
     "details": "학생 주도 연구 실습 소개\n(담당교수: 이동욱)",
-    "professor": "",
+    "professor": "이동욱",
     "category": "practice",
     "sourcePage": "20"
   },
@@ -3864,7 +3864,7 @@
     "title": "통계강의-1: T검정과",
     "course": "의학연구 1",
     "details": "분산분석(모수/비모수 분석)\n(담당교수: 신애선)",
-    "professor": "",
+    "professor": "신애선",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3876,7 +3876,7 @@
     "title": "통계강의-2: 상관분석",
     "course": "의학연구 1",
     "details": "및 선형회귀분석\n(담당교수: 한서경)",
-    "professor": "",
+    "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3888,7 +3888,7 @@
     "title": "연구윤리 강의",
     "course": "의학연구 1",
     "details": "(담당교수: 박영수)",
-    "professor": "",
+    "professor": "박영수",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3900,7 +3900,7 @@
     "title": "연구윤리 사례학습",
     "course": "의학연구 1",
     "details": "(담당교수: 박영수)",
-    "professor": "",
+    "professor": "박영수",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3912,7 +3912,7 @@
     "title": "통계강의-3: 카이제곱 및",
     "course": "의학연구 1",
     "details": "피셔정확성검정, McNemar\n(담당교수: 민경복)",
-    "professor": "",
+    "professor": "민경복",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3924,7 +3924,7 @@
     "title": "통계강의-4: 로짓회귀분석",
     "course": "의학연구 1",
     "details": "및 반복측정 자료분석\n(담당교수: 한서경)",
-    "professor": "",
+    "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -3936,7 +3936,7 @@
     "title": "통계강의-5: 생존분석",
     "course": "의학연구 1",
     "details": "09:00~10:50\n(담당교수: 한서경)",
-    "professor": "",
+    "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
   },
@@ -4008,7 +4008,7 @@
     "title": "통계강의-6: 연구대상수 산출",
     "course": "의학연구 1",
     "details": "(담당교수: 이동욱)",
-    "professor": "",
+    "professor": "이동욱",
     "category": "lecture",
     "sourcePage": "21"
   },

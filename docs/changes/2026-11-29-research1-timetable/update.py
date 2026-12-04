@@ -24,7 +24,8 @@ ROOT = HERE.parents[2]
 SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
 # 이 도구 뒤에 시간표 원본을 바꾼 검토 기록. 12-04 판은 이 30칸 중 13칸을 다시 고쳤다 —
 # 그 판에서는 패치·원본 대조를 건너뛰고 DB의 11-29 전·후 대조만 한다(12-04 판 DB면 멈춘다).
-LATER = [ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json"]
+LATER = [ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json",
+         ROOT / "docs/changes/2026-12-04-research1-professors/source.json"]
 COLUMNS = ("date", "start_time", "end_time", "title", "details", "professor", "category",
            "course", "course_key", "slot")
 
