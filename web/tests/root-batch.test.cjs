@@ -269,3 +269,33 @@ test('모아풀기 강의별 중요도: 강의 화면에 저장한 중요도가 
   }catch(error){await shot(page,'failure-saved-focus');console.error((await page.locator('body').innerText()).slice(0,3000));throw error;}
   finally{await browser.close();}
 });
+
+test('모아풀기 제외: 저장이 느려도 다음 문항을 바로 그리고, Z로 바로 돌아온다(2026-12-05-exclude-instant)',async()=>{
+  const {browser,page}=await launch('exclude-slow');const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const slow=async route=>{await new Promise(r=>setTimeout(r,1500));return route.continue();};
+  await page.route('**/api/root-learning/sessions/*/events',slow);
+  const quick=async(step,ready)=>{const t=Date.now();await step();await ready();const ms=Date.now()-t;assert.ok(ms<1000,`drew in ${ms}ms, not after the 1.5s save`);};
+  const key=async k=>{await heading(page).focus();await page.keyboard.press(k);};
+  try{
+    await page.goto(url+'?l=test/demo&l=test/demo2');
+    await counted(page);
+    await page.getByLabel('미열람 문항 보기').check();
+    const prepared=page.waitForResponse(r=>r.url().includes('/prepare?')&&r.status()===200);
+    await page.getByRole('button',{name:/^모아풀기 시작/}).click();
+    const first=await where(page);assert.equal(first.step,'문항 1 / 6');await prepared;await enabled(page,'답 보기');
+    await page.waitForTimeout(300); // 두 강의 모두 미리 받기
+    await quick(()=>key('Delete'),()=>page.getByRole('heading',{name:'문항 2 / 6'}).waitFor());
+    assert.notEqual((await where(page)).question,first.question);
+    await quick(()=>key('z'),()=>page.getByRole('heading',{name:'문항 1 / 6'}).waitFor());
+    assert.equal((await where(page)).question,first.question);
+    await quick(()=>key('Delete'),()=>page.getByRole('heading',{name:'문항 2 / 6'}).waitFor());
+    // 제외한 문항은 다시 나오지 않는다. 나머지 다섯을 끝까지 푼다(저장은 다시 빠르게).
+    await page.unroute('**/api/root-learning/sessions/*/events',slow);
+    const seen=[];
+    for(let i=2;i<=6;i++){const at=await where(page);assert.equal(at.step,`문항 ${i} / 6`);seen.push(at.question);await revealAndRate(page);}
+    await page.getByRole('heading',{name:'오늘 모아풀기를 마쳤어요'}).waitFor();
+    assert.equal(seen.includes(first.question),false);assert.equal(new Set(seen).size,5);
+    assert.deepEqual(errors,[]);
+  }catch(error){await shot(page,'failure-exclude');console.error((await page.locator('body').innerText()).slice(0,3000));throw error;}
+  finally{await browser.close();}
+});

@@ -240,6 +240,40 @@ test('clicked toggles stay the default after reload: menu collapse and map quest
  }finally{await browser.close();}
 });
 
+test('exclude draws the next question at once while saving is slow, and Z brings it back (2026-12-05-exclude-instant)',async()=>{
+ const browser=await chromium.launch({headless:true,channel:'chrome'});
+ try{
+  const context=await contextFor(browser,{extraHTTPHeaders:{'X-Root-Test-User':'slow-exclude'}});
+  let sessionReads=0;const kinds=[];
+  await context.route('**/api/root-learning/sessions/*/events',async route=>{kinds.push(route.request().postDataJSON().kind);
+    await new Promise(r=>setTimeout(r,1500));return route.continue();});
+  context.on('request',request=>{if(request.method()==='GET'&&/\/api\/root-learning\/sessions\/[^/?]+$/.test(request.url()))sessionReads++;});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const q=n=>page.getByText(`Synthetic question ${n}?`,{exact:true});
+  const key=async k=>{await page.getByRole('heading',{name:/^문항 /}).focus();await page.keyboard.press(k);};
+  const quick=async(step,ready)=>{const t=Date.now();await step();await ready();const ms=Date.now()-t;assert.ok(ms<1000,`drew in ${ms}ms, not after the 1.5s save`);};
+  const prepared=page.waitForResponse(r=>r.url().includes('/prepare?')&&r.status()===200);
+  await page.goto(url);await page.getByRole('button',{name:'오늘 학습 시작'}).click();await enabled(page,'답 보기');await prepared;
+  const reads=sessionReads;
+  await quick(()=>key('Delete'),()=>q(2).waitFor());
+  await page.getByRole('heading',{name:'문항 2 / 3'}).waitFor();
+  // Z: 제외도 바로 되돌아간다.
+  await quick(()=>key('z'),()=>q(1).waitFor());await enabled(page,'답 보기');
+  await quick(()=>key('Delete'),()=>q(2).waitFor());
+  await quick(()=>key('Space'),()=>enabled(page,'Good'));
+  await quick(()=>key('3'),()=>q(3).waitFor());
+  assert.equal(sessionReads,reads,'no session read between actions');
+  // 서버 기록도 같은 자리다: 다시 열면 3번, 제외한 1번은 안 나온다.
+  await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('studyez:root-write:')));
+  assert.deepEqual(kinds,['exclude','undo','exclude','reveal','rate']);
+  await page.reload();await resume(page);await enabled(page,'답 보기');await q(3).waitFor();
+  await page.getByRole('heading',{name:'문항 3 / 3'}).waitFor();
+  await key('Space');await enabled(page,'Good');await key('3');await page.getByRole('heading',{name:'오늘 학습 완료!'}).waitFor();
+  assert.deepEqual(errors,[]);
+  await context.close();
+ }finally{await browser.close();}
+});
+
 test('Z undoes every reveal and rating step by step from any screen, also after reload (2026-11-11)',async()=>{
  const browser=await chromium.launch({headless:true,channel:'chrome'});const context=await contextFor(browser,{extraHTTPHeaders:{'X-Root-Test-User':'undo-user'}});
  await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin:false}}));
