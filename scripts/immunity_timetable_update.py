@@ -21,7 +21,8 @@ IDENTITIES = CHANGE / "identities/2026-2.json"
 # 이 도구 뒤에 시간표 원본을 바꾼 검토 기록. 감염과 면역 칸은 바꾸지 않았다.
 LATER = [ROOT / "docs/changes/2026-11-29-repro-timetable/source.json",
          ROOT / "docs/changes/2026-11-29-research1-timetable/source.json",
-         ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json"]
+         ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json",
+         ROOT / "docs/changes/2026-12-04-research1-professors/source.json"]
 FIELDS = {"date": "date", "start_time": "startTime", "end_time": "endTime",
           "title": "title", "details": "details", "professor": "professor", "category": "category"}
 
