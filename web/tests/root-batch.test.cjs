@@ -28,6 +28,12 @@ const thumb=(page,label,end)=>page.getByRole('slider',{name:`${label} 중요도 
 /** 구간 [lo,hi)를 손잡이로 맞춘다(0 Essential … 4 Optional 끝). */
 async function range(page,label,lo,hi){await thumb(page,label,0).fill(String(lo));await thumb(page,label,1).fill(String(hi));}
 const inRange=scope=>scope.locator('.mq-range-stops button.is-in').evaluateAll(bs=>bs.map(b=>b.firstChild.textContent));
+/** 고른 구간이 이것이 될 때까지 기다린다. 강의 슬라이더는 전체 슬라이더를 따라 한 번 더 그린 뒤에 바뀐다(useEffect). */
+async function rangeIs(scope,expected){
+  const until=Date.now()+5000;let got;
+  while((got=await inRange(scope)).join()!==expected.join()&&Date.now()<until)await new Promise(r=>setTimeout(r,50));
+  assert.deepEqual(got,expected);
+}
 
 async function launch(user){
   const browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -57,25 +63,25 @@ test('모아풀기 시작 화면: 선택지·강의별 중요도·순서대로·
     await page.getByLabel('미열람 문항 보기').check();
     assert.equal(await startCount(page),'6');
     assert.match(await globalStop(page,'Core').innerText(),/Core\s*6/);
-    assert.deepEqual(await inRange(globalGroup(page)),['Essential','Core','Important','Optional']);
+    await rangeIs(globalGroup(page),['Essential','Core','Important','Optional']);
 
     // 강의별: 처음부터 펼쳐 있다(2026-11-27-mix-lane-focus). 한 강의를 Essential만으로 줄이면 그 강의만 0, 전체에 「강의마다 다름」.
     assert.equal(await page.getByRole('button',{name:'강의별'}).getAttribute('aria-expanded'),'true');
     const second=lectureRows(page).filter({hasText:'Second root lecture'});
     await range(page,'Second root lecture',0,1);
-    assert.deepEqual(await inRange(second),['Essential']);
+    await rangeIs(second,['Essential']);
     assert.match(await second.innerText(),/0문항/);
     assert.equal(await startCount(page),'3');
     await globalGroup(page).getByText('강의마다 다름').waitFor();
     await shot(page,'start-per-lecture');
     // 전체 슬라이더를 움직이면 모든 강의가 그 구간이 된다(Core 선분 → 시작 손잡이가 Core로).
     await globalStop(page,'Core').click();
-    assert.deepEqual(await inRange(second),['Core','Important','Optional']);
+    await rangeIs(second,['Core','Important','Optional']);
     assert.equal(await globalGroup(page).getByText('강의마다 다름').count(),0);
     assert.equal(await startCount(page),'6');
     // 손잡이는 겹치지 않는다: 끝을 시작에 붙이면 Core 하나.
     await thumb(page,'전체',1).fill('1');
-    assert.deepEqual(await inRange(globalGroup(page)),['Core']);
+    await rangeIs(globalGroup(page),['Core']);
     assert.equal(await startCount(page),'6');
 
     await page.getByRole('button',{name:/^모아풀기 시작/}).click();
@@ -252,16 +258,16 @@ test('모아풀기 강의별 중요도: 강의 화면에 저장한 중요도가 
     await counted(page);
     await page.getByLabel('미열람 문항 보기').check();
     const first=lectureRows(page).filter({hasText:'Synthetic root lecture'}),second=lectureRows(page).filter({hasText:'Second root lecture'});
-    assert.deepEqual(await inRange(first),['Essential','Core','Important','Optional']);
-    assert.deepEqual(await inRange(second),['Essential']);
+    await rangeIs(first,['Essential','Core','Important','Optional']);
+    await rangeIs(second,['Essential']);
     assert.match(await second.innerText(),/0문항/);
     assert.equal(await startCount(page),'3');
     await globalGroup(page).getByText('강의마다 다름').waitFor();
     await shot(page,'start-saved-focus');
     // 여기서 바꾸면 그 강의만 바뀌고(Core 선분 → 끝 손잡이가 Core까지), 강의 화면의 저장값은 그대로다.
     await second.locator('.mq-range-stops button').filter({hasText:'Core'}).click();
-    assert.deepEqual(await inRange(second),['Essential','Core']);
-    assert.deepEqual(await inRange(first),['Essential','Core','Important','Optional']);
+    await rangeIs(second,['Essential','Core']);
+    await rangeIs(first,['Essential','Core','Important','Optional']);
     assert.equal(await startCount(page),'6');
     const after=await page.request.get(new URL('/api/root-learning/lectures/test/demo2/mix',url).href);
     assert.deepEqual((await after.json()).focus,['Essential']);
