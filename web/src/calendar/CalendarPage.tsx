@@ -1,14 +1,16 @@
-import { lazy, Suspense, useCallback, useMemo } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useBankLink } from "../bank/bankBridge";
 import { bumpPreviewVersion, usePreviewLink } from "../bridge/previewBridge";
 import { previewProviders, type PreviewProvider } from "../types/lectures";
+import { BlockPreviewBatch } from "./BlockPreviewBatch";
 import { CalendarGrid } from "./CalendarGrid";
 import { EventChip } from "./EventChip";
 import { displayInfo } from "./kinds";
 import { useCalendarTimetable } from "./useCalendarTimetable";
 import { useTodayPlan } from "./useTodayPlan";
+import { useMe } from "../useMe";
 import { hasNoQuestions, type ExamPlan } from "../types/studyPlan";
 import {
   addDays,
@@ -99,6 +101,9 @@ export function CalendarPage() {
   const info = useMemo(() => displayInfo(events ?? []), [events]);
   const opened = entries.find(entry => entry.id === params.get("event")) ?? null;
   const { plan: todayPlan, loading: planLoading } = useTodayPlan();
+  const isAdmin = Boolean(useMe()?.isAdmin);
+  // 「이번 블럭 예습 링크 만들기」를 연 블럭(관리자). 연 동안은 주를 넘겨도 그 블럭을 쥔다.
+  const [batchBlock, setBatchBlock] = useState("");
 
   const weekStart = startOfWeek(anchorDate);
   const weekEnd = addDays(weekStart, 4);
@@ -137,11 +142,22 @@ export function CalendarPage() {
           </h1>
           {/* 내일 강의의 예습·오늘 복습. 머리 오른쪽 끝, 좁은 화면에서는 아래 줄(2026-11-07 사용자 지시).
               C안(2026-11-11): 남은 양을 크게, 한 양은 아래 막대로. 다 하면 칸이 회색으로 가라앉는다. */}
+          {isAdmin && (batchBlock || weekBlock(entries, info, weekStart)) ? (
+            <button type="button" className="block-preview-open" aria-expanded={Boolean(batchBlock)}
+              title="이 블럭의 예습 기본 링크를 60초 간격으로 자동전송 (관리자)"
+              onClick={() => setBatchBlock(open => open ? "" : weekBlock(entries, info, weekStart))}>
+              블럭 예습 링크
+            </button>
+          ) : null}
           <div className="today-board" aria-label="오늘 할 일">
             <PreCard loading={preLoading} slots={preSlots} remaining={preTomorrow} />
             <ReviewCard loading={planLoading} plan={todayPlan} />
           </div>
         </header>
+        {isAdmin && batchBlock ? (
+          <BlockPreviewBatch key={batchBlock} block={batchBlock} entries={entries} info={info} todayKey={todayKey}
+            onClose={() => setBatchBlock("")} />
+        ) : null}
         {learningLoading ? <span className="sr-only" role="status">표시된 기간의 학습률을 불러오는 중…</span> : null}
         {error || learningError ? <p className="notice is-error" role="alert">{error || learningError}{" "}<button onClick={reload}>다시 시도</button></p> : null}
 
@@ -187,8 +203,8 @@ export function CalendarPage() {
   );
 }
 
-/** 그 주에 가장 많이 든 블럭과 블럭 안의 주차(「감염과 면역 1차 1주차」). */
-function blockWeek(entries: CalendarEntry[], info: ReturnType<typeof displayInfo>, weekStart: Date) {
+/** 그 주에 가장 많이 든 블럭. */
+function weekBlock(entries: CalendarEntry[], info: ReturnType<typeof displayInfo>, weekStart: Date) {
   const startKey = toDateKey(weekStart);
   const endKey = toDateKey(addDays(weekStart, 4));
   const counts = new Map<string, number>();
@@ -196,7 +212,12 @@ function blockWeek(entries: CalendarEntry[], info: ReturnType<typeof displayInfo
     const block = info.get(e.id)?.block;
     if (block && e.date >= startKey && e.date <= endKey) counts.set(block, (counts.get(block) ?? 0) + 1);
   }
-  const block = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
+
+/** 그 주에 가장 많이 든 블럭과 블럭 안의 주차(「감염과 면역 1차 1주차」). */
+function blockWeek(entries: CalendarEntry[], info: ReturnType<typeof displayInfo>, weekStart: Date) {
+  const block = weekBlock(entries, info, weekStart);
   if (!block) return "";
   const first = entries.find(e => info.get(e.id)?.block === block);
   if (!first) return block;
