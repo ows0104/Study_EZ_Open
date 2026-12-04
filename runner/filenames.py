@@ -128,6 +128,25 @@ def slot_to_time(slot: int) -> str | None:
     return f"{hour:02d}:00" if 8 <= hour <= 23 else None
 
 
+def _is_name_group(inner: str) -> bool:
+    return bool(_ONLY_HANGUL_RE.match(inner)) and len(inner.replace(" ", "")) >= 2
+
+
+def _is_gloss(text: str, match: re.Match[str]) -> bool:
+    """제목 안에서 말을 풀어 쓴 한글 괄호인가.
+
+    「조사도구(설문지) 작성 및 입력(손호준)」의 설문지, 「요세관(세뇨관)의」, 「(계속)뇌와 뇌신경」,
+    「(실습)세균의 분리」처럼 괄호 바로 뒤에 제목 글자가 붙거나, 앞뒤 낱말 사이에 끼어
+    제목이 이어지는 괄호다. 교수 괄호가 뒤에 따로 있을 때만 부른다 — 「강좌소개(김옥주) &
+    …(허대석)」처럼 한 제목에 교수가 둘인 파일은 `&`로 이어져 걸리지 않는다
+    (2026-12-04 필기 6,453개 실측: 바뀐 73개 모두 이름 아닌 말이 빠진 것).
+    """
+    before, after = text[:match.start()], text[match.end():]
+    if re.match(r"[가-힣]", after):
+        return True
+    return bool(re.search(r"[가-힣]$", before) and re.match(r"\s+[가-힣]", after))
+
+
 def _split_parens(text: str) -> tuple[str, int | None, tuple[str, ...]]:
     """제목에서 순번 괄호와 교수 괄호를 갈라낸다.
 
@@ -135,6 +154,7 @@ def _split_parens(text: str) -> tuple[str, int | None, tuple[str, ...]]:
     """
     seq: int | None = None
     professors: list[str] = []
+    named = [m for m in _PAREN_RE.finditer(text) if _is_name_group(m.group(1).strip())]
 
     def replace(match: re.Match[str]) -> str:
         nonlocal seq
@@ -143,8 +163,10 @@ def _split_parens(text: str) -> tuple[str, int | None, tuple[str, ...]]:
             if seq is None:
                 seq = int(inner)
             return " "          # 순번은 seq로 따로 들고, 제목에서는 뺀다
-        if _ONLY_HANGUL_RE.match(inner) and len(inner.replace(" ", "")) >= 2:
-            professors.append(inner)
+        if _is_name_group(inner):
+            later = any(m.start() > match.start() for m in named)
+            if not (later and _is_gloss(text, match)):
+                professors.append(inner)
             return " "
         return " "              # 그 밖의 괄호(영문 약어 등)도 비교에서는 뺀다
 
