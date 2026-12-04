@@ -31,16 +31,18 @@ export function useRootFrames(sessionId: string | undefined) {
       if (!frames.current.has(p)) { start = p; break; }
     }
     if (start < 0 || [...inflight.current].some(p => p <= start && start < p + BATCH)) return;
-    inflight.current.add(start);
+    // forget 뒤에 도착한 옛 응답은 버린다: 제외·수정 전에 받은 문면이다.
+    const target = frames.current, pending = inflight.current;
+    pending.add(start);
     api<{ sessionId: string; frames: RootFrame[] }>(`/api/root-learning/sessions/${encodeURIComponent(sid)}/prepare?start=${start}&count=${BATCH}`)
       .then(result => {
-        if (live.current !== sid) return;
-        for (const frame of result.frames) frames.current.set(frame.position, frame);
+        if (live.current !== sid || frames.current !== target) return;
+        for (const frame of result.frames) target.set(frame.position, frame);
         warm(result.frames, images);
         changed(value => value + 1);
       })
       .catch(() => {}) // A miss falls back to confirming the event, then reading the session.
-      .finally(() => inflight.current.delete(start));
+      .finally(() => pending.delete(start));
   }, [sessionId, images]);
   const get = useCallback((position: number) => frames.current.get(position), []);
   /** 개인 수정 뒤: 미리 받은 문항·답이 옛 문면이다. 다음 ensure가 새로 받는다. */

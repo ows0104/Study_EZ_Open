@@ -8,6 +8,7 @@ import type { RootAction, RootFrame, RootMixInfo, RootMixOptions, RootMixOrder, 
 import { Icon } from '../shell/icons';
 import { useRootStudyWrites } from './useRootStudyWrites';
 import { warm } from './useRootFrames';
+import { moveAhead, skipAfter } from './rootPredict';
 import { RootSolve } from './RootSolve';
 import { cardLine } from './RootToday';
 import { readQuizMode, saveQuizMode, type QuizMode } from './quizMode';
@@ -40,8 +41,8 @@ type Lane = MixLecture & {key:string; base:string; title?:string;
   closed?:{count:number;summary:RootSummary};
   /** 풀이 중: 그 강의의 회차. */
   view?:RootView};
-/** 화면 전체의 되돌리기 한 칸. before가 있으면 서버 확인 전에 그 화면을 바로 그린다. */
-type Step = {key:string; before:RootView|null};
+/** 화면 전체의 되돌리기 한 칸. before가 있으면 서버 확인 전에 그 화면을 바로 그린다. excluded: 그 칸이 그린 제외의 문항 ID. */
+type Step = {key:string; before:RootView|null; excluded?:string};
 
 const AHEAD=3, BATCH=4;
 const ALL:RootTierName[]=[...ROOT_TIERS];
@@ -157,6 +158,8 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
   const lanesRef=useRef<Lane[]>(lectures.map(l=>({...l,key:keyOf(l),base:endpoint(l)})));
   const currentRef=useRef<string|null>(null);
   const stack=useRef<Step[]>([]);
+  // 회차별로, 문항을 미리 받은 뒤 이 화면이 제외한 문항(2026-12-05-exclude-instant). 서버는 그 과제들을 건너뛴다.
+  const excludedHere=useRef(new Map<string,Set<string>>());
   const [,redraw]=useState(0);
   const [phase,setPhase]=useState<'start'|'solve'>('start');
   const [loading,setLoading]=useState(true);
@@ -209,6 +212,11 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
     // 서버에서 다시 읽은 강의는 미리 그려 둔 되돌리기 화면을 버린다. 되돌리기 자체는 서버가 한다.
     stack.current=stack.current.map(s=>s.key===key?{...s,before:null}:s);
     patch(key,{view:next});
+    // 서버 기록을 받았다: 미리 받은 문항을 다시 받아 그 뒤의 제외를 서버 표시(막힘)로 읽는다.
+    if(excludedHere.current.get(sid)?.size){
+      excludedHere.current.delete(sid);frames.forget(sid);
+      if(!next.finished)frames.ensure(sid,next.position,next.count);
+    }
   }
 
   /** 강의 줄의 중요도: 이 화면에서 바꾼 값, 없으면 그 강의에 저장한 중요도, 그것도 없으면 전부. */
@@ -269,14 +277,9 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
       return {...current,version,canUndo:true,task:{...current.task,answer:frame.task.answer,attempted:!!action.attempted,
         response:action.response??'',helped:current.task.helped||!!action.helped||current.mapSeen}};
     }
-    if(action.kind==='rate'||action.kind==='skip') {
-      const position=current.position+1;
-      const moved={...current,version,position,canUndo:true,blocked:null};
-      if(position>=current.count)return {...moved,finished:true,task:null};
-      const frame=frames.get(current.sessionId,position);
-      if(!frame||frame.blocked)return null;
-      return {...moved,blocked:frame.blocked,task:frame.task?{id:frame.task.id,question:frame.task.question,answer:null,response:null,
-        attempted:null,helped:current.mapSeen||frame.task.helped,prerequisite:frame.task.prerequisite}:null};
+    if(action.kind==='rate'||action.kind==='skip'||action.kind==='exclude') {
+      const skip=skipAfter(current,action.kind,excludedHere.current.get(current.sessionId)??new Set());
+      return skip&&moveAhead(current,p=>frames.get(current.sessionId,p),skip);
     }
     return null;
   }
@@ -294,7 +297,9 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
     // 답 보기는 그 문항에 머문다. 평가·보류·제외만 다음 강의를 고른다.
     const moves=action.kind!=='reveal';
     const next=predict(current,action);
-    stack.current=[...stack.current,{key,before:next?current:null}];
+    const excluded=next&&action.kind==='exclude'?current.task?.question.question_id:undefined;
+    if(excluded){const set=excludedHere.current.get(current.sessionId)??new Set<string>();set.add(excluded);excludedHere.current.set(current.sessionId,set);}
+    stack.current=[...stack.current,{key,before:next?current:null,excluded}];
     if(next) {
       patch(key,{view:next});
       if(moves)choose();
@@ -302,7 +307,7 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
       if(next.finished)void confirmed.then(r=>loadLane(key,r.sessionId,true)).catch(()=>{});
       return;
     }
-    // 제외: 미리 받은 뒤 과제의 막힘 여부가 바뀐다. 다시 받는다.
+    // 제외를 미리 그리지 못했을 때: 미리 받은 뒤 과제의 막힘 여부가 바뀐다. 다시 받는다.
     if(action.kind==='exclude')frames.forget(current.sessionId);
     setAdvancing(true);
     void confirmed.then(r=>loadLane(key,r.sessionId)).then(()=>{if(moves)choose();})
@@ -320,6 +325,7 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
     stack.current=stack.current.slice(0,-1);
     setCurrent(top.key);
     if(top.before&&top.before.sessionId===current.sessionId) {
+      if(top.excluded)excludedHere.current.get(current.sessionId)?.delete(top.excluded);
       patch(top.key,{view:{...top.before,version:current.version+1,mapSeen:current.mapSeen,summary:current.summary}});
       return;
     }

@@ -8,6 +8,7 @@ import { ROOT_TIERS } from '../types/rootLearning';
 import type { RootAction, RootMapData, RootOverview, RootTierName, RootView } from '../types/rootLearning';
 import { useRootStudyWrites } from './useRootStudyWrites';
 import { useRootFrames } from './useRootFrames';
+import { moveAhead, skipAfter } from './rootPredict';
 import { RootToday } from './RootToday';
 import { RootMap } from './RootMap';
 import { QuestionMap } from './QuestionMap';
@@ -57,12 +58,17 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const [advancing,setAdvancing]=useState(false);
   const viewRef=useRef(view);viewRef.current=view;
   // Views before each reveal/rating/skip of this session, so every Z draws at once (2026-11-11: unlimited, full undo).
-  const undoSnapshots=useRef<RootView[]>([]);
+  // excluded: 그 행동이 그린 제외의 문항 ID. Z로 되돌리면 건너뛸 목록에서 뺀다.
+  const undoSnapshots=useRef<{view:RootView;excluded?:string}[]>([]);
+  // 문항을 미리 받은 뒤 이 화면이 제외한 문항(2026-12-05-exclude-instant). 서버는 그 과제들을 건너뛴다.
+  const excludedHere=useRef<Set<string>>(new Set());
   // stale: only replace the screen if no newer action was drawn ahead of the server meanwhile.
   const loadSession=async(id:string,stale=false)=>{
     const next=await api<RootView>(`/api/root-learning/sessions/${id}`);
     if(stale&&viewRef.current&&viewRef.current.version!==next.version)return;
     undoSnapshots.current=[];viewRef.current=next;setView(next);
+    // 서버 기록을 받았다: 미리 받은 문항을 다시 받아 그 뒤의 제외를 서버 표시(막힘)로 읽는다.
+    if(excludedHere.current.size){excludedHere.current=new Set();forget();if(!next.finished)ensure(next.position,next.count);}
   };
   // resume: only after a retried write (the screen was already solving). Entering the page always draws the start screen (2026-11-12).
   async function refresh(resume=false) {
@@ -86,18 +92,12 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
       return {...current,version,canUndo:true,task:{...current.task,answer:frame.task.answer,attempted:!!action.attempted,
         response:action.response??'',helped:current.task.helped||!!action.helped||current.mapSeen}};
     }
-    if(action.kind==='rate'||action.kind==='skip') {
-      const position=current.position+1;
-      const moved={...current,version,position,canUndo:true,blocked:null};
-      if(position>=current.count)return {...moved,finished:true,task:null};
-      const frame=frames.get(position);
-      // 막힌 과제(제외 등)는 서버가 건너뛸 수 있다 — 서버 기록을 받아 그린다.
-      if(!frame||frame.blocked)return null;
-      return {...moved,blocked:frame.blocked,task:frame.task?{id:frame.task.id,question:frame.task.question,answer:null,response:null,
-        attempted:null,helped:current.mapSeen||frame.task.helped,prerequisite:frame.task.prerequisite}:null};
+    if(action.kind==='rate'||action.kind==='skip'||action.kind==='exclude') {
+      const skip=skipAfter(current,action.kind,excludedHere.current);
+      return skip&&moveAhead(current,frames.get,skip);
     }
     if(action.kind==='undo') {
-      const before=undoSnapshots.current.at(-1);
+      const before=undoSnapshots.current.at(-1)?.view;
       if(!current.canUndo||!before||before.sessionId!==current.sessionId)return null;
       return {...before,version,mapSeen:current.mapSeen,summary:current.summary};
     }
@@ -111,15 +111,22 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
     if(!confirmed)return;
     const next=predict(current,action);
     if(next) {
-      if(action.kind==='undo')undoSnapshots.current=undoSnapshots.current.slice(0,-1);
-      else if(action.kind!=='map')undoSnapshots.current=[...undoSnapshots.current,current];
+      if(action.kind==='undo'){
+        const undone=undoSnapshots.current.at(-1)?.excluded;
+        if(undone)excludedHere.current.delete(undone);
+        undoSnapshots.current=undoSnapshots.current.slice(0,-1);
+      }else if(action.kind!=='map'){
+        const excluded=action.kind==='exclude'?current.task?.question.question_id:undefined;
+        if(excluded)excludedHere.current.add(excluded);
+        undoSnapshots.current=[...undoSnapshots.current,{view:current,excluded}];
+      }
       viewRef.current=next;setView(next);
       // The finished screen shows the server's own summary once every event is stored.
       if(next.finished)void confirmed.then(r=>Promise.all([loadSession(r.sessionId,true),refresh()])).catch(()=>{});
       return;
     }
-    // 제외: 미리 받은 뒤 과제의 막힘 여부가 바뀐다. 다시 받고, Z가 이 화면으로 돌아오게 둔다.
-    if(action.kind==='exclude'){forget();undoSnapshots.current=[...undoSnapshots.current,current];}
+    // 제외를 미리 그리지 못했을 때: 미리 받은 뒤 과제의 막힘 여부가 바뀐다. 다시 받고, Z가 이 화면으로 돌아오게 둔다.
+    if(action.kind==='exclude'){forget();undoSnapshots.current=[...undoSnapshots.current,{view:current}];}
     // No prepared frame yet: confirm, then read the session (the former path).
     setAdvancing(true);
     void confirmed.then(r=>loadSession(r.sessionId)).catch(e=>{if(!(e instanceof ApiError))setError((e as Error).message);})
