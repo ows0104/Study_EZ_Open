@@ -70,6 +70,11 @@ export function requestPreview(input: {
   files: PreviewFile[];
   /** 별도의 자동전송 버튼에서만 true. 기본 생성 버튼은 false. */
   autoSend: boolean;
+  /**
+   * 자동전송 탭을 뒤에서 연다(블럭 예습 일괄). 확장은 그 자동전송의 동의가 이미 있을 때만
+   * 따르고, 없으면 동의를 받도록 앞에 띄운다. 1.3.26 미만 확장은 이 칸을 모르고 앞에 연다.
+   */
+  background?: boolean;
 }) {
   const minimum = extensionInputMinimum(input.mode, input.autoSend);
   if (!extensionCompatible(minimum)) {

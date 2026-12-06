@@ -40,5 +40,6 @@ ChatGPT 내부 API를 직접 부르는 길(「패킷」)은 쓰지 않는다. �
 
 - 확장이 탭을 앞으로 연다(`chrome.tabs.create` 기본값). 그래서 GPT 탭이 1분마다 앞으로 뜬다. 뒤에서 열려면
   `bridge/background.js`를 고쳐야 하는데, 그 파일은 브리지 다운로드 유지 작업(PR #191)이 고치고 있어 이번에 넣지 않았다.
+  → 후속 [GPT 탭을 뒤에서 열기](../2026-12-06-block-preview-background/README.md)(브리지 1.3.26).
 - 처음 쓰는 Chrome이면 첫 GPT 탭에서 「공통 대화 자동전송」 동의를 한 번 눌러야 한다. 그다음부터는 3초 뒤 자동 시작이다.
 - 관리자판 브리지 1.3.3(`AUTO_SEND_MIN_VERSION`) 이상이 필요하다.

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { studyBlockKey } from "../bank/studyBlocks";
 import { extensionCompatible, extensionInstalled, requestPreview } from "../bridge/previewBridge";
-import { AUTO_SEND_MIN_VERSION } from "../bridge/version";
+import { AUTO_SEND_MIN_VERSION, BACKGROUND_TAB_MIN_VERSION } from "../bridge/version";
 import { renderPreviewPrompt } from "../lecture/previewPrompt";
 import { lectureBase, previewFiles } from "../lecture/previewRequest";
 import { readSharedPreviewPrompt } from "../lecture/useSharedPreviewPrompt";
@@ -32,6 +32,9 @@ type RowState =
  * 블럭 안 오늘 이후 강의 중 기본 링크가 없고 작년 필기가 있는 편을 골라, 강의 패널의
  * 「자동전송」을 60초 간격으로 차례로 누른다. 링크가 돌아와 저장되면 캘린더가 다시 읽고,
  * 그 편의 줄이 「링크 저장됨」으로 바뀐다.
+ *
+ * GPT 탭은 뒤에서 연다(브리지 1.3.26부터). 자동전송 동의가 아직 없는 Chrome이면 확장이
+ * 첫 탭을 앞에 띄워 동의를 받는다.
  *
  * **이 화면이 순서를 쥔다.** 캘린더를 떠나거나 탭을 닫으면 다음 편을 보내지 않는다.
  * 이미 보낸 편은 확장이 끝까지 처리한다.
@@ -86,6 +89,7 @@ export function BlockPreviewBatch({
   }, [running]);
 
   const extensionReady = extensionInstalled() && extensionCompatible(AUTO_SEND_MIN_VERSION);
+  const opensBehind = extensionCompatible(BACKGROUND_TAB_MIN_VERSION);
   // 다시 시작하면 아직 안 보낸 편만 간다.
   const queue = targets.filter((t) => picked.has(key(t)) && !linkedNow.has(key(t)) && !["sent", "skipped"].includes(rows[key(t)]?.phase ?? ""));
 
@@ -149,7 +153,10 @@ export function BlockPreviewBatch({
       </header>
       <p className="block-preview-note">
         오늘 이후 강의 중 기본 링크가 없는 편을 ChatGPT 공통 대화로 하나씩 자동전송합니다. 한 편 보낸 뒤 {BLOCK_PREVIEW_GAP_MS / 1000}초 쉽니다.
-        이미 있는 링크는 덮지 않습니다. 도는 동안 이 캘린더 탭을 열어 두세요 — GPT 탭이 한 편마다 새로 열립니다.
+        이미 있는 링크는 덮지 않습니다. 도는 동안 이 캘린더 탭을 열어 두세요.{" "}
+        {opensBehind
+          ? "GPT 탭은 뒤에서 열립니다. 자동전송 동의를 한 적 없는 Chrome이면 첫 탭만 앞에 떠 동의를 받습니다."
+          : `GPT 탭이 한 편마다 앞으로 뜹니다. 브리지 ${BACKGROUND_TAB_MIN_VERSION}부터는 뒤에서 열리고, 가려진 탭에서도 링크가 저장됩니다.`}
       </p>
       {!extensionReady ? (
         <p className="block-preview-warn">관리자용 브리지 {AUTO_SEND_MIN_VERSION} 이상이 필요합니다. 확장을 설치·다시 로드한 뒤 이 탭을 새로고침하세요.</p>
@@ -218,6 +225,7 @@ async function sendOne(target: BlockPreviewTarget, template: string): Promise<Se
     prompt: renderPreviewPrompt(template, detail),
     files,
     autoSend: true,
+    background: true,
   });
   return { kind: "sent" };
 }
