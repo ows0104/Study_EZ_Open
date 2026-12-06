@@ -26,8 +26,9 @@ export function ChatSplit({
   /** 대화가 이미 있을 때만 준다 */
   onRemake?: () => void;
   remakeDisabled?: boolean;
-  onPrompt: () => void;
-  promptOpen: boolean;
+  /** 「내 프롬프트 수정」. 예습 개인 대화는 만들기를 뺀 뒤(2026-12-06) 프롬프트가 없어 안 준다. */
+  onPrompt?: () => void;
+  promptOpen?: boolean;
   /** 저장된 대화를 여는 칸이면 true */
   linked?: boolean;
   /** 「링크 수정」 — 자동 연결이 안 됐을 때 개인 대화 주소를 손으로 넣는다(2026-11-13) */
@@ -76,9 +77,11 @@ export function ChatSplit({
               <span aria-hidden="true">＋</span>새 대화 만들기
             </button>
           ) : null}
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onPrompt(); }}>
-            <span aria-hidden="true">✎</span>{promptOpen ? "내 프롬프트 접기" : "내 프롬프트 수정"}
-          </button>
+          {onPrompt ? (
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); onPrompt(); }}>
+              <span aria-hidden="true">✎</span>{promptOpen ? "내 프롬프트 접기" : "내 프롬프트 수정"}
+            </button>
+          ) : null}
           {onLink ? (
             <button type="button" role="menuitem" onClick={() => { setOpen(false); onLink(); }}>
               <span aria-hidden="true">🔗</span>{linkOpen ? "링크 접기" : "링크 수정"}

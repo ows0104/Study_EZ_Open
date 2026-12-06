@@ -93,3 +93,24 @@ test('changing a visible week cancels stale learning; there is no month view', a
     assert.equal(await page.getByRole('alert').count(), 0);
   } finally { await browser.close(); }
 });
+
+// 2026-12-06: 공통 대화에서 이어 물은 내 대화가 저장돼 있으면 「읽기」가 그것을 열고, 원본은 「공통 대화 ↗」로 연다.
+for (const [query, read, common] of [['share', 'https://chatgpt.com/share/common-0', null],
+  ['chat', 'https://chatgpt.com/c/mine-0', 'https://chatgpt.com/share/common-0']]) {
+  test(`preview talk row opens ${query === 'chat' ? 'my continued chat' : 'the common chat'}`, async () => {
+    const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.on('request', r => { if (r.url().includes('preview-open')) r.abort?.(); });
+    try {
+      await page.goto(`${base}?student&${query}`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: /시간표 강의 0/ }).click();
+      const readLink = page.getByRole('link', { name: '↗ 읽기' });
+      await readLink.waitFor();
+      assert.equal(await readLink.getAttribute('href'), read);
+      const commonLink = page.getByRole('link', { name: '공통 대화 ↗' });
+      assert.equal(await commonLink.count(), common ? 1 : 0);
+      if (common) assert.equal(await commonLink.getAttribute('href'), common);
+      assert.equal(await page.getByRole('button', { name: '개인 대화 만들기' }).count(), 0);
+    } finally { await browser.close(); }
+  });
+}

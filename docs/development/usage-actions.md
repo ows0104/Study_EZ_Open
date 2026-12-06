@@ -18,6 +18,7 @@
 
 `preview_open.kind`는 8자 칸이다: share·mine(예습 링크 열기), create(개인 예습 대화 만들기), screate(공통 예습 대화 만들기),
 rcreate(개인 복습 대화 만들기), rmine(개인 복습 링크 열기). screate·rcreate·rmine은 2026-11-18부터 쌓인다.
+create는 2026-12-06에 예습 개인 대화 만들기 버튼을 빼서 새로 쌓이지 않는다(옛 기록은 그대로). 개인 예습 대화는 이제 공통 대화에서 이어 물은 대화를 확장이 저장한 것이고, 이어 묻기 자체는 서버가 모른다.
 `root_event`는 start·reveal(시도)·rate·undo·tier·generation·generated·skip·exclude·mine·memo·map_view를 센다.
 publication(러너 게시)·focus·optional(과목 설정, 강의 없음)·map(풀이 중 지도 펼침)은 세지 않는다.
 
