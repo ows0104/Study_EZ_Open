@@ -35,6 +35,8 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
   const [busy, setBusy] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [showLink, setShowLink] = useState(false);
+  /* 강의 패널: 브리지 설치 안내는 「＋ 만들기」를 눌렀을 때만 편다(2026-12-06 사용자). */
+  const [showSetup, setShowSetup] = useState(false);
   const [provider, setProvider] = useState<PreviewProvider>(detail.myReview?.provider ?? "chatgpt");
   const promptStore = usePersonalPrompt("review", DEFAULT_REVIEW_PROMPT);
   const notes = detail.files.find((file) => file.kind === "notes_current");
@@ -92,9 +94,15 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
       ) : compact ? (
         /* 단계 줄에서는 오른쪽 단추 자리다. 왜 못 누르는지를 단추 글이 말한다.
            모바일의 「컴퓨터에서 만들기」는 그대로 둔다(2026-12-06 사용자: 「모바일에서는 컴퓨터에서 만들기 유지하자」). */
-        <span className="action-button is-disabled" aria-disabled="true">
-          {!notes ? "강의록 대기" : extensionPossible() ? "＋ 만들기" : "컴퓨터에서 만들기"}
-        </span>
+        notes && extensionPossible() ? (
+          /* 확장이 없는 컴퓨터. 누르면 줄 아래에 브리지 설치 안내가 펴진다. */
+          <button type="button" className="action-button is-review" aria-expanded={showSetup}
+            onClick={() => setShowSetup(open => !open)}>＋ 만들기</button>
+        ) : (
+          <span className="action-button is-disabled" aria-disabled="true">
+            {!notes ? "강의록 대기" : "컴퓨터에서 만들기"}
+          </span>
+        )
       ) : (
         <ActionCard shape="is-key is-faint is-empty"
           hit={<span className="panel-action-hit"><strong>개인 대화</strong>
@@ -108,7 +116,8 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
       {promptStore.error && !showPrompt ? <p className="prompt-editor-error">{promptStore.error}</p> : null}
       {showPrompt ? <PromptEditor store={promptStore} detail={detail} provider={provider} onProvider={setProvider}
         kind="review" render={renderReviewPrompt} tokens={REVIEW_PROMPT_TOKENS} /> : null}
-      {notes && !saved && setup ? <ExtensionSetup /> : null}
+      {/* 단계 줄에서는 눌렀을 때만 편다. 깔려 있는데 버전이 낮으면 단추가 잠기므로 그때는 바로 보인다. */}
+      {notes && !saved && setup && (!compact || showSetup || (installed && !compatible)) ? <ExtensionSetup /> : null}
     </>
   );
   const inner = <>{control}{compact || toolsOnly ? null : trailing}{extras}</>;
