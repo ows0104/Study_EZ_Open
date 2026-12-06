@@ -3753,9 +3753,9 @@
     "date": "2026-12-07",
     "startTime": "09:00",
     "endTime": "09:50",
-    "title": "09:00~09:10 의학연구1 소개",
+    "title": "서론: 연구방법론 총론",
     "course": "의학연구 1",
-    "details": "(책임교수: 신애선)\n--------------------------\n09:10-10:00 서론:\n연구방법론 총론\n(담당교수: 신애선)",
+    "details": "(09:00~09:10 의학연구1 소개, 책임교수: 신애선)\n(담당교수: 신애선)",
     "professor": "신애선",
     "category": "lecture",
     "sourcePage": "20"
@@ -3813,9 +3813,9 @@
     "date": "2026-12-07",
     "startTime": "15:00",
     "endTime": "15:50",
-    "title": "연구설계-5: 신뢰도/",
+    "title": "연구설계-5: 신뢰도/타당도 및 바이어스",
     "course": "의학연구 1",
-    "details": "타당도 및 바이어스\n(담당교수: 신애선)",
+    "details": "(담당교수: 신애선)",
     "professor": "신애선",
     "category": "lecture",
     "sourcePage": "20"
@@ -3935,7 +3935,7 @@
     "endTime": "10:50",
     "title": "통계강의-5: 생존분석",
     "course": "의학연구 1",
-    "details": "09:00~10:50\n(담당교수: 한서경)",
+    "details": "(09:00~10:50)\n(담당교수: 한서경)",
     "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
@@ -3947,7 +3947,7 @@
     "endTime": "12:30",
     "title": "[학생 주도 연구 실습-1]",
     "course": "의학연구 1",
-    "details": "11:00~12:30\n1. 개별 연구계획서 작성",
+    "details": "(11:00~12:30)\n1. 개별 연구계획서 작성",
     "professor": "",
     "category": "practice",
     "sourcePage": "20"

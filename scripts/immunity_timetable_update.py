@@ -22,7 +22,8 @@ IDENTITIES = CHANGE / "identities/2026-2.json"
 LATER = [ROOT / "docs/changes/2026-11-29-repro-timetable/source.json",
          ROOT / "docs/changes/2026-11-29-research1-timetable/source.json",
          ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json",
-         ROOT / "docs/changes/2026-12-04-research1-professors/source.json"]
+         ROOT / "docs/changes/2026-12-04-research1-professors/source.json",
+         ROOT / "docs/changes/2026-12-06-research1-titles/source.json"]
 FIELDS = {"date": "date", "start_time": "startTime", "end_time": "endTime",
           "title": "title", "details": "details", "professor": "professor", "category": "category"}
 
