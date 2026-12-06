@@ -46,7 +46,7 @@ def main():
     check('each creation attempt remains visible in lifetime detail', lecture['activities']['personal_preview_create']['count'] == 2
           and bool(lecture['activities']['personal_preview_create']['lastAt']))
     check('creation does not imply quiz answers', all(current['activities'][kind]['count'] == 0
-          for kind in ['pre_quiz_answer','main_quiz_answer','bank_quiz_answer']))
+          for kind in ['pre_quiz_answer','main_quiz_answer']))
     for kind in ['share','mine']:
         client.post(path+'/preview-open', headers=ADMIN, json={'kind':kind})
     current = person(board())

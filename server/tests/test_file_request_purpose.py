@@ -83,7 +83,7 @@ def main():
           and overview["fileRequests"]["download"] == 1)
     check("new requests preserve the legacy timestamp", by_purpose["unknown"] == legacy)
     check("requesting files does not imply quiz or preview completion", not row["preview"]
-          and row["pre"]["cards"] == row["main"]["cards"] == row["bank"]["cards"] == 0)
+          and row["pre"]["cards"] == row["main"]["cards"] == 0)
 
     response = client.get(FILE, headers=USER)  # Old clients omit the new optional field.
     check("old clients still work and remain unknown", response.status_code == 200
