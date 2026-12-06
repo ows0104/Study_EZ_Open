@@ -24,6 +24,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
+# 이 판 뒤에 검토된 판. 원본이 그 판이어도 받는다.
+LATER = [ROOT / "docs/changes/2026-12-06-research1-titles/source.json"]
 COLUMNS = ("date", "start_time", "end_time", "title", "details", "professor", "category",
            "course", "course_key", "slot")
 
@@ -38,13 +40,14 @@ def fingerprint(value):
 
 def inputs():
     rows, patch = read(SOURCE), read(HERE / "timetable-patch.json")
-    assert read(HERE / "source.json")["after_sha256"] == hashlib.sha256(SOURCE.read_bytes()).hexdigest(), \
-        "시간표 원본이 검토한 판과 다르다"
+    own, current = read(HERE / "source.json")["after_sha256"], hashlib.sha256(SOURCE.read_bytes()).hexdigest()
+    assert current in {own} | {read(p)["after_sha256"] for p in LATER}, "시간표 원본이 검토한 판과 다르다"
     by_id = {r["id"]: r for r in rows}
     assert len(patch) == len({p["after"]["id"] for p in patch}) == 17
     for pair in patch:
         assert pair["before"]["id"] == pair["after"]["id"]
-        assert pair["after"] == by_id[pair["after"]["id"]], "패치가 원본과 다르다"
+        # 뒤 판(제목 정상화)에서 이 칸 일부의 title·details가 다시 바뀌었다. 그 판이면 DB 전·후 대조만 한다.
+        assert current != own or pair["after"] == by_id[pair["after"]["id"]], "패치가 원본과 다르다"
     return patch
 
 
