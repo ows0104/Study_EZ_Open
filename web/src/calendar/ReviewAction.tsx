@@ -13,7 +13,12 @@ import { MyLinkEditor } from "./MyLinkEditor";
 import { notePreviewAction } from "../usage";
 
 /** 올해 강의록으로 복습한다. 예습 대화와 문제은행에서 독립된 개인 대화다. */
-export function ReviewAction({ lecture, detail, base, onError, trailing, open }: {
+export function ReviewAction({ lecture, detail, base, onError, trailing, open, state, next, setup = true }: {
+  /** 머리 오른쪽 상태 한 줄과 「다음」 표시(강의 패널). */
+  state?: ReactNode;
+  next?: boolean;
+  /** 거짓이면 브리지 설치 안내를 여기 두지 않는다 — 강의 패널이 아래에 한 번만 둔다. */
+  setup?: boolean;
   lecture: Pick<LectureRef, "subject" | "runId">;
   detail: LectureDetail;
   base: string;
@@ -60,7 +65,7 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open }:
   }
 
   return (
-    <PanelGroup tone="review" title="복습" fold={!saved && !open}
+    <PanelGroup tone="review" title="복습" fold={!saved && !open} state={state} next={next}
       note={saved ? "오늘 강의록을 다시 읽는 대화" : "개인 링크 만들기"}>
       {/* C안(2026-11-07): 왼쪽은 처음엔 만들기(＋), 그 뒤엔 열기(↗). ▾에 새 대화 만들기·내 프롬프트 수정. */}
       {saved ? (
@@ -91,7 +96,7 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open }:
       {promptStore.error && !showPrompt ? <p className="prompt-editor-error">{promptStore.error}</p> : null}
       {showPrompt ? <PromptEditor store={promptStore} detail={detail} provider={provider} onProvider={setProvider}
         kind="review" render={renderReviewPrompt} tokens={REVIEW_PROMPT_TOKENS} /> : null}
-      {notes && !saved ? <ExtensionSetup /> : null}
+      {notes && !saved && setup ? <ExtensionSetup /> : null}
     </PanelGroup>
   );
 }

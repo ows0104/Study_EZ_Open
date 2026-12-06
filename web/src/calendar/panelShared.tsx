@@ -24,8 +24,14 @@ export function PanelGroup({
   note,
   fold = false,
   onOpenChange,
+  state,
+  next = false,
   children,
 }: {
+  /** 머리 오른쪽의 상태 한 줄(「20문제 중 8문제」·「끝」). 어디까지 했는지를 단추를 읽지 않고 안다(2026-12-06-panel-names-guide). */
+  state?: ReactNode;
+  /** 지금 할 단계. 머리에 「다음」이 붙는다. 패널에서 하나만 선다. */
+  next?: boolean;
   /**
    * `is-preview` · `is-pre` · `is-main` · `is-review`. 색은 CSS 가 고른다.
    *
@@ -46,26 +52,28 @@ export function PanelGroup({
   /* 접는 쪽은 `<details>` 다. 여닫힌 상태를 React 가 들면 패널이 칸을 갈아탈
      때마다 「열어 둔 것을 닫을까」를 따로 정해야 하는데, 브라우저의 것을 쓰면
      칸을 닫을 때 같이 사라지고 다시 열면 접힌 채로 뜬다 - 여기서 바라는 그대로다. */
+  const head = (
+    <>
+      <span>{title}</span>
+      {next ? <em className="panel-group-next">다음</em> : null}
+      {note ? <small>{note}</small> : null}
+      {state ? <span className="panel-group-state">{state}</span> : null}
+    </>
+  );
   if (fold) {
     return (
       <details className={`panel-group is-${tone} is-fold`} onToggle={e => {
         if (e.target === e.currentTarget) onOpenChange?.(e.currentTarget.open);
       }}>
-        <summary className="panel-group-head">
-          <span>{title}</span>
-          {note ? <small>{note}</small> : null}
-        </summary>
+        <summary className="panel-group-head">{head}</summary>
         {children}
       </details>
     );
   }
 
   return (
-    <section className={`panel-group is-${tone}`}>
-      <h3 className="panel-group-head">
-        <span>{title}</span>
-        {note ? <small>{note}</small> : null}
-      </h3>
+    <section className={`panel-group is-${tone}${next ? " is-next" : ""}`}>
+      <h3 className="panel-group-head">{head}</h3>
       {children}
     </section>
   );

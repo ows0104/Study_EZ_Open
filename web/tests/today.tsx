@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { studyDayKey } from "../src/calendar/entries";
 import type { TimetableEvent } from "../src/types/lectures";
 import "../src/styles/base.css";
+import "../src/styles/calendar.css";
+import "../src/styles/responsive.css";
 
 // 「오늘」 화면 고정물(2026-12-06-today-home): 계정·API·학습 기록 없이 가짜 응답으로 그린다.
 // ?case=mid(기본, 블럭 중간) · new(새 블럭 첫날: 열린 문제·예습 퀴즈 없음) · done(다 끝냄) · fail(카드 수 실패). ?mobile은 좁은 폭.
@@ -59,6 +61,30 @@ window.fetch = async input => {
   if (url.pathname === "/api/me/study-hidden") return json({ keys: [] });
   if (url.pathname === "/api/notices") return json([]);
   if (url.pathname === "/api/jokbo/summaries") return json({ summaries: jokbo.map(eventId => ({ eventId, audience: "all", items: 10, sameItems: 3, otherItems: 7, unknownItems: 0 })) });
+  // 강의 패널(2026-12-06-panel-names-guide): 캘린더에서 칸을 눌렀을 때 받는 것들.
+  const lectureAt = (subject: string, runId: string) => events.find(e => e.lectures.some(l => l.subject === subject && l.runId === runId));
+  const parts = url.pathname.split("/").map(decodeURIComponent);
+  if (parts[2] === "lectures" && parts.length === 5) {
+    const event = lectureAt(parts[3], parts[4]);
+    const row = event ? rows[events.indexOf(event)] : null;
+    if (!event || !row) return json({ detail: "fixture" }, 404);
+    return json({ subject: parts[3], runId: parts[4], title: row.detail, course: event.course, date: event.date, professors: [row.professor],
+      files: [{ id: "prev", kind: "notes_prev", filename: `[251204_0${events.indexOf(event)}]${row.detail}(${row.professor})_필기자v2.pdf`, sizeBytes: 1000 },
+        ...(row.main ? [{ id: "cur", kind: "notes_current", filename: `[261204_0${events.indexOf(event)}]${row.detail}(${row.professor})_필기자v1.pdf`, sizeBytes: 1000 },
+          { id: "deck", kind: "main_apkg", filename: "main.apkg", sizeBytes: 1000 }] : []),
+        ...(row.prequiz ? [{ id: "predeck", kind: "pre_apkg", filename: "pre.apkg", sizeBytes: 1000 }] : [])],
+      preview: row.conversation || row.main ? { provider: "chatgpt", shareUrl: "https://chatgpt.com/share/fixture" } : null,
+      myPreview: null, myReview: null, previewSource: null, mastery: null, noteReads: row.main ? 1 : 0, myMemo: "",
+      prequiz: row.prequiz ? { itemCount: row.prequiz[1], answered: row.prequiz[0] } : row.main ? { itemCount: 20, answered: 20 } : null });
+  }
+  if (url.pathname === "/api/timetable/study-progress") return json({ lectures: [] });
+  if (parts[2] === "main-quiz" && parts[6] === "entry") {
+    const overview = catalog.find(c => (c as { runId: string }).runId === parts[5]);
+    return overview ? json({ mode: "structured", overview: { ...(overview as object), summary: { score: 42 }, conceptMap: true } }) : json({ detail: "fixture" }, 404);
+  }
+  if (parts[2] === "jokbo" && parts[3] === "events" && parts[5] === "summary")
+    return jokbo.includes(parts[4]) ? json({ eventId: parts[4], audience: "all", items: 24, sameItems: 10, otherItems: 12, unknownItems: 2 }) : json({ detail: "fixture" }, 404);
+  if (url.pathname.endsWith("-prompt")) return json({ prompt: "" });
   return json({ detail: "fixture" }, 404);
 };
 

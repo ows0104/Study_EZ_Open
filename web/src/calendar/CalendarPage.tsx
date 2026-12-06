@@ -138,7 +138,10 @@ export function CalendarPage() {
         <header className="calendar-head">
           <h1>
             <span className="calendar-title">{blockWeek(entries, info, weekStart) || span}</span>
-            {exam ? <span className="calendar-dday" title={`${exam.label} · ${exam.dateLabel}`}>{exam.days === 0 ? "D-day" : `D-${exam.days}`}</span> : null}
+            {exam ? <span className="calendar-dday" title={`${exam.label} · ${exam.dateLabel}`}>
+              {/* 다른 블럭의 주를 보고 있으면 어느 시험의 D-day인지 적는다 — 안 적으면 보고 있는 주의 시험처럼 읽힌다(2026-12-06-panel-names-guide). */}
+              {examElsewhere(exam.entry, info, weekBlock(entries, info, weekStart)) ? <small>{exam.entry.title}</small> : null}
+              {exam.days === 0 ? "D-day" : `D-${exam.days}`}</span> : null}
           </h1>
           {/* 내일 강의의 예습·오늘 복습. 머리 오른쪽 끝, 좁은 화면에서는 아래 줄(2026-11-07 사용자 지시).
               C안(2026-11-11): 남은 양을 크게, 한 양은 아래 막대로. 다 하면 칸이 회색으로 가라앉는다. */}
@@ -224,6 +227,12 @@ function blockWeek(entries: CalendarEntry[], info: ReturnType<typeof displayInfo
   const firstWeek = startOfWeek(new Date(`${first.date}T12:00:00`));
   const n = Math.round((weekStart.getTime() - firstWeek.getTime()) / (7 * 86_400_000)) + 1;
   return `${block} ${n}주차`;
+}
+
+/** 다음 시험이 지금 보고 있는 주의 블럭 것이 아닌가. 어느 한쪽 블럭을 모르면 아니라고 본다(이름을 덧붙이지 않는다). */
+export function examElsewhere(exam: CalendarEntry, info: ReturnType<typeof displayInfo>, shownBlock: string) {
+  const examBlock = info.get(exam.id)?.block || exam.course;
+  return Boolean(shownBlock && examBlock && shownBlock !== examBlock);
 }
 
 /** 오늘 이후 가장 가까운 시험. 세부에 「(1차)」가 있으면 「1차 시험」. */

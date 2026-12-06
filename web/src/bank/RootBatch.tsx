@@ -378,7 +378,7 @@ function Batch({account,lectures}:{account:string;lectures:MixLecture[]}) {
 
     {phase==='start'?<section className="mq-start">
       <header className="page-head mq-head"><div>
-        <p className="mq-kicker"><button type="button" className="quiz-back" onClick={back}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>뒤로</button><span className="mq-badge">Main-Quiz</span></p>
+        <p className="mq-kicker"><button type="button" className="quiz-back" onClick={back}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>뒤로</button><span className="mq-badge">복습 퀴즈</span></p>
         <h1>모아풀기 · {lectures.length}개 강의</h1>
       </div></header>
       {!lectures.length?<p className="notice">고른 강의가 없습니다. <Link to="/study">강의 목록</Link>에서 강의를 체크하세요.</p>:<>

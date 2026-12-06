@@ -246,7 +246,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
     <p className="mq-kicker">
       {/* 기록은 평가마다 저장된다. 풀이를 멈추고 시작 화면(오늘 현황)으로 간다. */}
       <button type="button" className="quiz-back" disabled={disabled||advancing} onClick={onToday}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>뒤로</button>
-      <span className="mq-badge">Main-Quiz</span>{title&&!hideTitle&&<span className="mq-solve-title">{title}</span>}</p>
+      <span className="mq-badge">복습 퀴즈</span>{title&&!hideTitle&&<span className="mq-solve-title">{title}</span>}</p>
     {!view.finished&&<span className="main-quiz-tools">
       {hideableTitle&&<button type="button" role="switch" aria-checked={titleHidden} className="mq-timer-switch"
         onClick={()=>{toggleTitleHidden();heading.current?.focus({preventScroll:true});}}>강의명 숨기기<i aria-hidden="true"/></button>}

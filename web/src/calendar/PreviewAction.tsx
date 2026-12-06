@@ -54,7 +54,15 @@ export function PreviewAction({
   base,
   onError,
   trailing,
+  state,
+  next,
+  setup = true,
 }: {
+  /** 머리 오른쪽 상태 한 줄과 「다음」 표시(강의 패널). */
+  state?: ReactNode;
+  next?: boolean;
+  /** 거짓이면 브리지 설치 안내를 여기 두지 않는다 — 강의 패널이 아래에 한 번만 둔다. */
+  setup?: boolean;
   lecture: LectureRef;
   detail: LectureDetail;
   base: string;
@@ -183,7 +191,7 @@ export function PreviewAction({
   if (!extensionInstalled()) {
     const canInstall = extensionPossible();
     return (
-      <PanelGroup tone="preview" title="예습" note="강의 전에 읽는 대화">
+      <PanelGroup tone="preview" title="예습" note="강의 전에 읽는 대화" state={state} next={next}>
         <div className="panel-pair">
           {detail.preview?.shareUrl ? (
             <SharedOpen
@@ -210,7 +218,7 @@ export function PreviewAction({
         {linkEditor}
         {savedNote}
         {canInstall ? (
-          <ExtensionSetup />
+          setup ? <ExtensionSetup /> : null
         ) : (
           /* 설치 단추를 못 누르는 기기에 설치 카드를 세우지 않는다. 대신 왜 만들기가
              여기 없는지를 한 줄로 적는다 — 없는 이유를 안 적으면 「고장」으로 읽힌다. */
@@ -294,7 +302,7 @@ export function PreviewAction({
   );
 
   return (
-    <PanelGroup tone="preview" title="예습">
+    <PanelGroup tone="preview" title="예습" state={state} next={next}>
       <div className="panel-pair">
         {shared}
         {personal}
@@ -309,7 +317,7 @@ export function PreviewAction({
       {savedNote}
       {sharedPromptEditor}
 
-      {canMake ? <ExtensionSetup /> : null}
+      {canMake && setup ? <ExtensionSetup /> : null}
 
       {askingRemake !== null ? (
         <RemakeConfirm

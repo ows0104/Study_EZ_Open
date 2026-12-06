@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { Link, useNavigate } from "react-router-dom";
 import { bankHref, lectureHref } from "../links";
 import { useMe } from "../useMe";
-import { usePreference } from "../preferences";
+import { useFlagPreference, usePreference } from "../preferences";
 import type { LectureRef, PreviewSource, TimetableEvent } from "../types/lectures";
 import type { CardProgress } from "../types/mastery";
 import { StudyPlanBoard } from "../calendar/StudyPlanBoard";
@@ -181,6 +181,9 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
   const entries = useMemo(() => toCalendarEntries(events), [events]);
   const infos = useMemo(() => displayInfo(events), [events]);
   const [view, changeView] = usePreference<ListView>(VIEW_KEY, "type", VIEWS);
+  // 간단히/자세히(2026-12-06-panel-names-guide): 처음에는 오늘 할 양(새 카드·복습)과 학습률만 보인다.
+  // 카드 네 단계 막대·열과 전체 카드 수는 「자세히」를 켠 사람에게만 — 켜면 이 기기에 남는다.
+  const [detailed, setDetailed] = useFlagPreference("studyez-list-detail");
   // Optional 계산 제외(2026-11-13): 계정 단위, 사이트 전체의 학습률·카드 수에 적용(서버 계산).
   const optional = useOptionalExclusion();
   const [opened, setOpened] = useState<string | null>(null);
@@ -276,7 +279,7 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
     : SECTIONS.map(section => ({ id: section.id, label: section.label, list: scoped.filter(l => section.match(l.kind)) }));
 
   return <div className={`study-split${openedEntry ? " is-split" : ""}`}>
-  <section className="study-overview">
+  <section className={`study-overview${detailed ? "" : " is-simple"}`}>
     <header className="page-head list-head">
       <div><h1>강의 목록</h1>{block ? <p className="page-sub">{block.name} · {shortDate(block.start)} – {shortDate(block.end)}</p> : null}</div>
       <BlockPicker blocks={blocks} value={course} current={automatic} next={nextBlock} onChange={changeBlock} />
@@ -287,9 +290,9 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
       <div><span>오늘 새 카드</span><b className="is-new">{display(totals.newRemaining)}<small>장</small></b></div>
       <div><span>오늘 복습</span><b className="is-review">{display(totals.reviewDue)}<small>장</small></b></div>
       <div><span>학습률 평균</span><b>{loading ? "…" : score === null ? "—" : `${score}%`}</b></div>
-      <div><span>전체 카드</span><b>{display(totals.total)}<small>장</small></b></div>
+      <div className="is-detail"><span>전체 카드</span><b>{display(totals.total)}<small>장</small></b></div>
     </div>
-    <div className="stage-card" aria-busy={loading}>
+    <div className="stage-card is-detail" aria-busy={loading}>
       <div className="stage-legend">{stages.map(([key, label]) => <span key={key}>
         <i className={`stage-dot stage-${key}`} />{label}<b className={`stage-text-${key}`}>{display(totals[key])}</b></span>)}</div>
       <div className="stage-bar" role="img" aria-label={stages.map(([key, label]) => `${label} ${display(totals[key])}장`).join(" · ")}>
@@ -302,9 +305,13 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
         <button type="button" aria-pressed={view === "type"} onClick={() => changeView("type")}>유형별</button>
         <button type="button" aria-pressed={view === "order"} onClick={() => changeView("order")}>순서대로</button>
       </div>
-      {hasMainQuiz ? <button type="button" role="switch" className="list-optional" aria-checked={optional.exclude === true}
-        disabled={optional.exclude === null || optional.saving}
-        onClick={() => void optional.change(!optional.exclude)}>Optional 제외<i aria-hidden="true" /></button> : null}
+      <span className="list-switches">
+        <button type="button" role="switch" className="list-optional" aria-checked={detailed}
+          title="카드 단계(미열람·인지·인출·저장)와 전체 카드 수를 같이 봅니다" onClick={() => setDetailed(!detailed)}>자세히<i aria-hidden="true" /></button>
+        {hasMainQuiz ? <button type="button" role="switch" className="list-optional" aria-checked={optional.exclude === true}
+          disabled={optional.exclude === null || optional.saving}
+          onClick={() => void optional.change(!optional.exclude)}>Optional 제외<i aria-hidden="true" /></button> : null}
+      </span>
     </div>
 
     <div className="list-table" role="table" aria-label="강의 목록">
@@ -313,8 +320,9 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
           onChange={checked => setSelected(checked ? new Set(selectable.map(l => l.key)) : new Set())} /></span>
         <span role="columnheader">번호</span>
         <span role="columnheader">강의</span>
-        <span role="columnheader" className="is-num">전체</span>
+        <span role="columnheader" className="is-num is-total">전체</span>
         {stages.map(([key, label]) => <span role="columnheader" key={key} className="is-num is-stage"><i className={`stage-dot stage-${key}`} />{label}</span>)}
+        <span role="columnheader" className="is-num is-fresh">새 카드</span>
         <span role="columnheader" className="is-num">복습</span>
         <span role="columnheader" className="is-num">학습률</span>
         <span role="columnheader" className="list-go">복습 퀴즈</span>
@@ -345,30 +353,34 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
                   {l.professor && l.field ? " · " : ""}{l.field}</small> : null}
               </span>
               {!waiting && p ? <>
-                <span role="cell" className="is-num"><Num value={p.total} /></span>
+                <span role="cell" className="is-num is-total"><Num value={p.total} /></span>
                 {stages.map(([key]) => <span role="cell" key={key} className={`is-num is-stage stage-text-${key}`}><Num value={p[key]} /></span>)}
+                <span role="cell" className={`is-num is-fresh${p.newRemaining ? " is-on" : ""}`}><Num value={p.newRemaining} /></span>
                 <span role="cell" className={`is-num list-due${p.reviewDue ? " is-on" : ""}`}><Num value={p.reviewDue} /></span>
                 <span role="cell" className={`is-num rate-text ${!l.ready ? "is-closed" : rate !== null ? rateBand(rate) : "is-closed"}`}>
                   {!l.ready ? "0%" : rate !== null ? `${rate}%` : "—"}</span>
               </> : waiting ? <>
                 {/* 요약을 기다리는 중: 0이 아니라 아직 모른다. */}
-                <span role="cell" className="is-num is-loading" aria-busy="true">…</span>
+                <span role="cell" className="is-num is-total is-loading" aria-busy="true">…</span>
                 {stages.map(([key]) => <span role="cell" key={key} className="is-num is-stage is-loading" aria-busy="true">…</span>)}
+                <span role="cell" className="is-num is-fresh is-loading" aria-busy="true">…</span>
                 <span role="cell" className="is-num is-loading" aria-busy="true">…</span>
                 <span role="cell" className="is-num rate-text is-loading" aria-busy="true">…</span>
               </> : l.ready ? <>
-                <span role="cell" className="is-num">—</span>
+                <span role="cell" className="is-num is-total">—</span>
                 {stages.map(([key]) => <span role="cell" key={key} className="is-num is-stage">—</span>)}
+                <span role="cell" className="is-num is-fresh">—</span>
                 <span role="cell" className="is-num">—</span><span role="cell" className="is-num rate-text is-closed">—</span>
               </> : <>
                 {/* 퀴즈 없음: 숫자 칸은 비우고 단추만 꺼 둔다. */}
-                <span role="cell" className="is-num" />
+                <span role="cell" className="is-num is-total" />
                 {stages.map(([key]) => <span role="cell" key={key} className="is-num is-stage" />)}
+                <span role="cell" className="is-num is-fresh" />
                 <span role="cell" className="is-num" /><span role="cell" className="is-num" />
               </>}
               <span role="cell" className="list-go" onClick={e => e.stopPropagation()}>
                 <button type="button" aria-label={`${l.title} 복습 퀴즈`} title="복습 퀴즈"
-                  disabled={managing || !l.ready} onClick={() => study(l)}><Icon.play /></button>
+                  disabled={managing || !l.ready} onClick={() => study(l)}><Icon.play /><span className="list-go-label">시작</span></button>
               </span>
             </div>;
           })}

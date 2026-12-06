@@ -22,11 +22,11 @@ type Review = { score: number | null; description: string };
 
 function reviewFor(lecture: LectureRef): Review {
   if (lecture.studyLoaded === false) return { score: null, description: "복습: 학습률 불러오는 중" };
-  if (!lecture.marks.mainQuiz) return { score: null, description: "복습: Main-Quiz 없음" };
+  if (!lecture.marks.mainQuiz) return { score: null, description: "복습 퀴즈 없음" };
   const value = lecture.mastery;
-  if (!value) return { score: 0, description: "Main-Quiz 학습률 0% · 평가 준비 전" };
+  if (!value) return { score: 0, description: "복습 퀴즈 학습률 0% · 평가 준비 전" };
   const score = Math.max(0, Math.min(100, value.score));
-  return { score, description: `Main-Quiz 학습률 ${score}% · ${labels[value.status]}` };
+  return { score, description: `복습 퀴즈 학습률 ${score}% · ${labels[value.status]}` };
 }
 
 function readsFor(lecture: LectureRef) {

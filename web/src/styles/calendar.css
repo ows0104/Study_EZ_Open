@@ -2336,6 +2336,28 @@ button.event-panel-note:hover {
 .action-button.is-review:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 .action-button.is-disabled { opacity: 0.45; cursor: default; background: var(--surface); }
 
+/* 단계 머리의 상태 한 줄과 「다음」(2026-12-06-panel-names-guide). 다음 할 단계의 퀴즈 단추만 채운다. */
+.panel-group-state { margin-left: auto; color: var(--ink-3); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.panel-group-state .is-done { color: var(--ink-3); font-weight: 500; }
+.panel-group-next {
+  padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent);
+  font-size: 11px; font-style: normal; font-weight: 700;
+}
+.action-button.is-review.is-next, .action-button.is-review.is-next:hover { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.action-button.is-pre.is-next, .action-button.is-pre.is-next:hover { border-color: transparent; background: var(--accent2-ink); color: var(--on-accent); }
+/* 「더 보기」: 회독·메모·카드 단계·강의록·덱. 열어 둔 사람은 이 기기에서 계속 열려 있다. */
+.panel-more { border-top: 1px solid var(--line); }
+.panel-more > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; list-style: none;
+  color: var(--ink-2); font-size: 13px; font-weight: 600;
+}
+.panel-more > summary::-webkit-details-marker { display: none; }
+.panel-more > summary::before { content: "▸"; color: var(--ink-3); font-size: 11px; }
+.panel-more[open] > summary::before { content: "▾"; }
+.panel-more > summary small { color: var(--ink-3); font-size: 12px; font-weight: 400; }
+.panel-more > summary em { margin-left: auto; color: var(--accent-ink); font-size: 12px; font-style: normal; }
+.panel-more > .panel-stats:first-of-type { border-top: 0; padding-top: 2px; }
+.panel-more > .deck-links { margin: 0 0 12px; }
 .panel-stats { display: flex; flex-direction: column; gap: 4px; padding: 14px 0 12px; border-top: 1px solid var(--line); }
 .panel-stats h3 { margin: 0 0 6px; font-size: 13.5px; font-weight: 700; }
 .stat-row { display: flex; align-items: center; gap: 12px; min-height: 34px; }
@@ -2405,6 +2427,7 @@ button.event-panel-note:hover {
 .calendar-head h1 { display: flex; align-items: baseline; gap: 12px; min-width: 0; margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
 .calendar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-dday { flex: none; font-size: 26px; font-weight: 700; color: #e5534b; font-variant-numeric: tabular-nums; }
+.calendar-dday small { margin-right: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .today-board { flex: none; display: grid; grid-template-columns: repeat(2, minmax(118px, 190px)); gap: 10px; }
 .today-card {
   display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 6px 14px 8px;

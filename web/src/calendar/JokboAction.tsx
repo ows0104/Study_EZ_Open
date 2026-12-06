@@ -32,9 +32,10 @@ export function JokboAction({ eventId }: { eventId: string }) {
       <h3 className="panel-group-head">
         <span>족보</span>
         {summary.audience === "admin" ? <em className="jokbo-admin-tag">관리자만</em> : null}
+        <span className="panel-group-state">{summary.items}문제</span>
       </h3>
       <Link className="action-button is-quiz is-jokbo" to={jokboHref(eventId)}>
-        ▶ 족보 퀴즈<b>{summary.items}</b>
+        ▶ 족보 퀴즈
       </Link>
       <p className="jokbo-split">
         <span>같은 교수 <b>{summary.sameItems}</b></span>

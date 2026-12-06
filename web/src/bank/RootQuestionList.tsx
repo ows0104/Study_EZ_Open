@@ -69,11 +69,11 @@ function QuestionList({subject,runId}:{subject:string;runId:string}) {
   return <section className="bank-catalog root-question-list">
     <header className="catalog-heading">
       <div><p>{subject}{list?.title?` · ${list.title}`:''}</p><h1>전체 문항</h1>
-        <p>Main-Quiz 문항을 한 번에 봅니다. 열람해도 학습 기록과 복습 일정은 바뀌지 않습니다.
+        <p>복습 퀴즈 문항을 한 번에 봅니다. 열람해도 학습 기록과 복습 일정은 바뀌지 않습니다.
           수정·내 중요도는 내 계정에만 적용됩니다.</p></div>
       <div className="catalog-links">
         <Link to={lectureHref({subject,runId})}>강의 자료</Link>
-        <Link to={bankHref({subject,runId})}>Main-Quiz로 →</Link></div>
+        <Link to={bankHref({subject,runId})}>복습 퀴즈로 →</Link></div>
     </header>
     {error?<div role="alert" className="notice is-error">{error} <button onClick={() => setRevision(v => v+1)}>다시 불러오기</button></div>
       :!list?<p className="notice" role="status">전체 문항을 불러오는 중…</p>:<>

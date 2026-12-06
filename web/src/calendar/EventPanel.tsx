@@ -11,7 +11,7 @@ import { bankHref, lectureHref, legacyMainHref, mapHref, quizHref } from "../lin
 import { FeedbackButton } from "../feedback/FeedbackButton";
 import { type LectureDetail, type LectureFile, type LectureRef } from "../types/lectures";
 import type { CardProgress } from "../types/mastery";
-import { categoryLabel, type CalendarEntry } from "./entries";
+import { categoryLabel, studyDayKey, type CalendarEntry } from "./entries";
 import { entryTitle, fullCode, type DisplayInfo } from "./kinds";
 import { ReviewMeter } from "./ChipLearning";
 import { rootRate } from "../bank/useRootCatalog";
@@ -24,6 +24,8 @@ import { JokboAction } from "./JokboAction";
 import { LectureMemo, ReadEditor } from "./ReadEditor";
 import { PreviewSourceNotice, ProfessorInfo, ProfTag, previewNotesLabel } from "./ProfessorInfo";
 import { useOptionalVersion } from "../bank/optionalExclusion";
+import { ExtensionSetup } from "../bridge/ExtensionSetup";
+import { useFlagPreference } from "../preferences";
 
 /**
  * 칸 하나를 눌렀을 때 옆에 서는 패널.
@@ -38,6 +40,10 @@ import { useOptionalVersion } from "../bank/optionalExclusion";
  *
  * **위에서부터 할 일, 그 아래가 정보다.** 강의 정보는 열어 볼 일이 드물어서
  * 맨 아래로 내렸다.
+ *
+ * **단계마다 상태 한 줄, 다음 할 단계 하나에 「다음」(2026-12-06-panel-names-guide).** 받은 피드백이
+ * 「어느 단계를 끝냈고 다음이 무엇인지 안 보인다 · 누를 것이 너무 많다」였다. 예습 → 복습 → 족보의 단추는 그대로 두고,
+ * 회독·메모·카드 단계·강의록·덱은 「더 보기」로 접었다(열어 둔 사람은 이 기기에서 계속 열려 있다).
  */
 export function EventPanel({
   entry,
@@ -127,6 +133,7 @@ export function EventPanel({
             <KeyActions
               lecture={lecture}
               detail={detail}
+              date={entry.date}
               jokbo={<JokboAction eventId={entry.id} />}
               jokboRounds={entry.jokboRounds}
             />
@@ -300,11 +307,14 @@ const emptyCards: CardProgress = { total: 0, seen: 0, unseen: 0, recognized: 0, 
 function KeyActions({
   lecture,
   detail,
+  date,
   jokbo,
   jokboRounds = 0,
 }: {
   lecture: LectureRef;
   detail: LectureDetail;
+  /** 수업 날짜. 아직 안 지난 수업이면 예습이, 지났으면 복습이 다음 할 일이다. */
+  date: string;
   /** 복습 아래 「족보」 칸(2026-11-13). 시간표 칸에 붙으므로 바깥에서 만든다. */
   jokbo?: React.ReactNode;
   /** 본인 족보 회독 수(시간표 칸 단위). 회독 줄 뒤에 족보 색 토막으로. */
@@ -332,6 +342,18 @@ function KeyActions({
   }
 
   const preDone = Boolean(detail.prequiz && detail.prequiz.itemCount > 0 && detail.prequiz.answered >= detail.prequiz.itemCount);
+  // 단계마다 상태 한 줄. 숫자는 「오늘」 화면과 같은 값이다(예습 문제 수, 오늘의 새 카드·복습 카드).
+  const pre = detail.prequiz && detail.prequiz.itemCount > 0 ? detail.prequiz : null;
+  const preState = !pre ? "예습 퀴즈 준비 전" : preDone ? <b className="is-done">✓ 예습 퀴즈 끝</b>
+    : `예습 퀴즈 ${pre.itemCount}문제${pre.answered > 0 ? ` 중 ${pre.answered}문제` : ""}`;
+  const fresh = questions?.newToday ?? 0;
+  const due = questions?.reviewDue ?? 0;
+  const reviewState = !opened ? "문제가 아직 안 열림" : !questions ? "…"
+    : fresh + due === 0 ? <b className="is-done">✓ 오늘 풀 카드 없음</b>
+    : [fresh ? `새 카드 ${fresh}장` : "", due ? `복습 ${due}장` : ""].filter(Boolean).join(" · ");
+  // 다음 할 단계는 하나다: 수업 전이면 덜 푼 예습 퀴즈, 아니면 오늘 풀 카드가 남은 복습.
+  const next = pre && !preDone && date >= studyDayKey(new Date()) ? "pre" : opened && fresh + due > 0 ? "review" : null;
+  const [moreOpen, setMoreOpen] = useFlagPreference("studyez-panel-more-open");
   const preDeck = fileOf("pre_apkg");
   const mainDeck = fileOf("main_apkg");
   const prevNotes = fileOf("notes_prev");
@@ -344,8 +366,11 @@ function KeyActions({
         detail={detail}
         base={base}
         onError={setError}
+        state={preState}
+        next={next === "pre"}
+        setup={false}
         trailing={detail.prequiz ? (
-          <Link className="action-button is-quiz is-pre" to={quizHref("pre", lecture)}>▶ 예습 퀴즈</Link>
+          <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 예습 퀴즈</Link>
         ) : (
           <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">▶ 예습 퀴즈</span>
         )}
@@ -356,10 +381,11 @@ function KeyActions({
         base={base}
         onError={setError}
         open
+        state={reviewState}
+        next={next === "review"}
+        setup={false}
         trailing={opened ? (<>
-          <Link className="action-button is-quiz is-review" to={bankHref(lecture)}>
-            ▶ 복습 퀴즈{questions?.reviewDue ? <b>{questions.reviewDue}</b> : null}
-          </Link>
+          <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 복습 퀴즈</Link>
           {/* 개념 지도가 없는 판이면 그리지 않는다(2026-12-01-question-map-split). 옛 응답(칸 없음)은 있는 것으로 본다. */}
           {overview?.conceptMap !== false && <Link className="action-button" to={mapHref(lecture)}>개념 지도</Link>}
         </>) : (<>
@@ -370,13 +396,8 @@ function KeyActions({
 
       {jokbo}
 
-      <section className="panel-stats" aria-label="통계">
-        <h3>통계</h3>
-        <div className="stat-row">
-          <span className="stat-label">회독</span>
-          <ReadEditor lecture={lecture} base={base} preOpen={Boolean(detail.prequiz)} preDone={preDone}
-            initial={detail.noteReads ?? 0} jokboRounds={jokboRounds} onError={setError} />
-        </div>
+      {/* 진척 숫자는 학습률 하나만 늘 보인다. 나머지는 「더 보기」 안이다. */}
+      <section className="panel-stats" aria-label="학습률">
         <div className="stat-row">
           <span className="stat-label">학습률</span>
           <span className="stat-rate">
@@ -384,45 +405,65 @@ function KeyActions({
             <ReviewMeter score={rate} />
           </span>
         </div>
-        <div className="stat-row is-top">
-          <span className="stat-label">메모</span>
-          <LectureMemo base={base} initial={detail.myMemo ?? ""} onError={setError} />
-        </div>
-        {cards ? (
-          <div className="stat-row is-top">
-            <span className="stat-label">문항</span>
-            <StageSummary cards={cards} />
-          </div>
-        ) : null}
       </section>
 
-      {/* 예습·복습에 쓰는 강의록(2026-11-10 사용자 지시). 덱과 상관없이, 파일이 있으면 보인다. */}
-      {prevNotes || currentNotes ? (
-        <section className="panel-stats panel-info" aria-label="정보">
-          <h3>정보</h3>
-          {prevNotes ? (
-            <div className="stat-row">
-              <span className="stat-label">예습</span>
-              <NotesName filename={prevNotes.filename} />
-            </div>
-          ) : null}
-          {currentNotes ? (
-            <div className="stat-row">
-              <span className="stat-label">복습</span>
-              <NotesName filename={currentNotes.filename} />
+      {/* 브리지 설치 안내는 한 번만. 전에는 예습과 복습 아래에 같은 글이 두 번 섰다. */}
+      {prevNotes || currentNotes ? <ExtensionSetup /> : null}
+
+      <details className="panel-more" open={moreOpen}>
+        <summary onClick={event => { event.preventDefault(); setMoreOpen(!moreOpen); }}>
+          <span>더 보기</span>
+          <small>회독 · 메모 · 카드 단계 · 강의록 · 덱</small>
+          {detail.myMemo && !moreOpen ? <em>메모 있음</em> : null}
+        </summary>
+        <section className="panel-stats" aria-label="기록">
+          <div className="stat-row">
+            <span className="stat-label">회독</span>
+            <ReadEditor lecture={lecture} base={base} preOpen={Boolean(detail.prequiz)} preDone={preDone}
+              initial={detail.noteReads ?? 0} jokboRounds={jokboRounds} onError={setError} />
+          </div>
+          <div className="stat-row is-top">
+            <span className="stat-label">메모</span>
+            <LectureMemo base={base} initial={detail.myMemo ?? ""} onError={setError} />
+          </div>
+          {cards ? (
+            <div className="stat-row is-top">
+              <span className="stat-label">카드</span>
+              <StageSummary cards={cards} />
             </div>
           ) : null}
         </section>
-      ) : null}
 
-      <div className="event-panel-foot">
+        {/* 예습·복습에 쓰는 강의록(2026-11-10 사용자 지시). 덱과 상관없이, 파일이 있으면 보인다. */}
+        {prevNotes || currentNotes ? (
+          <section className="panel-stats panel-info" aria-label="강의록">
+            <h3>강의록</h3>
+            {prevNotes ? (
+              <div className="stat-row">
+                <span className="stat-label">예습</span>
+                <NotesName filename={prevNotes.filename} />
+              </div>
+            ) : null}
+            {currentNotes ? (
+              <div className="stat-row">
+                <span className="stat-label">복습</span>
+                <NotesName filename={currentNotes.filename} />
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
         {preDeck || mainDeck ? (
-          <span className="deck-links">
+          <p className="deck-links">
             덱 다운로드
             {preDeck ? <button type="button" onClick={() => void download(preDeck)}>예습</button> : null}
             {mainDeck ? <button type="button" onClick={() => void download(mainDeck)}>복습</button> : null}
-          </span>
-        ) : <span />}
+          </p>
+        ) : null}
+      </details>
+
+      <div className="event-panel-foot">
+        <span />
         <FeedbackButton launch={{ className: "ghost-button", content: "오류 제보" }} />
       </div>
 

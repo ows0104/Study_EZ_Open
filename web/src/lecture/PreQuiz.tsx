@@ -155,7 +155,7 @@ export function PreQuiz({ subject, runId, title, onDone }: {
   const head = <header className="pq-head">
     <p className="pq-kicker">
       <button type="button" className="quiz-back" disabled={busy} onClick={leave}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>뒤로</button>
-      <span className="pq-badge">Pre-Quiz</span>
+      <span className="pq-badge">예습 퀴즈</span>
       <a className="pq-title" href={lectureHref({ subject, runId })}>{heading}</a>
     </p>
     {item ? <span className="pq-tools">
