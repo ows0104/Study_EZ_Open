@@ -59,7 +59,6 @@ export function PreviewAction({
   setup = true,
   compact = false,
   toolsOnly = false,
-  done = false,
 }: {
   /** 참이면 단계 줄 없이 대화 도구(공통·개인 대화 카드, 만들기, 프롬프트·링크, 설치 안내)만 그린다 — 강의 패널의 「더 보기」 안. */
   toolsOnly?: boolean;
@@ -69,8 +68,6 @@ export function PreviewAction({
    * 패널의 「더 보기」 안에 `toolsOnly`로 따로 선다.
    */
   compact?: boolean;
-  /** 끝난 단계인가(번호 자리에 ✓). */
-  done?: boolean;
   /** 머리 오른쪽 상태 한 줄과 「다음」 표시(강의 패널). */
   state?: ReactNode;
   next?: boolean;
@@ -98,30 +95,8 @@ export function PreviewAction({
   const sharedPromptStore = useSharedPreviewPrompt(isAdmin);
   const lectureId = `${lecture.subject}/${lecture.runId}`;
   const notesPrev = detail.files.find((file) => file.kind === "notes_prev");
-  const sharedUrl = detail.preview?.shareUrl;
-  const myUrl = detail.myPreview?.conversationUrl;
-  /** 단계 꼴의 틀. 안의 것(`inner`)은 「더 보기」의 도구 칸으로 간다 — 기능은 그대로고 자리만 한 번 더 깊다. */
-  const frame = (inner: ReactNode) => toolsOnly ? (
-    <div className="step-tools"><h4>예습 대화</h4>{inner}</div>
-  ) : (
-    <PanelGroup tone="preview" title="예습" step={1} when="수업 전" done={done} state={state} next={next}>
-      <div className="step-row">
-        {trailing}
-        {sharedUrl ? (
-          <a className="step-link" href={sharedUrl} target="_blank" rel="noreferrer"
-            onClick={() => { watchSharedLink(lectureId, detail.preview!.provider, sharedUrl); notePreviewAction(base, "share"); }}>
-            예습 대화 ↗
-          </a>
-        ) : null}
-        {myUrl ? (
-          <a className="step-link" href={myUrl} title={myUrl} target="_blank" rel="noreferrer"
-            onClick={() => notePreviewAction(base, "mine")}>
-            내 대화 ↗
-          </a>
-        ) : null}
-      </div>
-    </PanelGroup>
-  );
+  /** 강의 패널 「더 보기」 안의 도구 칸. 단계 줄(예습 대화·예습 퀴즈)은 패널이 직접 그린다. */
+  const frame = (inner: ReactNode) => <div className="step-tools"><h4>예습 대화 만들기 · 고치기</h4>{inner}</div>;
 
   /* **관리자는 여기서 링크를 손으로 넣고 고친다(2026-09-21 관리자 지시).** 그
      전까지 이 자리는 확장이 만들어 준 것만 받았고, 손으로 넣는 칸은 `/admin` 의

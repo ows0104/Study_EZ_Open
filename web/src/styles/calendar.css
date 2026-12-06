@@ -2611,7 +2611,8 @@ button.event-panel-note:hover {
 .panel-group.is-step.is-next .panel-step-num { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .panel-group.is-step.is-done .panel-step-num { border-color: var(--line); background: var(--surface-2); color: var(--ink-3); }
 /* 다음 번호 단계가 있을 때만 선을 내린다(① → ②). */
-.event-panel .panel-group.is-step:has(+ .panel-group.is-step)::before {
+.event-panel .panel-group.is-step:has(+ .panel-group.is-step)::before,
+.event-panel .panel-group.is-step:has(+ .step-class)::before {
   content: ""; position: absolute; left: 11px; top: 42px; bottom: -10px; width: 2px; border-radius: 1px; background: var(--line);
 }
 .panel-step-when { color: var(--ink-3); font-size: 12px; font-weight: 500; }
@@ -2625,9 +2626,17 @@ button.event-panel-note:hover {
   text-decoration: none; white-space: nowrap; cursor: pointer;
 }
 .step-link:hover, .step-toggle:hover { color: var(--ink); text-decoration: underline; }
-/* 족보는 번호 없는 점이다 — 복습 퀴즈와 순서가 없다. 그래서 선도 족보로는 안 내려간다. */
-.event-panel .panel-group.is-step:has(+ .panel-group.is-step.is-side)::before { content: none; }
-.panel-group.is-step.is-side .panel-step-num { left: 7px; top: 21px; width: 10px; height: 10px; border-color: var(--line-strong); background: var(--surface-2); }
+/* 번호는 CSS가 센다. 끝난 단계는 ✓ 글자가 들어 있어 번호를 안 그린다. */
+.event-panel-actions { counter-reset: panel-step; }
+.event-panel .panel-group.is-step { counter-increment: panel-step; padding-bottom: 10px; }
+.panel-step-num:empty::before { content: counter(panel-step); }
+/* 수업: 단계 사이의 쉼표. 선은 이 줄을 지나 이어진다. */
+.step-class { position: relative; margin: 0; padding: 4px 0 4px 36px; color: var(--ink-3); font-size: 12px; font-weight: 600; }
+.step-class::before { content: ""; position: absolute; left: 11px; top: -10px; bottom: -14px; width: 2px; border-radius: 1px; background: var(--line); }
+.step-class span { padding: 2px 9px; border-radius: 999px; background: var(--surface-2); }
+.step-row > .chat-split, .step-row > .panel-action { margin: 0; }
+.step-row > .panel-steps { flex: 1 0 100%; margin: 6px 0 0; padding-left: 0; }
+.step-row > .panel-steps p { margin: 0; }
 .step-tools h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
 .panel-more > .step-tools { margin: 0 0 10px; }
 .panel-more > .event-panel-foot { margin-bottom: 8px; }
@@ -2636,3 +2645,14 @@ button.event-panel-note:hover {
 .step-tools { margin-top: 10px; padding: 10px 10px 4px; border-radius: 10px; background: var(--surface-2); }
 .step-tools > .panel-action, .step-tools > .chat-split { display: inline-flex; margin: 0 6px 6px 0; }
 .step-tools .panel-steps { margin-bottom: 6px; }
+
+/* 한 단계가 한 줄: 왼쪽에 이름(아래 작은 글로 상태), 오른쪽에 단추 하나(2026-12-06 「필요없는 버튼, 정보 다 없애줘」).
+   이름이 단추 글을 대신하므로 단추는 「읽기」·「풀기」만 적는다. 복습 대화처럼 넓은 것은 아래 줄로 내려간다. */
+.event-panel .panel-group.is-step { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 11px 0 11px 36px; }
+.event-panel .panel-group.is-step .panel-group-head { flex-wrap: wrap; row-gap: 1px; margin: 0; }
+.event-panel .panel-group.is-step .panel-group-state { flex: 1 0 100%; margin-left: 0; white-space: normal; }
+.event-panel .panel-group.is-step .panel-step-num { top: 11px; }
+.event-panel .panel-group.is-step:has(+ .panel-group.is-step)::before,
+.event-panel .panel-group.is-step:has(+ .step-class)::before { top: 38px; bottom: -8px; }
+.event-panel .panel-group.is-step:has(> .step-row > .chat-split, > .step-row > .panel-action) { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+.step-class { padding: 2px 0 2px 36px; }

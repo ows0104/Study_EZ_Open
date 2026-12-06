@@ -13,8 +13,8 @@ import type { JokboSummary } from "../types/jokbo";
 export function JokboAction({ eventId, step }: {
   eventId: string;
   /**
-   * 강의 패널의 단계 줄에 맞춰 선다. **번호는 없다** — 복습 퀴즈와 족보 사이에는 순서가 없다
-   * (2026-12-06 사용자 「족보와 복습 퀴즈는 순서가 없긴해. 나는 족보를 먼저 풀어」).
+   * 강의 패널의 단계 줄에 맞춰 선다. 수업 뒤 복습 퀴즈보다 앞이다
+   * (2026-12-06 사용자의 학습 순서: 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 복습 대화).
    */
   step?: boolean;
 }) {
@@ -34,17 +34,16 @@ export function JokboAction({ eventId, step }: {
 
   if (!summary) return null;
   return (
-    <section className={`panel-group is-jokbo${step ? " is-step is-side" : ""}`}>
+    <section className={`panel-group is-jokbo${step ? " is-step" : ""}`}>
       <h3 className="panel-group-head">
         {step ? <i className="panel-step-num" aria-hidden="true" /> : null}
         <span>족보</span>
-        {step ? <span className="panel-step-when">언제든</span> : null}
         {summary.audience === "admin" ? <em className="jokbo-admin-tag">관리자만</em> : null}
         <span className="panel-group-state">{summary.items}문제</span>
       </h3>
       <div className="step-row">
         <Link className="action-button is-quiz is-jokbo" to={jokboHref(eventId)}>
-          ▶ 족보 퀴즈
+          {step ? "▶ 풀기" : "▶ 족보 퀴즈"}
         </Link>
       </div>
     </section>

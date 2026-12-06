@@ -106,15 +106,11 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
   );
   if (toolsOnly) return <div className="step-tools"><h4>복습 대화</h4>{inner}</div>;
   if (compact) {
+    /* 강의 패널의 마지막 단계 — 「어려우면 복습 대화도 추가」(2026-12-06 사용자의 학습 순서). 만드는 데 브리지가 필요한
+       단계는 여기뿐이라 설치 안내도 여기 선다. */
     return (
-      <PanelGroup tone="review" title="복습" step={2} when="수업 후" done={done} state={state} next={next}>
-        <div className="step-row">
-          {trailing}
-          {saved ? (
-            <a className="step-link" href={saved.conversationUrl} target="_blank" rel="noreferrer"
-              onClick={() => notePreviewAction(base, "rmine")}>내 대화 ↗</a>
-          ) : null}
-        </div>
+      <PanelGroup tone="review" title="복습 대화" step when="어려우면" done={done} state={state} next={next}>
+        <div className="step-row">{inner}</div>
       </PanelGroup>
     );
   }

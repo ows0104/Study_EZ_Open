@@ -31,8 +31,8 @@ export function PanelGroup({
   done = false,
   children,
 }: {
-  /** 단계 번호. 주면 머리 앞에 번호 동그라미가 서고 단계끼리 세로선으로 이어진다(강의 패널, 2026-12-06 「플로우가 안 보여」). */
-  step?: number;
+  /** 단계인가. 머리 앞에 번호 동그라미가 서고 단계끼리 세로선으로 이어진다(강의 패널, 2026-12-06 「플로우가 안 보여」). 번호는 CSS가 센다 — 족보가 없는 칸에서도 빈 번호가 안 생긴다. */
+  step?: boolean;
   /** 언제 하는 단계인가 — 「수업 전」·「수업 후」·「시험 전」. */
   when?: string;
   /** 끝난 단계. 번호 자리에 ✓가 선다. */
@@ -63,7 +63,7 @@ export function PanelGroup({
      칸을 닫을 때 같이 사라지고 다시 열면 접힌 채로 뜬다 - 여기서 바라는 그대로다. */
   const head = (
     <>
-      {step ? <i className="panel-step-num" aria-hidden="true">{done ? "✓" : step}</i> : null}
+      {step ? <i className="panel-step-num" aria-hidden="true">{done ? "✓" : ""}</i> : null}
       <span>{title}</span>
       {when ? <span className="panel-step-when">{when}</span> : null}
       {next ? <em className="panel-group-next">다음</em> : null}

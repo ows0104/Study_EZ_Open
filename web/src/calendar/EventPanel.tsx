@@ -4,7 +4,8 @@ import { useMainQuizEntry } from "../bank/useMainQuizEntry";
 import { api, downloadSignedFile, openSignedFile } from "../api";
 import { BundleButton } from "../bundle/BundleButton";
 import { decksIn, useBundleDecks } from "../bundle/decks";
-import { usePreviewVersion } from "../bridge/previewBridge";
+import { usePreviewVersion, watchSharedLink } from "../bridge/previewBridge";
+import { notePreviewAction } from "../usage";
 import { Link } from "react-router-dom";
 import { useMe } from "../useMe";
 import { bankHref, lectureHref, legacyMainHref, quizHref } from "../links";
@@ -47,7 +48,10 @@ import { useFlagPreference } from "../preferences";
  * **단계는 번호와 세로선으로 잇고, 단계마다 늘 보이는 단추는 하나다(같은 날 사용자 — 「정보와 버튼이 너무 많은데
  * 뭘 어떻게 해야할지 직관적이지 않고, 플로우가 안 보여」).** ① 예습(수업 전) → ② 복습(수업 후) → ③ 족보(시험 전).
  * 대화를 여는 것은 단추 옆 글자 링크, 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내·오류 제보는 「더 보기」 안이다.
- * 족보에는 번호가 없다 — 복습 퀴즈와 순서가 없고, 주로 미는 것은 복습 퀴즈다. 개념 지도 링크와 족보의 교수별 문제 수는 뺐다.
+ * 개념 지도 링크와 족보의 교수별 문제 수는 뺐다.
+ *
+ * **순서는 사용자가 정한 학습 순서다(같은 날):** 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 어려우면 복습 대화.
+ * 브리지 설치 안내는 그것이 필요한 단계(복습 대화 만들기)에만 선다 — 앞의 네 단계는 브리지 없이 된다.
  */
 export function EventPanel({
   entry,
@@ -348,15 +352,19 @@ function KeyActions({
   const preDone = Boolean(detail.prequiz && detail.prequiz.itemCount > 0 && detail.prequiz.answered >= detail.prequiz.itemCount);
   // 단계마다 상태 한 줄. 숫자는 「오늘」 화면과 같은 값이다(예습 문제 수, 오늘의 새 카드·복습 카드).
   const pre = detail.prequiz && detail.prequiz.itemCount > 0 ? detail.prequiz : null;
-  const preState = !pre ? "예습 퀴즈 준비 전" : preDone ? <b className="is-done">✓ 예습 퀴즈 끝</b>
-    : `예습 퀴즈 ${pre.itemCount}문제${pre.answered > 0 ? ` 중 ${pre.answered}문제` : ""}`;
+  const preState = !pre ? "준비 전" : preDone ? <b className="is-done">끝</b>
+    : `${pre.itemCount}문제${pre.answered > 0 ? ` 중 ${pre.answered}문제` : ""}`;
+  const sharedUrl = detail.preview?.shareUrl;
+  const myUrl = detail.myPreview?.conversationUrl;
   const fresh = questions?.newToday ?? 0;
   const due = questions?.reviewDue ?? 0;
   const reviewState = !opened ? "문제가 아직 안 열림" : !questions ? "…"
-    : fresh + due === 0 ? <b className="is-done">✓ 오늘 풀 카드 없음</b>
+    : fresh + due === 0 ? <b className="is-done">오늘 풀 카드 없음</b>
     : [fresh ? `새 카드 ${fresh}장` : "", due ? `복습 ${due}장` : ""].filter(Boolean).join(" · ");
   // 다음 할 단계는 하나다: 수업 전이면 덜 푼 예습 퀴즈, 아니면 오늘 풀 카드가 남은 복습.
-  const next = pre && !preDone && date >= studyDayKey(new Date()) ? "pre" : opened && fresh + due > 0 ? "review" : null;
+  // 예습 퀴즈를 아직 한 문제도 안 풀었으면 그 앞의 예습 대화가 먼저다(읽었는지는 서버가 모른다).
+  const next = pre && !preDone && date >= studyDayKey(new Date()) ? (pre.answered === 0 && sharedUrl ? "talk" : "pre")
+    : opened && fresh + due > 0 ? "review" : null;
   const [moreOpen, setMoreOpen] = useFlagPreference("studyez-panel-more-open");
   const preDeck = fileOf("pre_apkg");
   const mainDeck = fileOf("main_apkg");
@@ -365,40 +373,50 @@ function KeyActions({
 
   return (
     <div className="event-panel-actions">
-      <PreviewAction
-        lecture={lecture}
-        detail={detail}
-        base={base}
-        onError={setError}
-        state={preState}
-        next={next === "pre"}
-        compact
-        done={preDone}
-        trailing={detail.prequiz ? (
-          <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 예습 퀴즈</Link>
-        ) : (
-          <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">▶ 예습 퀴즈</span>
-        )}
-      />
-      <ReviewAction
-        lecture={lecture}
-        detail={detail}
-        base={base}
-        onError={setError}
-        open
-        state={reviewState}
-        next={next === "review"}
-        compact
-        done={Boolean(opened && questions && fresh + due === 0)}
-        trailing={opened ? (<>
-          <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 복습 퀴즈</Link>
-          {/* 개념 지도 링크는 패널에서 뺐다(2026-12-06 사용자 「개념지도도 일단 없애줘」). 화면(/map)은 그대로 있다. */}
-        </>) : (
-          <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 복습 퀴즈</span>
-        )}
-      />
+      {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 어려우면 복습 대화. */}
+      <PanelGroup tone="preview" title="예습 대화" step next={next === "talk"}
+        state={sharedUrl ? "AI가 정리한 글" : "아직 없음"}>
+        <div className="step-row">
+          {sharedUrl ? (
+            <a className={`action-button is-quiz is-pre${next === "talk" ? " is-next" : ""}`} href={sharedUrl} target="_blank" rel="noreferrer"
+              onClick={() => { watchSharedLink(`${lecture.subject}/${lecture.runId}`, detail.preview!.provider, sharedUrl); notePreviewAction(base, "share"); }}>
+              ↗ 읽기
+            </a>
+          ) : (
+            <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">↗ 읽기</span>
+          )}
+          {myUrl ? (
+            <a className="step-link" href={myUrl} title={myUrl} target="_blank" rel="noreferrer"
+              onClick={() => notePreviewAction(base, "mine")}>내 대화 ↗</a>
+          ) : null}
+        </div>
+      </PanelGroup>
+      <PanelGroup tone="pre" title="예습 퀴즈" step done={preDone} next={next === "pre"} state={preState}>
+        <div className="step-row">
+          {detail.prequiz ? (
+            <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 풀기</Link>
+          ) : (
+            <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">▶ 풀기</span>
+          )}
+        </div>
+      </PanelGroup>
+
+      <p className="step-class"><span>수업</span></p>
 
       {jokbo}
+
+      <PanelGroup tone="review" title="복습 퀴즈" step next={next === "review"}
+        done={Boolean(opened && questions && fresh + due === 0)} state={reviewState}>
+        <div className="step-row">
+          {opened ? (
+            <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 풀기</Link>
+          ) : (
+            <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 풀기</span>
+          )}
+        </div>
+      </PanelGroup>
+      {/* 개념 지도 링크는 패널에서 뺐다(2026-12-06 사용자 「개념지도도 일단 없애줘」). 화면(/map)은 그대로 있다. */}
+      <ReviewAction lecture={lecture} detail={detail} base={base} onError={setError} compact />
 
       {/* 진척 숫자는 학습률 하나만 늘 보인다. 나머지는 「더 보기」 안이다. */}
       <section className="panel-stats" aria-label="학습률">
@@ -414,7 +432,7 @@ function KeyActions({
       <details className="panel-more" open={moreOpen}>
         <summary onClick={event => { event.preventDefault(); setMoreOpen(!moreOpen); }}>
           <span>더 보기</span>
-          <small>회독 · 메모 · AI 대화 만들기 · 덱</small>
+          <small>회독 · 메모 · 내 예습 대화 · 덱</small>
           {detail.myMemo && !moreOpen ? <em>메모 있음</em> : null}
         </summary>
         <section className="panel-stats" aria-label="기록">
@@ -464,7 +482,6 @@ function KeyActions({
 
         {/* 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 단계 줄에는 여는 링크만 있다. */}
         <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />
-        <ReviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />
 
         <div className="event-panel-foot">
           <span />
