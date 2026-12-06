@@ -90,10 +90,10 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
           onPrompt={() => setShowPrompt(open => !open)} promptOpen={showPrompt}
           onLink={() => setShowLink(open => !open)} linkOpen={showLink} />
       ) : compact ? (
-        /* 단계 줄에서는 오른쪽 단추 자리다. 글은 「만들기」 하나다(2026-12-06 사용자) — 못 만드는 기기라는 말은 title에만 둔다. */
-        <span className="action-button is-disabled" aria-disabled="true"
-          title={!notes ? undefined : extensionPossible() ? "확장을 설치하면 만듭니다" : "컴퓨터 브라우저에서 만듭니다"}>
-          {!notes ? "강의록 대기" : "＋ 만들기"}
+        /* 단계 줄에서는 오른쪽 단추 자리다. 왜 못 누르는지를 단추 글이 말한다.
+           모바일의 「컴퓨터에서 만들기」는 그대로 둔다(2026-12-06 사용자: 「모바일에서는 컴퓨터에서 만들기 유지하자」). */
+        <span className="action-button is-disabled" aria-disabled="true">
+          {!notes ? "강의록 대기" : extensionPossible() ? "＋ 만들기" : "컴퓨터에서 만들기"}
         </span>
       ) : (
         <ActionCard shape="is-key is-faint is-empty"
