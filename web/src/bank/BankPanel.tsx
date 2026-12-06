@@ -29,7 +29,6 @@ export function BankPanel({ lecture, detail }: { lecture: Pick<LectureRef, "subj
         {isAdmin?<RootGenerationPanel subject={lecture.subject} runId={lecture.runId} onPublished={published}/>:
           <MainQuizWatch subject={lecture.subject} runId={lecture.runId} onDone={published}/>}
       </PanelGroup>
-      {isAdmin&&bank?.respondedAt&&<p className="panel-hint"><Link to={`/admin/bank-cards/${encodeURIComponent(lecture.subject)}/${encodeURIComponent(lecture.runId)}`}>기존 문항 검토·수정 →</Link></p>}
     </>
   );
 }

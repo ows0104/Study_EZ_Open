@@ -43,6 +43,4 @@ test('every remembered toggle uses the shared helper with its key', () => {
   assert.match(src('bank/StudyOverview.tsx'), /usePreference<ListView>\(VIEW_KEY, "type", VIEWS\)/);
   assert.match(src('bank/RootMap.tsx'), /useFlagPreference\('studyez-map-questions'\)/);
   assert.match(src('bank/RootMap.tsx'), /useFlagPreference\('studyez-map-links'\)/);
-  assert.match(src('admin/BankReportTab.tsx'), /useFlagPreference\("studyez-admin-report-done"\)/);
-  assert.match(src('admin/CardReviewTab.tsx'), /useFlagPreference\("studyez-admin-card-done"\)/);
 });

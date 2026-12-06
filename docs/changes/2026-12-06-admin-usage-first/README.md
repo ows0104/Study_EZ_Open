@@ -1,0 +1,51 @@
+# 관리 화면 가볍게 — 이용현황 첫 화면 (2026-12-06)
+
+사용자 요청(2026-12-05 KST): 「사이트에서 관리 화면이 지금 뭔가 너무 무거워… 쓸데없는 기능은 좀 정리해줘.
+내가 가장 많이 쓰는 기능은 이용현황을 보는거야. 이거 말고는 거의 안 써. 근데 이용현황도 뭔가 직관적으로 잘 안 보여.」
+
+같은 대화에서 고른 것: 지울 탭은 **퀴즈 · 카드 검토 · Quiz Bank 신고 · Main 문항 검토**. 이용현황은
+「사람들이 어떤 행동을 많이 했는지를 보고 싶어」.
+
+## 원인 (운영 Cloud Run 로그, 최근 3주)
+
+| 경로 | 평균 | 최대 | 크기 |
+|---|---|---|---|
+| `GET /api/admin/overview` | 5.1초 | 9.8초 | 855KB |
+| `GET /api/admin/usage?window=block` | 7.1초 | 8.7초 | 41KB |
+| `GET /api/admin/bank-feedback` | 14.2초 | 31.9초 | 278KB |
+
+겉틀(`AdminPage`)이 overview를 다 읽기 전에는 어느 탭도 그리지 않았다. 이용 탭은 overview를 쓰지 않는데도 그 뒤에
+줄을 서서, 이용현황을 보려면 5초 + 7초를 기다렸다. 같이 일감 판·계정·검토 숫자 둘도 읽었다.
+
+## 바꾼 것
+
+- `web/src/admin/AdminPage.tsx`: 탭은 이용(첫 화면) · 계정 · 강의 · 피드백함. 겉틀이 읽는 것은 계정 목록 하나
+  (승인 대기 숫자). overview는 강의 탭을 열 때만 읽는다. 지운 탭과 옛 주소(`/admin/usage` 등)는 `/admin`으로 보낸다.
+- 지운 화면: `QuizTab` · `RunnerBoard` · `LectureCell` · `CardReviewTab` · `BankReportTab`, Main 문항 검토 경로
+  (`/admin/bank-cards`)와 강의 패널의 「기존 문항 검토·수정 →」 링크. `BankCardReview.tsx` 파일은 남는다 —
+  Main-Quiz 풀이 화면의 공통 문항 수정(`CommonQuestionDialog`)이 그 안의 `QuestionEditor`를 쓴다.
+- `web/src/admin/UsageTab.tsx`: 위에 **많이 한 행동** 순위(행동마다 막대 하나, 합계·단위·한 사람 수. 누르면 누가
+  했는지), 아래에 **사람별**(가장 많이 한 행동 셋, 누르면 그 사람의 전부와 전체 기간 강의별 내역). 횟수 순/사람 수
+  순, 「관리자 빼고 보기」. 설명문은 「숫자 읽는 법」으로 접었다. 행동 목록은 여전히 서버 카탈로그에서만 온다.
+- `server/app/routes/usage.py`: root_event를 줄째(`payload`·`result` 포함)로 읽던 것을 DB에서 갈래별로 세게 했다.
+  `payload`를 봐야 하는 reveal만 그 칸 하나를 받는다. 응답 모양은 그대로다.
+
+## 없어진 기능 (서버 경로는 그대로 있다)
+
+- 일감 판: 대기 줄 순서 바꾸기, 일감 취소, **러너가 물어 놓은 전략 고르기**(`/prequiz-jobs/{id}/choose`).
+  전략을 묻도록 표시해 둔 편은 웹에서 답할 곳이 없어졌다.
+- 걸린 카드 고치기·빼기(`/admin/cards`), Quiz Bank 신고 처리, 강의별 옛 Quiz Bank 문항 검토.
+- 겉틀의 「러너가 안 붙어 있습니다」 경고와 강의 탭 이름 옆 남은 일 숫자.
+
+## 검사
+
+- `npm --prefix web run typecheck`, `npx vite build` 통과. `node --test tests/adminPolling.test.cjs tests/preferences.test.cjs` 6/6.
+- `server`: `python -m tests usage` 3개 파일 통과(`test_usage`·`test_root_usage`·`test_usage_actions`).
+- 고정물 `web/tests/admin-usage.html`(가짜 데이터): 첫 화면 요청이 `/api/admin/usage`·`/api/admin/users` 둘뿐이고,
+  `/api/admin/overview`는 강의 탭을 누를 때만 나간다. 행동·사람 펼치기 확인.
+- **재지 못한 것**: 서버 고침이 7초를 실제로 얼마나 줄이는지. 운영 데이터 크기에서만 드러난다 — 배포 뒤 같은 로그
+  질의로 `/api/admin/usage` 지연을 다시 본다.
+
+## 되돌리기
+
+git revert 후 master 자동 배포(API·웹). DB 변경 없음.

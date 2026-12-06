@@ -314,8 +314,23 @@ def usage(
     # 강의록 회독: 지운 회독은 줄이 없어 세지 않는다. 메모: 창 안에 마지막으로 고친 강의 수.
     note_reads = _count_by_user(db, NoteRead, NoteRead.created_at, span)
     memos = _count_by_user(db, LectureMemo, LectureMemo.updated_at, span)
-    root_metrics = {}
-    for event in db.scalars(select(RootEvent).where(*_within(RootEvent.created_at, span))):
+    # **줄을 통째로 읽지 않는다.** root_event 의 `result` 는 풀이 상태를 싣고 있어, 블럭 한 달 치를
+    # 줄째로 받으면 이 화면이 7초를 넘겼다(2026-12-05 운영 로그 평균 7.1초). 세는 데 필요한 것은
+    # 갈래뿐이라 DB가 세게 하고, `payload` 를 봐야 하는 reveal 만 그 칸 하나를 받는다.
+    root_metrics: dict[str, dict[str, int]] = {}
+    for uid, kind, count in db.execute(
+        select(RootEvent.user_id, RootEvent.kind, func.count())
+        .where(RootEvent.kind != 'reveal', *_within(RootEvent.created_at, span))
+        .group_by(RootEvent.user_id, RootEvent.kind)
+    ):
+        field = ROOT_KINDS.get(kind)
+        if field:
+            metrics = root_metrics.setdefault(uid, {})
+            metrics[field] = metrics.get(field, 0) + int(count)
+    for event in db.execute(
+        select(RootEvent.user_id, RootEvent.kind, RootEvent.payload)
+        .where(RootEvent.kind == 'reveal', *_within(RootEvent.created_at, span))
+    ):
         field = _root_field(event)
         if field:
             metrics = root_metrics.setdefault(event.user_id, {})
@@ -564,7 +579,10 @@ def usage_detail(
         row['jokboAnswers'] = {'count': count, 'lastAt': _iso(last)}
         row['lastAt'] = _iso(_latest(last, _parse(row['lastAt'])))
 
-    for event in db.scalars(select(RootEvent).where(RootEvent.user_id == user_id)):
+    # `result` 칸은 받지 않는다 — 위 `usage` 의 같은 자리를 보라.
+    for event in db.execute(select(
+        RootEvent.subject, RootEvent.run_id, RootEvent.kind, RootEvent.payload, RootEvent.created_at
+    ).where(RootEvent.user_id == user_id)):
         field = _root_field(event)
         if field:
             row = slot(event.subject, event.run_id)
