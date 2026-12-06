@@ -2488,8 +2488,9 @@ button.event-panel-note:hover {
 .readline i { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 /* 예습 토막도 같은 방식(2026-11-12 「예습 토막도 진하게 채워」): 미완료 = 막대와 같은 회색 테두리, 완료 = 두 번째 색으로 채움. */
 .readline i.rl-pre { box-shadow: inset 0 0 0 1px var(--bar-edge); }
-/* 2026-11-25 사용자 「예습 퀴즈 색깔을 조금만 연하게」: 두 번째 색 75%. */
-.readline i.rl-pre.is-on { background: color-mix(in srgb, var(--accent2) 75%, var(--surface)); box-shadow: none; }
+/* 2026-11-25 사용자 「예습 퀴즈 색깔을 조금만 연하게」: 두 번째 색 75%.
+   2026-12-06 사용자 「예습 표시색이 너무 진해 다시 원래 연한색으로」: 11-06 개편 때의 42%(base.css의 같은 규칙)로 되돌렸다. */
+.readline i.rl-pre.is-on { background: color-mix(in srgb, var(--accent2) 42%, var(--surface)); box-shadow: none; }
 /* 이어서 「나는 그냥 회색을 원해」 다음 「바 안쪽 색을 연한 강조색으로도 해볼까?」(2026-11-12): 회색 테두리는 그대로,
    채움만 연한 메인 색 — 「오늘 복습」 상자 테두리와 같은 --accent-line(메인 28%·표면 72%). 사용자 색 설정·다크 모드를 따른다. */
 /* 2026-11-25 사용자 「복습 퀴즈 색깔을 조금만 진하게」: 메인 28% → 42%. */
@@ -2587,8 +2588,13 @@ button.event-panel-note:hover {
 .event-panel .panel-group.is-jokbo .panel-group-head::before {
   content: ""; display: inline-block; width: 7px; height: 7px; margin-right: -1px; border-radius: 50%; background: var(--ink-2);
 }
-.action-button.is-jokbo { color: var(--ink); background: var(--surface-2); border-color: var(--line-strong); }
-.action-button.is-jokbo:hover { background: var(--surface-3); }
+/* 족보 색(2026-12-06 사용자 「예습과 복습의 색을 섞은듯한 파스텔 연두색」): 예습 노랑 + 복습 파랑 = 연두. */
+.event-panel { --jokbo: #86c56a; }
+.action-button.is-jokbo {
+  color: color-mix(in srgb, #3f7d22 78%, var(--ink)); background: color-mix(in srgb, var(--jokbo) 18%, var(--surface));
+  border-color: color-mix(in srgb, var(--jokbo) 50%, var(--surface));
+}
+.action-button.is-jokbo:hover { background: color-mix(in srgb, var(--jokbo) 30%, var(--surface)); }
 .jokbo-admin-tag { font-size: 11px; font-weight: 600; font-style: normal; color: var(--warn); background: var(--warn-soft);
   border: 1px solid var(--warn-line); border-radius: 999px; padding: 1px 8px; }
 .jokbo-split { display: flex; gap: 14px; margin: 0 0 4px; font-size: 13px; color: var(--ink-3); }
