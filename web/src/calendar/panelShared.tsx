@@ -29,8 +29,11 @@ export function PanelGroup({
   step,
   when,
   done = false,
+  sub = false,
   children,
 }: {
+  /** 앞 단계와 같은 묶음의 둘째 줄(예습 퀴즈·복습 대화). 번호를 새로 세지 않는다. */
+  sub?: boolean;
   /** 단계인가. 머리 앞에 번호 동그라미가 서고 단계끼리 세로선으로 이어진다(강의 패널, 2026-12-06 「플로우가 안 보여」). 번호는 CSS가 센다 — 족보가 없는 칸에서도 빈 번호가 안 생긴다. */
   step?: boolean;
   /** 언제 하는 단계인가 — 「수업 전」·「수업 후」·「시험 전」. */
@@ -83,7 +86,7 @@ export function PanelGroup({
   }
 
   return (
-    <section className={`panel-group is-${tone}${next ? " is-next" : ""}${step ? " is-step" : ""}${done ? " is-done" : ""}`}>
+    <section className={`panel-group is-${tone}${next ? " is-next" : ""}${step ? " is-step" : ""}${done ? " is-done" : ""}${sub ? " is-sub" : ""}`}>
       <h3 className="panel-group-head">{head}</h3>
       {children}
     </section>

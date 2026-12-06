@@ -2656,3 +2656,15 @@ button.event-panel-note:hover {
 .event-panel .panel-group.is-step:has(+ .step-class)::before { top: 38px; bottom: -8px; }
 .event-panel .panel-group.is-step:has(> .step-row > .chat-split, > .step-row > .panel-action) { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
 .step-class { padding: 2px 0 2px 36px; }
+
+/* 묶음 셋(2026-12-06 사용자): 1 예습 대화·예습 퀴즈 / (수업 점선) / 2 족보 / 3 복습 퀴즈·복습 대화.
+   둘째 줄은 번호를 새로 세지 않고, 수업은 가로 점선으로 긋는다. 세로선은 한 묶음 안에서만 잇는다. */
+.event-panel .panel-group.is-step.is-sub { counter-increment: none; padding-top: 4px; }
+.event-panel .panel-group.is-step.is-sub .panel-step-num { display: none; }
+.event-panel .panel-group.is-step::before { content: none !important; }
+.event-panel .panel-group.is-step:has(+ .panel-group.is-step.is-sub)::before {
+  content: "" !important; position: absolute; left: 11px; top: 39px; bottom: -32px; width: 2px; border-radius: 1px; background: var(--line);
+}
+.step-class { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 0; }
+.step-class::before, .step-class::after { content: ""; position: static; flex: 1; width: auto; height: 0; border-top: 1.5px dashed var(--line-strong); background: none; }
+.step-class span { padding: 0; background: none; }

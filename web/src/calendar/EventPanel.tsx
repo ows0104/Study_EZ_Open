@@ -350,18 +350,12 @@ function KeyActions({
   }
 
   const preDone = Boolean(detail.prequiz && detail.prequiz.itemCount > 0 && detail.prequiz.answered >= detail.prequiz.itemCount);
-  // 단계마다 상태 한 줄. 숫자는 「오늘」 화면과 같은 값이다(예습 문제 수, 오늘의 새 카드·복습 카드).
+  // 상태 글(문제 수·카드 수)은 패널에서 뺐다(2026-12-06 사용자 「아래 회색 글씨들 다 필요없고」). 끝남은 번호 자리의 ✓, 할 일은 「다음」이 말한다.
   const pre = detail.prequiz && detail.prequiz.itemCount > 0 ? detail.prequiz : null;
-  const preState = !pre ? "준비 전" : preDone ? <b className="is-done">끝</b>
-    : `${pre.itemCount}문제${pre.answered > 0 ? ` 중 ${pre.answered}문제` : ""}`;
   const sharedUrl = detail.preview?.shareUrl;
   const myUrl = detail.myPreview?.conversationUrl;
   const fresh = questions?.newToday ?? 0;
   const due = questions?.reviewDue ?? 0;
-  const reviewState = !opened ? "문제가 아직 안 열림" : !questions ? "…"
-    : fresh + due === 0 ? <b className="is-done">오늘 풀 카드 없음</b>
-    : [fresh ? `새 카드 ${fresh}장` : "", due ? `복습 ${due}장` : ""].filter(Boolean).join(" · ");
-  // 다음 할 단계는 하나다: 수업 전이면 덜 푼 예습 퀴즈, 아니면 오늘 풀 카드가 남은 복습.
   // 예습 퀴즈를 아직 한 문제도 안 풀었으면 그 앞의 예습 대화가 먼저다(읽었는지는 서버가 모른다).
   const next = pre && !preDone && date >= studyDayKey(new Date()) ? (pre.answered === 0 && sharedUrl ? "talk" : "pre")
     : opened && fresh + due > 0 ? "review" : null;
@@ -374,8 +368,8 @@ function KeyActions({
   return (
     <div className="event-panel-actions">
       {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 어려우면 복습 대화. */}
-      <PanelGroup tone="preview" title="예습 대화" step next={next === "talk"}
-        state={sharedUrl ? "AI가 정리한 글" : "아직 없음"}>
+      {/* 묶음 셋(같은 날 사용자): 1 = 예습 대화·예습 퀴즈, (수업은 점선), 2 = 족보, 3 = 복습 퀴즈·복습 대화. */}
+      <PanelGroup tone="preview" title="예습 대화" step done={preDone} next={next === "talk"}>
         <div className="step-row">
           {sharedUrl ? (
             <a className={`action-button is-quiz is-pre${next === "talk" ? " is-next" : ""}`} href={sharedUrl} target="_blank" rel="noreferrer"
@@ -391,7 +385,7 @@ function KeyActions({
           ) : null}
         </div>
       </PanelGroup>
-      <PanelGroup tone="pre" title="예습 퀴즈" step done={preDone} next={next === "pre"} state={preState}>
+      <PanelGroup tone="pre" title="예습 퀴즈" step sub next={next === "pre"}>
         <div className="step-row">
           {detail.prequiz ? (
             <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 풀기</Link>
@@ -401,12 +395,12 @@ function KeyActions({
         </div>
       </PanelGroup>
 
-      <p className="step-class"><span>수업</span></p>
+      <p className="step-class" role="separator"><span>수업</span></p>
 
       {jokbo}
 
       <PanelGroup tone="review" title="복습 퀴즈" step next={next === "review"}
-        done={Boolean(opened && questions && fresh + due === 0)} state={reviewState}>
+        done={Boolean(opened && questions && fresh + due === 0)}>
         <div className="step-row">
           {opened ? (
             <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 풀기</Link>

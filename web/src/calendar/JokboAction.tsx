@@ -39,7 +39,7 @@ export function JokboAction({ eventId, step }: {
         {step ? <i className="panel-step-num" aria-hidden="true" /> : null}
         <span>족보</span>
         {summary.audience === "admin" ? <em className="jokbo-admin-tag">관리자만</em> : null}
-        <span className="panel-group-state">{summary.items}문제</span>
+        {step ? null : <span className="panel-group-state">{summary.items}문제</span>}
       </h3>
       <div className="step-row">
         <Link className="action-button is-quiz is-jokbo" to={jokboHref(eventId)}>
