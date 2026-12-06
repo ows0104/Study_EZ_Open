@@ -373,8 +373,8 @@ function KeyActions({
       <PanelGroup tone="preview" title="예습 대화" step done={preDone} next={next === "talk"}>
         <div className="step-row">
           {/* 공통 대화에서 이어 물으면 확장이 갈라진 대화를 내 대화로 저장한다. 저장돼 있으면 「읽기」가 그것을 연다
-              (2026-12-06 사용자 「이어서 질문한 게 남게… 다시 누르면 볼 수 있도록」). 원본은 옆의 글자 링크로.
-              내 대화에서 이어 물으면 새 갈래가 안 생겨 저장된 대화가 덮이지 않는다. */}
+              (2026-12-06 사용자 「이어서 질문한 게 남게… 다시 누르면 볼 수 있도록」). 원본은 「더 보기」의 공통 대화 칸에서 연다
+              (같은 날 「공통대화 버튼을 빼줘」 — 줄에는 「읽기」 하나만). 내 대화에서 이어 물으면 새 갈래가 안 생겨 저장된 대화가 덮이지 않는다. */}
           {myUrl ? (
             <a className={`action-button is-quiz is-pre${next === "talk" ? " is-next" : ""}`} href={myUrl} title={myUrl} target="_blank" rel="noreferrer"
               onClick={() => notePreviewAction(base, "mine")}>
@@ -388,10 +388,6 @@ function KeyActions({
           ) : (
             <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">↗ 읽기</span>
           )}
-          {myUrl && sharedUrl ? (
-            <a className="step-link" href={sharedUrl} target="_blank" rel="noreferrer"
-              onClick={() => { watchSharedLink(`${lecture.subject}/${lecture.runId}`, detail.preview!.provider, sharedUrl); notePreviewAction(base, "share"); }}>공통 대화 ↗</a>
-          ) : null}
         </div>
       </PanelGroup>
       <PanelGroup tone="pre" title="예습 퀴즈" step sub next={next === "pre"}>
