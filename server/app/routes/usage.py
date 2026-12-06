@@ -5,6 +5,7 @@ Study_EZ 몫만 센다(땡시는 여기 없다 — 같은 날 범위를 그렇�
 
     GET /api/admin/usage?window=block   사람마다 한 줄
     GET /api/admin/usage/{user_id}      그 사람의 강의별 내역 (이쪽은 기간을 안 자른다)
+    GET /api/admin/usage/{user_id}/timeline?window=block   그 사람이 언제 무엇을 했나 (창 안, 시간순)
 
 ## 기간을 자른다
 
@@ -75,7 +76,7 @@ from app import srs
 from app.auth import CurrentUser, require_admin
 from app.database import get_db
 from app.file_requests import FILE_PURPOSES, request_stats
-from app.usage_actions import ACTION_GROUPS, catalog, collect
+from app.usage_actions import ACTION_GROUPS, ACTIONS, catalog, collect
 from app.models.previews import UserReview
 from app.models import (
     APP_STUDYEZ,
@@ -624,4 +625,126 @@ def usage_detail(
         "lectures": out,
         "activityCatalog": catalog(),
         "activityGroups": ACTION_GROUPS,
+    }
+
+
+#: 이만큼 조용하면 다른 묶음으로 본다. 한 번 앉아서 한 일을 한 줄로 읽으려는 값이다.
+SESSION_GAP = timedelta(minutes=30)
+
+#: 수집 칸 → 행동 코드. 이름·단위는 `usage_actions.ACTIONS` 한 곳에만 있다.
+_ACTION_OF = {action.summary_path: action.key for action in ACTIONS}
+
+
+def _inside(at: datetime | None, window: dict[str, Any]) -> bool:
+    return bool(at) and at >= window["from"] and (window["to"] is None or at < window["to"])
+
+
+@router.get("/usage/{user_id}/timeline")
+def usage_timeline(
+    user_id: str,
+    window: str = Query("block"),
+    user: CurrentUser = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """한 사람이 **언제 무엇을 했는가**(2026-12-06 관리자 지시 — 「이 사람이 (어느 시간에) 무슨
+    행동을 했는지가 궁금」). 창 안의 기록을 시간순으로 놓고, 30분 넘게 조용하면 묶음을 가른다.
+    묶음 안에서는 강의·행동마다 한 줄로 합친다 — 답 확인 200번이 200줄로 오지 않는다.
+
+    **줄마다 시각이 남는 기록**(Main Quiz·연결 학습·제보·회독·예습/복습 퀴즈 평가)은 한 번이 한 건이다.
+    **마지막 시각만 남는 기록**(족보 문항·링크 열기·대화 만들기·링크 저장·메모·자료 요청)은 그 마지막
+    시각에 한 건으로만 선다 — 그 전에 몇 번 했는지는 표가 들고 있지 않다. 화면이 이 차이를 적는다.
+    """
+    profile = db.get(Profile, user_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="계정을 찾을 수 없습니다.")
+    if window not in WINDOW_KEYS:
+        raise HTTPException(status_code=422, detail=f"없는 기간입니다: {window}")
+    now = datetime.now(UTC)
+    span = _window(db, window, now)
+
+    events: list[tuple[datetime, str, str, str, str]] = []
+
+    def add(at: datetime | None, action: str, subject: str, run_id: str, note: str = "") -> None:
+        marked = _as_utc(at)
+        if _inside(marked, span):
+            events.append((marked, action, subject, run_id, note))
+
+    attempted = RootEvent.payload['attempted'].as_string()
+    for at, kind, tried, subject, run_id in db.execute(
+        select(RootEvent.created_at, RootEvent.kind, attempted, RootEvent.subject, RootEvent.run_id)
+        .where(RootEvent.user_id == user_id, *_within(RootEvent.created_at, span))
+    ):
+        field = _root_field(kind, tried)
+        if field:
+            add(at, _ACTION_OF[(field,)], subject, run_id)
+
+    for model, stamp, action in (
+        (ConnectionEvent, ConnectionEvent.created_at, 'connection_save'),
+        (BankFeedback, BankFeedback.created_at, 'question_report'),
+        (NoteRead, NoteRead.created_at, 'note_read'),
+        (LectureMemo, LectureMemo.updated_at, 'lecture_memo'),
+        # 평가 한 번이 한 줄이다(`_ReviewLog`). 되돌린 평가는 줄이 없어 서지 않는다.
+        (PreReviewLog, PreReviewLog.reviewed_at, 'pre_quiz_answer'),
+        (MainReviewLog, MainReviewLog.reviewed_at, 'main_quiz_answer'),
+    ):
+        for at, subject, run_id in db.execute(
+            select(stamp, model.subject, model.run_id).where(model.user_id == user_id, *_within(stamp, span))
+        ):
+            add(at, action, subject, run_id)
+
+    for model, saved in ((UserPreview, 'personal_preview_saved'), (UserReview, 'personal_review_saved')):
+        for at, subject, run_id in db.execute(
+            select(model.updated_at, model.subject, model.run_id).where(
+                model.user_id == user_id, model.conversation_url != "", *_within(model.updated_at, span))
+        ):
+            add(at, saved, subject, run_id)
+
+    link_actions = {action.preview_kind: action.key for action in ACTIONS if action.preview_kind}
+    for at, subject, run_id, kind in db.execute(
+        select(PreviewOpen.last_at, PreviewOpen.subject, PreviewOpen.run_id, PreviewOpen.kind)
+        .where(PreviewOpen.user_id == user_id, *_within(PreviewOpen.last_at, span))
+    ):
+        if kind in link_actions:
+            add(at, link_actions[kind], subject, run_id)
+
+    for grab, purpose, stats in _file_activity(db, user_id):
+        add(_parse(stats["lastAt"]), f"file_{purpose}", grab.subject, grab.run_id, grab.kind)
+
+    lectures = db.scalars(select(Lecture)).all()
+    by_slot = {lecture.timetable_event_id: lecture for lecture in lectures if lecture.timetable_event_id}
+    # 족보는 시간표 칸에 붙는다. 이어진 강의가 있으면 그 강의로, 없으면 칸 id로 선다(`usage_detail`과 같다).
+    for at, event_id in db.execute(
+        select(JokboMark.answered_at, JokboMark.event_id)
+        .where(JokboMark.user_id == user_id, *_within(JokboMark.answered_at, span))
+    ):
+        linked = by_slot.get(event_id)
+        if linked:
+            add(at, 'jokbo_answer', linked.subject, linked.run_id)
+        else:
+            slot = db.get(TimetableEvent, event_id)
+            add(at, 'jokbo_answer', (slot.course if slot else '') or '족보', event_id)
+
+    titles = {(lecture.subject, lecture.run_id): lecture.title for lecture in lectures}
+    events.sort(key=lambda event: event[0])
+    sessions: list[dict[str, Any]] = []
+    for at, action, subject, run_id, note in events:
+        if not sessions or at - sessions[-1]["_to"] > SESSION_GAP:
+            sessions.append({"_from": at, "_to": at, "_items": {}})
+        session = sessions[-1]
+        session["_to"] = at
+        item = session["_items"].setdefault((subject, run_id, action), {
+            "subject": subject, "runId": run_id, "title": titles.get((subject, run_id), ""),
+            "action": action, "count": 0, "notes": []})
+        item["count"] += 1
+        if note and note not in item["notes"]:
+            item["notes"].append(note)
+
+    return {
+        "user": {"id": profile.id, "email": profile.email},
+        "now": now.isoformat(),
+        "window": {"key": span["key"], "label": span["label"], "from": _iso(span["from"]), "to": _iso(span["to"])},
+        "gapMinutes": int(SESSION_GAP.total_seconds() // 60),
+        # 최근 묶음이 먼저. 묶음 안의 줄은 처음 한 순서다.
+        "sessions": [{"from": _iso(session["_from"]), "to": _iso(session["_to"]),
+                      "items": list(session["_items"].values())} for session in reversed(sessions)],
     }

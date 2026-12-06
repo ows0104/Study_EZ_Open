@@ -1471,44 +1471,21 @@ button.resource.is-download:hover:not(:disabled)::after {
   cursor: pointer;
 }
 
-/* 한 사람이 한 행동들. **한 줄이 행동 하나고 막대가 그 크기다** — 이름 · 막대 · 수가
- * 줄마다 같은 자리에 서야 위아래로 훑힌다. 그래서 칸 너비를 고정한다. */
-.usage-doers {
-  max-width: 860px;
-  margin: 0 0 10px;
-  padding: 0;
-  list-style: none;
-}
-.usage-doers > li {
-  display: grid;
-  grid-template-columns: minmax(150px, 290px) minmax(60px, 1fr) 92px;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  padding: 5px 6px;
-  font-size: 12.5px;
-  text-align: left;
-}
-.usage-rank-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.usage-rank-num { color: var(--ink-3); font-size: 11px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.usage-rank-num b { margin-right: 2px; color: var(--ink); font-size: 12.5px; }
-.usage-bar { height: 10px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.usage-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
-.usage-bar.is-soft { height: 6px; }
-.usage-bar.is-soft i { background: var(--ink-3); }
-
-.usage-doers { margin: 0 0 8px; padding-left: 14px; border-left: 2px solid var(--line); }
-.usage-doers > li { padding: 3px 6px; color: var(--ink-2); font-size: 12px; }
-.usage-doers.is-own { margin-top: 8px; }
-
-/* 사람 줄의 「많이 한 행동」 셋. */
-.usage-chip { display: inline-block; margin: 0 12px 2px 0; white-space: nowrap; font-size: 12px; }
-.usage-chip b { font-variant-numeric: tabular-nums; }
+/* 편 줄: 날짜 아래 「시각 — 강의 · 한 일」. 수와 막대 없이 글로만 읽힌다. */
+.usage-line { max-width: 980px; margin: 6px 0 12px; }
+.usage-line h4 { margin: 12px 0 4px; color: var(--ink-3); font-size: 11.5px; font-weight: 600; }
+.usage-line section:first-child h4 { margin-top: 2px; }
+.usage-line ul { margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--line); list-style: none; }
+.usage-line li { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 3px 0; font-size: 12.5px; }
+.usage-line time { color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.usage-line p { margin: 0 0 2px; white-space: normal; line-height: 1.6; }
+.usage-line p small { display: inline; margin: 0 10px 0 4px; color: var(--ink-3); }
+.usage-did { display: inline-block; margin-right: 12px; color: var(--ink-2); white-space: nowrap; }
+.usage-did b { font-variant-numeric: tabular-nums; }
 /* 칸 너비를 고정한다. 펼친 줄 안의 강의별 표(1000px)가 바깥 표를 밀어 넓히지 않고
  * 제 칸 안에서 가로로 밀리게 하려는 것이다. */
 .usage-people { table-layout: fixed; min-width: 640px; }
 .usage-people th:nth-child(1) { width: 270px; }
-.usage-people th:nth-child(2) { width: 110px; }
 .usage-people td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-usage-detail .usage-scroll { margin-bottom: 0; }
 

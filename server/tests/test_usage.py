@@ -44,6 +44,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.auth import LOCAL_TEST_EMAIL, LOCAL_TEST_USER_ID  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models.root_learning import RootEvent  # noqa: E402
 from app.models import (  # noqa: E402
     APP_STUDYEZ,
     ROLE_MEMBER,
@@ -52,6 +53,7 @@ from app.models import (  # noqa: E402
     BankState,
     Lecture,
     MainAttempt,
+    PreReviewLog,
     Preview,
     PreviewOpen,
     Profile,
@@ -294,6 +296,42 @@ def main() -> None:
           and rows[WAITING]["cards"] == 0 and rows[WAITING]["opens"] == {"share": 0, "mine": 0})
     check("링크만 있는 계정의 저장/풀이를 부풀리지 않는다", rows[IDLE]["opens"]["share"] == 1
           and rows[IDLE]["previewSaves"] == 0 and rows[IDLE]["cards"] == 0)
+
+    print("\n[10] 한 사람이 언제 무엇을 했는지 시간순으로 온다")
+    early = now - datetime.timedelta(hours=5)
+    with SessionLocal() as db:
+        for ord_, (kind, payload, minutes) in enumerate((
+                ("start", {}, 0), ("reveal", {"attempted": True}, 2), ("reveal", {"attempted": False}, 3),
+                ("rate", {}, 4), ("rate", {}, 20), ("publication", {}, 21))):
+            db.add(RootEvent(user_id=BUSY, request_id=f"t{ord_}", session_id="", subject=NOW_SUBJECT, run_id=NOW_RUN,
+                             revision="r", kind=kind, payload=payload, result={"state": "x" * 50},
+                             created_at=early + datetime.timedelta(minutes=minutes)))
+        # 지난 블럭의 평가는 이번 블럭 창에 서지 않는다.
+        db.add(PreReviewLog(user_id=BUSY, subject=PREV_SUBJECT, run_id=PREV_RUN, item_id="p001", grade="good",
+                            reviewed_at=PREV_AT))
+        db.commit()
+    line = client.get(f"/api/admin/usage/{BUSY}/timeline", headers=ADMIN).json()
+    sessions = line["sessions"]
+    check("30분 넘게 떨어진 일은 묶음이 갈린다", len(sessions) == 2, [(s["from"], s["to"]) for s in sessions])
+    check("최근 묶음이 먼저", sessions[0]["from"] > sessions[1]["from"])
+    old = {item["action"]: item for item in sessions[1]["items"]}
+    check("같은 강의·행동은 한 줄로 합친다", old["root_rate"]["count"] == 2 and old["root_start"]["count"] == 1, old)
+    check("시도하지 않은 답 확인·러너 게시는 서지 않는다", old["root_attempt"]["count"] == 1 and len(old) == 3, sorted(old))
+    check("묶음의 처음과 끝 시각이 온다", sessions[1]["from"] < sessions[1]["to"], sessions[1])
+    check("강의 제목이 붙는다", old["root_rate"]["title"] == "그람양성막대균", old["root_rate"])
+    recent_items = {item["action"]: item for item in sessions[0]["items"]}
+    check("링크 열기·저장·자료 요청은 마지막 시각에 한 건", recent_items["shared_preview_open"]["count"] == 1
+          and recent_items["personal_preview_saved"]["count"] == 1, sorted(recent_items))
+    check("자료 요청에 자료 갈래가 붙는다", sorted(recent_items["file_unknown"]["notes"]) == ["notes_prev", "pre_apkg"],
+          recent_items["file_unknown"])
+    check("개인 대화 주소·풀이 상태를 내보내지 않는다", "chatgpt.com" not in str(line) and "xxxxx" not in str(line))
+    past = client.get(f"/api/admin/usage/{BUSY}/timeline?window=prev", headers=ADMIN).json()
+    check("지난 블럭 창은 그때 것만", sorted(i["action"] for s in past["sessions"] for i in s["items"])
+          == ["file_unknown", "pre_quiz_answer"], past["sessions"])
+    check("행동 코드는 전부 목록에 있다", {i["action"] for s in sessions + past["sessions"] for i in s["items"]}
+          <= {a["key"] for a in updated["activityCatalog"]})
+    check("없는 계정은 404", client.get("/api/admin/usage/nobody/timeline", headers=ADMIN).status_code == 404)
+    check("없는 기간은 422", client.get(f"/api/admin/usage/{BUSY}/timeline?window=nope", headers=ADMIN).status_code == 422)
 
     print(f"\n{'실패 ' + str(len(failures)) if failures else '모두 통과'}")
     if failures:
