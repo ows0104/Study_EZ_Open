@@ -59,7 +59,9 @@ from app.models.connections import ConnectionEvent
 from app.models.lecture_notes import LectureMemo, NoteRead
 from app.models.root_learning import RootEvent
 
+import logging
 from datetime import UTC, datetime, time, timedelta
+from time import perf_counter
 from datetime import date as Date
 from typing import Any
 
@@ -93,6 +95,8 @@ from app.models import (
     TimetableEvent,
     UserPreview,
 )
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -304,6 +308,17 @@ def usage(
         raise HTTPException(status_code=422, detail=f"없는 기간입니다: {window}")
     span = _window(db, window, now)
 
+    # **어디서 시간이 가는지 한 줄로 남긴다**(2026-12-06). root_event 를 가볍게 한 뒤에도 운영에서
+    # 3~7초였고, 그 크기의 자료는 운영에만 있어 로컬에서는 잴 수 없다. 원인을 고치면 이 로그도 걷는다.
+    started = lap = perf_counter()
+    laps: list[str] = []
+
+    def mark(name: str) -> None:
+        nonlocal lap
+        current = perf_counter()
+        laps.append(f"{name}={current - lap:.2f}")
+        lap = current
+
     granted = set(db.scalars(select(AppGrant.user_id).where(AppGrant.app == APP_STUDYEZ)).all())
     # 푼 카드. **한 줄이 한 장이다** — 같은 카드를 세 번 봐도 줄은 하나고,
     # `answered_at` 은 마지막으로 찍은 때라 그 장이 창 안에 있었는지를 말한다.
@@ -314,6 +329,7 @@ def usage(
     # 강의록 회독: 지운 회독은 줄이 없어 세지 않는다. 메모: 창 안에 마지막으로 고친 강의 수.
     note_reads = _count_by_user(db, NoteRead, NoteRead.created_at, span)
     memos = _count_by_user(db, LectureMemo, LectureMemo.updated_at, span)
+    mark('counts')
     # **줄을 통째로 읽지 않는다.** root_event 의 `result` 는 풀이 상태를 싣고 있어, 블럭 한 달 치를
     # 줄째로 받으면 이 화면이 7초를 넘겼다(2026-12-05 운영 로그 평균 7.1초). 세는 데 필요한 것은
     # 갈래뿐이라 DB가 세게 하고, `payload` 를 봐야 하는 reveal 만 그 칸 하나를 받는다.
@@ -335,6 +351,7 @@ def usage(
         if field:
             metrics = root_metrics.setdefault(event.user_id, {})
             metrics[field] = metrics.get(field, 0) + 1
+    mark('root')
     main_cards = _count_by_user(db, MainAttempt, MainAttempt.answered_at, span)
     preview_saves = {
         uid: int(count) for uid, count in db.execute(
@@ -343,11 +360,13 @@ def usage(
             ).group_by(UserPreview.user_id)
         )
     }
+    mark('saves')
     file_lectures: dict[tuple[str, str], set[tuple[str, str]]] = {}
     for grab, purpose, stats in _file_activity(db):
         at = _parse(stats["lastAt"])
         if at >= span["from"] and (span["to"] is None or at < span["to"]):
             file_lectures.setdefault((grab.user_id, purpose), set()).add((grab.subject, grab.run_id))
+    mark('files')
     bank_cards: dict[str, int] = {}
     bank_last: dict[str, datetime] = {}
     for uid, _, _, reviews in _bank_activity(db):
@@ -358,6 +377,7 @@ def usage(
             if at >= span["from"] and (span["to"] is None or at < span["to"]):
                 cards.add((build, qid))
         bank_cards[uid] = bank_cards.get(uid, 0) + len(cards)
+    mark('bank')
     # 받은 덱·연 링크는 **편으로 센다.** 횟수는 「다시 받으러 왔다」를 말할 뿐이고,
     # 관리자가 묻는 것은 「몇 편을 챙겼나」다.
     grab_lectures = _lecture_counts(
@@ -385,6 +405,7 @@ def usage(
         )
     }
 
+    mark('opens')
     # ── 여기부터는 창을 안 탄다. 「마지막으로 무엇이든 한 때」와 사람의 설정이다.
     last_seen: dict[str, datetime | None] = dict(bank_last)
     for model, stamp in (
@@ -407,6 +428,7 @@ def usage(
             select(model.user_id, func.max(stamp)).group_by(model.user_id)
         ).all():
             last_seen[uid] = _latest(last, last_seen.get(uid))
+    mark('last')
     # **개인 대화만 센다.** 빈 줄은 저장했다 지운 자리라 「만든 적 있다」가 아니다.
     previews = {
         uid: int(count)
@@ -457,6 +479,9 @@ def usage(
 
     for row in rows:
         row["activities"] = collect(row)
+
+    mark('rows')
+    log.info('usage timing window=%s total=%.2f %s', span['key'], perf_counter() - started, ' '.join(laps))
 
     # 쓰는 사람이 위, 한 번도 안 연 사람이 아래. 안 연 사람끼리는 가입 순이라
     # **승인하고 안 들어온 사람이 맨 밑에 모인다.**

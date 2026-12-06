@@ -1,37 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import type { UsageActivityCatalog, UsageActivityDefinition, UsageActivityMetric, UsageBoard, UsageDetail, UsageRow, UsageFileRequest } from "../types/account";
+import type { UsageActivityCatalog, UsageActivityMetric, UsageBoard, UsageDetail, UsageRow, UsageFileRequest } from "../types/account";
 
 const FILES: Record<string, string> = {
   notes_prev: "작년 필기", notes_current: "올해 필기", pre_apkg: "예습덱", main_apkg: "복습덱", jokbo: "족보",
 };
 const NO_RECORD = <span className="usage-empty">기록 없음</span>;
 
-type Sort = "count" | "people";
-
-/** 한 행동을 이 기간에 한 사람들. 많이 한 사람이 먼저다. */
-type Tally = { action: UsageActivityDefinition; total: number; doers: { row: UsageRow; count: number }[] };
-
 /**
- * **어떤 행동을 많이 했는가가 먼저 온다**(2026-12-05 관리자 지시 — 「사람들이 어떤 행동을
- * 많이 했는지를 보고 싶어」). 그 전에는 사람마다 한 줄에 서른 가지 행동이 글로 늘어서
- * 있어서, 무엇이 많이 쓰이는지는 줄을 다 읽고 머리로 더해야 나왔다.
+ * **사람마다 무엇을 많이 했는가**(2026-12-05 관리자 지시 — 「사람들이 어떤 행동을 많이 했는지를
+ * 보고 싶어」). 줄마다 그 사람이 이 기간에 가장 많이 한 행동 셋이 서고, 누르면 전부와 강의별
+ * 내역이 펴진다. 그 전에는 한 줄에 서른 가지 행동이 글로 늘어서 있었다.
  *
- *     위   많이 한 행동 — 행동마다 막대 하나. 누르면 누가 했는지
- *     아래 사람별 — 사람마다 가장 많이 한 행동 셋. 누르면 전부와 강의별 내역
- *
- * 행동마다 세는 단위가 다르다(강의·문항·작업). 막대는 그 수를 그대로 견주므로 단위를
- * 수 옆에 늘 적는다. 단위가 달라 견주기 어려우면 「사람 수 순」으로 바꿔 본다.
- * 이 수들을 학습량으로 합산하지 않는다.
+ * 행동 전체를 합친 순위 막대는 하루 있다가 걷었다(2026-12-06 — 「맨 위의 막대그래프는 필요없을듯」).
+ * 행동마다 세는 단위가 다르므로(강의·문항·작업) 단위를 수 옆에 늘 적는다. 이 수들을 학습량으로
+ * 합산하지 않는다.
  */
 export function UsageTab() {
   const [board, setBoard] = useState<UsageBoard | null>(null);
   const [picked, setPicked] = useState("block");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [sort, setSort] = useState<Sort>("count");
   const [skipAdmins, setSkipAdmins] = useState(false);
-  const [openAction, setOpenAction] = useState("");
   const [openId, setOpenId] = useState("");
   const [detail, setDetail] = useState<UsageDetail | null>(null);
   const [detailError, setDetailError] = useState("");
@@ -62,10 +52,6 @@ export function UsageTab() {
 
   const users = useMemo(
     () => (board?.users ?? []).filter((row) => !skipAdmins || !row.isAdmin), [board, skipAdmins]);
-  const tallies = useMemo(() => tally(board, users, sort), [board, users, sort]);
-  const done = tallies.filter((item) => item.total > 0);
-  const unused = tallies.filter((item) => item.total === 0);
-  const top = Math.max(1, ...done.map((item) => (sort === "count" ? item.total : item.doers.length)));
   const active = users.filter(hasActivity).length;
   const stale = Boolean(board) && loading;
 
@@ -89,41 +75,6 @@ export function UsageTab() {
           {stale ? " · 바꾼 기간을 불러오는 중…" : ""}
         </p>
 
-        <div className="usage-head">
-          <h2 className="admin-section">많이 한 행동</h2>
-          <span className="admin-window" role="group" aria-label="순서">
-            <button className={sort === "count" ? "is-active" : ""} onClick={() => setSort("count")}>횟수 순</button>
-            <button className={sort === "people" ? "is-active" : ""} onClick={() => setSort("people")}>사람 수 순</button>
-          </span>
-        </div>
-        {done.length ? <ol className="usage-rank">
-          {done.map((item) => {
-            const isOpen = openAction === item.action.key;
-            const size = sort === "count" ? item.total : item.doers.length;
-            return <li key={item.action.key}>
-              <button className="usage-rank-row" aria-expanded={isOpen}
-                onClick={() => setOpenAction(isOpen ? "" : item.action.key)}>
-                <span className="usage-rank-label">{item.action.label}</span>
-                <span className="usage-bar"><i style={{ width: `${Math.max(1, (size / top) * 100)}%` }} /></span>
-                <span className="usage-rank-num"><b>{item.total.toLocaleString("ko-KR")}</b>{item.action.summaryUnit}</span>
-                <span className="usage-rank-people">{item.doers.length}명</span>
-              </button>
-              {isOpen ? <ul className="usage-doers">
-                {item.doers.map(({ row, count }) => <li key={row.id}>
-                  <span className="usage-rank-label">{row.email || row.id}</span>
-                  <span className="usage-bar is-soft"><i style={{ width: `${Math.max(1, (count / item.doers[0].count) * 100)}%` }} /></span>
-                  <span className="usage-rank-num"><b>{count.toLocaleString("ko-KR")}</b>{item.action.summaryUnit}</span>
-                </li>)}
-              </ul> : null}
-            </li>;
-          })}
-        </ol> : <p className="notice">이 기간에 남은 행동 기록이 없습니다.</p>}
-        {unused.length ? <details className="usage-fold">
-          <summary>이 기간에 아무도 안 한 행동 {unused.length}가지</summary>
-          <p>{unused.map((item) => item.action.label).join(" · ")}</p>
-        </details> : null}
-
-        <h2 className="admin-section">사람별</h2>
         <div className="usage-scroll">
           <table className="admin-table usage-people">
             <thead><tr><th>이메일</th><th>마지막 활동</th><th>이 기간에 많이 한 행동</th></tr></thead>
@@ -161,20 +112,7 @@ function hasActivity(row: UsageRow): boolean {
   return Object.values(row.activities).some((metric) => metric.count > 0 || (metric.grades ?? 0) > 0);
 }
 
-/** 행동마다 합계와 한 사람들. 행동 목록은 API가 준다 — 여기에 따로 적지 않는다. */
-function tally(board: UsageBoard | null, users: UsageRow[], sort: Sort): Tally[] {
-  if (!board) return [];
-  const out = board.activityCatalog.map((action) => {
-    const doers = users.map((row) => ({ row, count: amount(row.activities[action.key]) }))
-      .filter((entry) => entry.count > 0).sort((a, b) => b.count - a.count);
-    return { action, total: doers.reduce((sum, entry) => sum + entry.count, 0), doers };
-  });
-  return out.sort((a, b) => sort === "count"
-    ? b.total - a.total || b.doers.length - a.doers.length
-    : b.doers.length - a.doers.length || b.total - a.total);
-}
-
-/** 괄호 안 단서는 순위 표와 「숫자 읽는 법」에 있다. 한 줄 요약에서는 이름만 쓴다. */
+/** 괄호 안 단서는 펼친 목록과 「숫자 읽는 법」에 있다. 한 줄 요약에서는 이름만 쓴다. */
 function shortLabel(label: string): string {
   return label.replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+—\s+.*$/, "");
 }

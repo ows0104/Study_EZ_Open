@@ -49,3 +49,17 @@
 ## 되돌리기
 
 git revert 후 master 자동 배포(API·웹). DB 변경 없음.
+
+## 후속 (2026-12-06, 같은 날)
+
+사용자: 「열어 봤어. 응답 시간 다시 재 줘. 그리고 이용에서 맨 위의 막대그래프는 필요없을듯.」
+
+- **다시 잰 값**(배포 뒤 운영 로그): `/api/admin/usage?window=block` 6.7초 · 3.0초 · 7.3초(세 번, 마지막은
+  overview 5.4초와 겹침). 첫 화면 요청은 usage와 users(0.05초) 둘뿐으로 줄었지만, **root_event 집계를 가볍게 한
+  서버 고침은 7초를 줄이지 못했다** — 느린 곳이 거기가 아니었다.
+- `server/app/routes/usage.py`: 구간별 소요 시간을 로그 한 줄로 남긴다(`usage timing window=… total=… counts=…
+  root=… saves=… files=… bank=… opens=… last=… rows=…`). 그 크기의 자료가 운영에만 있어 로컬에서 잴 수 없다.
+  원인을 고치면 이 로그도 걷는다. 응답 모양 그대로.
+- `web/src/admin/UsageTab.tsx`: 맨 위 「많이 한 행동」 순위 막대 구역(순서 고르기·안 한 행동 접기 포함)을 걷었다.
+  남은 것은 기간 · 「관리자 빼고 보기」 · 사람별 표(많이 한 행동 셋, 펼치면 전부와 강의별 내역) · 「숫자 읽는 법」.
+- 검사: 웹 typecheck, 서버 `python -m tests usage` 3개 파일, 고정물 `web/tests/admin-usage.html`.
