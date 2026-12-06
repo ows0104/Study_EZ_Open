@@ -27,6 +27,13 @@
 공유 페이지의 대화 본문은 서버 렌더 HTML 안 JSON에 실려 오는데, 그 JSON이 어디
 붙는지는 서비스마다 다르고 같은 서비스도 바뀐다. 하나만 짜 두면 조용히 깨진다.
 그래서 넓게 훑어 **대화처럼 생긴 것**을 찾는다.
+
+2026-12-06에 ChatGPT 공유 페이지가 바뀌었다(이전 링크 포함 전부).
+
+- `Accept: text/html` 없이 부르면 대화가 빠진 3KB 미리보기 껍데기만 준다.
+- 대화는 `<script id="octane-conversation-transcript">` JSON 한 덩어리에 있다.
+  `rows[].frame.role`, 사람 발화는 `frame.text`, AI 발화는 `source.markdown`이다.
+  화면용 생성 UI로 그린 답은 `markdown`이 비고 `source.dil.fallbackMarkdown`에 전문이 있다.
 """
 
 from __future__ import annotations
@@ -40,6 +47,9 @@ from pathlib import Path
 
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+
+# 이 헤더가 없으면 ChatGPT는 대화 없는 미리보기 껍데기를 준다(2026-12-06 확인).
+ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 
 # 이보다 짧으면 대화를 못 읽은 것으로 본다. 예습 대화는 보통 수천 자다.
 MIN_CHARS = 400
@@ -310,7 +320,53 @@ def _from_stream(html: str, max_turn_chars: int = MAX_TURN_CHARS) -> list[Turn]:
     return []
 
 
+_OCTANE_RE = re.compile(
+    r'<script[^>]*\bid="octane-conversation-transcript"[^>]*>(.*?)</script>', re.S | re.I)
+
+
+def _from_octane(html: str, max_turn_chars: int = MAX_TURN_CHARS) -> list[Turn]:
+    """2026-12 ChatGPT 공유 페이지의 대화 JSON에서 발화를 뽑는다.
+
+    `rows`는 화면 순서 그대로다. 사람 발화는 `frame.text`에, AI 발화는
+    `source.markdown`에 있다. 생성 UI로 그린 답은 `markdown`이 비어 있고
+    `source.dil.fallbackMarkdown`에 같은 내용의 마크다운 전문이 있다.
+    """
+    match = _OCTANE_RE.search(html)
+    if not match:
+        return []
+    try:
+        data = json.loads(match.group(1))
+    except ValueError:
+        return []
+    rows = data.get("rows") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return []
+
+    turns: list[Turn] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        frame = row.get("frame") if isinstance(row.get("frame"), dict) else {}
+        role = _normalize_role(frame.get("role"))
+        if not role:
+            continue
+        source = row.get("source") if isinstance(row.get("source"), dict) else {}
+        dil = source.get("dil") if isinstance(source.get("dil"), dict) else {}
+        text = next((value for value in (source.get("markdown"), dil.get("fallbackMarkdown"),
+                                         frame.get("text"))
+                     if isinstance(value, str) and value.strip()), "")
+        text = text.strip()
+        if not text or _PLACEHOLDER_RE.match(text):
+            continue
+        turns.append(Turn(role, _clean_text(text)[:max_turn_chars]))
+    return turns
+
+
 def _extract(html: str, max_turn_chars: int = MAX_TURN_CHARS) -> tuple[list[Turn], str]:
+    turns = _from_octane(html, max_turn_chars)
+    if len(turns) >= 2:
+        return turns, "octane transcript"
+
     turns = _from_stream(html, max_turn_chars)
     if len(turns) >= 2:
         return turns, "reactRouter stream"
@@ -340,6 +396,7 @@ def fetch(url: str, timeout: int = 30, *, max_turn_chars: int = MAX_TURN_CHARS) 
 
     request = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
+        "Accept": ACCEPT,
         "Accept-Language": "ko,en;q=0.8",
     })
     try:
