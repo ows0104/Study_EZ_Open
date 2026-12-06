@@ -9,7 +9,8 @@ export function StudyNav() {
   return <header className="study-nav">
     <nav aria-label="학습 화면 이동">
       <button className="is-quiet" onClick={() => location.key === "default" ? navigate("/") : navigate(-1)}>← 뒤로</button>
-      <Link to="/">캘린더</Link>
+      <Link to="/today">오늘</Link>
+      <Link to="/calendar">캘린더</Link>
       <Link to="/study">강의 목록</Link>
     </nav>
     <div className="study-nav-tools">

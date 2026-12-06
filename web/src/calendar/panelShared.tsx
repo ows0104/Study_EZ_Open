@@ -24,8 +24,26 @@ export function PanelGroup({
   note,
   fold = false,
   onOpenChange,
+  state,
+  next = false,
+  step,
+  when,
+  done = false,
+  sub = false,
   children,
 }: {
+  /** 앞 단계와 같은 묶음의 둘째 줄(예습 퀴즈·복습 대화). 번호를 새로 세지 않는다. */
+  sub?: boolean;
+  /** 단계인가. 머리 앞에 번호 동그라미가 서고 단계끼리 세로선으로 이어진다(강의 패널, 2026-12-06 「플로우가 안 보여」). 번호는 CSS가 센다 — 족보가 없는 칸에서도 빈 번호가 안 생긴다. */
+  step?: boolean;
+  /** 언제 하는 단계인가 — 「수업 전」·「수업 후」·「시험 전」. */
+  when?: string;
+  /** 끝난 단계. 번호 자리에 ✓가 선다. */
+  done?: boolean;
+  /** 머리 오른쪽의 상태 한 줄(「20문제 중 8문제」·「끝」). 어디까지 했는지를 단추를 읽지 않고 안다(2026-12-06-panel-names-guide). */
+  state?: ReactNode;
+  /** 지금 할 단계. 머리에 「다음」이 붙는다. 패널에서 하나만 선다. */
+  next?: boolean;
   /**
    * `is-preview` · `is-pre` · `is-main` · `is-review`. 색은 CSS 가 고른다.
    *
@@ -46,26 +64,30 @@ export function PanelGroup({
   /* 접는 쪽은 `<details>` 다. 여닫힌 상태를 React 가 들면 패널이 칸을 갈아탈
      때마다 「열어 둔 것을 닫을까」를 따로 정해야 하는데, 브라우저의 것을 쓰면
      칸을 닫을 때 같이 사라지고 다시 열면 접힌 채로 뜬다 - 여기서 바라는 그대로다. */
+  const head = (
+    <>
+      {step ? <i className="panel-step-num" aria-hidden="true">{done ? "✓" : ""}</i> : null}
+      <span>{title}</span>
+      {when ? <span className="panel-step-when">{when}</span> : null}
+      {next ? <em className="panel-group-next">다음</em> : null}
+      {note ? <small>{note}</small> : null}
+      {state ? <span className="panel-group-state">{state}</span> : null}
+    </>
+  );
   if (fold) {
     return (
       <details className={`panel-group is-${tone} is-fold`} onToggle={e => {
         if (e.target === e.currentTarget) onOpenChange?.(e.currentTarget.open);
       }}>
-        <summary className="panel-group-head">
-          <span>{title}</span>
-          {note ? <small>{note}</small> : null}
-        </summary>
+        <summary className="panel-group-head">{head}</summary>
         {children}
       </details>
     );
   }
 
   return (
-    <section className={`panel-group is-${tone}`}>
-      <h3 className="panel-group-head">
-        <span>{title}</span>
-        {note ? <small>{note}</small> : null}
-      </h3>
+    <section className={`panel-group is-${tone}${next ? " is-next" : ""}${step ? " is-step" : ""}${done ? " is-done" : ""}${sub ? " is-sub" : ""}`}>
+      <h3 className="panel-group-head">{head}</h3>
       {children}
     </section>
   );

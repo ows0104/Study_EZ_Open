@@ -23,7 +23,7 @@ export function RootSummaryPanel({summary:s}:{summary:RootSummary}) {
   const c=s.cards;
   if(!c)return null;
   const rows:[string,number][]=[['안 본 카드',c.unseen],['익히는 중',c.recognized],['회상 가능',c.retrieving+c.retained]];
-  return <section className="mq-summary" aria-label="Main Quiz 학습 현황">
+  return <section className="mq-summary" aria-label="복습 퀴즈 학습 현황">
     <p className="mq-summary-line">전체 카드 {c.total}장 · 본 카드 {c.total-c.unseen}장</p>
     <dl>{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <p className="bank-note">본 카드는 답을 확인했거나 평가한 카드, 회상 가능은 마지막 평가에서 스스로 떠올린 카드입니다.</p>
@@ -87,7 +87,7 @@ export function RootToday({info,onStart,onExtra,disabled,mapDisabled=disabled,st
   return <section className="mq-start">
     <header className="page-head mq-head">
       <div>
-        <p className="mq-kicker">{onBack&&<button type="button" className="quiz-back" onClick={onBack}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>뒤로</button>}<span className="mq-badge">Main-Quiz</span>{lectureLink&&<Link to={lectureLink}>강의 자료 보기</Link>}</p>
+        <p className="mq-kicker">{onBack&&<button type="button" className="quiz-back" onClick={onBack}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>뒤로</button>}<span className="mq-badge">복습 퀴즈</span>{lectureLink&&<Link to={lectureLink}>강의 자료 보기</Link>}</p>
         <h1>{info.title}</h1>
       </div>
       <div className="mq-head-actions">
@@ -112,7 +112,10 @@ export function RootToday({info,onStart,onExtra,disabled,mapDisabled=disabled,st
         <div className="mq-today-text">
           <h2>{done?<><Icon.check/>오늘 학습 완료!</>:'오늘 추천'}</h2>
           <p>{done?'오늘 풀 카드를 모두 마쳤습니다.':!p.tasks.length?'지금 추천할 과제가 없습니다.'
-            :q?.newToday!==undefined?<>새 카드 <b>{q.newToday.toLocaleString('ko-KR')}</b>장 · 복습 <b>{q.reviewDue.toLocaleString('ko-KR')}</b>장</>
+            :q?.newToday!==undefined?<>새 카드 <b>{q.newToday.toLocaleString('ko-KR')}</b>장 · 복습 <b>{q.reviewDue.toLocaleString('ko-KR')}</b>장
+              {/* 시작 단추의 수는 오늘 계획 전체다. 새 카드도 복습도 아닌 카드(끌어온 선행, 보기만 하고 평가하지 않은 카드)가 있으면
+                  두 수의 합과 달라 보였다 — 나머지를 적어 단추의 수와 맞춘다(2026-12-06-panel-names-guide). */}
+              {!info.sessionId&&p.tasks.length>q.newToday+q.reviewDue&&<span title="끌어온 선행 문항, 보기만 하고 아직 평가하지 않은 카드입니다."> · 그 밖 <b>{(p.tasks.length-q.newToday-q.reviewDue).toLocaleString('ko-KR')}</b>장</span>}</>
             :<>오늘 카드 <b>{p.tasks.length.toLocaleString('ko-KR')}</b>장</>}</p>
           {done&&onExtra&&<small>추가 학습은 본 카드를 기억이 약한 것부터 다시 냅니다.</small>}
           <small>{p.deadline?`첫 학습 목표일 ${p.deadline}${p.days!==null&&p.days<=0?' · 목표일 지남':''}`:'시험일 미정 · 준비된 새 범위와 필요한 복습을 추천합니다.'}</small>

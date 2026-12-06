@@ -128,7 +128,7 @@ export function BankBatchPage() {
           : "선택한 강의의 새 카드와 예정된 복습을 모두 평가했습니다."}</p>
         {paused ? <button onClick={() => setPaused(false)}>이어서 학습</button> : null}{" "}
         {queue.undoToken ? <button disabled={undoBusy} onClick={() => void undo()}>마지막 평가 되돌리기 <kbd>Z</kbd></button> : null}{" "}
-        <Link to="/">캘린더로</Link>
+        <Link to="/calendar">캘린더로</Link>
       </div>}
   </>;
 

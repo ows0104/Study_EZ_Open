@@ -54,7 +54,25 @@ export function PreviewAction({
   base,
   onError,
   trailing,
+  state,
+  next,
+  setup = true,
+  compact = false,
+  toolsOnly = false,
 }: {
+  /** 참이면 단계 줄 없이 대화 도구(공통·개인 대화 카드, 만들기, 프롬프트·링크, 설치 안내)만 그린다 — 강의 패널의 「더 보기」 안. */
+  toolsOnly?: boolean;
+  /**
+   * 강의 패널의 단계 꼴(2026-12-06 사용자 「정보와 버튼이 너무 많고 플로우가 안 보여」).
+   * 늘 보이는 것은 퀴즈 단추 하나와 대화를 여는 글자 링크다. 대화 만들기·프롬프트·링크 고치기·설치 안내는
+   * 패널의 「더 보기」 안에 `toolsOnly`로 따로 선다.
+   */
+  compact?: boolean;
+  /** 머리 오른쪽 상태 한 줄과 「다음」 표시(강의 패널). */
+  state?: ReactNode;
+  next?: boolean;
+  /** 거짓이면 브리지 설치 안내를 여기 두지 않는다 — 강의 패널이 아래에 한 번만 둔다. */
+  setup?: boolean;
   lecture: LectureRef;
   detail: LectureDetail;
   base: string;
@@ -77,6 +95,8 @@ export function PreviewAction({
   const sharedPromptStore = useSharedPreviewPrompt(isAdmin);
   const lectureId = `${lecture.subject}/${lecture.runId}`;
   const notesPrev = detail.files.find((file) => file.kind === "notes_prev");
+  /** 강의 패널 「더 보기」 안의 도구 칸. 단계 줄(예습 대화·예습 퀴즈)은 패널이 직접 그린다. */
+  const frame = (inner: ReactNode) => <div className="step-tools"><h4>예습 대화 만들기 · 고치기</h4>{inner}</div>;
 
   /* **관리자는 여기서 링크를 손으로 넣고 고친다(2026-09-21 관리자 지시).** 그
      전까지 이 자리는 확장이 만들어 준 것만 받았고, 손으로 넣는 칸은 `/admin` 의
@@ -182,8 +202,8 @@ export function PreviewAction({
      서느냐뿐이다 — 설치 안내이거나, 설치조차 못 하는 기기면 한 줄짜리 설명이다. */
   if (!extensionInstalled()) {
     const canInstall = extensionPossible();
-    return (
-      <PanelGroup tone="preview" title="예습" note="강의 전에 읽는 대화">
+    const inner = (
+      <>
         <div className="panel-pair">
           {detail.preview?.shareUrl ? (
             <SharedOpen
@@ -202,7 +222,7 @@ export function PreviewAction({
           ) : (
             <Empty name="개인 대화" note={canInstall ? "확장을 설치하면 만듭니다" : "컴퓨터에서 만듭니다"} />
           )}
-          {trailing}
+          {compact || toolsOnly ? null : trailing}
         </div>
         {linkTool || sharedPromptTool ? <div className="panel-aside">{linkTool}{sharedPromptTool}</div> : null}
         {sharedPromptEditor}
@@ -210,7 +230,7 @@ export function PreviewAction({
         {linkEditor}
         {savedNote}
         {canInstall ? (
-          <ExtensionSetup />
+          setup ? <ExtensionSetup /> : null
         ) : (
           /* 설치 단추를 못 누르는 기기에 설치 카드를 세우지 않는다. 대신 왜 만들기가
              여기 없는지를 한 줄로 적는다 — 없는 이유를 안 적으면 「고장」으로 읽힌다. */
@@ -219,6 +239,12 @@ export function PreviewAction({
             여기서는 컴퓨터에서 만들어 둔 링크를 엽니다.
           </p>
         )}
+      </>
+    );
+    if (compact || toolsOnly) return frame(inner);
+    return (
+      <PanelGroup tone="preview" title="예습" note="강의 전에 읽는 대화" state={state} next={next}>
+        {inner}
       </PanelGroup>
     );
   }
@@ -293,12 +319,12 @@ export function PreviewAction({
     <Empty name="개인 대화" note="예습 필기 대기" />
   );
 
-  return (
-    <PanelGroup tone="preview" title="예습">
+  const inner = (
+    <>
       <div className="panel-pair">
         {shared}
         {personal}
-        {trailing}
+        {compact || toolsOnly ? null : trailing}
       </div>
       <div className="panel-aside">
         {linkTool}
@@ -309,7 +335,7 @@ export function PreviewAction({
       {savedNote}
       {sharedPromptEditor}
 
-      {canMake ? <ExtensionSetup /> : null}
+      {canMake && setup ? <ExtensionSetup /> : null}
 
       {askingRemake !== null ? (
         <RemakeConfirm
@@ -325,6 +351,12 @@ export function PreviewAction({
       {showPrompt ? (
         <PromptEditor store={promptStore} detail={detail} provider={provider} onProvider={setProvider} />
       ) : null}
+    </>
+  );
+  if (compact || toolsOnly) return frame(inner);
+  return (
+    <PanelGroup tone="preview" title="예습" state={state} next={next}>
+      {inner}
     </PanelGroup>
   );
 }

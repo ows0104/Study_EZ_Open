@@ -152,7 +152,7 @@ export function LecturePage() {
             className="resource is-primary"
             to={quizHref("pre", { subject, runId })}
           >
-            <strong>Pre-Quiz 풀기</strong>
+            <strong>예습 퀴즈 풀기</strong>
             <small>{quizNote(quiz)}</small>
           </Link>
         ) : null}

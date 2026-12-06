@@ -28,14 +28,14 @@ export function BankStudyPage() {
   const {entry,error}=useMainQuizEntry(subject,runId,!legacy);
   if(legacy)return <LegacyBankStudyPage key={scope}/>;
   if(error)return <p role="alert" className="notice is-error">{error}</p>;
-  if(!entry)return <p className="notice" role="status">Main-Quiz를 불러오는 중…</p>;
+  if(!entry)return <p className="notice" role="status">복습 퀴즈를 불러오는 중…</p>;
   return entry.mode==='structured'?<RootLearningPage/>:<NoMainQuiz subject={subject} runId={runId}/>;
 }
 
 function NoMainQuiz({ subject, runId }: { subject: string; runId: string }) {
   return (
     <section className="quiz bank-start">
-      <p className="notice">이 강의의 Main-Quiz가 아직 열리지 않았습니다.</p>
+      <p className="notice">이 강의의 복습 퀴즈가 아직 열리지 않았습니다.</p>
       <p className="bank-note"><Link to={lectureHref({ subject, runId })}>강의로 돌아가기</Link>
         {" · "}<Link to={`/bank/${encodeURIComponent(subject)}/${encodeURIComponent(runId)}?legacy=1`}>옛 Quiz Bank 기록 보기</Link></p>
     </section>
@@ -74,7 +74,7 @@ function LegacyBankStudyPage() {
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
   }, [load, solving]);
-  useEffect(() => { document.title = "Main-Quiz · Study_EZ"; }, []);
+  useEffect(() => { document.title = "복습 퀴즈 · Study_EZ"; }, []);
   const onFinished = useCallback((summary: BankSession | null) => {
     setFinished(summary);
     setSolving(false);
@@ -85,7 +85,7 @@ function LegacyBankStudyPage() {
   if (error) return <p className="notice is-error">{error}</p>;
   if (unavailable || (info && !info.summary.usable)) return (
     <section className="quiz bank-start">
-      <h2>Main-Quiz</h2>
+      <h2>복습 퀴즈</h2>
       <p>아직 공개된 문제가 없습니다.</p>
       <ConnectionEntry subject={subject} runId={runId}/>
       {admin&&<RootGenerationPanel subject={subject} runId={runId} onPublished={()=>window.location.reload()}/>}

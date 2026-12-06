@@ -1,9 +1,17 @@
 import { useState } from "react";
 import { ACCENTS, loadAccent, saveAccent, type AccentId } from "../theme";
+import { useStartScreen, type StartScreen } from "../today/startScreen";
+import "../today/today.css";
 
-/** 설정(2026-11 개편). 지금은 색 조합 하나. 고르면 바로 바뀌고 이 기기에 남는다. */
+const START_SCREENS: { id: StartScreen; name: string; sub: string }[] = [
+  { id: "today", name: "오늘", sub: "오늘 할 일을 순서대로" },
+  { id: "calendar", name: "캘린더", sub: "이번 주 시간표" },
+];
+
+/** 설정(2026-11 개편). 시작 화면(2026-12-06)과 색 조합. 고르면 바로 바뀌고 이 기기에 남는다. */
 export function SettingsPage({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const [accent, setAccent] = useState<AccentId>(loadAccent);
+  const [start, setStart] = useStartScreen();
   return (
     <div className="settings-page">
       <header className="page-head">
@@ -12,6 +20,19 @@ export function SettingsPage({ email, onSignOut }: { email: string; onSignOut: (
           <p className="page-sub">{email}</p>
         </div>
       </header>
+
+      <section className="settings-section">
+        <h2>시작 화면</h2>
+        <div className="start-screen-list" role="radiogroup" aria-label="시작 화면">
+          {START_SCREENS.map(s => (
+            <button key={s.id} type="button" role="radio" aria-checked={s.id === start}
+              className="accent-option" onClick={() => setStart(s.id)}>
+              <span className="accent-name">{s.name}</span>
+              <small>{s.sub}</small>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="settings-section">
         <h2>색 조합</h2>

@@ -22,6 +22,7 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 
 | 할 일 | 시작할 파일 |
 |---|---|
+| 「오늘」(오늘 할 일 순서·시작 화면 고르기) | [web/src/today](../web/src/today), [설계](changes/2026-12-06-today-home/spec.md) |
 | 캘린더·강의 패널 | [web/src/calendar](../web/src/calendar), [web/src/types/lectures.ts](../web/src/types/lectures.ts) |
 | 덱 생성 진행 표시 | [DeckSlot.tsx](../web/src/calendar/DeckSlot.tsx), [jobProgress.ts](../web/src/jobProgress.ts) |
 | 기존 예습·복습 풀이 | [web/src/lecture](../web/src/lecture), [server/app/srs.py](../server/app/srs.py) |

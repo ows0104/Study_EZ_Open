@@ -27,7 +27,7 @@ export function RootEntry({subject,runId}:{subject:string;runId:string}) {
   const admin=useMe()?.isAdmin;
   useEffect(()=>{let live=true;api<RootOverview>(endpoint(subject,runId)).then(v=>{if(live)setInfo(v);}).catch(()=>{});return()=>{live=false;};},[subject,runId]);
   if(!info&&!admin)return null;
-  return <p className="root-entry"><Link to={href(subject,runId)}>Main Quiz · 학습 현황과 오늘 추천 →</Link>
+  return <p className="root-entry"><Link to={href(subject,runId)}>복습 퀴즈 · 학습 현황과 오늘 추천 →</Link>
     {info?.questionProgress&&<span> 본 카드 {info.questionProgress.total-info.questionProgress.unseen}/{info.questionProgress.total} · 회상 가능 {info.questionProgress.retrieving+info.questionProgress.retained}</span>}</p>;
 }
 
@@ -82,7 +82,7 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const {ensure,forget}=frames;
   useEffect(()=>{if(view&&!view.finished)ensure(view.position,view.count);},[view?.sessionId,view?.position,view?.count,view?.finished,ensure]);
   // 어디서 들어와도 정리 화면이 먼저다(2026-11-12). 진행 중 회차도 「오늘 학습 재개」로 이어 푼다.
-  useEffect(()=>{void refresh().catch(e=>setError(e instanceof ApiError&&e.status===404?'아직 공개된 Main Quiz 학습 자료가 없습니다. 기존 문제를 이용하거나 자료 준비를 기다려 주세요.':e.message));},[base]);
+  useEffect(()=>{void refresh().catch(e=>setError(e instanceof ApiError&&e.status===404?'아직 공개된 복습 퀴즈가 없습니다. 기존 문제를 이용하거나 자료 준비를 기다려 주세요.':e.message));},[base]);
   /** What the server will show once this event is stored, drawn from prepared frames. null: wait for it. */
   function predict(current:RootView,action:RootAction):RootView|null {
     const version=current.version+1;
@@ -230,7 +230,7 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const mapLabel=mapKind==='question'?'문항 지도':'개념 지도';
   const toConcept=(data:RootMapData)=>data.conceptMap===false?undefined:()=>setMapKind('concept');
   const mapBack=()=>{if(mapEntry.current)leave();else setTab('learn');};
-  useEffect(()=>{document.title='Main-Quiz · Study_EZ';},[]);
+  useEffect(()=>{document.title='복습 퀴즈 · Study_EZ';},[]);
   useNoteLecture(info?.title);
   async function reload() {
     if(view)await loadSession(view.sessionId);
@@ -297,6 +297,6 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
       :<RootMap map={map} summary={info.summary} title={info.title} backTo={mapEntry.current?'back':'today'} onBack={mapBack}/>:<p className="notice" role="status">{mapLabel}를 불러오는 중…</p>
     :info?<RootToday info={info} disabled={writes.blocked||advancing} mapDisabled={advancing||writes.blocked&&!!info.sessionId} starting={advancing} onStart={order=>{if(!focusing)void begin(order);}} onExtra={()=>void extra()} onMap={()=>void showMap()}
       onFocus={(tiers,prereqs,unseenFirst)=>void changeFocus(tiers,prereqs,unseenFirst)} focusing={focusing} lectureLink={lectureHref({subject,runId})} questionsLink={`${href(subject,runId)}/roots/questions`} admin={adminTools}
-      resumeCount={info.sessionId&&openLeft?.id===info.sessionId?openLeft.left:undefined} onBack={leave}/>:!error&&<><p className="notice" role="status">Main-Quiz를 불러오는 중…</p>{adminTools}</>}
+      resumeCount={info.sessionId&&openLeft?.id===info.sessionId?openLeft.left:undefined} onBack={leave}/>:!error&&<><p className="notice" role="status">복습 퀴즈를 불러오는 중…</p>{adminTools}</>}
   </main>;
 }

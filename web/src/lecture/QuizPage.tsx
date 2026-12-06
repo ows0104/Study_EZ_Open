@@ -12,8 +12,8 @@ import { PreQuiz } from "./PreQuiz";
 /** 갈래마다 다른 것은 이름과 다음에 확인할 자료뿐이다. */
 const LOOK: Record<QuizKind, { title: string; next: string }> = {
   pre: {
-    title: "Pre-Quiz",
-    next: "필기와 Main-Quiz",
+    title: "예습 퀴즈",
+    next: "필기와 복습 퀴즈",
   },
   main: {
     title: "기존 Main-Quiz",

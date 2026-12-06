@@ -21,7 +21,7 @@ export function DailyGoal({ plan, showMain = false, collapsible = false, onConti
       {plan.unlearnedRemaining ? <p className="daily-goal-message">미학습 {plan.unlearnedRemaining}문항은 다음날 학습하거나 지금 이어서 풀 수 있어요.</p> : null}
       <p className="daily-goal-message">다른 강의를 선택하거나 이 강의를 이어서 공부할 수 있어요.</p>
       <div className="daily-goal-actions">
-        <Link className="daily-goal-main" to="/">다른 강의 학습하러 가기 <small>Main 캘린더로</small></Link>
+        <Link className="daily-goal-main" to="/calendar">다른 강의 학습하러 가기 <small>Main 캘린더로</small></Link>
         {onContinue ? <button className="daily-goal-continue" disabled={busy} onClick={onContinue}>
           {busy ? "여는 중…" : "이 강의 더 공부하기"}
         </button> : null}

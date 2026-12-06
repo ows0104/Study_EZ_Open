@@ -10,7 +10,14 @@ import type { JokboSummary } from "../types/jokbo";
  * **시간표 칸에 붙는다.** 올해 필기가 아직 없어 강의(Lecture)가 없는 칸에서도 족보는 있다.
  * 족보가 없는 칸(404)에서는 칸 자체를 그리지 않는다.
  */
-export function JokboAction({ eventId }: { eventId: string }) {
+export function JokboAction({ eventId, step }: {
+  eventId: string;
+  /**
+   * 강의 패널의 단계 줄에 맞춰 선다. 맨 아래 묶음이다
+   * (2026-12-06 사용자: 예습 대화 → 예습 퀴즈 → 수업 → 복습 퀴즈 → 복습 대화 → 족보).
+   */
+  step?: boolean;
+}) {
   const [summary, setSummary] = useState<JokboSummary | null>(null);
 
   useEffect(() => {
@@ -26,20 +33,19 @@ export function JokboAction({ eventId }: { eventId: string }) {
   }, [eventId]);
 
   if (!summary) return null;
-  const other = summary.otherItems + summary.unknownItems;
   return (
-    <section className="panel-group is-jokbo">
+    <section className={`panel-group is-jokbo${step ? " is-step" : ""}`}>
       <h3 className="panel-group-head">
+        {step ? <i className="panel-step-num" aria-hidden="true" /> : null}
         <span>족보</span>
         {summary.audience === "admin" ? <em className="jokbo-admin-tag">관리자만</em> : null}
+        {step ? null : <span className="panel-group-state">{summary.items}문제</span>}
       </h3>
-      <Link className="action-button is-quiz is-jokbo" to={jokboHref(eventId)}>
-        ▶ 족보 퀴즈<b>{summary.items}</b>
-      </Link>
-      <p className="jokbo-split">
-        <span>같은 교수 <b>{summary.sameItems}</b></span>
-        <span>다른 교수 <b>{other}</b></span>
-      </p>
+      <div className="step-row">
+        <Link className="action-button is-quiz is-jokbo" to={jokboHref(eventId)}>
+          {step ? "▶ 풀기" : "▶ 족보 퀴즈"}
+        </Link>
+      </div>
     </section>
   );
 }

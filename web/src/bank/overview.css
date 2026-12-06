@@ -236,3 +236,27 @@
 .study-overview .list-go button:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .study-overview .list-go button:disabled { background: var(--surface-2); color: #c4c4c4; cursor: default; }
 .list-go svg { width: 13px; height: 13px; }
+/* 간단히(기본) / 자세히(2026-12-06-panel-names-guide). 간단히: 번호 · 강의 · 새 카드 · 복습 · 학습률 · 시작.
+   자세히는 전과 같은 표(전체 · 네 단계 · 복습 · 학습률)이고 「새 카드」 열은 없다. */
+.list-switches { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; }
+.study-overview:not(.is-simple) .list-row > .is-fresh, .study-overview:not(.is-simple) .list-go-label { display: none; }
+.study-overview.is-simple .is-detail, .study-overview.is-simple .list-row > .is-total, .study-overview.is-simple .list-row > .is-stage { display: none; }
+.study-overview.is-simple .list-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 18px; }
+.study-overview.is-simple .list-table { --cols: 28px 40px minmax(140px, 1fr) repeat(3, minmax(48px, 72px)) 92px; }
+.study-overview.is-simple .list-row > .is-fresh.is-on { color: #ef5f55; font-weight: 700; }
+.study-overview.is-simple .list-go button { display: inline-flex; align-items: center; width: auto; gap: 5px; padding: 0 12px 0 10px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+@container (max-width: 640px) {
+  .study-overview.is-simple .list-table { --cols: 24px 18px minmax(0, 1fr) repeat(3, minmax(28px, 38px)) 36px; }
+  .study-overview.is-simple .list-row { gap: 0 6px; padding: 0 4px; }
+  .study-overview.is-simple .list-title strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
+  .study-overview.is-simple .list-go-label { display: none; }
+  .study-overview.is-simple .list-go button { display: grid; width: 28px; padding: 0; }
+}
+@media (max-width: 640px) {
+  .study-overview.is-simple .list-table { --cols: 24px 18px minmax(0, 1fr) repeat(3, minmax(28px, 38px)) 36px; }
+  .study-overview.is-simple .list-row { gap: 0 6px; padding: 0 4px; }
+  .study-overview.is-simple .list-title strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
+  .study-overview.is-simple .list-go-label { display: none; }
+  .study-overview.is-simple .list-go button { display: grid; width: 28px; padding: 0; }
+  .study-overview.is-simple .list-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
