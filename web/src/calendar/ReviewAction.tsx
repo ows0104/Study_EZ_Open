@@ -68,7 +68,7 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
     }
   }
 
-  const inner = (
+  const control = (
     <>
       {/* C안(2026-11-07): 왼쪽은 처음엔 만들기(＋), 그 뒤엔 열기(↗). ▾에 새 대화 만들기·내 프롬프트 수정. */}
       {saved ? (
@@ -89,12 +89,20 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
           }
           onPrompt={() => setShowPrompt(open => !open)} promptOpen={showPrompt}
           onLink={() => setShowLink(open => !open)} linkOpen={showLink} />
+      ) : compact ? (
+        /* 단계 줄에서는 오른쪽 단추 자리다. 왜 못 누르는지를 단추 글이 말한다. */
+        <span className="action-button is-disabled" aria-disabled="true">
+          {!notes ? "강의록 대기" : extensionPossible() ? "＋ 만들기" : "컴퓨터에서 만들기"}
+        </span>
       ) : (
         <ActionCard shape="is-key is-faint is-empty"
           hit={<span className="panel-action-hit"><strong>개인 대화</strong>
             <small>{!notes ? "올해 강의록 대기" : extensionPossible() ? "확장을 설치하면 만듭니다" : "컴퓨터에서 만듭니다"}</small></span>} />
       )}
-      {compact || toolsOnly ? null : trailing}
+    </>
+  );
+  const extras = (
+    <>
       {showLink ? <MyLinkEditor lecture={lecture} kind="review" current={saved} onDone={() => setShowLink(false)} /> : null}
       {promptStore.error && !showPrompt ? <p className="prompt-editor-error">{promptStore.error}</p> : null}
       {showPrompt ? <PromptEditor store={promptStore} detail={detail} provider={provider} onProvider={setProvider}
@@ -102,13 +110,16 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
       {notes && !saved && setup ? <ExtensionSetup /> : null}
     </>
   );
+  const inner = <>{control}{compact || toolsOnly ? null : trailing}{extras}</>;
   if (toolsOnly) return <div className="step-tools"><h4>복습 대화</h4>{inner}</div>;
   if (compact) {
     /* 강의 패널의 마지막 단계 — 「어려우면 복습 대화도 추가」(2026-12-06 사용자의 학습 순서). 만드는 데 브리지가 필요한
        단계는 여기뿐이라 설치 안내도 여기 선다. */
     return (
       <PanelGroup tone="review" title="복습 대화" step sub state={state} next={next}>
-        <div className="step-row">{inner}</div>
+        <div className="step-row">{control}</div>
+        {/* 편집칸과 브리지 설치 안내는 줄 아래에 폭 전체로. */}
+        <div className="step-extras">{extras}</div>
       </PanelGroup>
     );
   }

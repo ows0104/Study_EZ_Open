@@ -2654,7 +2654,6 @@ button.event-panel-note:hover {
 .event-panel .panel-group.is-step .panel-step-num { top: 11px; }
 .event-panel .panel-group.is-step:has(+ .panel-group.is-step)::before,
 .event-panel .panel-group.is-step:has(+ .step-class)::before { top: 38px; bottom: -8px; }
-.event-panel .panel-group.is-step:has(> .step-row > .chat-split, > .step-row > .panel-action) { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
 .step-class { padding: 2px 0 2px 36px; }
 
 /* 묶음 셋(2026-12-06 사용자): 1 예습 대화·예습 퀴즈 / (수업 점선) / 2 족보 / 3 복습 퀴즈·복습 대화.
@@ -2668,3 +2667,8 @@ button.event-panel-note:hover {
 .step-class { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 0; }
 .step-class::before, .step-class::after { content: ""; position: static; flex: 1; width: auto; height: 0; border-top: 1.5px dashed var(--line-strong); background: none; }
 .step-class span { padding: 0; background: none; }
+
+/* 복습 대화도 단추가 오른쪽이다(2026-12-06 사용자). 편집칸·설치 안내만 줄 아래로 내려간다. */
+.step-extras { grid-column: 1 / -1; }
+.step-extras:empty { display: none; }
+.step-extras > .panel-steps { margin: 8px 0 0; padding-left: 0; }
