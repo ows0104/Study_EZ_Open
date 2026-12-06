@@ -18,7 +18,6 @@ import {
 } from "../lecture/previewPrompt";
 import { PromptEditor } from "./PromptEditor";
 import { MyLinkEditor } from "./MyLinkEditor";
-import { usePreviewPrompt } from "../lecture/usePreviewPrompt";
 import { readSharedPreviewPrompt, useSharedPreviewPrompt } from "../lecture/useSharedPreviewPrompt";
 import { previewProviderLabels, previewProviders, type LectureDetail, type LectureRef, type PreviewProvider } from "../types/lectures";
 import { useMe } from "../useMe";
@@ -80,9 +79,8 @@ export function PreviewAction({
   /** 같은 줄 끝에 붙는 버튼(2026-11 개편: 「예습 퀴즈」). */
   trailing?: ReactNode;
 }) {
-  const [busy, setBusy] = useState<"shared" | "personal" | "">("");
+  const [busy, setBusy] = useState<"shared" | "">("");
   const [askingRemake, setAskingRemake] = useState<boolean | null>(null);
-  const [showPrompt, setShowPrompt] = useState(false);
   const [showSharedPrompt, setShowSharedPrompt] = useState(false);
   const [showLinks, setShowLinks] = useState(false);
   const [showMyLink, setShowMyLink] = useState(false);
@@ -90,7 +88,6 @@ export function PreviewAction({
   const [provider, setProvider] = useState<PreviewProvider>(() =>
     detail.myPreview?.provider || detail.preview?.provider || "chatgpt"
   );
-  const promptStore = usePreviewPrompt();
   const isAdmin = Boolean(useMe()?.isAdmin);
   const sharedPromptStore = useSharedPreviewPrompt(isAdmin);
   const lectureId = `${lecture.subject}/${lecture.runId}`;
@@ -163,16 +160,18 @@ export function PreviewAction({
    * 확장이 자료를 첨부하고 프롬프트를 채운다. 여기서는 어느 자료를 어느 강의로,
    * 어느 몫으로 여는지만 넘긴다 — 서명 URL은 수명이 짧아 누른 순간에 받는다.
    */
-  async function start(mode: "shared" | "personal", autoSend: boolean) {
+  /* 개인 예습 대화 만들기는 뺐다(2026-12-06 사용자 「개인 예습 대화 만들기 버튼은 빼주고」 — 학생 사용 거의 0).
+     개인 대화는 공통 대화에서 이어 물을 때 확장이 갈라진 대화를 저장해 생긴다. 여기서 만드는 것은 공통 대화뿐이다. */
+  async function start(mode: "shared", autoSend: boolean) {
     if (!notesPrev) return;
     if (detail.previewSource?.attachmentNeedsReview) {
       onError("선택한 예습 필기가 아직 준비되지 않았습니다. 자료 갱신 후 다시 시작하세요.");
       return;
     }
     setBusy(mode);
-    notePreviewAction(base, mode === "personal" ? "create" : "screate");
+    notePreviewAction(base, "screate");
     try {
-      const template = mode === "shared" ? await readSharedPreviewPrompt() : promptStore.template;
+      const template = await readSharedPreviewPrompt();
       const files = await previewFiles(base, detail);
       await requestPreview({
         requestId: `${lecture.runId}-${performance.now()}`,
@@ -217,10 +216,9 @@ export function PreviewAction({
           )}
           {detail.myPreview?.conversationUrl ? (
             <ChatSplit tone="pre" linked main={<PersonalLink url={detail.myPreview.conversationUrl} base={base} />}
-              onPrompt={() => setShowPrompt(open => !open)} promptOpen={showPrompt}
-      onLink={() => setShowMyLink(open => !open)} linkOpen={showMyLink} />
+              onLink={() => setShowMyLink(open => !open)} linkOpen={showMyLink} />
           ) : (
-            <Empty name="개인 대화" note={canInstall ? "확장을 설치하면 만듭니다" : "컴퓨터에서 만듭니다"} />
+            <Empty name="개인 대화" note={canInstall ? "확장을 설치하고 공통 대화에서 이어 물으면 남습니다" : "컴퓨터에서 공통 대화에 이어 물으면 남습니다"} />
           )}
           {compact || toolsOnly ? null : trailing}
         </div>
@@ -297,26 +295,15 @@ export function PreviewAction({
     <Empty name="공통 대화" note="아직 없습니다" />
   );
 
-  /* 개인 링크 — 사람마다 하나. 프롬프트도 자기 것으로 묻는다. */
-  /* 개인 대화 — C안(2026-11-07): 왼쪽은 처음엔 만들기(＋), 그 뒤엔 열기(↗). ▾에 새 대화 만들기·내 프롬프트 수정. */
-  const makeDisabled = Boolean(busy) || !compatible || !promptStore.loaded;
+  /* 개인 대화 — 공통 대화에서 이어 물은 내 대화(확장이 저장). 있으면 열기(↗), 없으면 어떻게 생기는지 적는다.
+     ▾에는 「링크 수정」만 남는다 — 자동 저장이 안 됐을 때 손으로 넣는다(2026-11-13). */
   const personal = detail.myPreview?.conversationUrl ? (
     <ChatSplit tone="pre" linked main={<PersonalLink url={detail.myPreview.conversationUrl} base={base} />}
-      onRemake={canMake ? () => void start("personal", false) : undefined} remakeDisabled={makeDisabled}
-      onPrompt={() => setShowPrompt(open => !open)} promptOpen={showPrompt}
-      onLink={() => setShowMyLink(open => !open)} linkOpen={showMyLink} />
-  ) : canMake ? (
-    <ChatSplit tone="pre"
-      main={
-        <button type="button" className="chat-split-main" aria-label="개인 대화 만들기" disabled={makeDisabled}
-          onClick={() => void start("personal", false)}>
-          <span aria-hidden="true">＋</span>{busy === "personal" ? "여는 중…" : "개인 대화"}
-        </button>
-      }
-      onPrompt={() => setShowPrompt(open => !open)} promptOpen={showPrompt}
       onLink={() => setShowMyLink(open => !open)} linkOpen={showMyLink} />
   ) : (
-    <Empty name="개인 대화" note="예습 필기 대기" />
+    <ChatSplit tone="pre"
+      main={<span className="chat-split-main" title="공통 대화를 열어 이어 물으면 그 대화가 여기 남습니다">개인 대화 없음</span>}
+      onLink={() => setShowMyLink(open => !open)} linkOpen={showMyLink} />
   );
 
   const inner = (
@@ -347,9 +334,6 @@ export function PreviewAction({
           }}
           onCancel={() => setAskingRemake(null)}
         />
-      ) : null}
-      {showPrompt ? (
-        <PromptEditor store={promptStore} detail={detail} provider={provider} onProvider={setProvider} />
       ) : null}
     </>
   );

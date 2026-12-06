@@ -46,7 +46,11 @@ window.fetch = async (input, init) => {
   else if (url.pathname === "/api/lectures/subject/run-0") result = {
     subject: "subject", runId: "run-0", uid: "one", date: "2026-10-16", slot: 1, slotEnd: 1,
     startTime: "09:00", title: "시간표 강의 0", professors: [], author: "", version: null, course: "과목",
-    files: [], preview: null, myPreview: null, myReview: null, prequiz: null, mainquiz: null,
+    files: [],
+    // ?share = 공통 대화만, ?chat = 공통 대화 + 거기서 이어 물은 내 대화(2026-12-06 예습 대화 줄 검사)
+    preview: options.has("share") || options.has("chat") ? { provider: "chatgpt", shareUrl: "https://chatgpt.com/share/common-0" } : null,
+    myPreview: options.has("chat") ? { provider: "chatgpt", conversationUrl: "https://chatgpt.com/c/mine-0" } : null,
+    myReview: null, prequiz: null, mainquiz: null,
     bank: null, bankSources: [], mastery: null,
   };
   else if (url.pathname.endsWith("/prequiz-job") || url.pathname.endsWith("/deck-job")) result = { job: null, runner: null };
