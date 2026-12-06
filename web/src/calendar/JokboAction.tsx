@@ -12,8 +12,11 @@ import type { JokboSummary } from "../types/jokbo";
  */
 export function JokboAction({ eventId, step }: {
   eventId: string;
-  /** 단계 번호(강의 패널의 예습 → 복습 → 족보). 자료가 없는 칸에서는 안 준다. */
-  step?: number;
+  /**
+   * 강의 패널의 단계 줄에 맞춰 선다. **번호는 없다** — 복습 퀴즈와 족보 사이에는 순서가 없다
+   * (2026-12-06 사용자 「족보와 복습 퀴즈는 순서가 없긴해. 나는 족보를 먼저 풀어」).
+   */
+  step?: boolean;
 }) {
   const [summary, setSummary] = useState<JokboSummary | null>(null);
 
@@ -30,13 +33,12 @@ export function JokboAction({ eventId, step }: {
   }, [eventId]);
 
   if (!summary) return null;
-  const other = summary.otherItems + summary.unknownItems;
   return (
-    <section className={`panel-group is-jokbo${step ? " is-step" : ""}`}>
+    <section className={`panel-group is-jokbo${step ? " is-step is-side" : ""}`}>
       <h3 className="panel-group-head">
-        {step ? <i className="panel-step-num" aria-hidden="true">{step}</i> : null}
+        {step ? <i className="panel-step-num" aria-hidden="true" /> : null}
         <span>족보</span>
-        {step ? <span className="panel-step-when">시험 전</span> : null}
+        {step ? <span className="panel-step-when">언제든</span> : null}
         {summary.audience === "admin" ? <em className="jokbo-admin-tag">관리자만</em> : null}
         <span className="panel-group-state">{summary.items}문제</span>
       </h3>
@@ -44,8 +46,6 @@ export function JokboAction({ eventId, step }: {
         <Link className="action-button is-quiz is-jokbo" to={jokboHref(eventId)}>
           ▶ 족보 퀴즈
         </Link>
-        {/* 같은 교수·다른 교수는 따로 한 줄이었다. 단추 옆 조용한 글로 옮겼다. */}
-        <span className="step-note">같은 교수 <b>{summary.sameItems}</b> · 다른 교수 <b>{other}</b></span>
       </div>
     </section>
   );

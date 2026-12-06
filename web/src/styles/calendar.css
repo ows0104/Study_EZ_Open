@@ -2610,7 +2610,7 @@ button.event-panel-note:hover {
 }
 .panel-group.is-step.is-next .panel-step-num { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .panel-group.is-step.is-done .panel-step-num { border-color: var(--line); background: var(--surface-2); color: var(--ink-3); }
-/* 다음 단계가 있을 때만 선을 내린다. 족보가 없는 칸에서는 ②에서 끝난다. */
+/* 다음 번호 단계가 있을 때만 선을 내린다(① → ②). */
 .event-panel .panel-group.is-step:has(+ .panel-group.is-step)::before {
   content: ""; position: absolute; left: 11px; top: 42px; bottom: -10px; width: 2px; border-radius: 1px; background: var(--line);
 }
@@ -2625,9 +2625,12 @@ button.event-panel-note:hover {
   text-decoration: none; white-space: nowrap; cursor: pointer;
 }
 .step-link:hover, .step-toggle:hover { color: var(--ink); text-decoration: underline; }
-.step-toggle { margin-left: auto; width: 30px; height: 30px; padding: 0; border-radius: 8px; color: var(--ink-3); font-size: 18px; line-height: 1; letter-spacing: 1px; }
-.step-toggle:hover { background: var(--hover); text-decoration: none; }
-.step-toggle[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+/* 족보는 번호 없는 점이다 — 복습 퀴즈와 순서가 없다. 그래서 선도 족보로는 안 내려간다. */
+.event-panel .panel-group.is-step:has(+ .panel-group.is-step.is-side)::before { content: none; }
+.panel-group.is-step.is-side .panel-step-num { left: 7px; top: 21px; width: 10px; height: 10px; border-color: var(--line-strong); background: var(--surface-2); }
+.step-tools h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+.panel-more > .step-tools { margin: 0 0 10px; }
+.panel-more > .event-panel-foot { margin-bottom: 8px; }
 .step-note { color: var(--ink-3); font-size: 12.5px; }
 .step-note b { color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .step-tools { margin-top: 10px; padding: 10px 10px 4px; border-radius: 10px; background: var(--surface-2); }

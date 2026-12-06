@@ -11,11 +11,11 @@ import type { PreviewProvider } from "../types/lectures";
 import { ActionCard, PanelGroup } from "./panelShared";
 import { MyLinkEditor } from "./MyLinkEditor";
 import { notePreviewAction } from "../usage";
-import { useFlagPreference } from "../preferences";
-import { useMe } from "../useMe";
 
 /** 올해 강의록으로 복습한다. 예습 대화와 문제은행에서 독립된 개인 대화다. */
-export function ReviewAction({ lecture, detail, base, onError, trailing, open, state, next, setup = true, compact = false, done = false }: {
+export function ReviewAction({ lecture, detail, base, onError, trailing, open, state, next, setup = true, compact = false, toolsOnly = false, done = false }: {
+  /** 참이면 단계 줄 없이 대화 도구만 그린다 — 강의 패널의 「더 보기」 안. */
+  toolsOnly?: boolean;
   /** 강의 패널의 단계 꼴. 퀴즈 단추와 글자 링크만 늘 보이고 대화 만들기·설정은 접힌다(`PreviewAction`과 같다). */
   compact?: boolean;
   /** 끝난 단계인가(번호 자리에 ✓). */
@@ -43,8 +43,6 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
   const saved = detail.myReview;
   const installed = extensionInstalled();
   const compatible = extensionCompatible();
-  const [toolsOpen, setToolsOpen] = useFlagPreference("studyez-panel-review-tools");
-  const isAdmin = Boolean(useMe()?.isAdmin);
 
   async function start() {
     if (!notes || busy || !promptStore.loaded) return;
@@ -98,7 +96,7 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
           hit={<span className="panel-action-hit"><strong>개인 대화</strong>
             <small>{!notes ? "올해 강의록 대기" : extensionPossible() ? "확장을 설치하면 만듭니다" : "컴퓨터에서 만듭니다"}</small></span>} />
       )}
-      {compact ? null : trailing}
+      {compact || toolsOnly ? null : trailing}
       {showLink ? <MyLinkEditor lecture={lecture} kind="review" current={saved} onDone={() => setShowLink(false)} /> : null}
       {promptStore.error && !showPrompt ? <p className="prompt-editor-error">{promptStore.error}</p> : null}
       {showPrompt ? <PromptEditor store={promptStore} detail={detail} provider={provider} onProvider={setProvider}
@@ -106,8 +104,8 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
       {notes && !saved && setup ? <ExtensionSetup /> : null}
     </>
   );
+  if (toolsOnly) return <div className="step-tools"><h4>복습 대화</h4>{inner}</div>;
   if (compact) {
-    const toolsLabel = isAdmin ? "복습 대화 관리" : saved ? "복습 대화 설정" : "내 복습 대화 만들기";
     return (
       <PanelGroup tone="review" title="복습" step={2} when="수업 후" done={done} state={state} next={next}>
         <div className="step-row">
@@ -116,10 +114,7 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
             <a className="step-link" href={saved.conversationUrl} target="_blank" rel="noreferrer"
               onClick={() => notePreviewAction(base, "rmine")}>내 대화 ↗</a>
           ) : null}
-          <button type="button" className="step-toggle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}
-            aria-label={toolsLabel} title={toolsLabel}>⋯</button>
         </div>
-        {toolsOpen ? <div className="step-tools">{inner}</div> : null}
       </PanelGroup>
     );
   }

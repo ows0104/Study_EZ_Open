@@ -22,7 +22,6 @@ import { usePreviewPrompt } from "../lecture/usePreviewPrompt";
 import { readSharedPreviewPrompt, useSharedPreviewPrompt } from "../lecture/useSharedPreviewPrompt";
 import { previewProviderLabels, previewProviders, type LectureDetail, type LectureRef, type PreviewProvider } from "../types/lectures";
 import { useMe } from "../useMe";
-import { useFlagPreference } from "../preferences";
 import { ActionCard, PanelGroup, PanelTool, RemakeConfirm } from "./panelShared";
 
 /**
@@ -59,12 +58,15 @@ export function PreviewAction({
   next,
   setup = true,
   compact = false,
+  toolsOnly = false,
   done = false,
 }: {
+  /** 참이면 단계 줄 없이 대화 도구(공통·개인 대화 카드, 만들기, 프롬프트·링크, 설치 안내)만 그린다 — 강의 패널의 「더 보기」 안. */
+  toolsOnly?: boolean;
   /**
    * 강의 패널의 단계 꼴(2026-12-06 사용자 「정보와 버튼이 너무 많고 플로우가 안 보여」).
    * 늘 보이는 것은 퀴즈 단추 하나와 대화를 여는 글자 링크다. 대화 만들기·프롬프트·링크 고치기·설치 안내는
-   * 줄 끝의 「⋯」를 눌러야 펼쳐진다(펼친 것은 이 기기에서 기억한다).
+   * 패널의 「더 보기」 안에 `toolsOnly`로 따로 선다.
    */
   compact?: boolean;
   /** 끝난 단계인가(번호 자리에 ✓). */
@@ -96,12 +98,12 @@ export function PreviewAction({
   const sharedPromptStore = useSharedPreviewPrompt(isAdmin);
   const lectureId = `${lecture.subject}/${lecture.runId}`;
   const notesPrev = detail.files.find((file) => file.kind === "notes_prev");
-  const [toolsOpen, setToolsOpen] = useFlagPreference("studyez-panel-pre-tools");
   const sharedUrl = detail.preview?.shareUrl;
   const myUrl = detail.myPreview?.conversationUrl;
-  const toolsLabel = isAdmin ? "예습 대화 관리" : myUrl ? "예습 대화 설정" : "내 예습 대화 만들기";
-  /** 단계 꼴의 틀. 안의 것(`inner`)은 접힌 도구 칸으로 들어간다 — 기능은 그대로고 자리만 한 번 더 깊다. */
-  const frame = (inner: ReactNode) => (
+  /** 단계 꼴의 틀. 안의 것(`inner`)은 「더 보기」의 도구 칸으로 간다 — 기능은 그대로고 자리만 한 번 더 깊다. */
+  const frame = (inner: ReactNode) => toolsOnly ? (
+    <div className="step-tools"><h4>예습 대화</h4>{inner}</div>
+  ) : (
     <PanelGroup tone="preview" title="예습" step={1} when="수업 전" done={done} state={state} next={next}>
       <div className="step-row">
         {trailing}
@@ -117,10 +119,7 @@ export function PreviewAction({
             내 대화 ↗
           </a>
         ) : null}
-        <button type="button" className="step-toggle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}
-          aria-label={toolsLabel} title={toolsLabel}>⋯</button>
       </div>
-      {toolsOpen ? <div className="step-tools">{inner}</div> : null}
     </PanelGroup>
   );
 
@@ -248,7 +247,7 @@ export function PreviewAction({
           ) : (
             <Empty name="개인 대화" note={canInstall ? "확장을 설치하면 만듭니다" : "컴퓨터에서 만듭니다"} />
           )}
-          {compact ? null : trailing}
+          {compact || toolsOnly ? null : trailing}
         </div>
         {linkTool || sharedPromptTool ? <div className="panel-aside">{linkTool}{sharedPromptTool}</div> : null}
         {sharedPromptEditor}
@@ -267,7 +266,7 @@ export function PreviewAction({
         )}
       </>
     );
-    if (compact) return frame(inner);
+    if (compact || toolsOnly) return frame(inner);
     return (
       <PanelGroup tone="preview" title="예습" note="강의 전에 읽는 대화" state={state} next={next}>
         {inner}
@@ -350,7 +349,7 @@ export function PreviewAction({
       <div className="panel-pair">
         {shared}
         {personal}
-        {compact ? null : trailing}
+        {compact || toolsOnly ? null : trailing}
       </div>
       <div className="panel-aside">
         {linkTool}
@@ -379,7 +378,7 @@ export function PreviewAction({
       ) : null}
     </>
   );
-  if (compact) return frame(inner);
+  if (compact || toolsOnly) return frame(inner);
   return (
     <PanelGroup tone="preview" title="예습" state={state} next={next}>
       {inner}

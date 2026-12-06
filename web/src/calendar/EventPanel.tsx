@@ -7,7 +7,7 @@ import { decksIn, useBundleDecks } from "../bundle/decks";
 import { usePreviewVersion } from "../bridge/previewBridge";
 import { Link } from "react-router-dom";
 import { useMe } from "../useMe";
-import { bankHref, lectureHref, legacyMainHref, mapHref, quizHref } from "../links";
+import { bankHref, lectureHref, legacyMainHref, quizHref } from "../links";
 import { FeedbackButton } from "../feedback/FeedbackButton";
 import { type LectureDetail, type LectureFile, type LectureRef } from "../types/lectures";
 import type { CardProgress } from "../types/mastery";
@@ -46,7 +46,8 @@ import { useFlagPreference } from "../preferences";
  *
  * **단계는 번호와 세로선으로 잇고, 단계마다 늘 보이는 단추는 하나다(같은 날 사용자 — 「정보와 버튼이 너무 많은데
  * 뭘 어떻게 해야할지 직관적이지 않고, 플로우가 안 보여」).** ① 예습(수업 전) → ② 복습(수업 후) → ③ 족보(시험 전).
- * 대화를 여는 것은 단추 옆 글자 링크, 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내는 줄 끝 「⋯」 안이다.
+ * 대화를 여는 것은 단추 옆 글자 링크, 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내·오류 제보는 「더 보기」 안이다.
+ * 족보에는 번호가 없다 — 복습 퀴즈와 순서가 없고, 주로 미는 것은 복습 퀴즈다. 개념 지도 링크와 족보의 교수별 문제 수는 뺐다.
  */
 export function EventPanel({
   entry,
@@ -137,7 +138,7 @@ export function EventPanel({
               lecture={lecture}
               detail={detail}
               date={entry.date}
-              jokbo={<JokboAction eventId={entry.id} step={3} />}
+              jokbo={<JokboAction eventId={entry.id} step />}
               jokboRounds={entry.jokboRounds}
             />
           ) : error ? null : (
@@ -391,8 +392,7 @@ function KeyActions({
         done={Boolean(opened && questions && fresh + due === 0)}
         trailing={opened ? (<>
           <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 복습 퀴즈</Link>
-          {/* 개념 지도가 없는 판이면 그리지 않는다(2026-12-01-question-map-split). 옛 응답(칸 없음)은 있는 것으로 본다. */}
-          {overview?.conceptMap !== false && <Link className="step-link" to={mapHref(lecture)}>개념 지도</Link>}
+          {/* 개념 지도 링크는 패널에서 뺐다(2026-12-06 사용자 「개념지도도 일단 없애줘」). 화면(/map)은 그대로 있다. */}
         </>) : (
           <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 복습 퀴즈</span>
         )}
@@ -411,12 +411,10 @@ function KeyActions({
         </div>
       </section>
 
-      {/* 브리지 설치 안내는 대화를 만들려는 사람만 본다 — 각 단계의 「⋯」 안에 있다. */}
-
       <details className="panel-more" open={moreOpen}>
         <summary onClick={event => { event.preventDefault(); setMoreOpen(!moreOpen); }}>
           <span>더 보기</span>
-          <small>회독 · 메모 · 카드 단계 · 강의록 · 덱</small>
+          <small>회독 · 메모 · AI 대화 만들기 · 덱</small>
           {detail.myMemo && !moreOpen ? <em>메모 있음</em> : null}
         </summary>
         <section className="panel-stats" aria-label="기록">
@@ -463,12 +461,16 @@ function KeyActions({
             {mainDeck ? <button type="button" onClick={() => void download(mainDeck)}>복습</button> : null}
           </p>
         ) : null}
-      </details>
 
-      <div className="event-panel-foot">
-        <span />
-        <FeedbackButton launch={{ className: "ghost-button", content: "오류 제보" }} />
-      </div>
+        {/* 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 단계 줄에는 여는 링크만 있다. */}
+        <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />
+        <ReviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />
+
+        <div className="event-panel-foot">
+          <span />
+          <FeedbackButton launch={{ className: "ghost-button", content: "오류 제보" }} />
+        </div>
+      </details>
 
       {error ? <p className="notice is-error">{error}</p> : null}
     </div>
