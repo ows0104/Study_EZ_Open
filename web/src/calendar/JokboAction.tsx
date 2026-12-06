@@ -13,8 +13,8 @@ import type { JokboSummary } from "../types/jokbo";
 export function JokboAction({ eventId, step }: {
   eventId: string;
   /**
-   * 강의 패널의 단계 줄에 맞춰 선다. 맨 아래 묶음이다
-   * (2026-12-06 사용자: 예습 대화 → 예습 퀴즈 → 수업 → 복습 퀴즈 → 복습 대화 → 족보).
+   * 강의 패널의 단계 줄에 맞춰 선다. 수업 바로 뒤, 복습 앞의 2번 묶음이다
+   * (2026-12-06 사용자: 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 복습 대화).
    */
   step?: boolean;
 }) {

@@ -367,8 +367,9 @@ function KeyActions({
 
   return (
     <div className="event-panel-actions">
-      {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 수업 → 복습 퀴즈 → 어려우면 복습 대화 → 족보. */}
-      {/* 묶음 셋(같은 날 사용자): 1 = 예습 대화·예습 퀴즈, (수업은 점선), 2 = 복습 퀴즈·복습 대화, 3 = 족보. */}
+      {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 어려우면 복습 대화. */}
+      {/* 묶음 셋(같은 날 사용자): 1 = 예습 대화·예습 퀴즈, (수업은 점선), 2 = 족보, 3 = 복습 퀴즈·복습 대화.
+          족보는 한때 맨 아래였다가 같은 날 「족보가 2번에 가도록 하자」로 수업 바로 뒤에 섰다. 족보가 없는 칸은 복습이 2번이 된다. */}
       <PanelGroup tone="preview" title="예습 대화" step done={preDone} next={next === "talk"}>
         <div className="step-row">
           {/* 공통 대화에서 이어 물으면 확장이 갈라진 대화를 내 대화로 저장한다. 저장돼 있으면 「읽기」가 그것을 연다
@@ -405,6 +406,8 @@ function KeyActions({
 
       <p className="step-class" role="separator"><span>수업</span></p>
 
+      {jokbo}
+
       <PanelGroup tone="review" title="복습 퀴즈" step next={next === "review"}
         done={Boolean(opened && questions && fresh + due === 0)}>
         <div className="step-row">
@@ -417,8 +420,6 @@ function KeyActions({
       </PanelGroup>
       {/* 개념 지도 링크는 패널에서 뺐다(2026-12-06 사용자 「개념지도도 일단 없애줘」). 화면(/map)은 그대로 있다. */}
       <ReviewAction lecture={lecture} detail={detail} base={base} onError={setError} compact />
-      {/* 족보는 맨 아래다(2026-12-06 사용자 「맨 아래로」). 수업 바로 뒤는 주로 미는 복습 퀴즈이고, 족보는 시험 전까지 언제든 푼다. */}
-      {jokbo}
 
       {/* 진척 숫자는 학습률 하나만 늘 보인다. 나머지는 「더 보기」 안이다. */}
       <section className="panel-stats" aria-label="학습률">

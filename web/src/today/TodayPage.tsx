@@ -19,7 +19,8 @@ import { CALENDAR_PATH, useStartScreen } from "./startScreen";
 import "./today.css";
 
 /**
- * 「오늘」(2026-12-06-today-home): 오늘 할 일을 예습 → 복습 → 족보 순서로, 한 줄에 단추 하나.
+ * 「오늘」(2026-12-06-today-home): 오늘 할 일을 예습 → 복습 → 족보 순서로, 한 줄에 단추 하나
+ * (예습 줄만 둘 — 예습 대화와 예습 퀴즈는 둘 다 해야 해서 나란히 선다, 같은 날 사용자).
  *
  * 받은 피드백이 「어떻게 시작해야 하는지 모르겠다 · 할 일과 순서가 안 보인다」였다. 그래서 이 화면은
  * **다음 할 일 하나만 강조하고**, 보조 기능(개인 대화·링크·덱·회독·메모)과 학습률·%p·카드 단계 막대를 두지 않는다.
@@ -122,10 +123,16 @@ function TodayBody({ onRetry }: { onRetry: () => void }) {
           : !preview.lectures ? <Empty>내일은 수업이 없습니다.</Empty>
           : !preview.rows.length ? <Empty>내일 강의의 예습 퀴즈가 아직 올라오지 않았습니다.</Empty>
           : preview.rows.map(row => (
+            /* 교수·문제 수는 제목 줄에 붙이고 아랫줄을 없앤다 — 줄이 낮아져 여러 강의가 한눈에 든다(2026-12-06 사용자).
+               예습 대화는 예습 퀴즈 왼쪽의 단추다. 강의 패널을 열어 거기서 읽는다(대화 주소는 강의 상세에만 있다). */
             <Row key={row.key} title={row.title} done={row.done} next={`pre:${row.key}` === nextId}
-              sub={<>{row.professor ? `${row.professor} · ` : ""}{row.total > 0 ? `${count(row.total)}문제 중 ${count(row.answered)}문제` : "예습 퀴즈"}
-                {row.hasConversation ? <> · <Link to={`${CALENDAR_PATH}?date=${row.date}&event=${encodeURIComponent(row.eventId)}`}>예습 대화 보기</Link></> : null}</>}>
-              {go(`pre:${row.key}`)}
+              meta={[row.professor, row.total > 0 ? (row.answered > 0 ? `${count(row.total)}문제 중 ${count(row.answered)}문제` : `${count(row.total)}문제`) : ""]
+                .filter(Boolean).join(" · ")}>
+              <span className="today-row-actions">
+                {row.hasConversation
+                  ? <Link className="today-go" to={`${CALENDAR_PATH}?date=${row.date}&event=${encodeURIComponent(row.eventId)}`}>예습 대화</Link> : null}
+                {go(`pre:${row.key}`)}
+              </span>
             </Row>
           ))}
       </Step>
@@ -184,13 +191,14 @@ function Step({ number, title, summary, children }: { number: number; title: str
   );
 }
 
-function Row({ title, sub, done = false, next = false, children }: {
-  title: string; sub: ReactNode; done?: boolean; next?: boolean; children?: ReactNode;
+function Row({ title, sub, meta, done = false, next = false, children }: {
+  title: string; sub?: ReactNode; /** 제목 줄에 붙는 흐린 글(교수·문제 수). */ meta?: ReactNode;
+  done?: boolean; next?: boolean; children?: ReactNode;
 }) {
   return (
     <li className={`today-row${done ? " is-done" : ""}${next ? " is-next" : ""}`}>
       {done ? <span className="today-row-check" aria-hidden="true"><Icon.check /></span> : null}
-      <div className="today-row-text"><b>{title}</b><span>{sub}</span></div>
+      <div className="today-row-text"><b>{title}{meta ? <small>{meta}</small> : null}</b>{sub ? <span>{sub}</span> : null}</div>
       {done ? <span className="today-row-state">끝</span> : children}
     </li>
   );
