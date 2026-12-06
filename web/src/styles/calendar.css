@@ -2564,8 +2564,9 @@ button.event-panel-note:hover {
   background: color-mix(in srgb, var(--ink-3) 70%, var(--surface));
 }
 .read-editor .rl-note.is-button:hover::after { background: var(--exam, #c13f37); }
-/* 족보 회독(2026-11-14): 누를 수 없다. 2026-11-25 사용자 「시험 표시하는 연한 빨간색으로」: 시험 칸 테두리색 #f3b0b2. */
-.readline i.rl-jokbo { background: #f3b0b2; box-shadow: none; }
+/* 족보 회독(2026-11-14): 누를 수 없다. 2026-11-25 사용자 「시험 표시하는 연한 빨간색으로」: 시험 칸 테두리색 #f3b0b2.
+   2026-12-07 사용자 「족보 회독 토막도 연두로 맞춰줘」: 강의 패널 족보 단추와 같은 --jokbo. */
+.readline i.rl-jokbo { background: var(--jokbo); box-shadow: none; }
 .read-count { font-size: 12.5px; color: var(--ink-3); }
 .read-plus {
   display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 7px;
@@ -2589,7 +2590,7 @@ button.event-panel-note:hover {
   content: ""; display: inline-block; width: 7px; height: 7px; margin-right: -1px; border-radius: 50%; background: var(--ink-2);
 }
 /* 족보 색(2026-12-06 사용자 「예습과 복습의 색을 섞은듯한 파스텔 연두색」): 예습 노랑 + 복습 파랑 = 연두. */
-.event-panel { --jokbo: #86c56a; }
+:root { --jokbo: #86c56a; }
 .action-button.is-jokbo {
   color: color-mix(in srgb, #3f7d22 78%, var(--ink)); background: color-mix(in srgb, var(--jokbo) 18%, var(--surface));
   border-color: color-mix(in srgb, var(--jokbo) 50%, var(--surface));
