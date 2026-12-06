@@ -60,7 +60,9 @@ export function Sidebar({ email, isAdmin, unseenNotice, onSignOut }: {
   }, [menu]);
 
   const study: Item[] = [
-    { to: "/", label: "캘린더", icon: Icon.calendar, end: true },
+    // 「오늘」이 맨 위(2026-12-06-today-home). 로고는 `/` — 고른 시작 화면으로 간다.
+    { to: "/today", label: "오늘", icon: Icon.target },
+    { to: "/calendar", label: "캘린더", icon: Icon.calendar },
     { to: "/study", label: "강의 목록", icon: Icon.list },
     { to: "/wrong-notes", label: "오답노트", icon: Icon.flag },
     { to: "/notes", label: "자유 노트", icon: Icon.note },

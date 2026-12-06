@@ -227,7 +227,7 @@ function blockWeek(entries: CalendarEntry[], info: ReturnType<typeof displayInfo
 }
 
 /** 오늘 이후 가장 가까운 시험. 세부에 「(1차)」가 있으면 「1차 시험」. */
-function nextExam(entries: CalendarEntry[], events: { id: string; details: string }[], todayKey: string) {
+export function nextExam(entries: CalendarEntry[], events: { id: string; details: string }[], todayKey: string) {
   const entry = entries.find(e => e.category === "exam" && e.date >= todayKey);
   if (!entry) return null;
   const date = new Date(`${entry.date}T12:00:00`);

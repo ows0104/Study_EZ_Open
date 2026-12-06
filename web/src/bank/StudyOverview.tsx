@@ -64,7 +64,7 @@ export type StudyLecture = Pick<LectureRef, "subject" | "runId" | "title" | "ban
 
 const OTHER = "기타 강의";
 
-function lectureRows(events: TimetableEvent[]): StudyLecture[] {
+export function lectureRows(events: TimetableEvent[]): StudyLecture[] {
   const rows = new Map<string, StudyLecture>();
   const blocks = studyBlockNames(events);
   const infos = displayInfo(events);

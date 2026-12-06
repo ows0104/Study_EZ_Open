@@ -7,6 +7,7 @@ Study_EZ의 Vite·React·TypeScript 화면이다.
 
 | 화면·책임 | 경로 |
 |---|---|
+| 오늘 할 일·시작 화면 | `src/today/` |
 | 캘린더·강의 패널 | `src/calendar/` |
 | 관리·카드 검토 | `src/admin/`, `src/cards/` |
 | 기존 예습·복습 풀이 | `src/lecture/` |

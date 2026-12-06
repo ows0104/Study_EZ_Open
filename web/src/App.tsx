@@ -6,6 +6,7 @@ import { CalendarPage } from "./calendar/CalendarPage";
 import { getMe, resetFirstScreen, startFirstScreen } from "./firstScreen";
 import { seenNotice } from "./notices/seen";
 import { Sidebar } from "./shell/Sidebar";
+import { CALENDAR_PATH, TODAY_PATH, readStartScreen, rootTarget } from "./today/startScreen";
 import { StudyNav } from "./StudyNav";
 import { StudyChrome, isMainQuizPath } from "./shell/studyChrome";
 import { FloatingNotes } from "./notes/FloatingNotes";
@@ -42,6 +43,18 @@ const NoticesPage = lazy(() => import("./notices/NoticesPage").then((m) => ({ de
 const GuidePage = lazy(() => import("./notices/GuidePage").then((m) => ({ default: m.GuidePage })));
 const SettingsPage = lazy(() => import("./settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const NotesPage = lazy(() => import("./notes/NotesPage").then((m) => ({ default: m.NotesPage })));
+// 「오늘」(2026-12-06-today-home)은 기본 시작 화면이다. 첫 번들에는 안 싣고, 그리로 갈 방문이면 조각을 계정 확인과 같이 미리 받는다.
+const loadToday = () => import("./today/TodayPage").then((m) => ({ default: m.TodayPage }));
+const TodayPage = lazy(loadToday);
+/** 이 주소가 여는 시작 화면. `/`는 고른 시작 화면으로, 옛 캘린더 주소(`/?date=…`)는 캘린더로 간다. */
+const landing = (pathname: string, search: string) => (pathname === "/" ? rootTarget(search, readStartScreen()) : pathname);
+if (landing(location.pathname, location.search) === TODAY_PATH) void loadToday().catch(() => {});
+
+/** `/` → 고른 시작 화면. 방문 기록에 `/`를 남기지 않아 뒤로 가기가 제자리에서 돌지 않는다. */
+function StartRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={rootTarget(search, readStartScreen())} replace />;
+}
 
 const Loading = <p className="notice">불러오는 중…</p>;
 
@@ -67,7 +80,9 @@ function Shell() {
     }
     // `me`만 기다리지 않는다 — 시간표도 여기서 같이 나간다. 아래에서 `me`가
     // 올 때까지 캘린더를 마운트하지 않으므로, 미리 안 띄우면 두 왕복이 줄을 선다.
-    startFirstScreen(location.pathname === "/");
+    // 「오늘」과 캘린더는 둘 다 시간표로 선다.
+    const first = landing(location.pathname, location.search).split("?")[0];
+    startFirstScreen(first === TODAY_PATH || first === CALENDAR_PATH);
     getMe()
       .then(setMe)
       .catch((cause: Error) => setMeError(cause.message));
@@ -109,7 +124,7 @@ function Shell() {
     location.pathname.startsWith("/bank/")));
   // 캘린더는 격자다. 읽기 좋은 폭으로 가둘 이유가 없고, 패널이 340px을 가져가는
   // 만큼 가로가 곧 요일 칸의 폭이 된다. 글을 읽는 화면들만 좁게 둔다.
-  const wide = location.pathname === "/" || location.pathname === "/study";
+  const wide = location.pathname === CALENDAR_PATH || location.pathname === "/study";
   // **푸는 창은 글 읽는 폭이 아니다.** 안키의 복습 화면처럼 창 전체를 카드로
   // 쓴다 — 문항·답·슬라이드가 다 이 폭을 쓰고, 답 버튼은 아래에 못 박힌다.
   // 문항 중앙값 43자·답 63자라 넓혀도 대개 한두 줄이고, 슬라이드는 원본이
@@ -134,7 +149,9 @@ function Shell() {
         <NoteLecture.Provider value={setNoteLecture}>
         <Suspense fallback={Loading}>
           <Routes>
-            <Route path="/" element={<CalendarPage />} />
+            <Route path="/" element={<StartRedirect />} />
+            <Route path={TODAY_PATH} element={<TodayPage />} />
+            <Route path={CALENDAR_PATH} element={<CalendarPage />} />
             <Route path="/study" element={<BankBatchPage />} />
             {/* Main-Quiz 모아풀기(2026-11-18): 강의 목록에서 고른 강의를 섞어 푼다. */}
             <Route path="/study/mix" element={<RootBatchPage />} />

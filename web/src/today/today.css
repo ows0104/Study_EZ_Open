@@ -1,0 +1,69 @@
+/* 「오늘」(2026-12-06-today-home). 글 읽는 폭 하나, 한 줄에 단추 하나. */
+.today-page { max-width: 760px; }
+.today-exam { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.today-exam b { margin-left: 6px; color: var(--exam); font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.today-flow {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 8px; padding: 10px 12px;
+  border-radius: var(--r-2); background: var(--surface-2); color: var(--ink-3); font-size: 13px;
+}
+.today-flow span { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 600; }
+.today-flow i { font-style: normal; }
+.today-flow small { margin-left: 4px; font-size: 13px; }
+.today-flow-close { margin-left: auto; min-height: 26px; padding: 0 6px; }
+
+.today-alldone { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--accent-ink); font-weight: 600; }
+
+.today-step { margin-top: 26px; }
+.today-step h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+.today-step h2 small { color: var(--ink-3); font-size: 13px; font-weight: 500; }
+.today-step-number {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px;
+  border-radius: 50%; background: var(--surface-3); color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.today-rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.today-row {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface);
+}
+.today-row.is-next { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.today-row-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.today-row-text b { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.today-row-text span { color: var(--ink-3); font-size: 13px; }
+.today-row-text a { color: var(--accent-ink); }
+.today-row.is-done { border-color: var(--line-soft); background: transparent; }
+.today-row.is-done .today-row-text b { color: var(--ink-3); font-weight: 500; }
+.today-row-check { display: inline-flex; flex: none; color: var(--accent-ink); }
+.today-row-state { flex: none; color: var(--ink-3); font-size: 13px; }
+
+/* 줄의 단추. 다음 할 일 하나만 채운다. */
+.today-go {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 34px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface);
+  color: var(--ink-2); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.today-go:hover { border-color: var(--line-strong); background: var(--surface-2); color: var(--ink); }
+.today-go.is-next, .today-go.is-next:hover { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.today-go.is-next:hover { background: var(--accent-ink); }
+
+.today-empty { padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r-2); color: var(--ink-3); font-size: 13px; }
+.today-note { margin: 8px 0 0; color: var(--ink-3); font-size: 13px; }
+
+.today-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px;
+}
+.today-foot a { color: var(--accent-ink); text-decoration: none; }
+.today-foot b { color: var(--ink); }
+.today-foot button { min-height: 26px; padding: 0 6px; color: var(--accent-ink); }
+
+.start-screen-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.start-screen-list small { color: var(--ink-3); font-size: 13px; }
+
+@media (max-width: 560px) {
+  .today-row { flex-wrap: wrap; }
+  .today-row-text { flex-basis: calc(100% - 40px); }
+  .today-go { width: 100%; }
+  .today-row.is-done { flex-wrap: nowrap; }
+  .today-row.is-done .today-row-text { flex-basis: 0; }
+}
