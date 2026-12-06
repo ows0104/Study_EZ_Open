@@ -2343,8 +2343,6 @@ button.event-panel-note:hover {
   padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent);
   font-size: 11px; font-style: normal; font-weight: 700;
 }
-.action-button.is-review.is-next, .action-button.is-review.is-next:hover { border-color: transparent; background: var(--accent); color: var(--on-accent); }
-.action-button.is-pre.is-next, .action-button.is-pre.is-next:hover { border-color: transparent; background: var(--accent2-ink); color: var(--on-accent); }
 /* 「더 보기」: 회독·메모·카드 단계·강의록·덱. 열어 둔 사람은 이 기기에서 계속 열려 있다. */
 .panel-more { border-top: 1px solid var(--line); }
 .panel-more > summary {
@@ -2620,7 +2618,6 @@ button.event-panel-note:hover {
 
 .step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .step-row > .action-button { margin: 0 2px 0 0; }
-.panel-group.is-step.is-next .step-row > .action-button.is-quiz { height: 38px; padding: 0 18px 0 14px; font-size: 14.5px; }
 .step-link, .step-toggle {
   padding: 6px 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 500;
   text-decoration: none; white-space: nowrap; cursor: pointer;
@@ -2672,3 +2669,13 @@ button.event-panel-note:hover {
 .step-extras { grid-column: 1 / -1; }
 .step-extras:empty { display: none; }
 .step-extras > .panel-steps { margin: 8px 0 0; padding-left: 0; }
+
+/* 단계 줄의 단추는 한 벌이다(2026-12-06 사용자: 「버튼 색도 이상하고 크기도 제각각이야. 디자인은 이전 디자인을 참고해줘」).
+   개편 전처럼 높이 34px에 갈래 색(예습 = 노랑, 복습 = 파랑, 족보 = 회색)의 옅은 바탕만 쓴다. 「다음」 단추를 채우거나 키우지 않는다 —
+   다음 단계는 번호 동그라미와 「다음」 표시가 말한다. 오른쪽 열이 한 줄로 서도록 폭도 맞춘다. */
+.step-row { justify-content: flex-end; }
+.step-row > .action-button,
+.step-row > .chat-split { box-sizing: border-box; min-width: 96px; height: 34px; margin: 0; }
+.step-row > .action-button { justify-content: center; padding: 0 12px; font-size: 13.5px; font-weight: 700; }
+.step-row > .chat-split > .chat-split-main { flex: 1; justify-content: center; font-weight: 700; }
+.step-row > .action-button.is-disabled { opacity: 1; color: var(--ink-3); background: var(--surface-2); border-color: var(--line); font-weight: 500; }
