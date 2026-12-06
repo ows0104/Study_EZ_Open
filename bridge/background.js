@@ -511,8 +511,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  void chrome.tabs
-    .create({ url: providerConfig.startUrl })
+  void openBehind(payload)
+    .then((behind) => chrome.tabs.create({ url: providerConfig.startUrl, active: !behind }))
     .then(async (tab) => {
       if (!tab.id) throw new Error("새 AI 서비스 탭을 열지 못했습니다.");
       if (!sender.tab?.id) throw new Error("Study_EZ 탭을 확인하지 못했습니다.");
@@ -530,6 +530,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     .catch((error) => sendResponse({ ok: false, error: String(error) }));
   return true;
 });
+
+/**
+ * 새 AI 탭을 뒤에서 열어도 되는가(블럭 예습 일괄, 2026-12-06).
+ *
+ * 사이트가 `background: true`로 청한 자동전송이고, 이 Chrome에 그 자동전송의 동의가
+ * 이미 있을 때만이다. 동의가 없으면 탭의 확인 카드에서 사람이 눌러야 하므로 앞에 띄운다.
+ * 키는 `chatgpt-bridge.js`의 `consentScopeFor`와 같아야 한다(검사가 둘을 맞춘다).
+ */
+async function openBehind(payload) {
+  if (payload.background !== true || payload.autoSend !== true) return false;
+  const key = `studyez-consent:${autoSendConsentScope(payload)}`;
+  try {
+    const stored = await chrome.storage.local.get(key);
+    return stored?.[key] === true;
+  } catch {
+    return false;
+  }
+}
+
+function autoSendConsentScope(payload) {
+  const mode = payload.mode === "bank" ? "bank-answer-v2" : payload.mode;
+  return `auto-v1:${payload.provider}:${mode}`;
+}
 
 /** 한 번에 넘기는 조각 크기와, 탭이 조각을 받았다고 답하기를 기다리는 시한. */
 const STREAM_BATCH_BYTES = 1024 * 1024;

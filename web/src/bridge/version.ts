@@ -15,6 +15,8 @@ export function versionAtLeast(version: string, minimum: string) {
 export const PREVIEW_MIN_VERSION = "1.2.0";
 export const AUTO_SEND_MIN_VERSION = "1.3.3";
 export const BANK_AUTO_SEND_MIN_VERSION = "1.3.23";
+/** 자동전송 탭을 뒤에서 열고(`background`), 가려진 탭에서도 공유 링크를 만드는 버전. */
+export const BACKGROUND_TAB_MIN_VERSION = "1.3.26";
 /** 확장이 복습 결과 종류를 직접 구분하기 시작한 버전. 구버전은 사이트에서 구분한다. */
 export const NATIVE_REVIEW_MIN_VERSION = "1.3.5";
 

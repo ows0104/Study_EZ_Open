@@ -363,6 +363,8 @@ function shareUrlOnScreen(root = shareDialog()) {
 // 백엔드 계약이 바뀌었을 때의 대비책: 사람이 하듯 공유 대화상자를 몬다. 느리고
 // 화면 구조에 묶여 있으므로 API 경로가 실패했을 때만 돈다.
 async function publishViaDialog(conversation = conversationId(), token = "") {
+  // 가려진 탭에서는 대화상자를 열지 않는다. 실패로 넘기면 바깥 재시도 간격 뒤에 다시 본다.
+  if (document.hidden) throw new Error("탭이 가려져 있어 공유 대화상자는 탭이 보일 때 다시 시도합니다.");
   if (!shareDialog()) {
     const header = document.querySelector("header");
     if (!(header && clickByLabel(/(share|공유)/i, header)) && !clickByLabel(/^(\s*)(share|공유)(\s*)$/i)) {
@@ -555,7 +557,10 @@ function watchForCompletedTurns() {
   turnObserver.observe(document.body, { childList: true, subtree: true });
 
   pollTimer = window.setInterval(async () => {
-    if (!shareContextAvailable() || revision === checkedRevision || publishing || document.hidden) return;
+    // 가려진 탭도 본다. 블럭 예습 일괄은 탭을 뒤에서 열고, 다음 탭이 뜨면 앞 탭이
+    // 가려진다 — 여기서 멈추면 그 탭을 다시 볼 때까지 링크가 저장되지 않는다.
+    // 화면을 눌러야 하는 대화상자 대비책만 탭이 보일 때로 미룬다(publishViaDialog).
+    if (!shareContextAvailable() || revision === checkedRevision || publishing) return;
     const startedRevision = revision;
     if ((await publish()) !== "pending") checkedRevision = startedRevision;
   }, POLL_INTERVAL_MS);
