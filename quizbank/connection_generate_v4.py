@@ -14,8 +14,8 @@ falling back to v3/ for prompts that did not change). The /3 module is not chang
 """
 import copy
 import json
-import shutil
 from pathlib import Path
+from . import material_links
 
 from studyez_llm import codex
 from studyez_contracts.roots import document_hash
@@ -581,7 +581,7 @@ def run(packet, out, model, invoke, resume=None):
             copy_to = out / '.early' / f'm{b}'
             if name in ledger['stages'] or copy_to.exists() or (out / '.early' / (name + '.json')).exists() or (out / '.native' / name).exists():
                 continue   # started before, here or in an earlier run of this request
-            shutil.copytree(out / 'material', copy_to)   # a later add round writes new images into material/ meanwhile
+            material_links.link_tree(out / 'material', copy_to)   # a later add round writes new images into material/ meanwhile
             st.start_early(name, review_ctx(bank, conflicts, basis, part), material=copy_to)
     start_full_batches()
 

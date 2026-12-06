@@ -62,6 +62,7 @@ def _link(src, dst):
     """Stage receipts are written once; a hard link shares them without copying gigabytes of `.native` work.
     An entry left by an interrupted seed is removed first, never written through (it may be a link to the old run)."""
     if os.path.lexists(dst):
+        os.chmod(dst, 0o600)   # material-links/1: a linked material name is read-only
         os.unlink(dst)
     try:
         os.link(src, dst)

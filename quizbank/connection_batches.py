@@ -16,6 +16,7 @@ import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from . import material_links
 
 BATCH_MODE = 'parallel/1'
 # Model calls of one run side by side. Three was the first, untested ceiling ("the runner already runs three
@@ -149,7 +150,7 @@ def review_phase(st, out, batches, state, body, apply_coverage, phase='item-revi
     for b, batch in enumerate(batches):
         mine = state.copy()
         mine.material = out / '.batches' / str(b) / 'material'
-        shutil.copytree(out / 'material', mine.material, dirs_exist_ok=True)
+        material_links.link_tree(out / 'material', mine.material, dirs_exist_ok=True)
         own = sorted({q['conflict_id'] for q in state.bank['questions'] if q['question_id'] in set(batch) and q.get('conflict_id')})
         mine.scope = {'new_conflict_id_prefix': CONFLICT_PREFIX.format(n=b + 1), 'own_conflict_ids': own,
                       'known_conflict_ids': known}

@@ -137,7 +137,8 @@ def test_tier_recovery_rejects_changed_or_uncompleted_data(tmp_path,monkeypatch,
         value=n.read(seat/'provider.json');value['turns']=0;g.write(seat/'provider.json',value)
     elif problem=='output':(seat/'work/result.json').write_text('{}')
     elif problem=='input':(seat/'work/input.json').write_text('{}')
-    elif problem=='material':(seat/'work/material/S1.md').write_text('Changed')
+    elif problem=='material':  # a read-only link (material-links/1): replaced, not written through
+        (seat/'work/material/S1.md').chmod(0o600);(seat/'work/material/S1.md').unlink();(seat/'work/material/S1.md').write_text('Changed')
     elif problem=='started':
         value=n.read(seat/'journal.json');value['status']='started';g.write(seat/'journal.json',value)
     elif problem=='restricted':n.remember_restriction(out,'generate','limited access to this content for safety reasons')

@@ -22,6 +22,7 @@ import json
 import re
 import threading
 from pathlib import Path
+from . import material_links
 
 from studyez_llm import codex
 from studyez_contracts.roots import document_hash
@@ -340,9 +341,8 @@ class Stages:
             if name not in self.ledger['stages']:
                 self._record_early(name, False, set_seat_aside(self.out, name, '.early'))
         # The early calls' own copies of material/ (made so that a stage writing new images could not disturb them).
-        import shutil
         for folder in sorted((self.out / '.early').glob('m[0-9]*')) if (self.out / '.early').is_dir() else []:
-            shutil.rmtree(folder, ignore_errors=True)
+            material_links.remove_tree(folder, ignore_errors=True)
 
     def run(self, name, ctx, accept, state=None, material=None):
         """One model stage. A completed stage with the same input is reused; anything else runs once.

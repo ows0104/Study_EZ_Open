@@ -94,6 +94,7 @@ def test_changed_native_evidence_blocks_completed_publication(tmp_path,monkeypat
     packet=f.packet(tmp_path/'source.txt');out=tmp_path/'out';monkeypatch.setattr(producer,'call_model',f.model)
     result=g.run(packet,out,invoke=n.NativeJson(out,invoke=provider(out)))
     seat=out/'.native/generate';files={'provider':'provider.json','output':'output.json','adapter':'adapter.py','input':'work/input.json','schema':'work/acceptance.schema.json','receipt':'receipt.json','journal':'journal.json','material':'work/material/S1.md'}
+    if target=='material':(seat/files[target]).chmod(0o600);(seat/files[target]).unlink()  # a read-only link (material-links/1): replaced, not written through
     if target in files:(seat/files[target]).write_text('{}')
     else:
         usage=n.read(out/'generate.usage.json')
