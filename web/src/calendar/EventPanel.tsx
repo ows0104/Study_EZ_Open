@@ -24,7 +24,6 @@ import { JokboAction } from "./JokboAction";
 import { LectureMemo, ReadEditor } from "./ReadEditor";
 import { PreviewSourceNotice, ProfessorInfo, ProfTag, previewNotesLabel } from "./ProfessorInfo";
 import { useOptionalVersion } from "../bank/optionalExclusion";
-import { ExtensionSetup } from "../bridge/ExtensionSetup";
 import { useFlagPreference } from "../preferences";
 
 /**
@@ -44,6 +43,10 @@ import { useFlagPreference } from "../preferences";
  * **단계마다 상태 한 줄, 다음 할 단계 하나에 「다음」(2026-12-06-panel-names-guide).** 받은 피드백이
  * 「어느 단계를 끝냈고 다음이 무엇인지 안 보인다 · 누를 것이 너무 많다」였다. 예습 → 복습 → 족보의 단추는 그대로 두고,
  * 회독·메모·카드 단계·강의록·덱은 「더 보기」로 접었다(열어 둔 사람은 이 기기에서 계속 열려 있다).
+ *
+ * **단계는 번호와 세로선으로 잇고, 단계마다 늘 보이는 단추는 하나다(같은 날 사용자 — 「정보와 버튼이 너무 많은데
+ * 뭘 어떻게 해야할지 직관적이지 않고, 플로우가 안 보여」).** ① 예습(수업 전) → ② 복습(수업 후) → ③ 족보(시험 전).
+ * 대화를 여는 것은 단추 옆 글자 링크, 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내는 줄 끝 「⋯」 안이다.
  */
 export function EventPanel({
   entry,
@@ -134,7 +137,7 @@ export function EventPanel({
               lecture={lecture}
               detail={detail}
               date={entry.date}
-              jokbo={<JokboAction eventId={entry.id} />}
+              jokbo={<JokboAction eventId={entry.id} step={3} />}
               jokboRounds={entry.jokboRounds}
             />
           ) : error ? null : (
@@ -368,7 +371,8 @@ function KeyActions({
         onError={setError}
         state={preState}
         next={next === "pre"}
-        setup={false}
+        compact
+        done={preDone}
         trailing={detail.prequiz ? (
           <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 예습 퀴즈</Link>
         ) : (
@@ -383,15 +387,15 @@ function KeyActions({
         open
         state={reviewState}
         next={next === "review"}
-        setup={false}
+        compact
+        done={Boolean(opened && questions && fresh + due === 0)}
         trailing={opened ? (<>
           <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 복습 퀴즈</Link>
           {/* 개념 지도가 없는 판이면 그리지 않는다(2026-12-01-question-map-split). 옛 응답(칸 없음)은 있는 것으로 본다. */}
-          {overview?.conceptMap !== false && <Link className="action-button" to={mapHref(lecture)}>개념 지도</Link>}
-        </>) : (<>
+          {overview?.conceptMap !== false && <Link className="step-link" to={mapHref(lecture)}>개념 지도</Link>}
+        </>) : (
           <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 복습 퀴즈</span>
-          <span className="action-button is-disabled" aria-disabled="true">개념 지도</span>
-        </>)}
+        )}
       />
 
       {jokbo}
@@ -407,8 +411,7 @@ function KeyActions({
         </div>
       </section>
 
-      {/* 브리지 설치 안내는 한 번만. 전에는 예습과 복습 아래에 같은 글이 두 번 섰다. */}
-      {prevNotes || currentNotes ? <ExtensionSetup /> : null}
+      {/* 브리지 설치 안내는 대화를 만들려는 사람만 본다 — 각 단계의 「⋯」 안에 있다. */}
 
       <details className="panel-more" open={moreOpen}>
         <summary onClick={event => { event.preventDefault(); setMoreOpen(!moreOpen); }}>

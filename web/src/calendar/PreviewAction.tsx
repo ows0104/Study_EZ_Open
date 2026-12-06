@@ -22,6 +22,7 @@ import { usePreviewPrompt } from "../lecture/usePreviewPrompt";
 import { readSharedPreviewPrompt, useSharedPreviewPrompt } from "../lecture/useSharedPreviewPrompt";
 import { previewProviderLabels, previewProviders, type LectureDetail, type LectureRef, type PreviewProvider } from "../types/lectures";
 import { useMe } from "../useMe";
+import { useFlagPreference } from "../preferences";
 import { ActionCard, PanelGroup, PanelTool, RemakeConfirm } from "./panelShared";
 
 /**
@@ -57,7 +58,17 @@ export function PreviewAction({
   state,
   next,
   setup = true,
+  compact = false,
+  done = false,
 }: {
+  /**
+   * 강의 패널의 단계 꼴(2026-12-06 사용자 「정보와 버튼이 너무 많고 플로우가 안 보여」).
+   * 늘 보이는 것은 퀴즈 단추 하나와 대화를 여는 글자 링크다. 대화 만들기·프롬프트·링크 고치기·설치 안내는
+   * 줄 끝의 「⋯」를 눌러야 펼쳐진다(펼친 것은 이 기기에서 기억한다).
+   */
+  compact?: boolean;
+  /** 끝난 단계인가(번호 자리에 ✓). */
+  done?: boolean;
   /** 머리 오른쪽 상태 한 줄과 「다음」 표시(강의 패널). */
   state?: ReactNode;
   next?: boolean;
@@ -85,6 +96,33 @@ export function PreviewAction({
   const sharedPromptStore = useSharedPreviewPrompt(isAdmin);
   const lectureId = `${lecture.subject}/${lecture.runId}`;
   const notesPrev = detail.files.find((file) => file.kind === "notes_prev");
+  const [toolsOpen, setToolsOpen] = useFlagPreference("studyez-panel-pre-tools");
+  const sharedUrl = detail.preview?.shareUrl;
+  const myUrl = detail.myPreview?.conversationUrl;
+  const toolsLabel = isAdmin ? "예습 대화 관리" : myUrl ? "예습 대화 설정" : "내 예습 대화 만들기";
+  /** 단계 꼴의 틀. 안의 것(`inner`)은 접힌 도구 칸으로 들어간다 — 기능은 그대로고 자리만 한 번 더 깊다. */
+  const frame = (inner: ReactNode) => (
+    <PanelGroup tone="preview" title="예습" step={1} when="수업 전" done={done} state={state} next={next}>
+      <div className="step-row">
+        {trailing}
+        {sharedUrl ? (
+          <a className="step-link" href={sharedUrl} target="_blank" rel="noreferrer"
+            onClick={() => { watchSharedLink(lectureId, detail.preview!.provider, sharedUrl); notePreviewAction(base, "share"); }}>
+            예습 대화 ↗
+          </a>
+        ) : null}
+        {myUrl ? (
+          <a className="step-link" href={myUrl} title={myUrl} target="_blank" rel="noreferrer"
+            onClick={() => notePreviewAction(base, "mine")}>
+            내 대화 ↗
+          </a>
+        ) : null}
+        <button type="button" className="step-toggle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}
+          aria-label={toolsLabel} title={toolsLabel}>⋯</button>
+      </div>
+      {toolsOpen ? <div className="step-tools">{inner}</div> : null}
+    </PanelGroup>
+  );
 
   /* **관리자는 여기서 링크를 손으로 넣고 고친다(2026-09-21 관리자 지시).** 그
      전까지 이 자리는 확장이 만들어 준 것만 받았고, 손으로 넣는 칸은 `/admin` 의
@@ -190,8 +228,8 @@ export function PreviewAction({
      서느냐뿐이다 — 설치 안내이거나, 설치조차 못 하는 기기면 한 줄짜리 설명이다. */
   if (!extensionInstalled()) {
     const canInstall = extensionPossible();
-    return (
-      <PanelGroup tone="preview" title="예습" note="강의 전에 읽는 대화" state={state} next={next}>
+    const inner = (
+      <>
         <div className="panel-pair">
           {detail.preview?.shareUrl ? (
             <SharedOpen
@@ -210,7 +248,7 @@ export function PreviewAction({
           ) : (
             <Empty name="개인 대화" note={canInstall ? "확장을 설치하면 만듭니다" : "컴퓨터에서 만듭니다"} />
           )}
-          {trailing}
+          {compact ? null : trailing}
         </div>
         {linkTool || sharedPromptTool ? <div className="panel-aside">{linkTool}{sharedPromptTool}</div> : null}
         {sharedPromptEditor}
@@ -227,6 +265,12 @@ export function PreviewAction({
             여기서는 컴퓨터에서 만들어 둔 링크를 엽니다.
           </p>
         )}
+      </>
+    );
+    if (compact) return frame(inner);
+    return (
+      <PanelGroup tone="preview" title="예습" note="강의 전에 읽는 대화" state={state} next={next}>
+        {inner}
       </PanelGroup>
     );
   }
@@ -301,12 +345,12 @@ export function PreviewAction({
     <Empty name="개인 대화" note="예습 필기 대기" />
   );
 
-  return (
-    <PanelGroup tone="preview" title="예습" state={state} next={next}>
+  const inner = (
+    <>
       <div className="panel-pair">
         {shared}
         {personal}
-        {trailing}
+        {compact ? null : trailing}
       </div>
       <div className="panel-aside">
         {linkTool}
@@ -333,6 +377,12 @@ export function PreviewAction({
       {showPrompt ? (
         <PromptEditor store={promptStore} detail={detail} provider={provider} onProvider={setProvider} />
       ) : null}
+    </>
+  );
+  if (compact) return frame(inner);
+  return (
+    <PanelGroup tone="preview" title="예습" state={state} next={next}>
+      {inner}
     </PanelGroup>
   );
 }

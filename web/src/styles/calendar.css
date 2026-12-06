@@ -2595,3 +2595,41 @@ button.event-panel-note:hover {
   border: 1px solid var(--warn-line); border-radius: 999px; padding: 1px 8px; }
 .jokbo-split { display: flex; gap: 14px; margin: 0 0 4px; font-size: 13px; color: var(--ink-3); }
 .jokbo-split b { margin-left: 4px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ── 강의 패널의 단계(2026-12-06 사용자 「정보와 버튼이 너무 많고 플로우가 안 보여」) ──
+ * ① 예습 → ② 복습 → ③ 족보를 번호와 세로선으로 잇는다. 단계마다 늘 보이는 것은 퀴즈 단추 하나와
+ * 글자 링크뿐이고, 대화 만들기·설정은 `.step-tools` 안에 접힌다. 갈래 점은 번호가 대신한다. */
+.event-panel-actions:has(> .panel-group.is-step) { border-top: 1px solid var(--line); padding-top: 4px; }
+.event-panel .panel-group.is-step { position: relative; margin: 0; padding: 14px 0 12px 36px; border-top: 0; }
+.event-panel .panel-group.is-step .panel-group-head { margin: 0 0 8px; padding: 0; min-height: 24px; gap: 8px; font-size: 14.5px; }
+.event-panel .panel-group.is-step .panel-group-head::before { content: none; }
+.panel-step-num {
+  position: absolute; left: 0; top: 14px; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px;
+  border: 1.5px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2);
+  font-size: 12px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.panel-group.is-step.is-next .panel-step-num { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.panel-group.is-step.is-done .panel-step-num { border-color: var(--line); background: var(--surface-2); color: var(--ink-3); }
+/* 다음 단계가 있을 때만 선을 내린다. 족보가 없는 칸에서는 ②에서 끝난다. */
+.event-panel .panel-group.is-step:has(+ .panel-group.is-step)::before {
+  content: ""; position: absolute; left: 11px; top: 42px; bottom: -10px; width: 2px; border-radius: 1px; background: var(--line);
+}
+.panel-step-when { color: var(--ink-3); font-size: 12px; font-weight: 500; }
+.event-panel .panel-group.is-step.is-done .panel-group-head > span:first-of-type { color: var(--ink-2); }
+
+.step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+.step-row > .action-button { margin: 0 2px 0 0; }
+.panel-group.is-step.is-next .step-row > .action-button.is-quiz { height: 38px; padding: 0 18px 0 14px; font-size: 14.5px; }
+.step-link, .step-toggle {
+  padding: 6px 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 500;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.step-link:hover, .step-toggle:hover { color: var(--ink); text-decoration: underline; }
+.step-toggle { margin-left: auto; width: 30px; height: 30px; padding: 0; border-radius: 8px; color: var(--ink-3); font-size: 18px; line-height: 1; letter-spacing: 1px; }
+.step-toggle:hover { background: var(--hover); text-decoration: none; }
+.step-toggle[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.step-note { color: var(--ink-3); font-size: 12.5px; }
+.step-note b { color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.step-tools { margin-top: 10px; padding: 10px 10px 4px; border-radius: 10px; background: var(--surface-2); }
+.step-tools > .panel-action, .step-tools > .chat-split { display: inline-flex; margin: 0 6px 6px 0; }
+.step-tools .panel-steps { margin-bottom: 6px; }

@@ -11,9 +11,15 @@ import type { PreviewProvider } from "../types/lectures";
 import { ActionCard, PanelGroup } from "./panelShared";
 import { MyLinkEditor } from "./MyLinkEditor";
 import { notePreviewAction } from "../usage";
+import { useFlagPreference } from "../preferences";
+import { useMe } from "../useMe";
 
 /** 올해 강의록으로 복습한다. 예습 대화와 문제은행에서 독립된 개인 대화다. */
-export function ReviewAction({ lecture, detail, base, onError, trailing, open, state, next, setup = true }: {
+export function ReviewAction({ lecture, detail, base, onError, trailing, open, state, next, setup = true, compact = false, done = false }: {
+  /** 강의 패널의 단계 꼴. 퀴즈 단추와 글자 링크만 늘 보이고 대화 만들기·설정은 접힌다(`PreviewAction`과 같다). */
+  compact?: boolean;
+  /** 끝난 단계인가(번호 자리에 ✓). */
+  done?: boolean;
   /** 머리 오른쪽 상태 한 줄과 「다음」 표시(강의 패널). */
   state?: ReactNode;
   next?: boolean;
@@ -37,6 +43,8 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
   const saved = detail.myReview;
   const installed = extensionInstalled();
   const compatible = extensionCompatible();
+  const [toolsOpen, setToolsOpen] = useFlagPreference("studyez-panel-review-tools");
+  const isAdmin = Boolean(useMe()?.isAdmin);
 
   async function start() {
     if (!notes || busy || !promptStore.loaded) return;
@@ -64,9 +72,8 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
     }
   }
 
-  return (
-    <PanelGroup tone="review" title="복습" fold={!saved && !open} state={state} next={next}
-      note={saved ? "오늘 강의록을 다시 읽는 대화" : "개인 링크 만들기"}>
+  const inner = (
+    <>
       {/* C안(2026-11-07): 왼쪽은 처음엔 만들기(＋), 그 뒤엔 열기(↗). ▾에 새 대화 만들기·내 프롬프트 수정. */}
       {saved ? (
         <ChatSplit tone="review" linked
@@ -91,12 +98,35 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
           hit={<span className="panel-action-hit"><strong>개인 대화</strong>
             <small>{!notes ? "올해 강의록 대기" : extensionPossible() ? "확장을 설치하면 만듭니다" : "컴퓨터에서 만듭니다"}</small></span>} />
       )}
-      {trailing}
+      {compact ? null : trailing}
       {showLink ? <MyLinkEditor lecture={lecture} kind="review" current={saved} onDone={() => setShowLink(false)} /> : null}
       {promptStore.error && !showPrompt ? <p className="prompt-editor-error">{promptStore.error}</p> : null}
       {showPrompt ? <PromptEditor store={promptStore} detail={detail} provider={provider} onProvider={setProvider}
         kind="review" render={renderReviewPrompt} tokens={REVIEW_PROMPT_TOKENS} /> : null}
       {notes && !saved && setup ? <ExtensionSetup /> : null}
+    </>
+  );
+  if (compact) {
+    const toolsLabel = isAdmin ? "복습 대화 관리" : saved ? "복습 대화 설정" : "내 복습 대화 만들기";
+    return (
+      <PanelGroup tone="review" title="복습" step={2} when="수업 후" done={done} state={state} next={next}>
+        <div className="step-row">
+          {trailing}
+          {saved ? (
+            <a className="step-link" href={saved.conversationUrl} target="_blank" rel="noreferrer"
+              onClick={() => notePreviewAction(base, "rmine")}>내 대화 ↗</a>
+          ) : null}
+          <button type="button" className="step-toggle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}
+            aria-label={toolsLabel} title={toolsLabel}>⋯</button>
+        </div>
+        {toolsOpen ? <div className="step-tools">{inner}</div> : null}
+      </PanelGroup>
+    );
+  }
+  return (
+    <PanelGroup tone="review" title="복습" fold={!saved && !open} state={state} next={next}
+      note={saved ? "오늘 강의록을 다시 읽는 대화" : "개인 링크 만들기"}>
+      {inner}
     </PanelGroup>
   );
 }
