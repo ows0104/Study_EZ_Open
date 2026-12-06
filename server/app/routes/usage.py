@@ -27,6 +27,10 @@ Study_EZ 몫만 센다(땡시는 여기 없다 — 같은 날 범위를 그렇�
 
 ## 셀 수 있는 것과 없는 것
 
+**옛 Quiz Bank(복습 카드) 풀이는 세지 않는다**(2026-12-06 관리자 지시 — 「이거는 아예 버려도 되겠는데?」).
+기록 4천 줄이 49MB라 이 화면 7초의 대부분이 그것을 읽는 시간이었고, 풀이는 2026-11-03 뒤로 거의 없다.
+**기록 자체는 그대로 있다**(`bank_state`·`bank_state_archive`) — 이 화면이 안 읽을 뿐이다.
+
 **apkg 로 나간 풀이는 서버에 없다.** 덱은 안키에서 풀리고 그 진행은 안키가 든다.
 그래서 여기 숫자는 *웹 평가·대화 저장·링크 클릭·파일 요청*이며, 이를 더해
 「이 사람이 얼마나 공부했나」로 읽으면 안 된다.
@@ -64,11 +68,10 @@ from datetime import date as Date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import JSON, case, func, select, union
+from sqlalchemy import case, func, select, union
 from sqlalchemy.orm import Session
 
 from app import srs
-from app.study_retention import event_identity
 from app.auth import CurrentUser, require_admin
 from app.database import get_db
 from app.file_requests import FILE_PURPOSES, request_stats
@@ -81,8 +84,6 @@ from app.models import (
     AssetGrab,
     BankFeedback,
     JokboMark,
-    BankState,
-    BankStateArchive,
     Lecture,
     MainAttempt,
     MainReviewLog,
@@ -229,27 +230,6 @@ def _lecture_counts(db: Session, *sources: Any) -> dict[str, int]:
     return {user_id: int(count) for user_id, count in rows}
 
 
-#: 풀이 기록 한 줄에서 이 화면이 읽는 칸. `event_identity` 가 보는 것과 아래 `_bank_activity` 가 보는 것이다.
-HISTORY_KEYS = ('origin_event_id', 'question_id', 'timestamp', 'rating', 'origin_build_id', 'origin_question_id')
-
-
-def _history(db: Session, column: Any) -> Any:
-    """풀이 기록에서 `HISTORY_KEYS` 만 받는다. **기록을 통째로 받지 않는다.**
-
-    한 줄마다 되돌리기용 상태(`undo`)와 점수 내역(`score_breakdown`)이 붙어 있어, 운영에서 기록 4천 줄이
-    49MB였고 이 화면 7초의 대부분이 그것을 내려받는 시간이었다(2026-12-06 운영 DB 읽기 전용 측정).
-    칸을 고르는 일은 DB가 한다. 없는 칸은 빼서 보낸다 — `origin_build_id` 가 없는 줄과 null 인 줄이
-    같아지면 안 되기 때문이다(`entry.get(…, build_id)`). JSON 함수가 다른 DB(검사용 SQLite)에서는
-    예전처럼 통째로 받는다.
-    """
-    if db.get_bind().dialect.name != 'postgresql':
-        return column
-    entry = func.json_array_elements(column, type_=JSON).column_valued('entry')
-    pairs = [part for key in HISTORY_KEYS for part in (key, entry[key])]
-    slim = select(func.json_agg(func.json_strip_nulls(func.json_build_object(*pairs)), type_=JSON)).scalar_subquery()
-    return case((func.json_typeof(column) == 'array', slim), else_=None)
-
-
 def _attempted(value: Any) -> bool:
     """`payload.attempted` 를 글자로 꺼낸 값. Postgres 는 'true', SQLite 는 1 을 준다."""
     return str(value).lower() in ('true', '1')
@@ -262,56 +242,6 @@ def _file_activity(db: Session, user_id: str | None = None):
     for grab in db.scalars(query):
         for purpose, stats in request_stats(grab).items():
             yield grab, purpose, stats
-
-
-def _bank_activity(db: Session, user_id: str | None = None):
-    """Read review history without downloading the other state/session fields.
-
-    An ungraded reveal is not a review. Undo removes the review from history.
-    Include the previous build kept by BankState, even when its bank is hidden.
-    """
-    query = select(
-        BankState.user_id, BankState.subject, BankState.run_id, BankState.build_id,
-        _history(db, BankState.state["history"]), BankState.previous["build_id"].as_string(),
-        _history(db, BankState.previous["state"]["history"]), BankState.state['review_tombstones'],
-        BankState.previous['state']['review_tombstones'],
-    )
-    ranked = select(BankStateArchive.id, func.row_number().over(
-        partition_by=(BankStateArchive.user_id, BankStateArchive.subject, BankStateArchive.run_id, BankStateArchive.build_id),
-        order_by=(BankStateArchive.created_at.desc(), BankStateArchive.id.desc())).label('position'))
-    if user_id is not None:
-        ranked = ranked.where(BankStateArchive.user_id == user_id)
-    ranked = ranked.subquery()
-    archives = select(BankStateArchive.user_id, BankStateArchive.subject, BankStateArchive.run_id,
-                      BankStateArchive.build_id, _history(db, BankStateArchive.state['history']),
-                      BankStateArchive.state['review_tombstones']).join(ranked, ranked.c.id == BankStateArchive.id).where(
-                          ranked.c.position == 1)
-    if user_id is not None:
-        query = query.where(BankState.user_id == user_id)
-        archives = archives.where(BankStateArchive.user_id == user_id)
-    snapshots = {}
-    tombstones = {}
-    for uid, subject, run_id, build, history, undone in db.execute(archives):
-        snapshots.setdefault((uid, subject, run_id), {})[build] = history or []
-        tombstones.setdefault((uid, subject, run_id), set()).update(undone or [])
-    for uid, subject, run_id, build, history, old_build, old_history, undone, old_undone in db.execute(query):
-        versions = snapshots.setdefault((uid, subject, run_id), {})
-        tombstones.setdefault((uid, subject, run_id), set()).update([*(undone or []), *(old_undone or [])])
-        if old_build:
-            versions[old_build] = old_history or []
-        versions[build] = history or []
-    for (uid, subject, run_id), versions in snapshots.items():
-        reviews = {}
-        for build_id, entries in versions.items():
-            for entry in entries or []:
-                if event_identity(build_id, entry) in tombstones[(uid, subject, run_id)]:
-                    continue
-                qid, stamp, rating = entry.get("question_id"), entry.get("timestamp"), entry.get("rating")
-                if not qid or not isinstance(stamp, (int, float)) or rating not in ("Again", "Hard", "Good", "Easy"):
-                    continue
-                key = (entry.get('origin_build_id', build_id), entry.get('origin_question_id', qid), stamp)
-                reviews[key] = rating
-        yield uid, subject, run_id, reviews
 
 
 @router.get("/usage")
@@ -367,16 +297,6 @@ def usage(
         at = _parse(stats["lastAt"])
         if at >= span["from"] and (span["to"] is None or at < span["to"]):
             file_lectures.setdefault((grab.user_id, purpose), set()).add((grab.subject, grab.run_id))
-    bank_cards: dict[str, int] = {}
-    bank_last: dict[str, datetime] = {}
-    for uid, _, _, reviews in _bank_activity(db):
-        cards = set()
-        for (build, qid, stamp), _rating in reviews.items():
-            at = datetime.fromtimestamp(stamp / 1000, UTC)
-            bank_last[uid] = _latest(bank_last.get(uid), at)
-            if at >= span["from"] and (span["to"] is None or at < span["to"]):
-                cards.add((build, qid))
-        bank_cards[uid] = bank_cards.get(uid, 0) + len(cards)
     # 받은 덱·연 링크는 **편으로 센다.** 횟수는 「다시 받으러 왔다」를 말할 뿐이고,
     # 관리자가 묻는 것은 「몇 편을 챙겼나」다.
     grab_lectures = _lecture_counts(
@@ -405,7 +325,7 @@ def usage(
     }
 
     # ── 여기부터는 창을 안 탄다. 「마지막으로 무엇이든 한 때」와 사람의 설정이다.
-    last_seen: dict[str, datetime | None] = dict(bank_last)
+    last_seen: dict[str, datetime | None] = {}
     for model, stamp in (
         (QuizAttempt, QuizAttempt.answered_at),
         (MainAttempt, MainAttempt.answered_at),
@@ -455,9 +375,8 @@ def usage(
                 "joinedAt": _iso(profile.created_at),
                 "lastAt": _iso(last_seen.get(uid)),
                 # ── 창 안의 값 셋. 화면의 칸과 하나씩 짝이다.
-                "cards": pre_cards.get(uid, 0) + main_cards.get(uid, 0) + bank_cards.get(uid, 0),
-                "quizzes": {"pre": pre_cards.get(uid, 0), "main": main_cards.get(uid, 0),
-                            "bank": bank_cards.get(uid, 0)},
+                "cards": pre_cards.get(uid, 0) + main_cards.get(uid, 0),
+                "quizzes": {"pre": pre_cards.get(uid, 0), "main": main_cards.get(uid, 0)},
                 "previewSaves": preview_saves.get(uid, 0),
                 **{field: creates.get(uid, {}).get(field, 0) for field in PREVIEW_FIELDS.values()},
                 "reviewSaves": review_saves.get(uid, 0),
@@ -523,7 +442,6 @@ def usage_detail(
         return {
             "pre": {"cards": 0, "selfCorrect": 0, "grades": 0},
             "main": {"cards": 0, "selfCorrect": 0, "grades": 0},
-            "bank": {"cards": 0, "selfCorrect": 0, "grades": 0},
             "grabs": [],
             "fileRequests": [],
             "preview": False,
@@ -537,7 +455,7 @@ def usage_detail(
             **{field: {"count": 0, "lastAt": None} for field in PREVIEW_FIELDS.values()},
             "review": False,
             "reviewSavedAt": None,
-            "quizLastAt": {"pre": None, "main": None, "bank": None},
+            "quizLastAt": {"pre": None, "main": None},
             # 우리 화면에서 이 편의 링크를 누른 횟수. 갈래로 갈라 둔다.
             "opens": dict.fromkeys(PREVIEW_OPEN_KINDS, 0),
             "opensAt": dict.fromkeys(PREVIEW_OPEN_KINDS, None),
@@ -548,19 +466,6 @@ def usage_detail(
 
     def slot(subject: str, run_id: str) -> dict[str, Any]:
         return lectures.setdefault((subject, run_id), empty())
-
-    for _, subject, run_id, reviews in _bank_activity(db, user_id):
-        if not reviews:
-            continue
-        row = slot(subject, run_id)
-        latest = {}
-        for (build, qid, stamp), rating in sorted(reviews.items(), key=lambda pair: pair[0][2]):
-            latest[(build, qid)] = rating
-        row["bank"] = {"cards": len(latest), "selfCorrect": sum(r in ("Good", "Easy") for r in latest.values()),
-                       "grades": len(reviews)}
-        last = datetime.fromtimestamp(max(key[2] for key in reviews) / 1000, UTC)
-        row["lastAt"] = _iso(_latest(last, _parse(row["lastAt"])))
-        row["quizLastAt"]["bank"] = _iso(last)
 
     for subject, run_id, count, last in db.execute(select(
         ConnectionEvent.subject, ConnectionEvent.run_id, func.count(), func.max(ConnectionEvent.created_at)

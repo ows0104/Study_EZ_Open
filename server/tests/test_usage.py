@@ -246,7 +246,7 @@ def main() -> None:
     check("편마다 링크도 갈린다", first.get("opens") == {"share": 3, "mine": 1}, first.get("opens"))
     check("고친 프롬프트가 온다", detail["user"].get("previewPrompt") == "내 방식대로 물어봐", detail["user"])
     check("개인 예습 저장을 클릭과 별도로 센다", busy["previewSaves"] == 1 and prev_busy["previewSaves"] == 0)
-    check("웹 퀴즈 갈래를 분리한다", busy["quizzes"] == {"pre": 3, "main": 1, "bank": 0})
+    check("웹 퀴즈 갈래를 분리한다", busy["quizzes"] == {"pre": 3, "main": 1})
     check("과거 파일 요청은 다운로드로 분류하지 않는다", busy["fileRequests"]["unknown"] == 1
           and busy["fileRequests"]["download"] == 0, busy["fileRequests"])
     check("파일 요청 상세에 과거 횟수와 목적 미상을 보존한다", len(first["fileRequests"]) == 2
@@ -258,55 +258,28 @@ def main() -> None:
     print("\n[7] 없는 계정은 404")
     check("404", client.get("/api/admin/usage/nobody", headers=ADMIN).status_code == 404)
 
-    print("\n[8] 복습 카드의 기존 기록·기간·이전 빌드·평가 취소")
+    print("\n[8] 옛 Quiz Bank(복습 카드) 풀이는 세지 않고, 기록은 건드리지 않는다")
     now = datetime.datetime.now(datetime.UTC)
     recent = int((now - datetime.timedelta(minutes=10)).timestamp() * 1000)
-    old = int(PREV_AT.timestamp() * 1000)
     state = {"history": [
         {"question_id": "Q1", "rating": "Again", "timestamp": recent},
-        {"question_id": "Q1", "rating": "Good", "timestamp": recent + 1},
         {"question_id": "Q2", "rating": "Hard", "timestamp": recent + 2},
     ], "served": {"question_id": "Q3", "answer_revealed": True}}
     with SessionLocal() as db:
-        db.add(BankState(user_id=BUSY, subject=NOW_SUBJECT, run_id=NOW_RUN,
-                         build_id="new", state=state,
-                         previous={"build_id": "old", "state": {"history": [
-                             {"question_id": "Q1", "rating": "Easy", "timestamp": old},
-                             {"question_id": "Q2", "rating": "Good", "timestamp": recent},
-                         ]}}))
-        db.add(BankState(user_id=IDLE, subject=NOW_SUBJECT, run_id=NOW_RUN,
-                         build_id="new", state={"history": [
-                             {"question_id": "Q1", "rating": "Again", "timestamp": recent + 3},
-                         ]}))
-        db.add(BankState(user_id=WAITING, subject=NOW_SUBJECT, run_id=NOW_RUN,
-                         build_id="new", state={"history": [], "served": {"question_id": "Q1"}}))
+        db.add(BankState(user_id=BUSY, subject=NOW_SUBJECT, run_id=NOW_RUN, build_id="new", state=state))
+        db.add(BankState(user_id=IDLE, subject=NOW_SUBJECT, run_id=NOW_RUN, build_id="new",
+                         state={"history": [{"question_id": "Q1", "rating": "Again", "timestamp": recent + 3}]}))
         db.commit()
     updated = client.get("/api/admin/usage", headers=ADMIN).json()
     updated_rows = {row["id"]: row for row in updated["users"]}
-    check("복습 카드 3장을 기존 4장에 더한다", updated_rows[BUSY]["cards"] == 7, updated_rows[BUSY])
-    check("복습 카드만 푼 사람도 센다", updated_rows[IDLE]["cards"] == 1, updated_rows[IDLE])
-    check("최신 복습 평가가 마지막 활동이다", updated_rows[IDLE]["lastAt"] ==
-          datetime.datetime.fromtimestamp((recent + 3) / 1000, datetime.UTC).isoformat(), updated_rows[IDLE])
-    check("공개만 하고 평가하지 않으면 활동이 아니다", updated_rows[WAITING]["cards"] == 0
-          and updated_rows[WAITING]["lastAt"] is None, updated_rows[WAITING])
-    previous = client.get("/api/admin/usage?window=prev", headers=ADMIN).json()
-    check("이전 빌드의 지난 블럭 풀이도 센다",
-          next(row for row in previous["users"] if row["id"] == BUSY)["cards"] == 3, previous)
-    week = client.get("/api/admin/usage?window=week", headers=ADMIN).json()
-    check("최근 7일에 복습 카드도 센다", next(row for row in week["users"] if row["id"] == BUSY)["cards"] == 7)
-    detail = client.get(f"/api/admin/usage/{BUSY}", headers=ADMIN).json()
-    lecture = next(row for row in detail["lectures"] if row["runId"] == NOW_RUN)
-    check("반복은 카드 한 장, 평가는 각각 센다", lecture["bank"] == {"cards": 4, "selfCorrect": 3, "grades": 5}, lecture)
+    check("복습 카드 풀이를 카드 수에 더하지 않는다", updated_rows[BUSY]["cards"] == 4, updated_rows[BUSY]["cards"])
+    check("복습 카드만 푼 사람은 활동이 없다", updated_rows[IDLE]["cards"] == 0
+          and updated_rows[IDLE]["lastAt"] is None, updated_rows[IDLE]["lastAt"])
+    check("복습 카드 행동이 목록에 없다", all(a["key"] != "bank_quiz_answer" for a in updated["activityCatalog"]))
     detail = client.get(f"/api/admin/usage/{IDLE}", headers=ADMIN).json()
-    check("복습 카드만 있는 강의도 상세에 보인다", len(detail["lectures"]) == 1
-          and detail["lectures"][0]["bank"]["cards"] == 1, detail)
+    check("복습 카드만 있는 강의는 상세에 없다", detail["lectures"] == [], detail["lectures"])
     with SessionLocal() as db:
-        row = db.get(BankState, (IDLE, NOW_SUBJECT, NOW_RUN))
-        row.state = {"history": []}  # 평가 되돌리기는 history에서 마지막 평가를 제거한다.
         check("조회가 기존 학습 기록을 바꾸지 않는다", db.get(BankState, (BUSY, NOW_SUBJECT, NOW_RUN)).state == state)
-        db.commit()
-    undone = client.get("/api/admin/usage", headers=ADMIN).json()
-    check("되돌린 평가는 집계에서 빠진다", next(row for row in undone["users"] if row["id"] == IDLE)["cards"] == 0)
 
     print("\n[9] 저장만 있거나 링크만 있는 계정도 행동을 구분한다")
     with SessionLocal() as db:

@@ -79,8 +79,6 @@ ACTIONS = (
            ("pre", "cards"), ("quizLastAt", "pre"), "문항", "문항", grades_path=("pre", "grades")),
     Action("main_quiz_answer", "복습 퀴즈 풀이 (기존)", "quizzes", ("quizzes", "main"),
            ("main", "cards"), ("quizLastAt", "main"), "문항", "문항", grades_path=("main", "grades")),
-    Action("bank_quiz_answer", "복습 퀴즈 풀이 (복습 카드)", "quizzes", ("quizzes", "bank"),
-           ("bank", "cards"), ("quizLastAt", "bank"), "문항", "문항", grades_path=("bank", "grades")),
     # note_read 한 줄 = 강의록 1회독. 지우면 줄이 사라지므로 지금 남아 있는 회독만 센다.
     Action("note_read", "강의록 회독 기록 (지운 것 제외)", "records", ("noteReads",),
            ("noteReads", "count"), ("noteReads", "lastAt"), "회", "회"),
