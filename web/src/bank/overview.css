@@ -246,12 +246,16 @@
 .study-overview.is-simple .list-row > .is-fresh.is-on { color: #ef5f55; font-weight: 700; }
 .study-overview.is-simple .list-go button { display: inline-flex; align-items: center; width: auto; gap: 5px; padding: 0 12px 0 10px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 @container (max-width: 640px) {
-  .study-overview.is-simple .list-table { --cols: 28px 40px minmax(0, 1fr) repeat(3, minmax(30px, 40px)) 56px; }
+  .study-overview.is-simple .list-table { --cols: 24px 18px minmax(0, 1fr) repeat(3, minmax(28px, 38px)) 36px; }
+  .study-overview.is-simple .list-row { gap: 0 6px; padding: 0 4px; }
+  .study-overview.is-simple .list-title strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
   .study-overview.is-simple .list-go-label { display: none; }
   .study-overview.is-simple .list-go button { display: grid; width: 28px; padding: 0; }
 }
 @media (max-width: 640px) {
-  .study-overview.is-simple .list-table { --cols: 28px 40px minmax(0, 1fr) repeat(3, minmax(30px, 40px)) 56px; }
+  .study-overview.is-simple .list-table { --cols: 24px 18px minmax(0, 1fr) repeat(3, minmax(28px, 38px)) 36px; }
+  .study-overview.is-simple .list-row { gap: 0 6px; padding: 0 4px; }
+  .study-overview.is-simple .list-title strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
   .study-overview.is-simple .list-go-label { display: none; }
   .study-overview.is-simple .list-go button { display: grid; width: 28px; padding: 0; }
   .study-overview.is-simple .list-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }

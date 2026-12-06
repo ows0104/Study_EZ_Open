@@ -3758,10 +3758,12 @@ button.notice-title:hover:not(:disabled) {
     padding: 6px 8px; gap: 2px; border-right: 0; border-bottom: 1px solid var(--line);
   }
   .sidebar-head { display: none; }
-  .sidebar-scroll { flex: none; flex-direction: row; gap: 2px; margin: 0; overflow: visible; }
-  .nav-group { flex-direction: row; gap: 2px; }
-  .sidebar-foot { flex-direction: row; align-items: center; gap: 2px; padding: 0; border: 0; margin-left: auto; }
-  .sidebar .nav-item { width: 40px; height: 40px; }
+  /* 메뉴가 아홉 개가 되면서(「오늘」, 2026-12-06) 375px에서 넘쳤다. 넘치면 칸이 같이 줄어든다. */
+  .sidebar-scroll { flex: 0 1 auto; min-width: 0; flex-direction: row; gap: 2px; margin: 0; overflow: visible; }
+  .nav-group { flex: 0 1 auto; min-width: 0; flex-direction: row; gap: 2px; }
+  .sidebar-foot { flex: 0 1 auto; min-width: 0; flex-direction: row; align-items: center; gap: 2px; padding: 0; border: 0; margin-left: auto; }
+  .sidebar .nav-item { flex: 0 1 40px; min-width: 0; width: 40px; height: 40px; }
+  .profile-wrap { flex: none; }
   .profile-wrap { margin: 0; }
   .sidebar .profile { padding: 4px; }
   .avatar { width: 32px; height: 32px; }
