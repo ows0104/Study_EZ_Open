@@ -24,10 +24,10 @@ import base64
 import hashlib
 import json
 import re
-import shutil
 import time
 import unicodedata
 from pathlib import Path
+from quizbank import material_links
 from string import Template
 
 from studyez_contracts.roots import generation_v6 as v6
@@ -227,7 +227,7 @@ class Run:
                     n += 1
                 work.replace(self.work / f'{name}.failed-{n}')
             work.mkdir(parents=True)
-            shutil.copytree(self.front / 'material', work / 'material')
+            material_links.link_tree(self.front / 'material', work / 'material')
             for key, value in inputs.items():
                 if isinstance(value, (dict, list)):
                     write(work / key, value)

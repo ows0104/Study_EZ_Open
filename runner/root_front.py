@@ -33,6 +33,7 @@ import sys
 import time
 import traceback
 from pathlib import Path
+from quizbank import material_links
 from string import Template
 from studyez_llm import codex
 from studyez_contracts.learning_links import concept_tree
@@ -417,7 +418,7 @@ class Front:
         if self.ready(kind): return
         schema, request, filename, first = self.asset[kind]
         work = self.out / kind; work.mkdir()
-        shutil.copytree(self.out / 'material', work / 'material')
+        material_links.link_tree(self.out / 'material', work / 'material')
         shutil.copy2(self.out / 'input.json', work / 'input.json')
         (work / 'acceptance.schema.json').write_bytes(asset_text(schema).encode('utf-8'))
         (work / 'request.md').write_bytes(asset_text(request).encode('utf-8'))
@@ -446,7 +447,7 @@ class Front:
         from studyez_contracts.roots import generation_v4 as v4
         schema = v4.INTAKE_OUTPUT if self.v4 else v3.INTAKE_OUTPUT
         work = self.out / 'bank'; work.mkdir()
-        shutil.copytree(self.out / 'material', work / 'material')
+        material_links.link_tree(self.out / 'material', work / 'material')
         shutil.copy2(self.out / 'input.json', work / 'input.json')
         write(work / 'acceptance.schema.json', schema)
         if self.v5:
@@ -527,7 +528,7 @@ class Front:
         if self.ready(stage): return read(self.out / stage / 'audit.json')
         src = self.out / source
         work = self.out / stage; work.mkdir()
-        shutil.copytree(self.out / 'material', work / 'material')
+        material_links.link_tree(self.out / 'material', work / 'material')
         for name in ('input.json', 'request.md'): shutil.copy2(src / name, work / name)
         shutil.copy2(src / 'exam-points.json', work / 'exam-points.json')
         write(work / 'acceptance.schema.json', audit_schema())
@@ -541,7 +542,7 @@ class Front:
     def repair(self):
         if self.ready('point-repair'): return
         work = self.out / 'point-repair'; work.mkdir()
-        shutil.copytree(self.out / 'material', work / 'material')
+        material_links.link_tree(self.out / 'material', work / 'material')
         for name in ('input.json', 'request.md', 'acceptance.schema.json'): shutil.copy2(self.out / 'point' / name, work / name)
         shutil.copy2(self.out / 'audit/audit.json', work / 'source-audit.json')
         shutil.copy2(self.out / 'point/exam-points.json', work / 'previous-exam-points.json')

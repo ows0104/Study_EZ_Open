@@ -151,6 +151,8 @@ def identity(packet, model):
 
 
 def prepare(packet, directory):
+    # material-links/1: stage folders hold these files as hard links, so a resumed run must not write through them.
+    from . import material_links
     directory.mkdir(parents=True, exist_ok=True)
     inventory = []
     for source in packet['sources']:
@@ -168,10 +170,10 @@ def prepare(packet, directory):
                 text = []
                 for i, page in enumerate(pdf, 1):
                     text.append(f'## {sid} physical PDF page {i}\n{page.get_text()}')
-                    page.get_pixmap(matrix=fitz.Matrix(1.3, 1.3)).save(directory / f'{sid}-{i:04}.png')
-                (directory / f'{sid}.md').write_text('\n\n'.join(text), encoding='utf-8')
+                    material_links.write_bytes(directory / f'{sid}-{i:04}.png', page.get_pixmap(matrix=fitz.Matrix(1.3, 1.3)).tobytes('png'))
+                material_links.write_text(directory / f'{sid}.md', '\n\n'.join(text))
         else:
-            (directory / f'{sid}.md').write_text(body.decode('utf-8-sig'), encoding='utf-8')
+            material_links.write_text(directory / f'{sid}.md', body.decode('utf-8-sig'))
         inventory.append({'source_id': sid, 'label': source['filename'], 'sha256': source['sha256'],
             'kind': 'exam' if source['kind'] == 'jokbo' else 'notes', 'professor': None, 'year': None, 'page_count': pages})
     return inventory

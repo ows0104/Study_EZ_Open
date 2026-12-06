@@ -15,6 +15,7 @@ import sys
 import sysconfig
 import time
 from pathlib import Path
+from quizbank import material_links
 import jsonschema
 from quizbank import connection_generate as g, connection_generate_v2 as producer,connection_visuals as visual
 from studyez_contracts.roots import generation_v2 as c, document_hash
@@ -524,7 +525,7 @@ class NativeJson:
         schema=schema_for(stage,ctx);seat=self.out/'.native'/stage
         seat.mkdir(parents=True,exist_ok=False);work=seat/'work';work.mkdir()
         if 'bank'in ctx:visual.paths(ctx['bank'],material)
-        source_inventory=inventory(material);shutil.copytree(material,work/'material')
+        source_inventory=inventory(material);material_links.link_tree(material,work/'material')
         if 'bank'in ctx:visual.paths(ctx['bank'],work/'material')
         g.write(work/'input.json',clean(ctx));g.write(work/'acceptance.schema.json',schema)
         if state is not None:g.write(work/'host-check.json',state)
