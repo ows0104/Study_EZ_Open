@@ -61,6 +61,19 @@ window.fetch = async (input) => {
     await new Promise((done) => setTimeout(done, 600));
     return json(board(url.searchParams.get("window") ?? "block"));
   }
+  if (url.pathname.endsWith("/timeline")) {
+    const user = users.find((u) => u.id === url.pathname.split("/").at(-2))!;
+    const item = (action: string, count: number, runId = "demo_01", notes: string[] = []) =>
+      ({ subject: "가짜 과목 2", runId, title: runId === "demo_01" ? "가짜 강의" : "가짜 강의 둘", action, count, notes });
+    const sessions = user.lastAt ? [
+      { from: ago(1.1), to: ago(0.4), items: [item("root_start", 1), item("root_rate", 38), item("root_undo", 2), item("root_map_view", 1, "demo_02")] },
+      { from: ago(5), to: ago(5), items: [item("shared_preview_open", 1), item("file_download", 2, "demo_01", ["notes_current", "jokbo"])] },
+      { from: ago(27.5), to: ago(26.2), items: [item("jokbo_answer", 24), item("pre_quiz_answer", 12, "demo_02")] },
+      { from: ago(75), to: ago(75), items: [item("personal_preview_create", 1, "demo_02"), item("file_preview_attach", 1, "demo_02", ["notes_prev"])] },
+    ] : [];
+    return json({ user: { id: user.id, email: user.email }, now: now.toISOString(), gapMinutes: 30,
+      window: board(url.searchParams.get("window") ?? "block").window, sessions });
+  }
   if (url.pathname.startsWith("/api/admin/usage/")) {
     const user = users.find((u) => u.id === url.pathname.split("/").at(-1))!;
     return json({ user: { id: user.id, email: user.email, previewPrompt: "" }, now: now.toISOString(), activityCatalog, activityGroups,

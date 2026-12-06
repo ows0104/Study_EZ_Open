@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import type { UsageActivityCatalog, UsageActivityMetric, UsageBoard, UsageDetail, UsageRow, UsageFileRequest } from "../types/account";
+import type { UsageActivityCatalog, UsageActivityMetric, UsageBoard, UsageDetail, UsageRow, UsageFileRequest, UsageTimeline } from "../types/account";
 
 const FILES: Record<string, string> = {
   notes_prev: "작년 필기", notes_current: "올해 필기", pre_apkg: "예습덱", main_apkg: "복습덱", jokbo: "족보",
@@ -8,13 +8,11 @@ const FILES: Record<string, string> = {
 const NO_RECORD = <span className="usage-empty">기록 없음</span>;
 
 /**
- * **사람마다 무엇을 많이 했는가**(2026-12-05 관리자 지시 — 「사람들이 어떤 행동을 많이 했는지를
- * 보고 싶어」). 줄마다 그 사람이 이 기간에 가장 많이 한 행동 셋이 서고, 누르면 전부와 강의별
- * 내역이 펴진다. 그 전에는 한 줄에 서른 가지 행동이 글로 늘어서 있었다.
+ * **이 사람이 언제 무엇을 했는가**(2026-12-06 관리자 지시 — 「이 사람이 (어느 시간에) 무슨 행동을
+ * 했는지가 궁금」). 줄은 사람과 마지막 활동뿐이고, 누르면 고른 기간의 행동이 날짜·시각 순으로 선다.
  *
- * 행동 전체를 합친 순위 막대는 하루 있다가 걷었다(2026-12-06 — 「맨 위의 막대그래프는 필요없을듯」).
- * 행동마다 세는 단위가 다르므로(강의·문항·작업) 단위를 수 옆에 늘 적는다. 이 수들을 학습량으로
- * 합산하지 않는다.
+ * 그 전 이틀은 「많이 한 행동」을 수와 막대로 보였다(12-05 순위 막대, 12-06 사람별 칩·막대). 같은 날
+ * 「없어도 될 것 같아 · 그래프도 빼도 될듯」으로 걷었다. 전체 기간의 강의별 누계는 접어 두고 펼 때만 받는다.
  */
 export function UsageTab() {
   const [board, setBoard] = useState<UsageBoard | null>(null);
@@ -23,8 +21,6 @@ export function UsageTab() {
   const [loading, setLoading] = useState(true);
   const [skipAdmins, setSkipAdmins] = useState(false);
   const [openId, setOpenId] = useState("");
-  const [detail, setDetail] = useState<UsageDetail | null>(null);
-  const [detailError, setDetailError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -37,18 +33,6 @@ export function UsageTab() {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [picked]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setDetail(null);
-    setDetailError("");
-    if (openId) {
-      api<UsageDetail>(`/api/admin/usage/${openId}`)
-        .then((data) => { if (!cancelled) setDetail(data); })
-        .catch((cause: Error) => { if (!cancelled) setDetailError(cause.message); });
-    }
-    return () => { cancelled = true; };
-  }, [openId]);
 
   const users = useMemo(
     () => (board?.users ?? []).filter((row) => !skipAdmins || !row.isAdmin), [board, skipAdmins]);
@@ -77,20 +61,24 @@ export function UsageTab() {
 
         <div className="usage-scroll">
           <table className="admin-table usage-people">
-            <thead><tr><th>이메일</th><th>마지막 활동</th><th>이 기간에 많이 한 행동</th></tr></thead>
+            <thead><tr><th>이메일</th><th>마지막 활동</th></tr></thead>
             <tbody>{users.map((row) => <UserRows key={row.id} row={row} now={new Date(board.now)} catalog={board}
-              isOpen={openId === row.id} detail={openId === row.id && detail?.user.id === row.id ? detail : null}
-              detailError={openId === row.id ? detailError : ""}
+              isOpen={openId === row.id} window={board.window.key}
               onToggle={() => setOpenId((current) => current === row.id ? "" : row.id)} />)}</tbody>
           </table>
         </div>
 
         <details className="usage-fold">
-          <summary>숫자 읽는 법</summary>
+          <summary>기록 읽는 법</summary>
+          <p>
+            이메일을 누르면 고른 기간에 그 사람이 한 행동이 시각 순으로 보입니다. 30분 넘게 조용하면 줄을 가릅니다.
+            Main Quiz·연결 학습·제보·회독·예습/복습 퀴즈 평가는 한 번이 한 건입니다. 족보 문항·링크 열기·대화 만들기·링크 저장·메모·자료 요청은
+            <b> 마지막 시각만</b> 남아, 여러 번 했어도 마지막 한 번만 섭니다. 아래는 접어 둔 「강의별 누계」의 숫자 설명입니다.
+          </p>
           <p>
             대화 만들기·링크 저장, 링크 열기, 자료 첨부·받기는 해당 기간에 마지막 기록이 있는 <b>강의 수</b>, 퀴즈는 웹에서 평가한 <b>문항 수</b>입니다.
             자료 첨부·받기는 자료를 받은 목적별로 셉니다. ‘예습/복습 대화 만들기 — 첨부’는 대화 만들기를 눌러 필기·족보를 확장에 넘긴 강의이며,
-            같은 강의가 여러 목적에 들어갈 수 있습니다. 이메일을 누르면 전체 기간의 횟수와 시각이 보입니다.
+            같은 강의가 여러 목적에 들어갈 수 있습니다.
           </p>
           <p>
             대화 만들기는 버튼을 누른 시도, 링크 저장은 현재 남아 있는 주소입니다. 외부 AI의 생성 완료·열람 완료를 뜻하지 않습니다. 링크 열기는 사이트에서 누른 기록만 남으며,
@@ -104,25 +92,18 @@ export function UsageTab() {
   );
 }
 
-function amount(metric: UsageActivityMetric | undefined): number {
-  return metric?.count ?? 0;
-}
-
 function hasActivity(row: UsageRow): boolean {
   return Object.values(row.activities).some((metric) => metric.count > 0 || (metric.grades ?? 0) > 0);
 }
 
-/** 괄호 안 단서는 펼친 목록과 「숫자 읽는 법」에 있다. 한 줄 요약에서는 이름만 쓴다. */
+/** 괄호 안 단서는 「강의별 누계」와 「기록 읽는 법」에 있다. 시간순 줄에서는 이름만 쓴다. */
 function shortLabel(label: string): string {
   return label.replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+—\s+.*$/, "");
 }
 
-function UserRows({ row, now, isOpen, detail, detailError, onToggle, catalog }: {
-  row: UsageRow; now: Date; catalog: UsageBoard; isOpen: boolean; detail: UsageDetail | null; detailError: string; onToggle: () => void;
+function UserRows({ row, now, isOpen, window, onToggle, catalog }: {
+  row: UsageRow; now: Date; catalog: UsageBoard; isOpen: boolean; window: string; onToggle: () => void;
 }) {
-  const mine = catalog.activityCatalog
-    .map((action) => ({ action, count: amount(row.activities[action.key]) }))
-    .filter((entry) => entry.count > 0).sort((a, b) => b.count - a.count);
   return <>
     <tr className={row.lastAt ? "" : "is-idle"}>
       <td><button className="admin-usage-name" onClick={onToggle} aria-expanded={isOpen}>
@@ -130,29 +111,91 @@ function UserRows({ row, now, isOpen, detail, detailError, onToggle, catalog }: 
       </button>{row.isAdmin ? <span className="tag is-ok">관리자</span> : null}
         {!row.hasAccess ? <span className="tag">승인 대기</span> : null}</td>
       <td>{row.lastAt ? <>{since(row.lastAt, now)}<When at={row.lastAt} /></> : NO_RECORD}</td>
-      <td>{mine.length ? <>
-        {mine.slice(0, 3).map(({ action, count }) => <span className="usage-chip" key={action.key}>
-          {shortLabel(action.label)} <b>{count.toLocaleString("ko-KR")}</b>{action.summaryUnit}
-        </span>)}
-        {mine.length > 3 ? <span className="usage-empty">외 {mine.length - 3}가지</span> : null}
-      </> : NO_RECORD}</td>
     </tr>
-    {isOpen ? <tr className="admin-usage-detail"><td colSpan={3}>
-      {mine.length ? <ul className="usage-doers is-own">
-        {mine.map(({ action, count }) => <li key={action.key}>
-          <span className="usage-rank-label">{action.label}</span>
-          <span className="usage-bar is-soft"><i style={{ width: `${Math.max(1, (count / mine[0].count) * 100)}%` }} /></span>
-          <span className="usage-rank-num"><b>{count.toLocaleString("ko-KR")}</b>{action.summaryUnit}</span>
-        </li>)}
-      </ul> : null}
-      {detailError ? <p className="notice is-error">{detailError}</p> : null}
-      {!detail && !detailError ? <p className="notice">강의별 내역을 불러오는 중…</p> : null}
-      {detail ? <>
-        <p className="admin-summary">아래는 전체 기간 · 시각은 한국 시간 · 현재 저장된 개인 예습 대화 {row.previews}개 · 예습 프롬프트 {detail.user.previewPrompt ? <q>{detail.user.previewPrompt}</q> : "기본 문구"}</p>
-        {detail.lectures.length ? <div className="usage-scroll"><LectureTable detail={detail} /></div> : <p className="notice">아직 강의별 활동 기록이 없습니다.</p>}
-      </> : null}
+    {isOpen ? <tr className="admin-usage-detail"><td colSpan={2}>
+      <Timeline userId={row.id} window={window} catalog={catalog} />
+      <LectureFold row={row} />
     </td></tr> : null}
   </>;
+}
+
+/** 고른 기간의 행동을 날짜 → 시각 순으로. 한 번 앉아서 한 일이 한 줄이다(서버가 30분 간격으로 가른다). */
+function Timeline({ userId, window, catalog }: { userId: string; window: string; catalog: UsageBoard }) {
+  const [line, setLine] = useState<UsageTimeline | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    setLine(null);
+    setError("");
+    api<UsageTimeline>(`/api/admin/usage/${userId}/timeline?window=${window}`)
+      .then((data) => { if (!cancelled) setLine(data); })
+      .catch((cause: Error) => { if (!cancelled) setError(cause.message); });
+    return () => { cancelled = true; };
+  }, [userId, window]);
+
+  if (error) return <p className="notice is-error">{error}</p>;
+  if (!line) return <p className="notice">행동 기록을 불러오는 중…</p>;
+  if (!line.sessions.length) return <p className="notice">{line.window.label} 동안 남은 행동 기록이 없습니다.</p>;
+
+  const labels = new Map(catalog.activityCatalog.map((action) => [action.key, shortLabel(action.label)]));
+  const days: { day: string; sessions: UsageTimeline["sessions"] }[] = [];
+  for (const session of line.sessions) {
+    const day = dayLabel(session.from);
+    if (days[days.length - 1]?.day !== day) days.push({ day, sessions: [] });
+    days[days.length - 1].sessions.push(session);
+  }
+  return <div className="usage-line">
+    {days.map(({ day, sessions }) => <section key={day}>
+      <h4>{day}</h4>
+      <ul>{sessions.map((session) => <li key={session.from}>
+        <time dateTime={session.from} title={`${fullStamp(session.from)} ~ ${fullStamp(session.to)} (한국 시간)`}>
+          {clock(session.from)}{clock(session.to) !== clock(session.from) ? `–${clock(session.to)}` : ""}
+        </time>
+        <div>{byLecture(session.items).map((lecture) => <p key={`${lecture.subject}/${lecture.runId}`}>
+          <b>{lecture.title || lecture.runId}</b> <small>{lecture.subject}</small>
+          {lecture.items.map((item) => <span className="usage-did" key={item.action}>
+            {labels.get(item.action) ?? item.action}
+            {item.notes.length ? ` (${item.notes.map(fileLabel).join("·")})` : ""}
+            {item.count > 1 ? <b> {item.count.toLocaleString("ko-KR")}</b> : null}
+          </span>)}
+        </p>)}</div>
+      </li>)}</ul>
+    </section>)}
+  </div>;
+}
+
+function byLecture(items: UsageTimeline["sessions"][number]["items"]) {
+  const lectures: { subject: string; runId: string; title: string; items: typeof items }[] = [];
+  for (const item of items) {
+    let lecture = lectures.find((entry) => entry.subject === item.subject && entry.runId === item.runId);
+    if (!lecture) lectures.push(lecture = { subject: item.subject, runId: item.runId, title: item.title, items: [] });
+    lecture.items.push(item);
+  }
+  return lectures;
+}
+
+/** 전체 기간의 강의별 누계. 무거운 조회라 펼 때 한 번만 받는다. */
+function LectureFold({ row }: { row: UsageRow }) {
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState<UsageDetail | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!open || detail) return;
+    let cancelled = false;
+    api<UsageDetail>(`/api/admin/usage/${row.id}`)
+      .then((data) => { if (!cancelled) setDetail(data); })
+      .catch((cause: Error) => { if (!cancelled) setError(cause.message); });
+    return () => { cancelled = true; };
+  }, [open, detail, row.id]);
+  return <details className="usage-fold" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>강의별 누계 (전체 기간)</summary>
+    {error ? <p className="notice is-error">{error}</p> : null}
+    {open && !detail && !error ? <p className="notice">강의별 내역을 불러오는 중…</p> : null}
+    {detail ? <>
+      <p className="admin-summary">시각은 한국 시간 · 현재 저장된 개인 예습 대화 {row.previews}개 · 예습 프롬프트 {detail.user.previewPrompt ? <q>{detail.user.previewPrompt}</q> : "기본 문구"}</p>
+      {detail.lectures.length ? <div className="usage-scroll"><LectureTable detail={detail} /></div> : <p className="notice">아직 강의별 활동 기록이 없습니다.</p>}
+    </> : null}
+  </details>;
 }
 
 /** Column labels, action names, units and future actions all come from the API. */
@@ -201,6 +244,14 @@ function When({ at, firstAt }: { at: string | null; firstAt?: string }) {
 
 function fullStamp(at: string): string {
   return new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false });
+}
+
+function clock(at: string): string {
+  return new Date(at).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+function dayLabel(at: string): string {
+  return new Date(at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" });
 }
 
 function dateOnly(at: string | null): string {

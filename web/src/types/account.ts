@@ -123,6 +123,19 @@ export type UsageDetail = UsageActivityCatalog & {
   lectures: UsageLecture[];
 };
 
+/** 한 사람의 시간순 행동. 30분 넘게 조용하면 묶음이 갈리고, 묶음 안은 강의·행동마다 한 줄이다. */
+export type UsageTimeline = {
+  user: { id: string; email: string };
+  now: string;
+  window: { key: string; label: string; from: string | null; to: string | null };
+  gapMinutes: number;
+  sessions: { from: string; to: string; items: {
+    subject: string; runId: string; title: string; action: string; count: number;
+    /** 자료 요청이면 받은 자료 갈래(notes_prev …). */
+    notes: string[];
+  }[] }[];
+};
+
 /** Server-owned catalog: new registered actions render without a second UI list. */
 export type UsageActivityMetric = { count: number; lastAt: string | null; grades?: number };
 export type UsageActivityDefinition = { key: string; label: string; group: string; summaryUnit: string; detailUnit: string; filePurpose: string | null };
