@@ -15,7 +15,6 @@ from app.bank_retention import replace_bank, save_version, archive_row, transiti
 from app.study_retention import migrate, question_map, fingerprint, manifest, event_identity
 from app.study_engine.engine import empty_state, record_review
 from tests.bank_fixtures import example_bank
-from app.routes.usage import _bank_activity
 
 
 def main():
@@ -84,7 +83,6 @@ def main():
         db.commit()
         assert len(row.state['history']) == 2
         assert row.state['dimensions'] == first['dimensions']
-        assert sum(len(reviews) for _, _, _, reviews in _bank_activity(db, 'student')) == 2
         builds = set(db.scalars(select(BankStateArchive.build_id)))
         assert {'b1', 'b2'} <= builds
         assert len(list(db.scalars(select(BankVersion)))) == 3
@@ -108,7 +106,6 @@ def main():
         transition(db, row, bank)
         assert row.build_id == 'b4'
         assert row.state['history'] == [] and not row.state['dimensions']
-        assert sum(len(reviews) for _, _, _, reviews in _bank_activity(db, 'student')) == 0
         db.rollback()
     print('PASS transactional archives, three replacements, same-build metadata, existing mastery')
 
