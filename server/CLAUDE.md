@@ -27,7 +27,7 @@
 직접 실행할 때는 [README](README.md)의 로컬 DB 환경을 먼저 명시한다.
 
 ## 계약
-- Main-Quiz 요청 `pipeline`은 `map-tree/1`~`map-tree/4`다. `map-tree/4`는 이름을 준 요청에만 열리고 유도 packet이 root-generation/5를 돈다(`docs/changes/2026-11-30-main-quiz-v5/`). 그 결과의 문서는 `generation_policy: root-generation/4`라 학습 상태·승계·검증이 /4와 같고, `build_report`는 /5 manifest를 /4 키로 읽는다. 자동 요청(`auto_request`)은 2026-12-02부터 `map-tree/6`(v6)이다(`docs/changes/2026-12-02-auto-request-v6/`). 관리자 버튼의 기본은 `map-tree/3` 그대로다.
+- Main-Quiz 요청 `pipeline`은 `map-tree/1`~`map-tree/4`다. `map-tree/4`는 이름을 준 요청에만 열리고 유도 packet이 root-generation/5를 돈다(`docs/changes/2026-11-30-main-quiz-v5/`). 그 결과의 문서는 `generation_policy: root-generation/4`라 학습 상태·승계·검증이 /4와 같고, `build_report`는 /5 manifest를 /4 키로 읽는다. 자동 요청(`auto_request`)은 2026-12-02부터 `map-tree/6`(v6)이다(`docs/changes/2026-12-02-auto-request-v6/`). 관리자 버튼의 기본은 `map-tree/3` 그대로다. 자동 요청은 올해 필기가 처음 올라올 때, 그리고 올해 필기가 이미 있는 강의에 족보가 새로 올라올 때 선다(2026-12-07, `docs/changes/2026-12-07-block-start-auto/` — 족보 PDF가 필기보다 늦게 온 편). 이미 요청됐거나 공개된 강의는 건드리지 않는다.
 - `map-tree/6`(Main-Quiz v6, `docs/changes/2026-12-01-main-quiz-v6-runner/`)도 이름을 준 요청에만 열린다(`map-tree/5`는 없다). 유도 packet이 없고, 결과 접수는 `generation_v6.validate_result`가 받은 문항으로 문서를 다시 조립해 대조한다. 문서는 `concept_map: "none"`이고 `generation_policy`는 `root-generation/4`다. 관리자 보고는 `build_report`의 `/6` 갈래(`report.v6`), 학생의 검토 의견은 `result.medical.reviews`(종류가 note 앞에 붙는다).
 
 - `lecture.preview_source`는 교수 기준 예습 자료의 선택적 JSON이다. 운영 배포 전 nullable 칼럼 준비가 필요하다.
