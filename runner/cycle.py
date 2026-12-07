@@ -692,7 +692,11 @@ def sweep_jokbo_solve(args, subjects: list[str], plans, root: Path, runs_dir: Pa
     블럭 시작마다 사람이 세션에 시켜야 생기던 것이다. 원천·빌드·학생 공개 업로드·해설 일꾼 띄우기는
     `runner.jokbo_solve_auto`가 하고 여기서는 계획의 편(제목·날짜·필기 경로)을 넘기고 결과 줄을 찍는다.
     """
-    from runner import jokbo_solve_auto
+    from runner import jokbo_solve_auto, profile
+    if profile.cohort():
+        # 풀이 자료 도구는 아직 첫 학번 모양이다 — 칸 id에 학번을 안 붙여 서버가 그 칸을 못 찾고,
+        # 해설 일꾼(Codex)만 뜬다(docs/cohorts.md 「아직 첫 학번 모양인 것」). 다른 학번 러너는 건너뛴다.
+        return
     timetable = Path(args.timetable or blocks.DEFAULT_SOURCE)
     for subject in subjects:
         lectures = {}
