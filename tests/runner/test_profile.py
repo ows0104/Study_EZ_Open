@@ -154,3 +154,20 @@ def test_window_and_job_helper_follow_the_profile(tmp_path):
     (plain.parent / "runner").mkdir()
     assert desktop.code_root(plain) == plain.parent
 
+
+def test_other_cohort_runner_skips_the_solving_set_sweep(tmp_path, monkeypatch):
+    """풀이용 족보 자동화는 칸 id에 학번을 안 붙인다. 다른 학번 러너가 돌리면 업로드는 404이고 해설 일꾼만 뜬다."""
+    from runner import cycle, jokbo_solve_auto
+    called = []
+    monkeypatch.setattr(jokbo_solve_auto, "sweep", lambda *a, **k: called.append(a) or [])
+    plan = argparse.Namespace(subject="과목", run_id="260101_01", uploads=[],
+                              item=argparse.Namespace(title="제목", date="2026-01-01"))
+    args = argparse.Namespace(timetable=str(tmp_path / "t.json"), this="2026")
+
+    monkeypatch.setenv(profile.ENV, "b25")
+    cycle.sweep_jokbo_solve(args, ["과목"], [plan], tmp_path, tmp_path, "http://x", "t")
+    assert called == []
+
+    monkeypatch.setenv(profile.ENV, "")
+    cycle.sweep_jokbo_solve(args, ["과목"], [plan], tmp_path, tmp_path, "http://x", "t")
+    assert len(called) == 1
