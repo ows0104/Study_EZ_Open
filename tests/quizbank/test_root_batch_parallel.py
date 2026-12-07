@@ -5,6 +5,7 @@ are three batches, so the batches really run beside each other."""
 import copy
 import json
 import random
+import re
 import sys
 import threading
 import time
@@ -30,6 +31,9 @@ def one_question_per_batch(monkeypatch):
     monkeypatch.setitem(t4.INTAKE_BASIS, 'Q2', t4.basis('exam_forecast', '꼭 나온다'))
 
 
+FIRST_REVIEW = re.compile(r'v4-review-\d+-0')
+
+
 class Timed(t4.Model):
     """The synthetic model with a delay per call, a record of how many calls ran at once, and optional
     failures and conflicts written by fixes."""
@@ -39,15 +43,22 @@ class Timed(t4.Model):
         self.rng = random.Random(seed)
         self.lock, self.running, self.most = threading.Lock(), 0, 0
         self.batch_running = self.batch_most = 0
+        self.turn_running = self.turn_most = 0
         self.fail, self.new_conflict = set(fail), new_conflict
 
     def __call__(self, stage, ctx, material, model):
         batch = stage.startswith(('v4-review', 'v4-fix', 'v4-coverage-fix'))
+        # A batch's first review may start before its turn, beside the others, in any mode (early-call/1): its
+        # answer is used only for the input its turn builds. What the one-after-another order keeps apart is the
+        # rest of a batch: its fixes, the reviews after them and their coverage re-checks.
+        turn = batch and not FIRST_REVIEW.fullmatch(stage)
         with self.lock:
             self.running += 1
             self.most = max(self.most, self.running)
             self.batch_running += batch
             self.batch_most = max(self.batch_most, self.batch_running)
+            self.turn_running += turn
+            self.turn_most = max(self.turn_most, self.turn_running)
             delay = self.rng.uniform(0, 0.05) if self.rng else 0
         try:
             time.sleep(delay)
@@ -62,6 +73,7 @@ class Timed(t4.Model):
             with self.lock:
                 self.running -= 1
                 self.batch_running -= batch
+                self.turn_running -= turn
 
 
 def run(tmp_path, model, resume=None, packet=None):
@@ -90,7 +102,7 @@ def test_batches_run_side_by_side_and_give_the_one_after_another_result(tmp_path
     model = Timed(seed=1, design_doubt=('Q1', 'Q2', 'Q003'))
     p, result = run(tmp_path / 'a', model)
     assert consume(result, p) == result['document']
-    assert model.batch_most >= 2
+    assert model.batch_most >= 2 and model.turn_most >= 2
     phases = {r['phase']: r for r in result['manifest']['batchPhases']}
     assert phases['item-review'] == {'phase': 'item-review', 'mode': 'parallel', 'batches': 3, 'reasons': []}
     assert [f['question_id'] for f in result['manifest']['fixes']] == ['Q1', 'Q2', 'Q003']
@@ -148,13 +160,13 @@ def test_batches_joined_by_a_prerequisite_run_one_after_another(tmp_path):
     p = t4.packet(tmp_path)
     p['intakeBank']['bank']['questions'][1]['prerequisites'] = ['Q1']
     p['inputHash'] = packet_hash(p)
-    model = Timed(seed=None, design_doubt=('Q1', 'Q2'))
-    model.rng = None
+    model = Timed(seed=7, design_doubt=('Q1', 'Q2'))   # with delays: two batches fixed at once would overlap
     _, result = run(tmp_path, model, packet=p)
     phase = {r['phase']: r for r in result['manifest']['batchPhases']}['item-review']
     assert phase['mode'] == 'sequential' and phase['reasons'] == ['묶음을 넘는 선행 연결: Q2→Q1']
     assert not any('conflict_scope' in c for s, c in model.inputs.items() if s.startswith('v4-fix'))
-    assert model.batch_most == 1
+    assert {'v4-fix-0-0', 'v4-review-0-1', 'v4-fix-1-0', 'v4-review-1-1'} <= set(model.calls)
+    assert model.turn_most == 1
 
 
 def test_a_duplicate_partner_changed_in_another_batch_is_judged_again(tmp_path):
