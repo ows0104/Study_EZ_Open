@@ -3,6 +3,8 @@ import type { Session } from "@supabase/auth-js";
 import { LOCAL_TEST_TOKEN } from "./localTest";
 import { auth } from "./supabase";
 import { Link } from "react-router-dom";
+import { CohortPicker } from "./settings/CohortPicker";
+import type { Cohort } from "./types/account";
 
 type AuthState = {
   session: Session | null;
@@ -193,7 +195,9 @@ export function LoginPage() {
 }
 
 /** 가입은 됐지만 아직 승인 전. 서버가 403 `pending_approval`을 줄 때 나온다. */
-export function PendingApproval({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+export function PendingApproval({ email, cohort, onSignOut }: {
+  email: string; cohort: Cohort | null; onSignOut: () => void;
+}) {
   return (
     <main className="gate">
       <h1>Study_EZ</h1>
@@ -202,6 +206,8 @@ export function PendingApproval({ email, onSignOut }: { email: string; onSignOut
         <br />
         관리자 승인 뒤에 자료가 보입니다.
       </p>
+      {/* 학번이 둘 이상이면 여기서 고른다. 고른 학번의 운영자 목록에 이 계정이 뜬다. */}
+      <CohortPicker current={cohort} />
       <button className="is-quiet" onClick={onSignOut}>
         로그아웃
       </button>

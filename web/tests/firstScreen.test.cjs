@@ -13,7 +13,7 @@ function fixture(holdTimetable = false) {
   }).outputText;
   const context = vm.createContext({ exports: {}, require: () => ({ api: async (url) => {
     urls.push(url);
-    if (url === '/api/me') { meRequests++; return { isAdmin: false }; }
+    if (url === '/api/me') { meRequests++; return { isAdmin: false, canManage: false }; }
     timetableRequests++;
     if (holdTimetable) await new Promise(resolve => releases.push(resolve));
     return { events: [{ revision }] };

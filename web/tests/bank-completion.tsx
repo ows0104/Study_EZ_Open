@@ -18,7 +18,7 @@ window.fetch = async (input, init) => {
   const path = new URL(String(input), location.origin).pathname;
   const body = init?.body ? JSON.parse(String(init.body)) : {};
   let result: object;
-  if (path === "/api/me") result = { isAdmin: false, isApproved: true };
+  if (path === "/api/me") result = { isAdmin: false, canManage: false, isApproved: true };
   else if (path === "/api/timetable") result = { events: [{ seen }] };
   else if (path.endsWith("/session/start")) {
     if (!body.continueAfterGoal || body.size !== null) throw new Error("Additional study must bypass the daily goal without a question cap");

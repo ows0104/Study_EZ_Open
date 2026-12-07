@@ -33,7 +33,7 @@ export function PreQuiz({ subject, runId, title, onDone }: {
   const [seen, setSeen] = useState<Set<string>>(() => new Set());
   const [reviewIds, setReviewIds] = useState<string[]>([]);
   const [answers, setAnswers] = useState<Record<string, RevealResult>>({});
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   const navigate = useNavigate();
   // 기록은 「이해 확인」마다 저장된다. 들어온 화면으로 돌아가고, 바로 열린 창이면 홈으로 간다.
   const leave = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"));

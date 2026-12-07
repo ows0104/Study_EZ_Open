@@ -30,7 +30,7 @@ window.fetch = async (input, init) => {
   const path = new URL(String(input), location.origin).pathname;
   const body = init?.body ? JSON.parse(String(init.body)) : {};
   let result: object;
-  if (path === "/api/me") result = { isAdmin: false, isApproved: true, email: "preview@example.com" };
+  if (path === "/api/me") result = { isAdmin: false, canManage: false, isApproved: true, email: "preview@example.com" };
   else if (path === "/api/bundles/decks") result = { decks: [] };
   else if (path === "/api/timetable") result = { events: [{
     id: "demo-event", date: "2026-10-07", startTime: "09:00", endTime: "10:00", title: "약동학", details: "", professor: "담당 교수",

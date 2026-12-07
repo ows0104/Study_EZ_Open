@@ -32,7 +32,7 @@ function Fold({ id, title, children }: { id: string; title: string; children: Re
 }
 
 export function GuidePage() {
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   useEffect(() => {
     const open = () => {
       const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;

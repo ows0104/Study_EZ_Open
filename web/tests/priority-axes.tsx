@@ -15,7 +15,7 @@ const answer = { answer: "경로 A", answerUnits: ["경로 A"], explanation: "�
   correctOptionIds: [], answerPairs: [], correctOrder: [], slides: [], medicalReview: null };
 window.fetch = async (input) => {
   const path = new URL(String(input), location.origin).pathname;
-  const result = path === "/api/me" ? { id: "axes-test", isAdmin: true, isApproved: true }
+  const result = path === "/api/me" ? { id: "axes-test", isAdmin: true, canManage: true, isApproved: true }
     : path.endsWith("/prepare") || path.endsWith("/reveal") ? answer
     : { question, reviewToken: "axes-token", undoToken: null, choicesShown: true, preloadSlides: [],
         session: { status: "active", size: null, reviewed: 0 } };

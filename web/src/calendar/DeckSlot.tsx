@@ -135,7 +135,7 @@ export function DeckSlot({
   /** 재료가 없어 못 만드는가. **관리자에게만 뜻이 있다** — 학생은 받기만 한다. */
   blocked?: DeckBlocked;
 }) {
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   if (!isAdmin) {
     if (before) return <>{before(null)}</>;
     return <DeckWatchSlot lecture={lecture} kind={kind} />;

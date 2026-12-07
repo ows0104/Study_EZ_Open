@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app import cohorts
 from app.admin_banks import summaries as bank_summaries
-from app.auth import CurrentUser, require_admin, require_runner
+from app.auth import CurrentUser, require_admin, require_platform_admin, require_runner
 from app.config import get_settings
 from app.database import get_db
 from app.jobs.queue import ensure_auto_job, runner_name
@@ -36,6 +36,7 @@ from app.models import (
     CARD_EDIT,
     CHECKLIST_ITEMS,
     POLICY_AUTO,
+    ROLE_ADMIN,
     ROLE_MEMBER,
     SLIDE_KINDS,
     AppGrant,
@@ -861,22 +862,32 @@ def list_users(
     user: CurrentUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """가입한 사람 전부. 승인 안 된 사람이 먼저 온다 — 할 일이 위에 있어야 한다.
+    """내 학번의 사람들. 승인 안 된 사람이 먼저 온다 — 할 일이 위에 있어야 한다.
+
+    플랫폼 관리자에게는 학번을 아직 안 고른 사람도 온다(`cohorts.people`).
 
     `apps`는 이 사람이 들어갈 수 있는 앱이다. `isApproved`는 그중 Study_EZ가
     있느냐를 옛 이름으로 부른 것이고, 화면이 아직 그 이름을 쓰고 있어서 같이
     낸다 — 승인 버튼이 실제로 쓰는 값은 이쪽이다.
     """
-    profiles = db.scalars(select(Profile)).all()
+    profiles = db.scalars(select(Profile).where(cohorts.people(user.cohort, platform=user.is_admin))).all()
     grants: dict[str, dict[str, str]] = {}
-    for row in db.scalars(select(AppGrant)).all():
+    operators: set[str] = set()
+    cohort_of = {row.id: row.cohort for row in profiles}
+    for row in db.scalars(select(AppGrant).where(AppGrant.user_id.in_(list(cohort_of)))).all():
         grants.setdefault(row.user_id, {})[row.app] = row.role
+        if row.app == APP_STUDYEZ and row.role == ROLE_ADMIN and row.cohort and row.cohort == cohort_of[row.user_id]:
+            operators.add(row.user_id)
     profiles.sort(key=lambda row: (APP_STUDYEZ in grants.get(row.id, {}), row.email.lower()))
     return [
         {
             "id": row.id,
             "email": row.email,
             "isAdmin": row.is_admin,
+            # 이 학번의 운영자. 운영자 지정은 플랫폼 관리자만 한다(`set_operator`).
+            "isOperator": row.id in operators,
+            # 학번을 아직 안 고른 사람은 null이다. 승인하면 승인한 사람의 학번으로 들어온다.
+            "cohort": row.cohort,
             "isApproved": APP_STUDYEZ in grants.get(row.id, {}),
             "apps": grants.get(row.id, {}),
             "createdAt": row.created_at.isoformat() if row.created_at else None,
@@ -902,9 +913,12 @@ def set_approval(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """앱 하나의 권한을 주거나 거둔다. `app_grant`의 줄 하나를 세우고 지운다."""
-    profile = db.get(Profile, user_id)
+    profile = cohorts.person(db, user_id, user.cohort, platform=user.is_admin)
     if profile is None:
         raise HTTPException(status_code=404, detail="계정을 찾을 수 없습니다.")
+    # 운영자는 자기 학번의 Study_EZ 문만 여닫는다. 플랫폼 관리자의 권한이나 다른 앱의 권한은 플랫폼 관리자의 일이다.
+    if not user.is_admin and (profile.is_admin or payload.app != APP_STUDYEZ):
+        raise HTTPException(status_code=403, detail="플랫폼 관리자만 바꿀 수 있습니다.")
     if payload.app not in APP_POLICY:
         raise HTTPException(status_code=400, detail=f"없는 앱입니다: {payload.app}")
     # 관리자가 자기 승인을 내리면 그 길로 /admin에서 잠긴다. 되돌릴 사람이
@@ -929,6 +943,40 @@ def set_approval(
         db.delete(grant)
     db.commit()
     return {"id": profile.id, "app": payload.app, "isApproved": payload.is_approved}
+
+
+class OperatorIn(BaseModel):
+    is_operator: bool = Field(alias="isOperator")
+
+    model_config = {"populate_by_name": True}
+
+
+@router.put("/users/{user_id}/operator")
+def set_operator(
+    user_id: str,
+    payload: OperatorIn,
+    user: CurrentUser = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """그 사람을 **자기 학번의** 운영자로 세우거나 내린다. 플랫폼 관리자만 한다.
+
+    운영자 역할에는 학번이 같이 적힌다(`app_grant.cohort`). 그 사람이 학번을 옮기면 옮겨 간 곳에서는
+    운영자가 아니고, 돌아오면 다시 운영자다."""
+    profile = cohorts.person(db, user_id, user.cohort, platform=True)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="계정을 찾을 수 없습니다.")
+    grant = db.get(AppGrant, (user_id, APP_STUDYEZ))
+    if payload.is_operator:
+        if not profile.cohort:
+            raise HTTPException(status_code=400, detail="학번을 고르지 않은 사람은 운영자로 세울 수 없습니다.")
+        if grant is None:
+            raise HTTPException(status_code=400, detail="먼저 승인하세요.")
+        grant.role, grant.cohort = ROLE_ADMIN, profile.cohort
+    elif grant is not None and grant.cohort:
+        # 학번이 적힌 admin 역할만 내린다. 학번 없는 admin 역할(플랫폼 관리자의 옛 줄)은 건드리지 않는다.
+        grant.role, grant.cohort = ROLE_MEMBER, None
+    db.commit()
+    return {"id": profile.id, "isOperator": payload.is_operator, "cohort": profile.cohort}
 
 
 @router.get("/timetable-events")

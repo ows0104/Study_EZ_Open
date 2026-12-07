@@ -87,7 +87,7 @@ export function EventPanel({
   }, [onClose]);
 
   const primary = entryTitle(entry).title;
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   const source = detail ? detail.previewSource : lecture?.previewSource;
   const group = info?.kind === "tbl" || info?.kind === "cbl";
 

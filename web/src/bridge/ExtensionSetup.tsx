@@ -6,7 +6,7 @@ import { useMe } from "../useMe";
 
 /** 스토어 공개판이 필요한 버전에 못 미치면 빌드에 포함된 최신판을 안내한다. */
 export function ExtensionSetup({ minimum = extensionInputMinimum() }: { minimum?: string }) {
-  const admin = Boolean(useMe()?.isAdmin);
+  const admin = Boolean(useMe()?.canManage);
   if (!extensionPossible() || extensionCompatible(minimum)) return null;
   const installed = extensionVersion();
   const storeReady = Boolean(EXTENSION_STORE_URL) && versionAtLeast(EXTENSION_STORE_VERSION, minimum);

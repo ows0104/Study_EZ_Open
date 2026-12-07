@@ -7,7 +7,7 @@ const url=process.env.ROOT_TEST_URL||'http://127.0.0.1:5193/tests/root-learning.
 async function open(browser,userId){
   const context=await browser.newContext({extraHTTPHeaders:{'X-Root-Test-User':userId}});context.setDefaultTimeout(15000);
   await context.addInitScript(()=>localStorage.setItem('studyez:quiz-timer','off'));
-  await context.route('**/api/me',r=>r.fulfill({json:{id:userId,email:userId+'@example.com',isApproved:true,isAdmin:false}}));
+  await context.route('**/api/me',r=>r.fulfill({json:{id:userId,email:userId+'@example.com',isApproved:true,isAdmin: false, canManage: false}}));
   const page=await context.newPage(),errors=[],reveals=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/events')){const b=r.postDataJSON();if(b.kind==='reveal')reveals.push(b);}});
   await page.goto(url);await page.getByRole('button',{name:'오늘 학습 시작',exact:true}).click();

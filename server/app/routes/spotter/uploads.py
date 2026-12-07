@@ -1,4 +1,4 @@
-"""올리기. 빌드 스크립트(`require_runner`)만 지난다."""
+"""올리기. 빌드 스크립트(`require_platform_runner`)만 지난다."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.auth import CurrentUser, require_runner
+from app.auth import CurrentUser, require_platform_runner
 from app.routes.spotter.common import (
     _db_cache,
     _db_key,
@@ -33,11 +33,11 @@ class UploadIn(BaseModel):
 
 @router.post("/admin/subjects/{subject}/uploads")
 def presign_uploads(
-    subject: str, payload: UploadIn, user: CurrentUser = Depends(require_runner)
+    subject: str, payload: UploadIn, user: CurrentUser = Depends(require_platform_runner)
 ) -> dict[str, Any]:
     """`scripts/upload_subject.py`가 쓰는 자리. 문항 DB와 사진을 밀어 넣는다.
 
-    **`RUNNER_TOKEN`이거나 관리자 세션이다**(`require_runner`). 올리는 쪽은
+    **`RUNNER_TOKEN`이거나 관리자 세션이다**(`require_platform_runner`). 올리는 쪽은
     사람이 손으로 돌리는 스크립트지만, 사람이 매번 비밀번호를 치지 않고도
     돌 수 있어야 배포를 자동화할 수 있다. Study_EZ의 로컬 러너가 같은 이유로
     같은 토큰을 쓴다.
@@ -61,7 +61,7 @@ def presign_uploads(
 
 
 @router.get("/admin/subjects/{subject}/manifest")
-def manifest(subject: str, user: CurrentUser = Depends(require_runner)) -> dict[str, Any]:
+def manifest(subject: str, user: CurrentUser = Depends(require_platform_runner)) -> dict[str, Any]:
     """지금 R2에 있는 이 과목의 사진과 그 ETag.
 
     올리는 쪽이 **안 바뀐 것을 건너뛰려고** 본다. 700장 중 두 장을 고쳤을 때
@@ -91,7 +91,7 @@ def manifest(subject: str, user: CurrentUser = Depends(require_runner)) -> dict[
 
 
 @router.post("/admin/subjects/{subject}/db/refresh")
-def refresh_db_cache(subject: str, user: CurrentUser = Depends(require_runner)) -> dict[str, str]:
+def refresh_db_cache(subject: str, user: CurrentUser = Depends(require_platform_runner)) -> dict[str, str]:
     """방금 올린 문항 DB를 이 인스턴스가 다시 읽게 한다.
 
     **인스턴스가 여럿이면 이 호출은 그중 하나만 비운다.** Cloud Run은 요청을

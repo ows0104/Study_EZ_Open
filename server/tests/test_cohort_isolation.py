@@ -432,12 +432,13 @@ def writes_by_key(client: TestClient) -> None:
     with SessionLocal() as db:
         assert db.get(CourseAlias, (FIRST_COHORT, f"{MARK}과목")).subject == SUBJECT_A
         assert db.get(CourseAlias, (SECOND, f"{MARK}과목")).subject == SUBJECT_B
-    # 승인: 학번을 안 고른 사람은 승인한 사람의 학번으로 들어온다. 이미 있는 학번은 그대로다.
+    # 승인: 학번을 안 고른 사람은 승인한 사람의 학번으로 들어온다.
+    # 다른 학번의 사람은 플랫폼 관리자에게도 없는 사람이다 — 그 학번으로 옮겨 가서 다룬다(tests/test_cohort_people.py).
     assert client.put(f"/api/admin/users/{PENDING}/approval", json={"isApproved": True}).status_code == 200
-    assert client.put(f"/api/admin/users/{USER_A}/approval", json={"isApproved": True}).status_code == 200
+    assert client.put(f"/api/admin/users/{USER_A}/approval", json={"isApproved": True}).status_code == 404
     with SessionLocal() as db:
         assert db.get(Profile, PENDING).cohort == SECOND and db.get(Profile, USER_A).cohort == FIRST_COHORT
-    print("PASS: 겹치는 강의 키 409, 새 강의·별칭은 올린 쪽 학번, 승인은 승인자의 학번으로")
+    print("PASS: 겹치는 강의 키 409, 새 강의·별칭은 올린 쪽 학번, 승인은 승인자의 학번 안에서만")
 
 
 def runners(client: TestClient) -> None:

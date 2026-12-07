@@ -15,7 +15,7 @@ window.fetch = async (input, init) => {
   const path = new URL(String(input), location.origin).pathname;
   const id = path.split("/")[4];
   let result: object;
-  if (path === "/api/me") result = { id: "batch-test", isAdmin: true, isApproved: true };
+  if (path === "/api/me") result = { id: "batch-test", isAdmin: true, canManage: true, isApproved: true };
   else if (path === "/api/timetable") result = { events: ["done", "first", "second"].map((runId, index) => ({
     date: `2026-10-${10 + index}`, lectures: [{ subject: "test", runId, title: `${index + 1}강의`, marks: { quiz: true } }],
   })) };

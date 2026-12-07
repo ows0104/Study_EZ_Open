@@ -284,7 +284,7 @@ def catalog(lecture: list[str] = Query([]), user: CurrentUser = Depends(require_
                 # 한 강의의 계획 계산 실패가 목록 전체를 500으로 만들었다(2026-11-12 운영). 그 강의만 뺀다 —
                 # 화면은 시간표의 학습률(mastery)로 그린다. 그 강의를 열면 원래 오류가 그대로 보인다.
                 log.exception('Main-Quiz 목록 요약 실패 %s/%s', *key)
-    return {'lectures': rows, 'canManage': user.is_admin}
+    return {'lectures': rows, 'canManage': user.manages}
 
 
 @router.get(BASE)

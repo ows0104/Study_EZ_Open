@@ -53,10 +53,10 @@ def read_timetable(
         else []
     )
     keys = [(lecture.subject, lecture.run_id) for lecture in lectures]
-    marks = (material_marks(db, keys, is_admin=user.is_admin, include_banks=False) if include_study
+    marks = (material_marks(db, keys, is_admin=user.manages, include_banks=False) if include_study
              else {key: dict.fromkeys(("notesPrev", "preview", "prequiz", "notesCurrent", "quiz"), False) for key in keys})
     # `quiz`는 legacy Quiz Bank가 있다는 표시뿐이다. 학습률은 Main-Quiz 하나(lecture_overviews).
-    timelines = bank_timelines(db, keys, is_admin=user.is_admin, include_ready=True)
+    timelines = bank_timelines(db, keys, is_admin=user.manages, include_ready=True)
     for key, timeline in timelines.items():
         marks[key]["quiz"] = timeline.pop("ready")
     progress = prequiz_progress(db, user.id, keys) if include_study else {}

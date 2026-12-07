@@ -26,7 +26,7 @@ export function LecturePage() {
   const params = useParams<{ subject: string; runId: string }>();
   const subject = params.subject ?? "";
   const runId = params.runId ?? "";
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   const [detail, setDetail] = useState<LectureDetail | null>(null);
   const [error, setError] = useState("");
   const version = usePreviewVersion();

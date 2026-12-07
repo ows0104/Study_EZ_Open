@@ -50,6 +50,9 @@
   새 경로는 `tests/test_cohort_isolation.py`가 저절로 돈다. 경로 인자 이름이 새것이면 그 검사의 `params`에 값을 더한다.
   첫 학번은 「다른 학번 것만 뺀다」, 그 밖의 학번은 「자기 것만 본다」로 거른다 — 강의 줄 없는 옛 기록은 첫 학번의 것이다.
   러너는 토큰이 학번을 정한다(환경 변수 토큰 = 첫 학번, 그 밖은 `cohort.runner_token_hash`). 일감 집기·상한은 세션 격리로 학번별이고, 박동 이름은 `jobs.queue.runner_name(db)`로 얻는다.
+  관리 권한은 둘이다. `user.is_admin`은 **플랫폼 관리자만**이고, 학번의 운영자까지는 `user.manages`다(운영자 = `app_grant`의 admin 역할에 적힌 학번이 지금 내 학번과 같은 사람).
+  새 관리 경로는 `require_admin`(운영자에게도 열린다)과 `require_platform_admin`(학번을 가로지르는 것) 중에서 고른다. 모르면 닫힌 쪽이다.
+  사람(`profile`·`app_grant`) 조회는 세션 조건에 안 걸린다 — `cohorts.people`·`cohorts.person`으로 거른다. 검사는 `tests/test_cohort_people.py`.
 - 라우트 변경 시 `tests/test_route_contract.py`와 호출하는 웹·러너·확장을 확인한다.
 - 학생 응답과 관리자 응답을 구분한다. 화면에서 숨기는 것만으로 개인정보가 제거되지는 않는다.
 - 기존 퀴즈 간격은 `srs.py`가 계산한다. 웹에 같은 정책을 복제하지 않는다.

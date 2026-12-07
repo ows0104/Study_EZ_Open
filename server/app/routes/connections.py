@@ -72,7 +72,7 @@ class Action(Strict):
 
 def content(db, subject, run_id, revision, user):
     row = db.get(ConnectionContent, (subject, run_id, revision))
-    if not row or (not row.published and not user.is_admin):
+    if not row or (not row.published and not user.manages):
         raise HTTPException(404, '공개된 연결 학습 자료가 없습니다.')
     return row
 
@@ -99,10 +99,10 @@ def project(doc, state, version):
 @router.get(BASE)
 def overview(subject: str, run_id: str, user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
     query = select(ConnectionContent).where(ConnectionContent.subject == subject, ConnectionContent.run_id == run_id)
-    if not user.is_admin:
+    if not user.manages:
         query = query.where(ConnectionContent.published.is_(True))
     rows = db.scalars(query.order_by(ConnectionContent.created_at.desc())).all()
-    return {'canManage': user.is_admin, 'versions': [{'revision': r.revision, 'title': r.document['title'],
+    return {'canManage': user.manages, 'versions': [{'revision': r.revision, 'title': r.document['title'],
         'scope': r.document['scope'], 'count': len(r.document['bundles']), 'published': r.published} for r in rows]}
 
 

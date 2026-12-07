@@ -113,7 +113,7 @@ function Shell() {
   if (meError) return <p className="notice is-error">{meError}</p>;
   if (!me) return Loading;
   // 가입은 됐지만 아직 승인 전. 자료를 부르는 화면으로 보내지 않는다.
-  if (!me.isApproved) return <PendingApproval email={me.email || email} onSignOut={signOut} />;
+  if (!me.isApproved) return <PendingApproval email={me.email || email} cohort={me.cohort} onSignOut={signOut} />;
 
   // 학습 화면은 넓은 본문과 간단한 이동 메뉴를 사용한다.
   const mainQuiz = isMainQuizPath(location.pathname);
@@ -135,7 +135,7 @@ function Shell() {
   return (
     <div className={`app-shell${bare ? " is-bare" : ""}`}>
       {bare ? null : (
-        <Sidebar email={me.email || email} isAdmin={me.isAdmin} unseenNotice={unseenNotice} onSignOut={signOut} />
+        <Sidebar email={me.email || email} cohort={me.multiCohort ? me.cohort?.label : undefined} isAdmin={me.canManage} unseenNotice={unseenNotice} onSignOut={signOut} />
       )}
       <div className="app-column">
       {bare ? <StudyNav /> : null}
@@ -160,7 +160,8 @@ function Shell() {
             <Route path="/mastery" element={<Navigate to="/study" replace />} />
             <Route path="/lectures/:subject/:runId" element={<LecturePage />} />
             {/* 예습·복습은 같은 탭 안에서 서로 다른 주소로 이동한다. */}
-            <Route path="/notices" element={<NoticesPage isAdmin={me.isAdmin} onSeen={onNoticeSeen} />} />
+            <Route path="/notices" element={<NoticesPage isAdmin={me.canManage} canWriteEveryCohort={me.isAdmin && me.multiCohort}
+              canEditEveryCohort={me.isAdmin} onSeen={onNoticeSeen} />} />
             <Route path="/guide" element={<GuidePage />} />
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/wrong-notes" element={<WrongNotePage />} />
@@ -178,7 +179,7 @@ function Shell() {
                 안에서 고르므로 여기서는 통째로 넘긴다. */}
             <Route
               path="/admin/*"
-              element={me.isAdmin ? <AdminPage /> : <p className="notice">관리자만 쓸 수 있습니다.</p>}
+              element={me.canManage ? <AdminPage /> : <p className="notice">관리자만 쓸 수 있습니다.</p>}
             />
             <Route path="*" element={<p className="notice">없는 화면입니다.</p>} />
           </Routes>

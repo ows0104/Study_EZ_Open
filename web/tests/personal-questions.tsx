@@ -20,7 +20,7 @@ window.fetch = async (input, init) => {
   const method = init?.method ?? "GET";
   calls.push({ path, body, method });
   let result: unknown;
-  if (path === "/api/me") result = { isAdmin: false, isApproved: true, id: "test" };
+  if (path === "/api/me") result = { isAdmin: false, canManage: false, isApproved: true, id: "test" };
   else if (path.endsWith("/personal-question-slides")) result = {
     slides: [{ assetId: "slide-3", page: 3, sourceId: "self", url: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100'><text x='20' y='40'>3</text></svg>" },
       { assetId: "slide-7", page: 7, sourceId: "self", url: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100'><text x='20' y='40'>7</text></svg>" }],

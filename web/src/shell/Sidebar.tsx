@@ -31,8 +31,10 @@ function Nav({ item, collapsed }: { item: Item; collapsed: boolean }) {
   );
 }
 
-export function Sidebar({ email, isAdmin, unseenNotice, onSignOut }: {
+export function Sidebar({ email, cohort, isAdmin, unseenNotice, onSignOut }: {
   email: string;
+  /** 내 학번의 이름. 학번이 둘 이상일 때만 온다 — 지금 어느 학번을 보고 있는지가 화면마다 달라지기 때문이다. */
+  cohort?: string;
   isAdmin: boolean;
   unseenNotice: boolean;
   onSignOut: () => void;
@@ -118,7 +120,7 @@ export function Sidebar({ email, isAdmin, unseenNotice, onSignOut }: {
             <span className="avatar" aria-hidden="true">{initials}</span>
             <span className="profile-text">
               <strong>{email.split("@")[0]}</strong>
-              <small>{email}</small>
+              <small>{cohort ? `${cohort} · ${email}` : email}</small>
             </span>
             <span className="profile-caret"><Icon.upDown /></span>
           </button>

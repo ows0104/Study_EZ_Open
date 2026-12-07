@@ -37,10 +37,14 @@ from app.models import (
 RUNNER_NAME = "local"
 
 
+def runner_name_of(cohort: str | None) -> str:
+    """그 학번의 러너가 박동을 적는 이름. 첫 학번은 예전 이름 그대로다."""
+    return RUNNER_NAME if cohorts.inherits(cohort) else f"{RUNNER_NAME}:{cohort}"
+
+
 def runner_name(db: Session) -> str:
     """이 세션의 학번 러너가 박동을 적는 이름."""
-    cohort = cohorts.current(db)
-    return RUNNER_NAME if cohorts.inherits(cohort) else f"{RUNNER_NAME}:{cohort}"
+    return runner_name_of(cohorts.current(db))
 
 # 한 번에 몇 편까지 도는가(관리자 지시, 2026-09-01: 2편 → 2026-11-16 「상한 4편」, 공개 강의
 # 존재 목표 보강 27편, docs/changes/2026-11-16-presuppose-faster). **러너의 일꾼 수와 같은 값을

@@ -24,7 +24,7 @@ const endpoint=(subject:string,runId:string)=>`/api/root-learning/lectures/${enc
 
 export function RootEntry({subject,runId}:{subject:string;runId:string}) {
   const [info,setInfo]=useState<RootOverview|null>(null);
-  const admin=useMe()?.isAdmin;
+  const admin=useMe()?.canManage;
   useEffect(()=>{let live=true;api<RootOverview>(endpoint(subject,runId)).then(v=>{if(live)setInfo(v);}).catch(()=>{});return()=>{live=false;};},[subject,runId]);
   if(!info&&!admin)return null;
   return <p className="root-entry"><Link to={href(subject,runId)}>복습 퀴즈 · 학습 현황과 오늘 추천 →</Link>
@@ -247,11 +247,11 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const [managing,setManaging]=useState(false);
   const [notice,setNotice]=useState('');
   async function adminVersions(){const data=await api<{versions:typeof versions}>(base.replace('/api/','/api/admin/'));setVersions(data.versions);}
-  useEffect(()=>{if(me?.isAdmin)void adminVersions().catch(e=>setError(e.message));},[me?.isAdmin,base]);
+  useEffect(()=>{if(me?.canManage)void adminVersions().catch(e=>setError(e.message));},[me?.canManage,base]);
   async function register(){if(!candidate)return;setManaging(true);try{await api(base.replace('/api/','/api/admin/'),{method:'POST',body:JSON.stringify(candidate)});setNotice('새 콘텐츠 판을 비공개로 보관했습니다. 내용 검토와 적용 범위를 확인한 뒤 활성화하세요.');await adminVersions();}catch(e){setError((e as Error).message);}finally{setManaging(false);}}
   async function publish(revision:string,enabled:boolean){setManaging(true);try{await api(base.replace('/api/','/api/admin/')+'/publication',{method:'PUT',body:JSON.stringify({revision,reviewed,enabled,allowedUsers:privatePilot?[me!.id]:[]})});setNotice(enabled?'선택한 범위에 활성화했습니다. 서버 전체 기능 설정이 꺼져 있으면 학습 진입은 열리지 않습니다.':'신규 진입과 쓰기를 중지했습니다. 기록은 보존됩니다.');await adminVersions();await refresh();}catch(e){setError((e as Error).message);}finally{setManaging(false);}}
   // 관리 도구는 학생 화면에 없고, 관리자에게도 한 접힘 안에 둔다.
-  const adminTools=me?.isAdmin?<details className="mq-more mq-admin"><summary>관리자</summary>
+  const adminTools=me?.canManage?<details className="mq-more mq-admin"><summary>관리자</summary>
     <p><Link to={`/bank/${encodeURIComponent(subject)}/${encodeURIComponent(runId)}?legacy=1`}>기존 문제·기록 보기</Link>{info&&<span className="bank-note"> · 자료 판 {info.revision}</span>}</p>
     <details><summary>Main Quiz 만들기</summary><RootGenerationPanel subject={subject} runId={runId} onPublished={()=>{void refresh().catch(e=>setError(e.message));void adminVersions();}}/></details>
     <details><summary>Main Quiz 자료·공개 관리</summary><p>검토 묶음·원본 문항·채택 목표·방향별 과제를 포함한 새 판을 등록합니다. 기존 기록과 은행은 보존됩니다.</p>

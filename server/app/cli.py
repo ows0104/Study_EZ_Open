@@ -30,7 +30,6 @@ Alembic이 얹는 무게가 그것으로 막는 사고보다 크다. 스키마�
 from __future__ import annotations
 
 import json
-import re
 import sys
 import unicodedata
 from datetime import date as Date
@@ -254,16 +253,9 @@ def open_first_cohort() -> None:
     print(f"첫 학번 '{FIRST_COHORT}'을 세우고 계정 {moved}개를 넣었습니다.")
 
 
-def _cohort_row(db, cohort: str) -> Cohort:
-    row = db.get(Cohort, cohort)
-    if row is None:
-        raise SystemExit(f"학번 '{cohort}'이 없습니다. 먼저 cohort-add로 등록하세요.")
-    return row
-
-
 def cohort_list() -> None:
     with SessionLocal() as db:
-        rows = db.scalars(select(Cohort).order_by(Cohort.created_at)).all()
+        rows = cohorts.listed(db)
         for row in rows:
             people = db.scalar(select(func.count()).select_from(Profile).where(Profile.cohort == row.id))
             print(f"{row.id}	{row.label}	계정 {people}	러너 토큰 {'있음' if row.runner_token_hash else '없음'}"
@@ -272,36 +264,31 @@ def cohort_list() -> None:
             print("등록된 학번이 없습니다. init-db가 첫 학번을 세웁니다.")
 
 
-def cohort_add(cohort: str, label: str) -> None:
-    """학번 한 줄. 자동 Main-Quiz는 꺼진 채 시작한다. 시간표·러너 토큰·운영자는 따로 넣는다."""
-    if not COHORT_ID.fullmatch(cohort):
-        raise SystemExit("학번은 영문·숫자 16자까지입니다(시간표 칸 id 앞에 붙는다).")
+def _cohort_change(change, *args):
+    """학번을 고치는 일은 `app/cohorts.py`에 있다(관리 화면과 같은 함수). 거절은 명령의 종료 메시지로 낸다."""
     with SessionLocal() as db:
-        if db.get(Cohort, cohort) is not None:
-            raise SystemExit(f"학번 '{cohort}'은 이미 있습니다.")
-        db.add(Cohort(id=cohort, label=label.strip() or cohort))
+        try:
+            result = change(db, *args)
+        except cohorts.CohortError as error:
+            raise SystemExit(str(error)) from error
         db.commit()
+        return result
+
+
+def cohort_add(cohort: str, label: str) -> None:
+    _cohort_change(cohorts.register, cohort, label)
     print(f"학번 '{cohort}'({label})을 등록했습니다. 자동 Main-Quiz는 꺼져 있습니다.")
 
 
 def cohort_token(cohort: str) -> None:
     """그 학번의 러너 토큰을 새로 낸다. 표에는 해시만 두므로 **값은 지금 한 번만 보인다.** 다시 내면 앞의 토큰은 죽는다."""
-    import secrets
-
-    token = secrets.token_urlsafe(32)
-    with SessionLocal() as db:
-        row = _cohort_row(db, cohort)
-        replaced = row.runner_token_hash is not None
-        row.runner_token_hash = cohorts.token_hash(token)
-        db.commit()
+    token, replaced = _cohort_change(cohorts.issue_runner_token, cohort)
     print(f"학번 '{cohort}'의 러너 토큰{'을 바꿨습니다(앞의 토큰은 이제 안 됩니다)' if replaced else '을 냈습니다'}. 러너 프로필의 토큰 파일에 넣으세요:")
     print(token)
 
 
 def cohort_auto(cohort: str, on: bool) -> None:
-    with SessionLocal() as db:
-        _cohort_row(db, cohort).auto_main_quiz = on
-        db.commit()
+    _cohort_change(cohorts.set_auto_main_quiz, cohort, on)
     print(f"학번 '{cohort}'의 자동 Main-Quiz 요청을 {'켰습니다' if on else '껐습니다'}.")
 
 
@@ -332,7 +319,7 @@ def latest_timetable() -> Path:
     return found[-1]
 
 
-COHORT_ID = re.compile(r"[A-Za-z0-9]{1,16}")
+COHORT_ID = cohorts.COHORT_ID
 
 
 def seed_timetable(path: Path, cohort: str = FIRST_COHORT) -> None:

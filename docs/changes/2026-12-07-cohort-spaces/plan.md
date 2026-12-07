@@ -35,11 +35,20 @@ PR 1 위에 쌓는다(브랜치 `claude/cohort-runner`).
 
 ### PR 3 — 사람과 관리 화면
 
-1. `server/app/auth.py`: 운영자 판정(`app_grant.role == admin` + `app_grant.cohort`). `routes/admin.py`: 사용자 목록·승인을 학번으로, 학번 등록·토큰 발급·운영자 지정(관리자만).
-   본인의 학번 바꾸기 API와 화면: 바꾸기 전에 이전 학번의 기록이 안 보이게 된다고 알린다(기록은 지우지 않는다). 옮긴 뒤 승인을 다시 받는지는 그 전에 묻는다.
-2. 관리자 전용으로 남길 것과 운영자에게 열 것을 경로마다 가른다(`require_admin` 쓰는 곳 전수).
-3. `web/src/auth.tsx`·승인 대기 화면(학번 고르기)·머리의 학번 이름·`web/src/admin`(학번 관리, 목록 거르기).
-4. `web/tests`·`server/tests`: 운영자가 다른 학번 사용자를 승인·조회 못 하는지.
+PR 2 위에 쌓는다(브랜치 `claude/cohort-people`).
+
+1. `server/app/auth.py`: `CurrentUser.operates`·`manages`, 문 `require_platform_admin`·`require_platform_runner`. 학번 토큰 러너는 `is_admin`이 아니라 `operates`로 들어온다.
+2. 문을 지나는 경로 전부를 갈랐다(지금 `require_admin` 48곳·`require_platform_admin` 12곳·`require_runner` 26곳·`require_platform_runner` 3곳). 강의·일감·출제·승인·사용 현황·공지는 `require_admin` 그대로(운영자에게 열린다 — 강의 쪽은 세션이 학번으로 거른다).
+   플랫폼 전용으로 옮긴 것: `routes/site_prompts.py`의 고치기(읽기는 운영자도 — 공용 대화를 만들 때 읽는다), `routes/feedback.py`, `routes/spotter/*`.
+   경로 안에서 `user.is_admin`을 직접 보던 열한 파일은 `user.manages`로 바꿨다. `is_admin`을 남긴 자리는 플랫폼 관리자를 뜻하는 곳이다(땡시, `/me`, 사람·공지·학번의 범위 판정).
+3. 새 `server/app/routes/cohorts.py`(본인 학번 고르기·관리 화면의 학번 경로). 학번 규칙은 `server/app/cohorts.py`의 `listed`·`register`·`rename`·`issue_runner_token`·`set_auto_main_quiz`로 옮겨 cli와 같이 쓴다.
+4. `routes/admin.py`(사용자 목록·승인을 `cohorts.people`·`person`으로, 운영자 지정), `routes/usage.py`(같은 필터), `routes/notices.py`(쓴 사람의 학번·`everyCohort`), `routes/me.py`(`canManage`·`multiCohort`).
+5. 웹: `types/account.ts`, `settings/CohortPicker.tsx`(설정·승인 대기), `admin/CohortsTab.tsx`·`AdminPage.tsx`·`UsersTab.tsx`, `notices/NoticesPage.tsx`, `shell/Sidebar.tsx`,
+   `calendar/PreviewAction.tsx`(공용 프롬프트 고치기는 플랫폼만). `me.isAdmin`으로 관리 도구를 그리던 화면 파일은 전부 `me.canManage`로 바꿨다.
+6. 검사: 새 `server/tests/test_cohort_people.py`(진짜 로그인 경로로 — 고르기·플랫폼 관리자·운영자·공지·옮기기·학번 관리),
+   `test_route_contract.py`에 경로 여덟, `test_cohort_isolation.py`의 승인 기대(다른 학번 사람은 404), `web/tests`의 `/api/me` 가짜에 `canManage`, 새 고정물 `web/tests/cohorts.html`.
+
+처음 계획의 「바꾸기 전에 알린다」는 결정 6으로 바뀌었다(묻는 창 없음, 한 줄 안내). 「승인을 다시 받는지」는 결정 5(승인된 채로)다.
 
 ### PR 4 — 문서와 시범 준비
 
@@ -75,4 +84,4 @@ PR 1 위에 쌓는다(브랜치 `claude/cohort-runner`).
 2. 둘째 학번을 운영에 여는 일: 학번 등록, 러너 토큰 발급, 시간표 넣기, 운영자 지정 — 계정 권한과 새 공개 범위다.
 3. 새 학번의 자동 Main-Quiz 요청을 켜는 일(강의 자료가 외부 모델로 나가고 학생에게 공개된다).
 
-PR 1을 병합하기 전에 정해져야 하는 것은 intent의 미정 1(지금 학년의 학번 글자·화면 이름)이다. 미정 2는 PR 3 전, 미정 3은 시범 전까지면 된다.
+PR 1을 병합하기 전에 정해져야 하는 것은 intent의 미정 1(지금 학년의 학번 글자·화면 이름)이다. 미정 2(작년 필기)는 시범 전까지면 된다.

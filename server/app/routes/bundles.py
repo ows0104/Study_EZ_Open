@@ -155,7 +155,7 @@ def read_decks(
         QuizBank.validation, QuizBank.review, QuizBank.pages,
     )).join(Lecture,
         (QuizBank.subject == Lecture.subject) & (QuizBank.run_id == Lecture.run_id))
-    if not user.is_admin:
+    if not user.manages:
         bank_query = bank_query.where(QuizBank.open_to_students.is_(True))
     if start is not None:
         bank_query = bank_query.where(Lecture.date >= start)
@@ -212,7 +212,7 @@ def read_deck_bytes(
 
         lecture = db.get(Lecture, (nfc(subject), run_id))
         bank = db.get(QuizBank, (nfc(subject), run_id))
-        visible = bank is not None and (user.is_admin or bank.open_to_students)
+        visible = bank is not None and (user.manages or bank.open_to_students)
         usable = visible and bank_usable(bank.bank, bank.validation) and bank.bank.get("questions")
         if export_id or usable:
             if lecture is None:
@@ -279,7 +279,7 @@ def put_grabs(
             continue
         lecture = db.get(Lecture, (nfc(ref.subject), ref.run_id))
         bank = db.get(QuizBank, (nfc(ref.subject), ref.run_id))
-        if not lecture or not bank or (not user.is_admin and not bank.open_to_students):
+        if not lecture or not bank or (not user.manages and not bank.open_to_students):
             continue
         if not bank_usable(bank.bank, bank.validation) or not bank.bank.get("questions"):
             continue

@@ -23,7 +23,7 @@ window.fetch = async (input, init) => {
   const url = new URL(String(input), location.origin);
   requests.push(url.pathname + url.search);
   let result: object;
-  if (url.pathname === "/api/me") result = { id: "calendar-test", isAdmin: !options.has("student"), isApproved: true };
+  if (url.pathname === "/api/me") result = { id: "calendar-test", isAdmin: !options.has("student"), canManage: !options.has("student"), isApproved: true };
   else if (url.pathname === "/api/timetable") {
     if (url.searchParams.get("include_study") === "false") result = { events };
     else {

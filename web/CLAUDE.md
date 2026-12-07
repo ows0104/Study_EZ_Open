@@ -32,6 +32,9 @@ Quiz Bank의 `BankStudy.tsx`는 진입점이고 시작·풀이·문항 표시를
 - 2026-11-11부터 Quiz Bank는 legacy다. 학생 화면의 학습률은 Main-Quiz 하나이고 서버가 계산한 값(`mastery`, Main-Quiz 요약)을 표시만 한다.
   Quiz Bank 화면은 `?legacy=1`로만 연다.
 - 학생에게는 관리자가 공개한 은행만 보인다.
+- `/api/me`의 `isAdmin`은 플랫폼 관리자, `canManage`는 내 학번을 관리하는 사람(플랫폼 관리자·그 학번 운영자)이다(2026-12-07).
+  「관리」와 강의 옆 관리 도구는 `canManage`를, 학번을 가로지르는 것(학번 탭의 열기·토큰, 운영자 지정, 전체 공지, 공용 프롬프트 고치기, 피드백함)은 `isAdmin`을 본다.
+  학번이 하나뿐이면(`multiCohort` false) 학번 고르기·학번 이름·「모든 학번에」를 그리지 않는다. 화면 확인은 `tests/cohorts.html`.
 - 카드 없음·오늘 학습 완료·몰아보기 완료는 다음 행동이 달라 별도로 표시한다.
 - 학생용 생성 진행 API는 관리자 API와 다르다. 관리자 응답을 숨겨 그리는 방식으로 바꾸지 않는다.
 - 공용 세션 원본은 `../platform/session/session.js`다.

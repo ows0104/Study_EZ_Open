@@ -64,7 +64,7 @@ def exam_date_for(db: Session, lecture: Lecture) -> str:
 
 def _bank_or_404(db: Session, lecture: Lecture, user: CurrentUser) -> QuizBank:
     row = db.get(QuizBank, (lecture.subject, lecture.run_id))
-    if row is None or (not user.is_admin and not row.open_to_students):
+    if row is None or (not user.manages and not row.open_to_students):
         raise HTTPException(404, "이 강의에는 아직 Quiz Bank 가 없습니다.")
     return row
 

@@ -10,7 +10,7 @@ async function launch(user){
   const browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
   const context=await browser.newContext({viewport:{width:1360,height:900},extraHTTPHeaders:{'X-Root-Test-User':user}});
   context.setDefaultTimeout(15000);
-  await context.route('**/api/me',r=>r.fulfill({json:{id:user,email:user+'@example.com',isApproved:true,isAdmin:false}}));
+  await context.route('**/api/me',r=>r.fulfill({json:{id:user,email:user+'@example.com',isApproved:true,isAdmin: false, canManage: false}}));
   const page=await context.newPage();
   const writes=[];
   page.on('request',r=>{if(['POST','PUT'].includes(r.method())&&r.url().includes('/api/jokbo/events/'))writes.push(r.method()+' '+new URL(r.url()).pathname);});

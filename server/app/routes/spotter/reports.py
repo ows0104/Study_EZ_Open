@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser, require_admin
+from app.auth import CurrentUser, require_platform_admin
 from app.database import get_db
 from app.models import (
     SPOTTER_ALERT_MIN,
@@ -128,7 +128,7 @@ def list_my_reports(
 
 @router.get("/admin/reports")
 def list_reports(
-    status: str = "", user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db)
+    status: str = "", user: CurrentUser = Depends(require_platform_admin), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     """들어온 제보 전부. **문항으로 묶어서** 낸다.
 
@@ -196,7 +196,7 @@ class ReportPatch(BaseModel):
 def update_report(
     report_id: int,
     payload: ReportPatch,
-    user: CurrentUser = Depends(require_admin),
+    user: CurrentUser = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     row = db.get(SpotterReport, report_id)

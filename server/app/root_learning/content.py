@@ -31,7 +31,7 @@ def published_for(db, keys, user):
     controls = [c for c in db.scalars(select(RootControl).where(RootControl.enabled.is_(True),
         RootControl.revision.is_not(None), RootControl.subject.in_({s for s, _ in wanted}),
         RootControl.run_id.in_({r for _, r in wanted})))
-        if (c.subject, c.run_id) in wanted and (not c.allowed_users or user.id in c.allowed_users or user.is_admin)]
+        if (c.subject, c.run_id) in wanted and (not c.allowed_users or user.id in c.allowed_users or user.manages)]
     if not controls:
         return set()
     reviewed = set(db.execute(select(RootContent.subject, RootContent.run_id, RootContent.revision).where(
@@ -42,7 +42,7 @@ def published_for(db, keys, user):
 def allowed(db, subject, run_id, user):
     control = db.get(RootControl, (subject, run_id))
     return bool(globally_enabled() and control and control.enabled and control.revision and
-                (not control.allowed_users or user.id in control.allowed_users or user.is_admin))
+                (not control.allowed_users or user.id in control.allowed_users or user.manages))
 
 
 def validate_registration(db, subject, run_id, payload):

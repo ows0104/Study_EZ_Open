@@ -23,7 +23,7 @@ const dependencies = {
   '../jobProgress': { jobMoving: () => false },
   'react-router-dom': { Link: ({to,children,...props}) => React.createElement('a', {...props,href:to}, children) },
   '../links': { bankHref: () => '/mainquiz/test', bankCatalogHref: () => '/mainquiz/test/catalog' },
-  '../useMe': { useMe: () => ({isAdmin:admin}) },
+  '../useMe': { useMe: () => ({isAdmin: admin, canManage: admin}) },
   './prompt': { BANK_PROMPT_VERSION:'1.32' },
   './useMainQuizEntry': {useMainQuizEntry:()=>({entry:mainEntry,error:''})},
   './RootGenerationPanel': {RootGenerationPanel:()=>React.createElement('section',null,'Main Quiz 만들기')},

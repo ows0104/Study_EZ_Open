@@ -88,7 +88,10 @@ export function PreviewAction({
   const [provider, setProvider] = useState<PreviewProvider>(() =>
     detail.myPreview?.provider || detail.preview?.provider || "chatgpt"
   );
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const me = useMe();
+  const isAdmin = Boolean(me?.canManage);
+  // 기본 프롬프트는 모든 학번이 같이 쓴다. 읽기는 운영자도 하고 고치기는 플랫폼 관리자만 한다.
+  const canEditSharedPrompt = Boolean(me?.isAdmin);
   const sharedPromptStore = useSharedPreviewPrompt(isAdmin);
   const lectureId = `${lecture.subject}/${lecture.runId}`;
   const notesPrev = detail.files.find((file) => file.kind === "notes_prev");
@@ -146,13 +149,13 @@ export function PreviewAction({
      섰는지**가 안 보여서 한 줄을 남긴다 — 기본 링크가 바뀌면 서버가 Pre-Quiz를
      다시 만들 일감을 세운다. */
   const savedNote = saved && !showLinks ? <p className="panel-hint">{saved}</p> : null;
-  const sharedPromptTool = isAdmin ? (
+  const sharedPromptTool = canEditSharedPrompt ? (
     <PanelTool icon="✎" label={showSharedPrompt ? "기본 프롬프트 접기" : "기본 프롬프트 수정"}
       hint="모든 강의의 기본 예습 프롬프트 수정 (관리자)"
       active={showSharedPrompt} expanded={showSharedPrompt}
       onClick={() => setShowSharedPrompt((open) => !open)} />
   ) : null;
-  const sharedPromptEditor = isAdmin && showSharedPrompt ? (
+  const sharedPromptEditor = canEditSharedPrompt && showSharedPrompt ? (
     <PromptEditor store={sharedPromptStore} detail={detail} provider={provider} onProvider={setProvider} shared />
   ) : null;
 
