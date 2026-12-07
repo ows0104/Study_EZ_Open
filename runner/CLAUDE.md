@@ -202,7 +202,9 @@ Main-Quiz가 아닌 작업의 예상 시간은 서버 etaSeconds, 없으면 최�
 
 새로 정리·첨부하는 족보는 [공통 PDF 형식](../docs/policies/jokbo-attachments.md)을 따른다.
 JSON·그림은 관리용으로 보존하고 검증된 교수우선 PDF를 첨부한다.
-쓸기는 `runs/_materials/<과목>/jokbo-pdf/manifest.json`이 같은 조각에서 만든 PDF(해시 일치)를 적어 두었으면 `.md` 조각 대신 그 PDF를 `jokbo`로 올린다(`bank_sources.jokbo_attachment`, 2026-11-30 — Main-Quiz 앞 단계는 PDF만 읽는다). 만드는 곳은 `docs/changes/2026-11-30-jokbo-pdf-sweep/build_pdfs.py`.
+쓸기는 편의 족보 조각이 정해지면 그 조각으로 첨부 PDF를 **스스로 만들어** `jokbo`로 올린다(2026-12-07, `docs/changes/2026-12-07-block-start-auto/` — Main-Quiz 앞 단계는 PDF만 읽어서, `.md` 족보가 붙은 편은 자동 요청이 조용히 건너뛰어졌다). 만드는 곳은 `runner/jokbo_pdf.py`(과목·원본 판은 절단 판의 `cut.json`에서 읽는다), 원본 대조는 `runner/jokbo_pdf_verify.py`, 쓸기와 잇는 곳은 `runner/jokbo_pdf_auto.py`(`bank_sources.jokbo_attachment`가 부른다). `runs/_materials/<과목>/jokbo-pdf/manifest.json`이 같은 조각에서 만든 PDF(해시 일치)를 적어 두었으면 다시 만들지 않는다. 파일·쪽 머리가 어긋난 실패만 `.md`로 두고(`failed`), 절단본이 문항을 잘못 가른 자리의 검증 표시(넘침·잘림·글로 옮긴 문항)는 막지 않고 `flags`에 적어 올린다 — 둘 다 쓸기 출력의 그 편 아래에 보인다. 원본에서 영역을 못 찾은 문항은 빼지 않고 절단본의 글을 옮긴 쪽으로 싣는다. PyMuPDF가 없는 실행 환경(러너 창의 server venv)·원본 족보가 없는 PC에서는 `.md` 그대로다. 손으로 다시 만들 때: `python -m runner.jokbo_pdf <run_id>…` → `python -m runner.jokbo_pdf_verify <run_id>…`.
+
+쓸기는 강의 패널 「족보」 칸(풀이용 족보, jokbo-solve/1)도 **스스로 만들어 학생 공개로 올린다**(2026-12-08, `docs/changes/2026-12-08-jokbo-solve-auto/`, 사용자 「해설까지 자동 (Codex)」·「학생 전체, 표시만 남김」). `cycle.sweep_jokbo_solve` → `runner/jokbo_solve_auto.py`: 편마다 정해진 족보 조각의 파일 이름으로 절단 섹션을 시간표 칸에 붙이고, `jokbo_solve_source.py`로 원천을 만들고, 판 `auto`로 빌드해 바뀐 강의만 올린다. 해설이 빠진 문항이 있으면 `jokbo_solve_explain.py`(Codex 가림 세션, 세트마다 6문항)를 창 없는 별도 프로세스로 띄우고, 쓴 해설은 다음 쓸기가 얹어 올린다. 손으로 만든 판이 있는 과목(`jokbo_solve.manual_subjects`)·쓸기 표시(`auto-state.json`) 없는 `jokbo-solve/` 폴더·마지막 강의가 14일보다 지난 과목은 건드리지 않는다. 일꾼은 답안지 답·원문을 바꾸지 않고 `fixes/`를 쓰지 않으며, 있는 해설을 덮지 않고, 문항마다 두 번까지만 묻는다(상한을 재실행으로 초기화하지 않는다). 결함(선지 범위 밖 답·못 찾은 문항·못 쓴 해설)은 막지 않고 쓸기 출력에 표시한다. 손으로 볼 때는 `python -m runner.jokbo_solve status --subject <과목>`.
 
 원본 없음(`absent`)과 원본이 있지만 미분할(`uncut`)을 구분한다.
 미분할은 준비가 필요하며, 교수 변경으로 올해 출제분이 0인 경우와도 다르다.
