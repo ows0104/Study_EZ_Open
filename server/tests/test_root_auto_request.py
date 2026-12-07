@@ -23,7 +23,7 @@ NEW = {'conceptMap': '', 'points': '', 'scope': '', 'examDate': None, 'inputMode
 
 with SessionLocal() as db:
     for slot, (run, title) in enumerate([('cbl', 'CBL 2'), ('pub', 'Published lecture'), ('md', 'Markdown notes'),
-                                         ('cap', 'Over the cap')], 2):
+                                         ('cap', 'Over the cap'), ('late', 'Late exam book')], 2):
         db.add(Lecture(subject='test', run_id=run, uid='root-' + run, date=date(2026, 11, 3), slot=slot, slot_end=slot,
                        start_time='09:00', title=title, professors=[], author='', version=1))
     db.add(RootControl(subject='test', run_id='pub', revision='manual-1', enabled=True, allowed_users=[]))
@@ -82,6 +82,15 @@ assert upload('md', ('notes_current', 'notes.md')) is None
 with SessionLocal() as db:
     assert db.query(Asset).filter_by(run_id='md').count() == 1
 assert jobs() == [('demo', 'bank', 'running', 'auto')]
+
+# The exam book may arrive after the notes (2026-12-07): notes with a .md book are skipped, and the PDF book that the
+# sweep builds later asks. A lecture that was already asked for is left alone, whatever arrives.
+assert upload('late', ('notes_current', 'notes.pdf'), ('jokbo', 'jokbo.md')) is None and jobs('late') == []
+assert upload('late', ('jokbo', 'jokbo.md')) is None
+late = upload('late', ('jokbo', '[late] jokbo.pdf'))
+assert late and (late['kind'], late['origin']) == ('bank', 'auto'), late
+assert upload('late', ('jokbo', '[late] jokbo v2.pdf')) is None and len(jobs('late')) == 1
+assert upload('demo', ('jokbo', 'jokbo v2.pdf')) is None and len(jobs('demo')) == 1
 
 # Over the daily automatic cap the request is kept and its job waits for a person.
 cap = root_generation.JOB_AUTO_DAILY_CAP

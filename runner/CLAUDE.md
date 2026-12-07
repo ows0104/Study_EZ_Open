@@ -190,7 +190,7 @@ Main-Quiz가 아닌 작업의 예상 시간은 서버 etaSeconds, 없으면 최�
 
 새로 정리·첨부하는 족보는 [공통 PDF 형식](../docs/policies/jokbo-attachments.md)을 따른다.
 JSON·그림은 관리용으로 보존하고 검증된 교수우선 PDF를 첨부한다.
-쓸기는 `runs/_materials/<과목>/jokbo-pdf/manifest.json`이 같은 조각에서 만든 PDF(해시 일치)를 적어 두었으면 `.md` 조각 대신 그 PDF를 `jokbo`로 올린다(`bank_sources.jokbo_attachment`, 2026-11-30 — Main-Quiz 앞 단계는 PDF만 읽는다). 만드는 곳은 `docs/changes/2026-11-30-jokbo-pdf-sweep/build_pdfs.py`.
+쓸기는 편의 족보 조각이 정해지면 그 조각으로 첨부 PDF를 **스스로 만들어** `jokbo`로 올린다(2026-12-07, `docs/changes/2026-12-07-block-start-auto/` — Main-Quiz 앞 단계는 PDF만 읽어서, `.md` 족보가 붙은 편은 자동 요청이 조용히 건너뛰어졌다). 만드는 곳은 `runner/jokbo_pdf.py`(과목·원본 판은 절단 판의 `cut.json`에서 읽는다), 원본 대조는 `runner/jokbo_pdf_verify.py`, 쓸기와 잇는 곳은 `runner/jokbo_pdf_auto.py`(`bank_sources.jokbo_attachment`가 부른다). `runs/_materials/<과목>/jokbo-pdf/manifest.json`이 같은 조각에서 만든 PDF(해시 일치)를 적어 두었으면 다시 만들지 않는다. 파일·쪽 머리가 어긋난 실패만 `.md`로 두고(`failed`), 절단본이 문항을 잘못 가른 자리의 검증 표시(넘침·잘림·글로 옮긴 문항)는 막지 않고 `flags`에 적어 올린다 — 둘 다 쓸기 출력의 그 편 아래에 보인다. 원본에서 영역을 못 찾은 문항은 빼지 않고 절단본의 글을 옮긴 쪽으로 싣는다. PyMuPDF가 없는 실행 환경(러너 창의 server venv)·원본 족보가 없는 PC에서는 `.md` 그대로다. 손으로 다시 만들 때: `python -m runner.jokbo_pdf <run_id>…` → `python -m runner.jokbo_pdf_verify <run_id>…`.
 
 원본 없음(`absent`)과 원본이 있지만 미분할(`uncut`)을 구분한다.
 미분할은 준비가 필요하며, 교수 변경으로 올해 출제분이 0인 경우와도 다르다.

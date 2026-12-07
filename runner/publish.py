@@ -61,7 +61,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import ahead, deck, filenames, fingerprint, gate, matching, desktop_control
+from . import ahead, deck, filenames, fingerprint, gate, jokbo_pdf_auto, matching, desktop_control
 from .bank_flow import sources as bank_sources
 from . import preview as preview_mod
 from .filenames import LectureFile
@@ -539,8 +539,10 @@ def plan_subject(
     for plan in plans:
         if plan.run_id in slices:
             # 사이트에는 검증된 PDF가 있으면 PDF를 단다(Main-Quiz 앞 단계는 PDF만 읽는다). 출제 입력은 조각 그대로.
+            # 없으면 여기서 만든다(runner.jokbo_pdf_auto). 못 만든 이유·검증 표시는 사람이 보게 적는다.
             plan.uploads.append(Upload("jokbo", bank_sources.jokbo_attachment(
                 runs_dir, subject, plan.run_id, slices[plan.run_id])))
+            plan.notes += jokbo_pdf_auto.notes(runs_dir, subject, plan.run_id)
         # A periodic sweep must not publish a desktop-stopped half-built deck.
         hold_desktop(plan, runs_dir)
 

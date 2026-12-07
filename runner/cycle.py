@@ -649,6 +649,43 @@ def sync_site_edits(args, subjects: list[str], runs_dir: Path, api: str) -> None
         print(f"  {'' if index == 0 else '  '}{line}")
 
 
+AUTOCUT_FAILED = ".autocut-failed.json"
+
+
+def cut_jokbo_if_uncut(args, subject: str, root: Path, runs_dir: Path) -> None:
+    """과목 족보 원본이 있는데 안 잘렸으면 쓸기가 자른다 (2026-12-07, docs/changes/2026-12-07-block-start-auto).
+
+    블럭 첫날마다 사람이 `runner jokbo <과목>`을 불러야 조각이 물렸다. 자르는 데 몇 분이고 모델을 쓰지 않는다.
+    **이미 잘린 과목은 건드리지 않는다** — 원본이 갈려도 다시 자를지는 사람이 정한다(`watch.jokbo_note`).
+    실패하면 그 원본 파일들(이름·크기·수정 시각)을 적어 두고 같은 원본으로는 다시 시도하지 않는다. 쓸기는 계속한다."""
+    if watch.jokbo_state(runs_dir, subject, root, args.this) != watch.JOKBO_UNCUT:
+        return
+    folder = watch.jokbo_source_dir(root, subject, args.this)
+    seen = sorted([p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in folder.glob("*.pdf"))
+    mark = runs_dir / "_materials" / subject / AUTOCUT_FAILED
+    try:
+        if json.loads(mark.read_text(encoding="utf-8")).get("sources") == seen:
+            print(f"  ⚠ {subject}: 족보 자동 절단이 전에 실패했다 — `python -m runner jokbo {subject}`로 직접 확인")
+            return
+    except (OSError, ValueError):
+        pass
+    from runner.cli.materials import run_jokbo
+    import copy
+    one = copy.copy(args)
+    one.subject = subject
+    print(f"  {subject}: 족보 원본이 안 잘려 있어 먼저 자른다")
+    try:
+        code, why = run_jokbo(one), ""
+    except Exception as error:                    # 자르기 실패가 자료 업로드를 멈추지 않는다
+        code, why = 1, f"{type(error).__name__}: {error}"
+    if code:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(json.dumps({"sources": seen, "code": code, "why": why}, ensure_ascii=False), encoding="utf-8")
+        print(f"  ⚠ {subject}: 족보 자동 절단 실패(종료 {code}) {why}")
+    else:
+        mark.unlink(missing_ok=True)
+
+
 def report_publish(args) -> int:
     """산출물을 서버로. 무엇이 올라갈지 먼저 다 적고 나서 민다.
 
@@ -676,6 +713,8 @@ def report_publish(args) -> int:
     plans: list[publish.LecturePlan] = []
     warnings: list[str] = []
     for subject in subjects:
+        if not args.dry_run:
+            cut_jokbo_if_uncut(args, subject, root, runs_dir)
         subject_plans, subject_warnings = publish.plan_subject(
             root, subject, args.this, args.prev, runs_dir,
             notes_only=args.notes_only, gated=not args.no_gate,
