@@ -18,7 +18,7 @@ PR 1(열과 서버 격리)의 준비다. PR 2~4는 각자 열 때 이어 쓴다.
    - 열 추가: `profile.cohort`·`notice.cohort`·`app_grant.cohort`(빈 값 허용), `timetable_event.cohort`·`lecture.cohort`·`course_alias.cohort`(필수, 기본값 = 첫 학번).
    - `course_alias` 키를 `(cohort, course_key)`로.
    - 한 번뿐인 채우기: 첫 학번 줄을 세우고 학번이 빈 계정 전부를 첫 학번에 넣는다.
-   - 그 전에 `FIRST_COHORT`·`FIRST_COHORT_LABEL`(지금은 자리 표시 `first`/「첫 학번」)을 실제 값으로 바꾼다. 줄을 세운 뒤에는 키를 바꾸기 어렵다.
+   - 첫 학번의 키와 이름은 `b26` / 「본과 26학번」이다(`FIRST_COHORT`·`FIRST_COHORT_LABEL`, 2026-12-08 사용자 결정). 줄을 세운 뒤에는 키를 바꾸기 어렵다.
 2. **병합 = API·웹 배포.** 1이 끝나기 전에는 병합하지 않는다. 새 서버는 로그인마다 `profile.cohort`를 읽는다.
 3. 러너는 그대로 둔다(환경 변수 토큰 = 첫 학번).
 
