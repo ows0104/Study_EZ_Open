@@ -77,6 +77,7 @@ SECTION_EVENTS = {
     "18": ["official-de37d0520157"],
     "TBL": ["official-c6966b87aef5"],
 }
+PREFIX = "rp"   # 문항·세트 id 머리. 다른 블럭이 이 스크립트를 빌려 쓸 때 바꾼다(id가 겹치지 않게)
 CIRCLED = "①②③④⑤⑥⑦⑧⑨"
 OPT_HEAD = re.compile(r"^\s*(?:[①②③④⑤⑥⑦⑧⑨]|\(?[1-9][)．.]\s)\s*")
 ZOOM = 2.0
@@ -235,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
         if key not in SECTION_EVENTS:
             report["sections"][f.stem] = {"skipped": "올해 시간표에 없음", "questions": len(data["questions"])}
             continue
-        set_id = f"rp-L{key}"
+        set_id = f"{PREFIX}-L{key}"
         src_books = [s["name"] for s in data.get("sources", [])]
         by_year = data["stats"].get("professors_by_year", {})
         questions, notes, artifacts, merged = clean_questions(data["questions"], tools.norm)
@@ -243,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
         for q in questions:
             year_label = re.sub(r"\s+", "", q["year"])
             no = re.sub(r"[^A-Za-z0-9-]", "", q["no"]) or "x"
-            item_id = f"rp_{key}_{year_label}_{no}"
+            item_id = f"{PREFIX}_{key}_{year_label}_{no}"
             while item_id in seen:
                 item_id += "b"
             seen.add(item_id)

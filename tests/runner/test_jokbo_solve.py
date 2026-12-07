@@ -295,3 +295,46 @@ def test_note_professor_skips_title_parentheses():
     assert js._note_professor_text("[261109_01]헤모필루스(방예지)_필기자v1.pdf", "방예지") == "방예지"
     assert js._note_professor_text("[261109_02]공동(김현제, 조남혁)_필기자.pdf", "김현제, 조남혁") == "김현제, 조남혁"
     assert js._note_professor_text("[261109_03] 무명(TBA)_필기자.pdf", "TBA") == "TBA"
+
+
+def test_research_edition_reads_its_own_subject_folder(tmp_path):
+    assert js.edition_subject("research-1") == "의학연구 1"
+    assert js.EDITIONS["research-1"]["block"] == "의학연구 1"
+    assert js.edition_source(tmp_path, "research-1", tmp_path / "amgi") == tmp_path / "source"
+    assert js.edition_notes("research-1").parts[-3:] == ("의학연구 1", "필기", "2026")
+
+
+def _research_build_source():
+    import importlib.util
+    path = Path(js.__file__).resolve().parents[1] / "docs/changes/2026-12-07-research-jokbo-solve/build_source.py"
+    spec = importlib.util.spec_from_file_location("research_build_source", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_research_source_rejoins_decimal_split_and_drops_appraisal_essays():
+    mod = _research_build_source()
+    seen = {}
+
+    def clean(questions, norm):
+        seen["q"] = questions
+        return questions, [], [], []
+
+    questions = [
+        {"year": "2022", "no": "10", "stem": "… (OR: 0.16, 95% CI:", "options": [], "pages": [9]},
+        {"year": "2022", "no": "0", "stem": "11-0.24 for men). 1) 사례군 연구 2) 단면연구 3) 코호트 연구", "options": [], "pages": [10]},
+        {"year": "2019", "no": "19", "stem": "논문을 읽고 다음 물음에 답하는 문제입니다. (논문은 …)", "options": [], "pages": [12]},
+        {"year": "2022", "no": "11", "stem": "다음 문항", "options": ["① 가", "② 나"], "pages": [10]},
+    ]
+    out, _, artifacts, _ = mod.repaired(clean)(questions, lambda s: s)
+    assert [q["no"] for q in out] == ["10", "11"]
+    assert out[0]["stem"].endswith("95% CI: 0.11-0.24 for men). 1) 사례군 연구 2) 단면연구 3) 코호트 연구")
+    assert out[0]["pages"] == [9, 10]
+    assert [q["no"] for q in artifacts] == ["19"]
+    assert questions[0]["stem"] == "… (OR: 0.16, 95% CI:"      # 입력은 그대로
+
+
+def test_research_source_reads_old_circled_marks():
+    mod = _research_build_source()
+    assert "➀ 개조 ➁ 변조 ➂ 위조".translate(mod.DINGBATS) == "① 개조 ② 변조 ③ 위조"

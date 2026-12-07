@@ -27,6 +27,8 @@ EDITION = "repro-1"
 ROOT = js.default_root(js.edition_subject(EDITION))
 SRC = ROOT / "source"
 NOTES = Path.home() / "SynologyDrive" / js.edition_subject(EDITION) / "필기"
+BOOKS = {"2026판": str(Path.home() / "SynologyDrive/생식성장발달 1/족보/2026/생성발1 족보 2026.pdf"),
+         "2020판": str(Path.home() / "SynologyDrive/생식성장발달 1/족보/2020/2020 생식성장발달1.pdf")}
 
 
 def note_files(title: str, years=("2026", "2025", "2023")) -> list[str]:
@@ -81,8 +83,7 @@ def main() -> int:
             if e.get("optionsFromStem"):
                 it["optionsFromStem"] = True
         pack = {**p, "lectures": lectures, "notes": notes, "merges": merges_by_set.get(s["id"], []),
-                "books": {"2026판": str(Path.home() / "SynologyDrive/생식성장발달 1/족보/2026/생성발1 족보 2026.pdf"),
-                          "2020판": str(Path.home() / "SynologyDrive/생식성장발달 1/족보/2020/2020 생식성장발달1.pdf")}}
+                "books": BOOKS}
         (out_dir / f"{s['id']}.json").write_text(json.dumps(pack, ensure_ascii=False, indent=1), encoding="utf-8")
         print(s["id"], len(p["items"]), "notes", len(notes), "merges", len(pack["merges"]))
     return 0
