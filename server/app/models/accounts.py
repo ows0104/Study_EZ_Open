@@ -27,8 +27,9 @@ from app.models.base import _now
 
 # 학번이 생기기 전부터 있던 줄 전부가 속하는 학번. 열을 붙일 때의 기본값이라 코드에 있다.
 # 화면에 보이는 이름은 `cohort.label`이다 — 이 글자는 키일 뿐이다.
-FIRST_COHORT = "first"
-FIRST_COHORT_LABEL = "첫 학번"
+# 2026-12-08 사용자 결정: 지금 학년은 본과 26학번이다. 운영 DB에 줄을 세운 뒤에는 키를 바꾸지 않는다.
+FIRST_COHORT = "b26"
+FIRST_COHORT_LABEL = "본과 26학번"
 
 
 class Cohort(Base):
