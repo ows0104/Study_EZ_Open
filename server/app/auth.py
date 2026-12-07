@@ -15,17 +15,19 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, load_only
 
+from app import cohorts
 from app.config import get_settings
 from app.database import get_db
 from app.models import (
     APP_POLICY,
     APP_STUDYEZ,
+    FIRST_COHORT,
     POLICY_AUTO,
     ROLE_ADMIN,
     ROLE_MEMBER,
@@ -48,12 +50,17 @@ class CurrentUser:
 
     `frozen`을 뗀 것은 `require_app`이 자동 정책 앱의 권한을 그 자리에서
     발급하고 `apps`에 반영하기 때문이다.
+
+    `cohort`는 이 사람의 학번이다. 로그인한 사람은 `get_current_user`가 계정의 값을 그대로 싣는다
+    (안 골랐으면 None이고 아무 강의도 안 보인다). 기본값이 첫 학번인 것은 학번이 생기기 전에
+    쓰인 코드·검사가 이 객체를 직접 만들기 때문이다 — 로그인 경로는 기본값에 기대지 않는다.
     """
 
     id: str
     email: str
     is_admin: bool
     apps: dict[str, str] = field(default_factory=dict)
+    cohort: str | None = FIRST_COHORT
 
     @property
     def is_approved(self) -> bool:
@@ -92,11 +99,13 @@ def get_current_user(
     if settings.local_test_mode:
         if credentials is None or credentials.credentials != "local-test-token":
             raise HTTPException(status_code=401, detail="로컬 테스트 토큰이 필요합니다.")
+        cohorts.enter(db, FIRST_COHORT)
         return CurrentUser(
             id=LOCAL_TEST_USER_ID,
             email=LOCAL_TEST_EMAIL,
             is_admin=True,
             apps=dict.fromkeys(APP_POLICY, ROLE_ADMIN),
+            cohort=FIRST_COHORT,
         )
 
     if credentials is None or credentials.scheme.lower() != "bearer":
@@ -112,11 +121,13 @@ def get_current_user(
     if not user_id:
         raise HTTPException(status_code=401, detail="로그인 정보가 유효하지 않습니다.")
 
-    profile = db.get(Profile, user_id, options=[load_only(Profile.id, Profile.email, Profile.is_admin)])
+    profile = db.get(Profile, user_id,
+                     options=[load_only(Profile.id, Profile.email, Profile.is_admin, Profile.cohort)])
     if profile is None:
         # 첫 로그인에서만 환경 변수를 본다. 그 뒤로는 DB의 값이 사실이다.
         is_admin = bool(email) and email.lower() in settings.admin_emails
-        profile = Profile(id=user_id, email=email, is_admin=is_admin)
+        # 학번은 비워 둔다 — 승인하는 사람이 자기 학번으로 들인다. 관리자는 승인해 줄 사람이 없어 첫 학번이다.
+        profile = Profile(id=user_id, email=email, is_admin=is_admin, cohort=FIRST_COHORT if is_admin else None)
         db.add(profile)
         db.flush()
         if is_admin:
@@ -132,7 +143,8 @@ def get_current_user(
         app: role
         for app, role in db.execute(select(AppGrant.app, AppGrant.role).where(AppGrant.user_id == user_id))
     }
-    return CurrentUser(id=user_id, email=email, is_admin=profile.is_admin, apps=apps)
+    cohorts.enter(db, profile.cohort)
+    return CurrentUser(id=user_id, email=email, is_admin=profile.is_admin, apps=apps, cohort=profile.cohort)
 
 
 def require_app(app: str, role: str | None = None) -> Callable[..., CurrentUser]:
@@ -147,8 +159,9 @@ def require_app(app: str, role: str | None = None) -> Callable[..., CurrentUser]
     """
 
     def dependency(
-        user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)
+        user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db), request: Request = None
     ) -> CurrentUser:
+        _enter_cohort(request, db, user)
         granted = user.apps.get(app)
         if granted is None and APP_POLICY.get(app) == POLICY_AUTO:
             db.add(AppGrant(user_id=user.id, app=app, role=ROLE_MEMBER))
@@ -174,15 +187,33 @@ def require_app(app: str, role: str | None = None) -> Callable[..., CurrentUser]
 require_approved_user = require_app(APP_STUDYEZ)
 
 
-def require_admin(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+def _enter_cohort(request: Request | None, db: Session, user: CurrentUser) -> None:
+    """이 요청을 그 사람의 학번 안에 둔다(`app/cohorts.py`). 문 셋(`require_app`·`require_admin`·`require_runner`)이 다 부른다.
+
+    `get_current_user`도 같은 일을 하지만, 그것을 갈아 끼운 자리(검사)에서도 걸리도록 문에서 한 번 더 한다.
+    플랫폼 관리자도 자기 학번만 본다. 다른 학번은 자기 계정의 학번을 바꿔서 본다.
+    `request`는 FastAPI가 채운다. 문을 함수로 직접 부르는 자리(검사)에는 없고, 그때는 학번만 싣는다."""
+    cohorts.enter(db, user.cohort)
+    cohorts.guard_path(request, db)
+
+
+def _admin(user: CurrentUser) -> CurrentUser:
     if not user.is_admin:
         raise HTTPException(status_code=403, detail="관리자만 쓸 수 있습니다.")
     return user
 
 
+def require_admin(
+    user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db), request: Request = None
+) -> CurrentUser:
+    _enter_cohort(request, db, user)
+    return _admin(user)
+
+
 def require_runner(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
+    request: Request = None,
 ) -> CurrentUser:
     """산출물을 밀어 넣는 쪽. 로컬 러너의 공유 토큰이거나 관리자 세션이다.
 
@@ -192,5 +223,9 @@ def require_runner(
     settings = get_settings()
     token = credentials.credentials if credentials else ""
     if settings.runner_token and token and secrets.compare_digest(token, settings.runner_token):
-        return CurrentUser(id="runner", email="", is_admin=True)
-    return require_admin(get_current_user(credentials, db))
+        # 환경 변수의 토큰은 첫 학번 러너의 것이다. 러너도 자기 학번 강의만 읽고 쓴다.
+        user = CurrentUser(id="runner", email="", is_admin=True, cohort=FIRST_COHORT)
+    else:
+        user = _admin(get_current_user(credentials, db))
+    _enter_cohort(request, db, user)
+    return user

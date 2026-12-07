@@ -15,19 +15,22 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, get_current_user, require_approved_user
 from app.database import get_db
-from app.models import Profile, UserShortcuts
+from app.models import Cohort, Profile, UserShortcuts
 from app.models.base import _now
 
 router = APIRouter()
 
 
 @router.get("/me")
-def read_me(user: CurrentUser = Depends(get_current_user)) -> dict[str, Any]:
+def read_me(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    cohort = db.get(Cohort, user.cohort) if user.cohort else None
     return {
         "id": user.id,
         "email": user.email,
         "isAdmin": user.is_admin,
         "isApproved": user.is_approved,
+        # 학번. 안 골랐으면 null이고 그때는 어느 학번의 강의도 안 보인다.
+        "cohort": {"id": cohort.id, "label": cohort.label or cohort.id} if cohort else None,
     }
 
 

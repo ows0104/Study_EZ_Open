@@ -20,6 +20,7 @@ from sqlalchemy import Date as SADate
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.accounts import FIRST_COHORT
 from app.models.base import _now
 
 # 산출물 계약이 정한 종류. 여기 없는 종류가 필요해지면 계약을 먼저 고친다.
@@ -58,7 +59,10 @@ class TimetableEvent(Base):
 
     __tablename__ = "timetable_event"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # 시간표 JSON의 id
+    # 시간표 JSON의 id. 첫 학번 밖의 칸은 앞에 「<학번>-」가 붙는다 — 같은 날 같은 휴일 칸이 학번끼리 겹친다.
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # 어느 학번의 것인가. 다른 학번에는 없는 줄과 같다(`app/cohorts.py`).
+    cohort: Mapped[str] = mapped_column(String(16), nullable=False, default=FIRST_COHORT, server_default=FIRST_COHORT)
     date: Mapped[Date] = mapped_column(SADate, nullable=False)
     start_time: Mapped[str] = mapped_column(String(5), nullable=False)  # "09:00"
     end_time: Mapped[str] = mapped_column(String(5), nullable=False)
@@ -79,10 +83,11 @@ class TimetableEvent(Base):
 
 
 class CourseAlias(Base):
-    """공식 시간표 과목명과 Synology 폴더명의 관리자 지정 매핑."""
+    """공식 시간표 과목명과 Synology 폴더명의 관리자 지정 매핑. 학번마다 따로다(폴더 이름이 다를 수 있다)."""
 
     __tablename__ = "course_alias"
 
+    cohort: Mapped[str] = mapped_column(String(16), primary_key=True, default=FIRST_COHORT, server_default=FIRST_COHORT)
     course_key: Mapped[str] = mapped_column(Text, primary_key=True)  # 시간표 쪽, 정규화된 이름
     course: Mapped[str] = mapped_column(Text, nullable=False, default="")  # 표시용 원문
     subject: Mapped[str] = mapped_column(Text, nullable=False)  # 폴더 쪽 이름
@@ -96,6 +101,8 @@ class Lecture(Base):
 
     subject: Mapped[str] = mapped_column(Text, primary_key=True)  # 폴더명 "병리학"
     run_id: Mapped[str] = mapped_column(String(32), primary_key=True)  # "260813_03"
+    # 어느 학번의 것인가. 다른 학번에는 없는 줄과 같다(`app/cohorts.py`).
+    cohort: Mapped[str] = mapped_column(String(16), nullable=False, default=FIRST_COHORT, server_default=FIRST_COHORT)
     uid: Mapped[str] = mapped_column(Text, nullable=False)  # "260813_03#조직재생및수복#김혜령"
     date: Mapped[Date] = mapped_column(SADate, nullable=False)
     slot: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -8,7 +8,34 @@
     "web",
     "runner"
   ],
-  "approvals": {},
+  "approvals": {
+    "build": {
+      "at": "2026-12-07T04:54:58.899333+00:00",
+      "evidence": "사용자 2026-12-07: 「오케이. 추천대로 하자. 학번 변경은 본인이 할 수 있게 하자. 대신 그 전 기록이 없어지는 등의 불이익이 생길 수 있음을 알리자. Codex 계정은 1개를 쓰자. 자동 Main-Quiz는 추천대로.」",
+      "scope": "plan.md의 PR 1~4 구현·로컬 검사·Draft PR까지. 운영 DB 스키마 변경(init-db), 둘째 학번을 운영에 여는 일, 새 학번의 자동 Main-Quiz 켜기는 포함하지 않는다(각각 실행 직전에 따로 묻는다).",
+      "evidence_version": 2,
+      "source_hash": "b0e149adfa68a7df61569a34437ad449771e2d431a4a696b77230317ebff7568",
+      "plan_hash": "517db54e78e07cc8b9d716714d21ae77bdde4da5da82c464c4729f3e4d14749f",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "release_hash": "73b88a585de6590553f5e9e62e5b9fdd31f5ad5f13232c7e6cb008a85635dd2d"
+    }
+  },
   "checks": [],
   "review": null,
   "lifecycle": {
@@ -16,5 +43,5 @@
     "events": [],
     "links": []
   },
-  "updated_at": "2026-12-07T04:15:51.428771+00:00"
+  "updated_at": "2026-12-07T04:55:10.495147+00:00"
 }

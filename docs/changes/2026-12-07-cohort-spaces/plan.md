@@ -7,25 +7,29 @@ PR 넷으로 나눈다. 앞의 것이 병합·배포돼야 뒤의 것이 뜻이 
 
 ### PR 1 — 열과 격리(학번은 아직 하나)
 
-1. `server/app/models/accounts.py`: 새 `Cohort`, `Profile.cohort`. `models/lectures.py`: `TimetableEvent.cohort`·`Lecture.cohort`·`CourseAlias` 키. `Notice.cohort`.
-2. `server/app/cli.py`: `ensure_columns`에 새 열(기본값 = 첫 학번), `course_alias` 키 바꾸기, `cohort` 첫 줄, `seed-timetable --cohort`(새 학번은 칸 id에 학번을 붙인다).
-3. `server/app/auth.py`: `CurrentUser.cohort`, 강의 경로 학번 검사를 `require_app` 안에 둔다(경로에 `subject`·`run_id`가 있으면 본다 — 쓰는 곳 134곳을 고치지 않는다).
-4. 새 `server/app/cohorts.py`: `lectures_of`·`events_of`·`cohort_of_generation`·`cohort_of_event`·겹침 거절.
-5. 직접 조회 46줄(파일 23개)을 4의 함수로 옮긴다: `routes/timetable.py`·`study_plan.py`·`root_learning.py`·`root_generation.py`·`usage.py`·`admin.py`·`bundles.py`·`study_visibility.py`·`lecture_notes.py`·`connections.py`·`cards.py`·`quiz_publication.py`·`common.py`·`bank_api/*`·`jokbo.py`·`notices.py`·`jobs/queue.py`·`matching.py`.
-6. `server/tests`: 격리 쓸기 검사(앱 경로 전부를 둘째 학번 계정으로), 겹침 409, 학번 빈 계정.
-7. `routes/me.py`: `/me`에 학번·역할.
+1. `server/app/models/accounts.py`: 새 `Cohort`, `Profile.cohort`, `AppGrant.cohort`, `Notice.cohort`. `models/lectures.py`: `TimetableEvent.cohort`·`Lecture.cohort`·`CourseAlias` 키.
+2. `server/app/cli.py`: `ensure_columns`에 새 열(기본값 = 첫 학번), `course_alias` 키 바꾸기, 첫 학번 줄과 한 번뿐인 계정 채우기, `seed-timetable --cohort`(새 학번은 칸 id에 `<학번>-`를 붙이고, 파일에 없는 칸 지우기가 그 학번 안에서만 돈다).
+3. 새 `server/app/cohorts.py`: 세션에 학번을 싣고(`enter`) 그 세션의 ORM 문장에 조건을 붙인다(`do_orm_execute` + `with_loader_criteria`). 경로 검사(`guard_path`), 겹침(`taken_elsewhere`), 저장소를 바로 읽는 자리용 `lecture_shown`·`events_shown`.
+4. `server/app/auth.py`: `CurrentUser.cohort`, 문 셋(`require_app`·`require_admin`·`require_runner`)이 학번을 싣고 경로를 검사한다. 환경 변수 러너 토큰 = 첫 학번.
+5. 조회 자리는 고치지 않는다. 조건이 못 닿는 네 곳만 고친다: `routes/admin.py`(강의 올리기 409·새 강의에 학번·별칭 키·승인 때 학번), `routes/jokbo.py`(족보 요약·끝나지 않은 판), `routes/study_visibility.py`(숨긴 키), `routes/me.py`(`/me`에 학번).
+6. `server/tests/test_cohort_isolation.py`: 격리 쓸기(읽기 77개 × 둘째 학번 세 사람, 반대 방향, 쓰기 77개 404, 대조), 주인 없는 줄, 겹침 409, 시간표 넣기.
+
+처음 계획은 직접 조회 46줄(파일 23개)을 공용 함수로 옮기는 것이었다. 세어 보니 강의 키를 가진 표가 34개이고 그 표를 읽는 자리가 훨씬 많아, 한 곳을 빠뜨리면 새는 구조였다. 세션에서 거르는 쪽으로 바꿨다.
+
+실측(2026-12-07, 로컬 SQLite): 조건 마흔 개를 문장마다 다 붙이면 요청당 +20 ms였다. 문장에 든 표의 조건만 붙이게 해 +1~3 ms다(시간표 19.7 → 21.4 ms, 오늘 학습 15.3 → 18.7 ms, 관리 개요 14.7 → 15.2 ms).
 
 ### PR 2 — 러너를 학번에 묶기
 
-1. `server/app/auth.py` `require_runner`: 토큰 해시 → 학번. 환경 변수 토큰 = 첫 학번.
-2. `routes/admin.py`(올리기)·`bank_api/publication.py`·`root_generation.py`·`jokbo.py`·`cards.py`·`quiz_publication.py`: 러너 학번 밖의 강의 거절, 새 강의에 학번 찍기.
+1. `server/app/auth.py` `require_runner`: 토큰 해시(`cohort.runner_token_hash`) → 학번. 환경 변수 토큰 = 첫 학번. 러너 학번 밖의 강의 거절과 새 강의에 학번 찍기는 PR 1의 문이 이미 한다.
+2. 족보 그림(`jokbo-solve/figures/<이름>`)의 저장소 키가 학번을 안 가린다. 학번마다 갈라 덮어쓰기를 막는다.
 3. `routes/prequiz_jobs.py`·`jobs/queue.py`: 학번별 집기·`MAX_RUNNING`·자동 하루 상한·`RunnerBeat` 이름. `_auto_main_job`은 `cohort.auto_main_quiz`를 본다.
-4. `runner`: 프로필(`--profile <파일>`: root·runs·timetable·토큰 파일·CODEX_HOME·잠금 폴더), `agent.py:823`이 `--root`를 쓰게, `scripts/agent.ps1`·`install-runner-desktop.ps1`에 프로필 인자, 창 제목에 학번.
+4. `runner`: 프로필(`--profile <파일>`: root·runs·timetable·토큰 파일·잠금 폴더. Codex 계정은 하나라 `CODEX_HOME`은 안 나눈다), `agent.py:823`이 `--root`를 쓰게, `scripts/agent.ps1`·`install-runner-desktop.ps1`에 프로필 인자, 창 제목에 학번.
 5. `tests/runner`·`server/tests`: 둘째 학번 토큰으로 첫 학번 강의에 쓰기·집기가 안 되는지, 프로필 없이 띄우면 명령이 지금과 같은지.
 
 ### PR 3 — 사람과 관리 화면
 
-1. `server/app/auth.py`: 운영자 판정(`app_grant.role == admin` + 자기 학번). `routes/admin.py`: 사용자 목록·승인을 학번으로, 학번 등록·토큰 발급·운영자 지정(관리자만), 학번 바꾸기.
+1. `server/app/auth.py`: 운영자 판정(`app_grant.role == admin` + `app_grant.cohort`). `routes/admin.py`: 사용자 목록·승인을 학번으로, 학번 등록·토큰 발급·운영자 지정(관리자만).
+   본인의 학번 바꾸기 API와 화면: 바꾸기 전에 이전 학번의 기록이 안 보이게 된다고 알린다(기록은 지우지 않는다). 옮긴 뒤 승인을 다시 받는지는 그 전에 묻는다.
 2. 관리자 전용으로 남길 것과 운영자에게 열 것을 경로마다 가른다(`require_admin` 쓰는 곳 전수).
 3. `web/src/auth.tsx`·승인 대기 화면(학번 고르기)·머리의 학번 이름·`web/src/admin`(학번 관리, 목록 거르기).
 4. `web/tests`·`server/tests`: 운영자가 다른 학번 사용자를 승인·조회 못 하는지.
@@ -48,8 +52,10 @@ PR 넷으로 나눈다. 앞의 것이 병합·배포돼야 뒤의 것이 뜻이 
 
 위험:
 
-- **빠뜨린 조회 한 곳이 격리를 뚫는다.** 그래서 손으로 세지 않고 경로 전부를 도는 검사를 PR 1의 수용 기준으로 둔다.
-- **첫 학번의 회귀.** 강의 경로 검사가 요청마다 강의 한 줄을 더 읽는다(같은 세션이라 뒤 조회는 다시 안 읽는다). 느려지는지 PR 1에서 잰다.
+- **조건이 안 붙는 자리가 격리를 뚫는다**(`text()` SQL, 저장소를 바로 읽는 경로, 프로세스 안 캐시). 그래서 손으로 세지 않고 경로 전부를 도는 검사를 PR 1의 수용 기준으로 둔다.
+- **첫 학번의 회귀.** 「자기 강의인 것만」으로 거르면 강의 줄 없이 남은 옛 기록과 강의 키가 빈 계정 설정이 사라진다(기존 검사가 잡았다). 첫 학번은 「다른 학번 것만 뺀다」로 걸러 학번이 하나뿐인 동안 아무 줄도 안 빠지게 했다.
+  요청마다 드는 시간은 위 실측대로 +1~3 ms다. 운영(Postgres)에서는 배포 뒤 읽기 전용으로 다시 본다.
+- **스스로 학번을 옮길 수 있다.** 학번 사이의 벽은 승인된 사람끼리는 넘을 수 있는 벽이 된다. 실수로 섞이는 것은 막지만 일부러 옮겨 보는 것은 막지 않는다(2026-12-07 결정).
 - **대시보드의 열린 작업과 겹침.** `routes/root_learning.py`·`state.py`·`lecture_mastery.py`·`models/lectures.py`·`models/jobs.py`를 건드리는 행이 여럿 있다. 대부분 오래된 행으로 보이나, Build를 시작할 때 브랜치가 살아 있는지 하나씩 확인하고 대시보드 행을 구현 범위로 다시 쓴다.
 - **한 노트북.** 출제량이 학번 수만큼 는다. Codex 주간 한도, 디스크(재생 사본·runs), 노트북이 자면 두 학번이 같이 멈춘다. 코드로 푸는 일이 아니라 운영 결정이다.
 - **새 학번의 시간표·족보 모양.** 정규화 규칙이 첫 학번 시간표에 맞춰져 있다. 시범에서 드러나는 것은 새 작업으로 연다.
@@ -62,4 +68,4 @@ PR 넷으로 나눈다. 앞의 것이 병합·배포돼야 뒤의 것이 뜻이 
 2. 둘째 학번을 운영에 여는 일: 학번 등록, 러너 토큰 발급, 시간표 넣기, 운영자 지정 — 계정 권한과 새 공개 범위다.
 3. 새 학번의 자동 Main-Quiz 요청을 켜는 일(강의 자료가 외부 모델로 나가고 학생에게 공개된다).
 
-Build에 들어가기 전에 정해져야 하는 것은 intent의 미정 1(학번 표기)·4(학번 변경 규칙)다. 2·3·5는 PR 2·시범 전까지면 된다.
+PR 1을 병합하기 전에 정해져야 하는 것은 intent의 미정 1(지금 학년의 학번 글자·화면 이름)이다. 미정 2는 PR 3 전, 미정 3은 시범 전까지면 된다.

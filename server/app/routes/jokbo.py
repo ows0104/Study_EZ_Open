@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import cohorts
 from app.auth import CurrentUser, require_approved_user, require_runner
 from app.database import get_db
 from app.models import JokboMark, JokboNote, JokboRound, JokboRun, TimetableEvent
@@ -106,12 +107,15 @@ class SummariesIn(BaseModel):
 
 
 @router.post("/jokbo/summaries")
-def jokbo_summaries(payload: SummariesIn, user: CurrentUser = Depends(require_approved_user)) -> dict[str, Any]:
+def jokbo_summaries(payload: SummariesIn, user: CurrentUser = Depends(require_approved_user),
+                    db: Session = Depends(get_db)) -> dict[str, Any]:
     """여러 시간표 칸의 족보 요약(족보 모아풀기, docs/changes/2026-11-18-jokbo-mix). 강의 목록이 체크할 칸을 안다.
 
     족보가 없거나 이 사람에게 안 보이는(관리자만) 칸은 빠진다. 문서는 60초 캐시로 읽고 칸들을 나란히 읽는다."""
     from concurrent.futures import ThreadPoolExecutor
     ids = [e for e in dict.fromkeys(payload.eventIds) if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", e)]
+    # 문서는 칸 id로 저장소에서 읽는다. 다른 학번의 칸은 읽기 전에 뺀다.
+    ids = cohorts.events_shown(db, ids)
     storage_or_503()
     with ThreadPoolExecutor(max_workers=8) as pool:
         stored = list(pool.map(_load_cached, ids))
@@ -571,7 +575,11 @@ def jokbo_run(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """끝나지 않은 판. 없으면 `run: null`."""
-    row = db.get(JokboRun, (user.id, _run_slot(slot)))
+    slot = _run_slot(slot)
+    # 학번을 옮긴 사람의 옛 판. 그 칸이 지금 학번에 안 열려 있으면 이어 풀 것도 없다(줄은 지우지 않는다).
+    if slot.startswith("event:") and not cohorts.events_shown(db, [slot[len("event:"):]]):
+        return {"run": None, "updatedAt": None}
+    row = db.get(JokboRun, (user.id, slot))
     return {"run": row.payload if row else None, "updatedAt": _iso(row.updated_at) if row else None}
 
 
