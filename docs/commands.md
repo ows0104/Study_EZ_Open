@@ -18,6 +18,7 @@ PowerShell에서 한글 출력이 깨지면 먼저 `$env:PYTHONIOENCODING = "utf
 | 웹 타입 | `npm --prefix web run typecheck` |
 | 웹 빌드 | `npm --prefix web run build` |
 | 코드 경계·문서 구조 | `python scripts/map_numbers.py --check` |
+| 끝난 worktree·브랜치 | `python scripts/sweep_worktrees.py` (보고만, 지우려면 `--apply`. [정리](development/collaboration.md#정리--끝난-것은-세션이-치운다)) |
 | 땡시 세션 동기화 | `python spotter/scripts/sync_shared.py --check` |
 | 땡시 배포본 일치 | `python spotter/scripts/deploy_pages.py --check spotter-dist` |
 
