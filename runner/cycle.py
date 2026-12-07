@@ -686,6 +686,29 @@ def cut_jokbo_if_uncut(args, subject: str, root: Path, runs_dir: Path) -> None:
         mark.unlink(missing_ok=True)
 
 
+def sweep_jokbo_solve(args, subjects: list[str], plans, root: Path, runs_dir: Path, api: str, token: str) -> None:
+    """과목마다 풀이용 족보(강의 패널의 「족보」 칸)를 최신으로 맞춘다 (2026-12-08, docs/changes/2026-12-08-jokbo-solve-auto).
+
+    블럭 시작마다 사람이 세션에 시켜야 생기던 것이다. 원천·빌드·학생 공개 업로드·해설 일꾼 띄우기는
+    `runner.jokbo_solve_auto`가 하고 여기서는 계획의 편(제목·날짜·필기 경로)을 넘기고 결과 줄을 찍는다.
+    """
+    from runner import jokbo_solve_auto
+    timetable = Path(args.timetable or blocks.DEFAULT_SOURCE)
+    for subject in subjects:
+        lectures = {}
+        for plan in plans:
+            if plan.subject != subject:
+                continue
+            notes = [u.path for kind in ("notes_current", "notes_prev") for u in plan.uploads if u.kind == kind]
+            lectures[plan.run_id] = {"title": plan.item.title, "date": plan.item.date,
+                                     "notes": [str(path) for path in notes]}
+        if not lectures:
+            continue
+        for line in jokbo_solve_auto.sweep(runs_dir, subject, lectures, timetable,
+                                           root / subject / "필기" / args.this, api, token):
+            print(f"  {line}")
+
+
 def report_publish(args) -> int:
     """산출물을 서버로. 무엇이 올라갈지 먼저 다 적고 나서 민다.
 
@@ -724,6 +747,7 @@ def report_publish(args) -> int:
         plans.extend(subject_plans)
         warnings.extend(subject_warnings)
 
+    all_plans = list(plans)
     if args.run_id:
         # 한 편만 민다. 과목을 안 줬으면 전 과목을 훑어 이 run을 쓰는 강의를 찾는다 —
         # Pre-Quiz는 작년 run에 산출물이 있어서 run_id만으로는 과목을 모른다.
@@ -812,4 +836,7 @@ def report_publish(args) -> int:
         print(f"  ⚠ 시간표에 못 붙은 강의 {report.unlinked}편 — /admin의 매칭 표에서 손으로 잇는다")
     for line in report.failures:
         print(f"  ✗ {line}")
+    if not args.run_id:
+        # 한 편만 미는 실행(일감 끝의 게시)은 과목 전체의 풀이 자료를 판단할 자리가 아니다.
+        sweep_jokbo_solve(args, subjects, all_plans, root, runs_dir, api, token)
     return 1 if report.failures else 0

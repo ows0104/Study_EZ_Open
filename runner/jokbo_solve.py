@@ -17,6 +17,7 @@ git 밖(`runs/_materials/<과목>/jokbo-solve/`)에만 쓴다.
     python -m runner.jokbo_solve pack <setId>  # 해설 작성용 입력 한 세트
     python -m runner.jokbo_solve check <setId> # 그 세트의 해설·소속만 검사
     python -m runner.jokbo_solve upload [--audience admin|all] [--only 18 "CBL 1"]
+    (쓸기가 스스로 만든 과목은 --subject <과목>: runner.jokbo_solve_auto, docs/changes/2026-12-08-jokbo-solve-auto)
     (모든 명령에 --edition 2026-2 를 붙이면 감염과 면역 2차 판, --edition repro-1 이면 생식·성장·발달 1, research-1 이면 의학연구 1)
 """
 
@@ -55,6 +56,22 @@ EDITIONS = {
     "repro-1": {"block": "생식·성장·발달 1", "source": "source", "subject": "생식성장발달 1"},
     "research-1": {"block": "의학연구 1", "source": "source", "subject": "의학연구 1"},
 }
+AUTO = "auto"   # 쓸기가 스스로 만드는 판(runner.jokbo_solve_auto). 과목마다 하나, 폴더는 <과목>/jokbo-solve/auto
+
+
+def manual_subjects() -> set[str]:
+    """사람이 판을 만들어 둔 과목. 쓸기는 이 과목의 풀이 자료를 건드리지 않는다."""
+    return {e.get("subject", SUBJECT) for name, e in EDITIONS.items() if not e.get("auto")}
+
+
+def register_auto(subject: str) -> str:
+    """쓸기가 만드는 판을 그 과목 것으로 맞춘다(한 번에 한 과목). 손으로 만든 판이 있는 과목은 거절한다."""
+    if subject in manual_subjects():
+        raise ValueError(f"{subject}: 손으로 만든 판이 있다 — --edition 으로 그 판을 쓴다")
+    EDITIONS[AUTO] = {"block": subject, "source": "source", "subject": subject, "auto": True}
+    return AUTO
+
+
 TIMETABLE = REPO / "data" / "timetable" / "2026_본1_2학기_시간표.json"
 NOTES = Path.home() / "SynologyDrive" / SUBJECT / "필기" / "2026"
 
@@ -847,6 +864,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("command", choices=["build", "status", "pack", "check", "upload"])
     p.add_argument("set_id", nargs="?")
     p.add_argument("--amgi", type=Path, default=AMGI)
+    p.add_argument("--subject", default=None,
+                   help="쓸기가 만든 판(auto)의 과목. 주면 --edition 대신 그 과목의 auto 판을 쓴다")
     p.add_argument("--edition", choices=sorted(EDITIONS), default=EDITION,
                    help="2026-1: 감염과 면역 1차(amgi) · 2026-2: 2차(jokbo-solve/source-2) · "
                         "repro-1: 생식·성장·발달 1(생식성장발달 1/jokbo-solve/source) · "
@@ -860,6 +879,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="admin: 관리자에게만(기본) · all: 학생에게도")
     p.add_argument("--only", nargs="*", help="올릴 강의 번호(18, 'CBL 1') 또는 eventId")
     a = p.parse_args(argv)
+    if a.subject:
+        try:
+            a.edition = register_auto(a.subject)
+        except ValueError as error:
+            p.error(str(error))
     root = a.root or default_root(edition_subject(a.edition))
     amgi = edition_source(root, a.edition, a.amgi)
     if a.command == "build":
