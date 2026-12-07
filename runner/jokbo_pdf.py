@@ -428,7 +428,12 @@ def build(run_id: str, books: list[Book], slice_md: Path | None = None) -> dict:
         out.doc.subset_fonts()      # 맑은 고딕 전체(7MB×2)를 싣지 않는다
     except Exception:               # 부분 포함 도구(fontTools)가 없으면 통째로 싣는다 — 크기만 커진다
         pass
-    out.doc.save(pdf, garbage=4, deflate=True, clean=True)
+    # 같은 입력이면 같은 바이트여야 한다. 서버는 요청 때 자료의 SHA-256을 굳혀 두고 게시 때 다시 대조하므로, 내용이 같아도
+    # 다시 만든 PDF의 바이트가 다르면 도는 Main-Quiz의 게시가 「원본 자료가 바뀌었다」로 거절된다(2026-12-08 의학연구 1 세 편).
+    # 저장 시각(메타데이터)과 저장마다 새로 뽑는 문서 ID를 고정한다.
+    out.doc.set_metadata({"producer": "StudyEZ jokbo_pdf", "creator": "", "creationDate": "", "modDate": ""})
+    out.doc.xref_set_key(-1, "ID", "null")
+    out.doc.save(pdf, garbage=4, deflate=True, clean=True, no_new_id=True)
     return {"runId": run_id, "file": name, "slice": str(slice_md), "professors": prof,
             "n": len(data["questions"]), "nOwn": sum(1 for q in data["questions"] if not q.get("reference")),
             "unlocated": unlocated, "parseArtifacts": artifacts, "mergedSplits": merged, "answerNotes": note_rows, "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),

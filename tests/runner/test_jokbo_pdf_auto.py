@@ -134,3 +134,19 @@ def test_쓸기는_안_잘린_족보를_한_번_자르고_실패한_원본은_�
     (cut / "index.json").write_text("{}", encoding="utf-8")
     cycle.cut_jokbo_if_uncut(args, SUBJECT, root, runs)
     assert len(calls) == 2
+
+
+def test_같은_조각으로_다시_만들면_바이트까지_같다(tmp_path):
+    """요청 뒤 다시 만든 PDF가 바이트만 달라도 서버는 「원본 자료가 바뀌었다」로 게시를 거절한다(2026-12-08 의학연구 1 세 편)."""
+    import time
+    book = tmp_path / "2026" / "족보.pdf"
+    book.parent.mkdir()
+    _book(book)
+    slice_md = _cut(tmp_path, book)
+    first = bank_sources.jokbo_attachment(tmp_path, SUBJECT, "261207_01", slice_md)
+    body = first.read_bytes()
+    first.unlink()
+    (first.parent / "manifest.json").unlink()
+    time.sleep(1.1)                                               # 시각이 파일에 들면 여기서 달라진다
+    again = bank_sources.jokbo_attachment(tmp_path, SUBJECT, "261207_01", slice_md)
+    assert again.read_bytes() == body
