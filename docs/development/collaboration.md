@@ -18,13 +18,16 @@
    ```
    한 사람이 세션을 여러 개 동시에 쓰면 세션마다 별도 worktree(별도 폴더)를 쓴다.
    같은 폴더에서 두 세션이 브랜치를 바꾸면 서로의 작업이 섞인다.
+   worktree 자리는 메인 폴더의 `.worktrees/<기능이름>` 하나다. 다른 자리에 만들면 한눈에 안 보여 남는다.
    ```bash
-   git worktree add ../Study_EZ_<기능이름> -b feat/<기능이름> origin/master
+   git worktree add .worktrees/<기능이름> -b feat/<기능이름> origin/master   # 메인 폴더에서
    ```
-2. **`git pull`로 대시보드를 최신으로 받는다.** 대시보드는 `dashboard` 브랜치의 `DASHBOARD.md`이며
-   전용 폴더 `../Study_EZ_dashboard`에서 다룬다(최초 설정은 아래).
+2. **`git pull`로 대시보드를 최신으로 받고, 끝난 것을 치운다.** 대시보드는 `dashboard` 브랜치의
+   `DASHBOARD.md`이며 전용 폴더 `.worktrees/dashboard`에서 다룬다(최초 설정은 아래).
+   아래 명령은 방금 만든 worktree(`.worktrees/<기능이름>`) 안에서 친다. 대시보드는 옆 폴더 `../dashboard`다.
    ```bash
-   git -C ../Study_EZ_dashboard pull
+   git -C ../dashboard pull
+   python scripts/sweep_worktrees.py --apply   # 끝난 worktree·브랜치 정리(아래 "정리")
    ```
 3. **대시보드에서 겹칠 여지를 확인한다.** "지금 하고 있는 작업"과 "앞으로 하기로 약속된 일"의
    영역·파일을 내 작업과 비교한다. 같은 파일, 같은 화면/API, 같은 DB 테이블, 같은 프롬프트를 건드릴
@@ -34,11 +37,11 @@
 4. **대시보드에 내 작업을 쓰고 push한 뒤 시작한다.** "지금 하고 있는 작업"에 우선순위·작업·작업자/세션·
    브랜치·건드리는 영역·파일·시작일을 적는다.
    ```bash
-   git -C ../Study_EZ_dashboard add DASHBOARD.md
-   git -C ../Study_EZ_dashboard commit -m "Claim: <작업>"
-   git -C ../Study_EZ_dashboard push
+   git -C ../dashboard add DASHBOARD.md
+   git -C ../dashboard commit -m "Claim: <작업>"
+   git -C ../dashboard push
    ```
-   push가 거절되면 그사이 누가 대시보드를 고친 것이다. `git -C ../Study_EZ_dashboard pull --rebase`로 받은 뒤
+   push가 거절되면 그사이 누가 대시보드를 고친 것이다. `git -C ../dashboard pull --rebase`로 받은 뒤
    **3번부터 다시** 한다. 방금 들어온 작업이 내 작업과 겹칠 수 있다.
 
 ### 작업 중·종료 후
@@ -46,7 +49,41 @@
 - 건드리는 파일이 처음 적은 범위를 넘어가면 대시보드 행을 고치고 3번 확인을 다시 한다.
 - merge가 끝나거나 작업을 그만두면 즉시 "지금 하고 있는 작업"에서 지우고 "완료 기록"에 한 줄 남긴다.
   끝난 작업이 남아 있으면 다른 사람이 쓸데없이 기다린다.
+- 대시보드에서 지운 다음 자기 worktree·브랜치·임시 폴더를 치운다(아래 "정리").
 - 아이디어는 "제안된 아이디어"에 적는다. 합의되어 "앞으로 하기로 약속된 일"로 옮기기 전에는 구현하지 않는다.
+
+### 정리 — 끝난 것은 세션이 치운다
+
+끝난 브랜치·worktree·임시 폴더는 따로 치우는 사람이 없으면 쌓인다(2026-12-07: 병합이 끝났는데
+남은 로컬 브랜치 15, 원격 브랜치 18, worktree 6). 그래서 두 번 치운다.
+
+- **끝낼 때, 자기 것.** 병합을 확인하고 대시보드 행을 지운 뒤 메인 폴더에서 돌린다.
+  자기 worktree 안에서 돌리면 그 폴더를 셸이 붙잡고 있어 못 지운다.
+  ```bash
+  python .worktrees/<기능이름>/scripts/sweep_worktrees.py --apply --mine feat/<기능이름>
+  ```
+- **시작할 때, 남은 것.** 세션은 정리 전에 닫히는 일이 많다. 그래서 대원칙 2번에서 다음 세션이 쓴다.
+
+`scripts/sweep_worktrees.py`는 아래를 **모두** 만족하는 것만 지운다. 하나라도 어긋나면 남기고 이유를 적는다.
+`--apply` 없이 돌리면 지울 것과 남길 것을 보고만 한다.
+
+- 브랜치가 병합 커밋으로 `origin/master`에 다 들어가 있다.
+- worktree에 미커밋 변경이 없고, 다시 못 만드는 무시 파일(`runs/` 산출물, `out/`, PDF 등)도 없다.
+  캐시·빌드·`.env` 사본·`runs/_llm/`만 있으면 같이 지운다.
+- 대시보드의 진행·예정·제안 칸에 그 브랜치 이름이 없다. 대시보드를 못 읽으면 아무것도 지우지 않는다.
+- worktree가 있는 브랜치는 마지막으로 움직인 지 하루가 지났다. 그 안에 세션이 살아 있을 수 있어서다.
+  `--mine`으로 지정한 자기 브랜치는 기다리지 않는다.
+
+스크립트가 건드리지 않는 것: `master`·`dashboard`, 브랜치 없이 커밋을 직접 올려 둔 worktree(러너 설치본,
+관리자 브리지 등), 메인 폴더, 병합 안 된 브랜치, 자기 커밋이 없는 새 브랜치(7일 동안).
+
+- **병합하지 않고 그만두는 브랜치**는 스크립트가 지우지 않는다. 버릴지 사람에게 묻고, 버리기로 하면
+  `git worktree remove`와 `git branch -D`를 직접 한다.
+- **원격 브랜치**는 PR이 병합되면 GitHub가 지운다(저장소 설정 "Automatically delete head branches",
+  2026-12-07부터). PR 없이 남은 것은 `--remote`를 붙여 같은 조건으로 지운다.
+- **저장소 밖 임시물**(재생 사본, 실험 폴더, 일회용 스크립트)은 세션 이름을 단 폴더 하나에 모으고
+  끝낼 때 그 폴더를 지운다. 여러 세션이 계속 쓰는 도구는 그 폴더에 두지 않는다.
+- `.worktrees/` 안에 등록되지 않은 폴더가 남으면 비어 있을 때만 지운다. 파일이 있으면 보고만 한다.
 
 ### 대시보드를 별도 브랜치에 두는 이유
 
@@ -59,9 +96,12 @@
 
 ```bash
 git fetch origin
-git worktree add ../Study_EZ_dashboard dashboard
+git worktree add .worktrees/dashboard dashboard   # 메인 폴더에서
 sh .githooks/install.sh               # master 직접 push 차단 훅을 설치한다
 ```
+
+예전 자리(`../Study_EZ_dashboard`, `../Study_EZ_<기능이름>`)에 이미 있는 worktree는 끝날 때까지 그대로 쓴다.
+정리 스크립트는 자리와 무관하게 등록된 worktree를 모두 본다.
 
 `install.sh`는 `.githooks/pre-push`를 이 클론의 `.git/hooks/`로 복사한다.
 커밋되는 설정이 아니므로 **클론마다 한 번** 돌려야 하고, 훅을 고친 뒤에도 다시
