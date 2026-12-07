@@ -64,6 +64,7 @@ APPRAISAL = ("논문을 읽고 다음 물음에 답하는 문제입니다", "세
 
 def repaired(clean):
     """절단기가 소수 「0.69」의 0을 문항 번호로 읽어 잘라 낸 뒷부분(0번·00번)을 앞 문항에 다시 붙인다.
+    코호트 섹션의 「…비율이 22.1 이다.」도 같은 꼴로 22번이 되어 있다(2020-14, 2019-7의 선지 1 뒷부분).
     잘린 뒷부분에 선지가 있으면 앞 문항의 선지로 준다(발문 끝에 붙은 선지는 변환기가 나눈다)."""
     def run(questions, norm):
         fixed, dropped = [], []
@@ -71,7 +72,8 @@ def repaired(clean):
             if q["stem"].lstrip().startswith(APPRAISAL):
                 dropped.append(q)
                 continue
-            if q["no"] in ("0", "00") and fixed and not fixed[-1].get("options"):
+            tail = q["no"] in ("0", "00") or (q["no"] == "22" and q["stem"].lstrip().startswith(("1 이다.", "1이다.")))
+            if tail and fixed and not fixed[-1].get("options"):
                 prev = fixed[-1] = dict(fixed[-1])
                 prev["stem"] = prev["stem"].rstrip() + " " + q["no"] + "." + q["stem"].lstrip()
                 prev["pages"] = sorted(set(prev.get("pages") or []) | set(q.get("pages") or []))
@@ -94,13 +96,14 @@ def apply_manual(root: Path) -> None:
     manual = root / "source-manual"
     if not manual.is_dir():
         return
+    # 같이 읽는 것: `extra.json`(빠진 문항 끼워 넣기), `no-figures.json`(그림을 뗄 문항 id 목록)
     import shutil
     import fitz
     src = root / "source"
     figdir = src / "webapp" / "public" / "pastexam-figures"
     index_path = figdir / "index.json"
     fig_index = json.loads(index_path.read_text(encoding="utf-8"))
-    for path in sorted(manual.glob("*.json")):
+    for path in sorted(manual.glob("mr-*.json")):
         s = json.loads(path.read_text(encoding="utf-8"))
         old = json.loads((src / "data" / "pastexam" / path.name).read_text(encoding="utf-8"))
         for it in old["items"]:
@@ -115,6 +118,29 @@ def apply_manual(root: Path) -> None:
         s = {**{k: old[k] for k in ("id", "ref", "title", "lectures", "sources")}, **s}
         (src / "data" / "pastexam" / path.name).write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
         print("손으로 옮긴 세트:", path.stem, len(s["items"]), "문항")
+    # 절단기가 앞 문항의 선지에 붙여 버려 문항으로 서지 못한 것(`extra.json`: 세트 → [{"_after": 앞 문항 id, …문항}]).
+    extra = manual / "extra.json"
+    for set_id, items in (json.loads(extra.read_text(encoding="utf-8")) if extra.exists() else {}).items():
+        path = src / "data" / "pastexam" / f"{set_id}.json"
+        s = json.loads(path.read_text(encoding="utf-8"))
+        for item in items:
+            item = dict(item)
+            after = item.pop("_after")
+            ids = [it["pastExamItemId"] for it in s["items"]]
+            if item["pastExamItemId"] in ids:
+                continue
+            at = ids.index(after) + 1
+            s["items"].insert(at, item)
+            for g in s["groups"]:
+                if g["from"] < at <= g["from"] + g["count"]:
+                    g["count"] += 1
+                elif g["from"] >= at:
+                    g["from"] += 1
+        path.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+    # 글만 있는 문항에 붙은 「문항 전체 원본」 그림(절단기의 needs_figure 과대). 원본 교정이 아니라 화면에 알리지 않는다.
+    plain = manual / "no-figures.json"
+    for item_id in (json.loads(plain.read_text(encoding="utf-8")) if plain.exists() else []):
+        fig_index.pop(item_id, None)
     index_path.write_text(json.dumps(fig_index, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
