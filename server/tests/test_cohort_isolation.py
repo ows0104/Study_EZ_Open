@@ -32,7 +32,6 @@ from tests import root_support  # noqa: E402 - 환경을 세운 뒤에 불러야
 
 os.environ["STUDYEZ_ROOT_POLICY"] = json.dumps(root_support.POLICY)
 
-from fastapi import Depends, Request  # noqa: E402
 from fastapi.routing import APIRoute  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import (  # noqa: E402
@@ -47,16 +46,15 @@ from sqlalchemy import (  # noqa: E402
     select,
 )
 
-from app import auth, cohorts  # noqa: E402
+from app import cohorts  # noqa: E402
 from app.auth import (  # noqa: E402
     APP_STUDYEZ,
     ROLE_MEMBER,
     CurrentUser,
     get_current_user,
-    require_runner,
 )
 from app.cli import seed_timetable  # noqa: E402
-from app.database import Base, SessionLocal, engine, get_db  # noqa: E402
+from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import (  # noqa: E402
     FIRST_COHORT,
@@ -81,7 +79,8 @@ SUBJECT_A, RUN_A, EVENT_A = f"{MARK}subject", "260101_01", f"{MARK}-event"
 SUBJECT_B, RUN_B, EVENT_B = f"{OWN}subject", "260101_02", f"{OWN}-event"
 USER_A, USER_B, ADMIN_B, PENDING = "user-a", "user-b", "admin-b", "user-pending"
 NOW, TODAY = datetime.now(UTC), date(2026, 1, 1)
-RUNNER = {"Authorization": "Bearer runner-token"}
+RUNNER = {"Authorization": "Bearer runner-token"}  # 환경 변수의 토큰 = 첫 학번 러너
+RUNNER_B = {"Authorization": "Bearer second-runner-token"}  # 둘째 학번에 발급한 토큰(표에는 해시만)
 
 JOKBO = {
     "schema": "jokbo-solve/1",
@@ -148,7 +147,7 @@ def seed() -> dict[str, dict]:
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         db.add_all([
-            Cohort(id=FIRST_COHORT, label="첫 학번", auto_main_quiz=True), Cohort(id=SECOND, label="둘째 학번"),
+            Cohort(id=FIRST_COHORT, label="첫 학번", auto_main_quiz=True), Cohort(id=SECOND, label="둘째 학번", runner_token_hash=cohorts.token_hash("second-runner-token")),
             Profile(id=USER_A, email="a@example.com", cohort=FIRST_COHORT),
             Profile(id=USER_B, email="b@example.com", cohort=SECOND),
             Profile(id=ADMIN_B, email="admin-b@example.com", cohort=SECOND, is_admin=True),
@@ -180,20 +179,6 @@ def login(user: str | None, *, cohort: str | None = SECOND, admin: bool = False)
         return
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(
         id=user, email=f"{user}@example.com", is_admin=admin, apps={APP_STUDYEZ: ROLE_MEMBER}, cohort=cohort)
-
-
-def second_runner(on: bool) -> None:
-    """둘째 학번의 러너. 학번별 토큰은 다음 단계(러너 PR)에서 생기므로 여기서는 문을 갈아 끼운다 — 학번에 드는 길은 같다."""
-    if not on:
-        app.dependency_overrides.pop(require_runner, None)
-        return
-
-    def runner(request: Request, db=Depends(get_db)) -> CurrentUser:
-        user = CurrentUser(id="runner", email="", is_admin=True, cohort=SECOND)
-        auth._enter_cohort(request, db, user)
-        return user
-
-    app.dependency_overrides[require_runner] = runner
 
 
 def leaked(response) -> bool:
@@ -424,19 +409,17 @@ def writes_by_key(client: TestClient) -> None:
     """강의 키는 학번을 가리지 않고 하나다. 다른 학번이 쓰는 키로는 올리지 못한다."""
     row = {"subject": SUBJECT_A, "runId": RUN_A, "uid": "x", "date": "2026-01-01", "slot": 1, "startTime": "09:00",
            "title": "빼앗기", "professors": [], "author": ""}
-    second_runner(True)
-    taken = client.post("/api/admin/lectures", json=[row])
+    login(None)
+    taken = client.post("/api/admin/lectures", json=[row], headers=RUNNER_B)
     assert taken.status_code == 409 and taken.json()["detail"]["code"] == "lecture_key_taken", taken.text
-    fresh = client.post("/api/admin/lectures", json=[{**row, "subject": f"{OWN}새과목", "title": f"{OWN}새강의"}])
+    fresh = client.post("/api/admin/lectures", json=[{**row, "subject": f"{OWN}새과목", "title": f"{OWN}새강의"}], headers=RUNNER_B)
     assert fresh.status_code == 200, fresh.text
     # 둘째 학번 러너는 첫 학번의 일감을 집지 못하고(줄에 없는 것과 같다), 첫 학번 강의에 올리지도 못한다.
     with SessionLocal() as db:
         db.add(PrequizJob(subject=REAL_SUBJECT, run_id=REAL_RUN, kind="pre", state="queued"))
         db.commit()
-    assert client.post("/api/admin/prequiz-jobs/claim?worker=w1").json() == {"job": None}
-    assert client.put(f"/api/admin/lectures/{SUBJECT_A}/{RUN_A}/preview", json={}).status_code == 404
-    second_runner(False)
-    login(None)
+    assert client.post("/api/admin/prequiz-jobs/claim?worker=w1", headers=RUNNER_B).json() == {"job": None}
+    assert client.put(f"/api/admin/lectures/{SUBJECT_A}/{RUN_A}/preview", json={}, headers=RUNNER_B).status_code == 404
     mine = client.post("/api/admin/prequiz-jobs/claim?worker=w1", headers=RUNNER).json()["job"]
     assert mine and mine["runId"] == REAL_RUN, mine  # 첫 학번 러너는 그 일감을 집는다
     login(ADMIN_B, admin=True)
@@ -455,6 +438,68 @@ def writes_by_key(client: TestClient) -> None:
     with SessionLocal() as db:
         assert db.get(Profile, PENDING).cohort == SECOND and db.get(Profile, USER_A).cohort == FIRST_COHORT
     print("PASS: 겹치는 강의 키 409, 새 강의·별칭은 올린 쪽 학번, 승인은 승인자의 학번으로")
+
+
+def runners(client: TestClient) -> None:
+    """러너는 학번마다 한 대다. 토큰이 학번을 정하고, 일감 줄·동시 실행 상한·박동·자동 출제가 학번마다 따로다."""
+    from app.cli import cohort_auto, cohort_token
+    from app.jobs.queue import MAX_RUNNING
+    from app.models import RunnerBeat
+    from app.routes import admin as admin_routes
+    from app.routes.jokbo import _figure_key
+
+    login(None)
+    claim = "/api/admin/prequiz-jobs/claim?worker="
+    assert client.post(claim + "w1", headers={"Authorization": "Bearer nobody-token"}).status_code == 401
+    # 첫 학번이 상한까지 돌고 있어도 둘째 학번의 줄은 선다.
+    own = (f"{OWN}새과목", RUN_A)
+    with SessionLocal() as db:
+        db.execute(PrequizJob.__table__.delete())
+        for index in range(MAX_RUNNING):
+            db.add(PrequizJob(subject=REAL_SUBJECT, run_id=REAL_RUN, kind="pre", state="running", worker=f"a{index}",
+                              started_at=NOW))
+        db.add(PrequizJob(subject=REAL_SUBJECT, run_id=REAL_RUN, kind="bank", state="queued"))
+        db.add(PrequizJob(subject=own[0], run_id=own[1], kind="pre", state="queued"))
+        db.commit()
+    assert client.post(claim + "new", headers=RUNNER).json() == {"job": None}  # 첫 학번은 상한에 닿았다
+    got = client.post(claim + "b1", headers=RUNNER_B).json()["job"]
+    assert got and (got["subject"], got["runId"]) == own, got
+    assert client.post(claim + "b2", headers=RUNNER_B).json() == {"job": None}  # 남은 것은 첫 학번의 줄뿐이다
+    # 박동은 학번마다 한 줄. 첫 학번의 이름은 예전 그대로다.
+    with SessionLocal() as db:
+        beats = {beat.name: beat.note for beat in db.scalars(select(RunnerBeat))}
+    assert set(beats) == {"local", f"local:{SECOND}"}, beats
+    assert REAL_SUBJECT in beats["local"] and own[0] in beats[f"local:{SECOND}"], beats
+    login(ADMIN_B, admin=True)
+    board = client.get("/api/admin/prequiz-jobs").json()
+    assert [job["runId"] for job in board["running"]] == [own[1]] and own[0] in board["runner"]["note"], board
+    assert REAL_SUBJECT not in json.dumps(board, ensure_ascii=False)
+    login(USER_A, cohort=FIRST_COHORT, admin=True)
+    board = client.get("/api/admin/prequiz-jobs").json()
+    assert len(board["running"]) == MAX_RUNNING and REAL_SUBJECT in board["runner"]["note"], board
+    # 자동 Main-Quiz: 새 학번은 꺼진 채 시작하고 켜야 선다. 첫 학번은 켜져 있다.
+    with SessionLocal() as db:
+        assert cohorts.auto_main_quiz(db, FIRST_COHORT) and not cohorts.auto_main_quiz(db, SECOND)
+        assert not cohorts.auto_main_quiz(db, None) and not cohorts.auto_main_quiz(db, "nope")
+        cohorts.enter(db, SECOND)
+        assert admin_routes._auto_main_job(db, db.get(Lecture, own), {"notes_current"}) is None
+    cohort_auto(SECOND, True)
+    with SessionLocal() as db:
+        assert cohorts.auto_main_quiz(db, SECOND)
+    cohort_auto(SECOND, False)
+    # 토큰을 다시 내면 앞의 토큰은 죽는다.
+    login(None)
+    cohort_token(SECOND)
+    assert client.post(claim + "b1", headers=RUNNER_B).status_code == 401
+    with SessionLocal() as db:
+        db.get(Cohort, SECOND).runner_token_hash = cohorts.token_hash("second-runner-token")
+        db.commit()
+    assert client.post(claim + "b1", headers=RUNNER_B).status_code == 200
+    # 족보 그림: 새 학번은 자기 자리에 둔다. 첫 학번의 키는 그대로다.
+    assert _figure_key("a.png", FIRST_COHORT) == "jokbo-solve/figures/a.png"
+    assert _figure_key("a.png", SECOND) == f"jokbo-solve/figures/{SECOND}/a.png"
+    assert _figure_key("a.png", None) not in (_figure_key("a.png", FIRST_COHORT), _figure_key("a.png", SECOND))
+    print("PASS: 러너 토큰이 학번을 정한다 — 일감 줄·상한·박동이 학번마다, 자동 Main-Quiz는 새 학번에서 꺼져 있다")
 
 
 def timetable_seed() -> None:
@@ -501,10 +546,10 @@ def main() -> None:
     control(client, params, real)
     # 반대 방향: 둘째 학번 강의에도 줄을 심고 첫 학번으로 돈다. 앞의 쓸기가 끝난 뒤에 심는다(둘째 학번 자기 화면이 엉터리 줄로 안 깨지게).
     theirs = seed_keyed(OWN, SUBJECT_B, RUN_B, EVENT_B, first_row=10)
-    second_runner(True)
-    stored = client.put(f"/api/admin/jokbo/events/{EVENT_B}?audience=all", json=json.loads(json.dumps(JOKBO).replace(MARK, OWN)))
+    login(None)
+    stored = client.put(f"/api/admin/jokbo/events/{EVENT_B}?audience=all", json=json.loads(json.dumps(JOKBO).replace(MARK, OWN)),
+                        headers=RUNNER_B)
     assert stored.status_code == 200, stored.text
-    second_runner(False)
     sweep_back(client, {
         **params, "subject": SUBJECT_B, "run_id": RUN_B, "event_id": EVENT_B, "user_id": USER_A,
         "generation_id": theirs["root_generation"]["id"], "session_id": theirs["root_session"]["id"],
@@ -515,6 +560,7 @@ def main() -> None:
     unowned()
     account_settings(client)
     writes_by_key(client)
+    runners(client)
     timetable_seed()
     print("학번 격리 검사 모두 통과")
 

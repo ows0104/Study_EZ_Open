@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_admin, require_runner
 from app.database import get_db
-from app.jobs.queue import MAX_RUNNING, RUNNER_NAME, open_job_of, queue_order
+from app.jobs.queue import MAX_RUNNING, open_job_of, queue_order, runner_name
 from app.jobs.views import board, job_row, runner_row
 from app.models import (
     JOB_AUTO,
@@ -70,9 +70,10 @@ def _touch_runner(db: Session, *, busy: bool, note: str) -> None:
     `PUT`도 여기를 지나야 한다. 안 그러면 2분 뒤부터 화면이 멀쩡히 만드는 중인
     러너를 「안 붙어 있습니다」라고 말한다.
     """
-    beat = db.get(RunnerBeat, RUNNER_NAME)
+    name = runner_name(db)
+    beat = db.get(RunnerBeat, name)
     if beat is None:
-        beat = RunnerBeat(name=RUNNER_NAME)
+        beat = RunnerBeat(name=name)
         db.add(beat)
     beat.busy = busy
     beat.note = note[:500]
@@ -262,7 +263,7 @@ def lecture_prequiz_job(
         )
         .order_by(PrequizJob.created_at.desc())
     ).first()
-    return {"job": job_row(job), "runner": runner_row(db.get(RunnerBeat, RUNNER_NAME))}
+    return {"job": job_row(job), "runner": runner_row(db.get(RunnerBeat, runner_name(db)))}
 
 
 @router.post("/prequiz-jobs/claim")

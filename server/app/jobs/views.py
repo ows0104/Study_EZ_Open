@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.jobs.queue import (
     MAX_RUNNING,
     PRIORITY_LABELS,
-    RUNNER_NAME,
+    runner_name,
     auto_used_today,
     queue_order,
 )
@@ -152,5 +152,5 @@ def board(db: Session) -> dict[str, Any]:
         "autoUsedToday": auto_used_today(db),
         "autoDailyCap": JOB_AUTO_DAILY_CAP,
         "maxRunning": MAX_RUNNING,
-        "runner": runner_row(db.get(RunnerBeat, RUNNER_NAME)),
+        "runner": runner_row(db.get(RunnerBeat, runner_name(db))),
     }

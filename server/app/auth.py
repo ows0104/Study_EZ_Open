@@ -225,6 +225,9 @@ def require_runner(
     if settings.runner_token and token and secrets.compare_digest(token, settings.runner_token):
         # 환경 변수의 토큰은 첫 학번 러너의 것이다. 러너도 자기 학번 강의만 읽고 쓴다.
         user = CurrentUser(id="runner", email="", is_admin=True, cohort=FIRST_COHORT)
+    elif (cohort := cohorts.of_runner_token(db, token)) is not None:
+        # 학번마다 발급한 토큰(`cli cohort-token`). 표에는 해시만 있다.
+        user = CurrentUser(id="runner", email="", is_admin=True, cohort=cohort)
     else:
         user = _admin(get_current_user(credentials, db))
     _enter_cohort(request, db, user)

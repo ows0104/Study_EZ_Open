@@ -32,3 +32,28 @@ PR 1(열과 서버 격리)의 준비다. PR 2~4는 각자 열 때 이어 쓴다.
 `ALTER TABLE course_alias DROP CONSTRAINT course_alias_pkey; ALTER TABLE course_alias ADD PRIMARY KEY (course_key);`
 
 사람 승인이 필요한 것: 위 1(운영 DB 쓰기). 그 밖의 코드 배포는 되돌릴 수 있다.
+
+---
+
+# PR 2 — 러너를 학번에 묶기
+
+## 코드 리뷰·검증 결과
+
+- 서버 전체 검사: 178개 중 176개 통과. 실패 2개(`test_root_map_tree`, `test_root_map_tree_v3`)는 master에서도 같은 자리에서 실패하는 것으로, 이 작업과 무관하다.
+- 새 `tests/test_cohort_cli.py`: 학번 표가 유일 색인 없이 먼저 선 DB에서 `init-db`를 두 번 돌린다(색인·첫 학번 줄·계정 채우기가 한 번만). 학번 등록·토큰 발급(다시 내면 앞의 것은 죽는다)·자동 출제 스위치.
+- `tests/test_cohort_isolation.py`의 `runners`: 학번 토큰으로 들어온 러너는 자기 학번 일감만 집는다. 첫 학번이 동시 실행 상한(4)까지 돌아도 둘째 학번의 줄은 선다. 박동은 `local`과 `local:<학번>` 두 줄. 토큰을 다시 내면 앞의 토큰은 401. 새 학번의 자동 Main-Quiz는 꺼져 있다.
+- 러너 검사 `tests/runner`: 1012개 중 1011개 통과. 실패 1개(`test_shortcut_installer_supports_korean_filename_in_windows_powershell`)는 이 worktree에 `.venv`가 없어서 나는 것이다. `tests/quizgen` 564개 통과. 새 `test_profile.py` 13개 포함.
+- 바로가기 스크립트는 임시 폴더의 가짜 설치본에서 세 경우(기본, `-Runs -Name`, 프로필 없는 폴더 거절)를 직접 돌려 확인했다.
+- 안 한 것: 프로필로 띄운 러너를 실제 서버에 붙여 끝까지 돌리기(강의 올리기 → 일감 → 창). 둘째 학번이 생겨야 할 수 있어 PR 4의 로컬 시범으로 둔다. 러너 창(Tk)을 프로필로 여는 것도 손으로 열어 보지 않았다.
+
+## 배포 대상 버전·순서·데이터 변경
+
+- DB: PR 1의 준비에 더해 `cohort.runner_token_hash`가 유일해진다. 표를 이 코드로 처음 세우면 처음부터 유일하고, PR 1의 코드로 먼저 세웠으면 `init-db`를 한 번 더 돌릴 때 유일 색인(`uq_cohort_runner_token_hash`)이 붙는다. 어느 쪽이든 운영 DB 쓰기라 승인이 필요하다.
+- 서버: 병합 = 배포. 첫 학번의 응답은 같다(박동 이름 `local` 그대로, 족보 그림 키 그대로, 자동 Main-Quiz 켜짐 그대로).
+- 러너: 지금 도는 러너는 그대로 둔다. 새 코드는 프로필이 없으면 예전과 같게 돈다. 설치본 갱신은 평소 절차대로 급하지 않다.
+
+## 배포 후 확인·롤백·필요한 사람 승인
+
+- 확인: 러너가 일감을 집고 박동이 `local`에 찍히는지(관리 화면의 러너 상태), 족보 그림이 그대로 뜨는지.
+- 롤백: 이전 revision. 데이터 변경이 없다.
+- 사람 승인이 필요한 것(이 PR의 병합과는 별개, 둘째 학번을 열 때): 학번 등록(`cohort-add`), 러너 토큰 발급(`cohort-token`), 시간표 넣기, 자동 Main-Quiz 켜기(`cohort-auto … on`) — 운영 DB 쓰기이고 새 공개 범위다.

@@ -213,7 +213,7 @@ class Job:
 
 class Agent:
     def __init__(self, client: publish.Client, runs_dir: Path, repo_root: Path, *,
-                 subject: str = "", timetable: Path | None = None,
+                 subject: str = "", timetable: Path | None = None, root: Path | None = None,
                  sweep_seconds: int = SWEEP_SECONDS,
                  timeout: int = BUILD_TIMEOUT, workers: int = WORKERS, announce=print):
         self.client = client
@@ -221,6 +221,8 @@ class Agent:
         self.repo_root = repo_root
         self.subject = subject
         self.timetable = Path(timetable or blocks.DEFAULT_SOURCE).resolve()
+        # 자료 최상위 폴더. 학번 프로필로 띄우면 그 학번의 폴더다(`runner/profile.py`).
+        self.root = Path(root) if root else watch.DEFAULT_ROOT
         self.sweep_seconds = sweep_seconds
         self.timeout = timeout
         self.workers = max(1, workers)
@@ -820,7 +822,7 @@ class Agent:
         today = Date.today()
         try:
             picked, note = ahead.subjects_in_block(
-                watch.DEFAULT_ROOT, str(today.year), self.runs_dir, today,
+                self.root, str(today.year), self.runs_dir, today,
                 self.timetable)
         except (OSError, ValueError, sqlite3.Error) as cause:
             return [], f"시간표를 못 읽었다 ({cause}) — 파일 처리를 중단한다"

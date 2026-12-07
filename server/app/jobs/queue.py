@@ -12,6 +12,7 @@ import unicodedata
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import cohorts
 from app.models import (
     JOB_AUTO,
     JOB_AUTO_DAILY_CAP,
@@ -30,9 +31,16 @@ from app.models import (
     TimetableEvent,
 )
 
-# 러너는 지금 한 대뿐이다. 여러 대가 되면 이름을 나눠야 하는데, 그때는 일감을
-# 집어 가는 쪽도 같이 고쳐야 하므로 상수 하나로 묶어 둔다.
+# 러너는 학번마다 한 대다. 박동(`RunnerBeat`)의 이름은 `runner_name`이 정한다 — 첫 학번은 예전 그대로 `local`.
+# 일감을 집어 가는 쪽은 따로 가르지 않는다: 요청의 세션이 학번으로 걸러져(`app/cohorts.py`)
+# 도는 편·기다리는 편·자동 하루 상한이 그 학번의 것만 세어진다.
 RUNNER_NAME = "local"
+
+
+def runner_name(db: Session) -> str:
+    """이 세션의 학번 러너가 박동을 적는 이름."""
+    cohort = cohorts.current(db)
+    return RUNNER_NAME if cohorts.inherits(cohort) else f"{RUNNER_NAME}:{cohort}"
 
 # 한 번에 몇 편까지 도는가(관리자 지시, 2026-09-01: 2편 → 2026-11-16 「상한 4편」, 공개 강의
 # 존재 목표 보강 27편, docs/changes/2026-11-16-presuppose-faster). **러너의 일꾼 수와 같은 값을

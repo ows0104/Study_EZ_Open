@@ -55,7 +55,7 @@ from dataclasses import dataclass
 from datetime import date as Date
 from pathlib import Path
 
-from . import blocks, filenames, matching
+from . import blocks, filenames, matching, profile
 from .filenames import LectureFile
 
 # 사람이 확인해 준 짝. `runs/_pairs/<과목>.json`에 `{run_id: 작년 파일 어간}`.
@@ -209,8 +209,9 @@ def read_cells(source: Path) -> list[Cell]:
         raise FileNotFoundError(source)
 
     identities_path = blocks.REPO_ROOT / "data" / "timetable" / "identities" / "2026-2.json"
+    # 칸 id → 강의 키 표는 첫 학번 시간표의 것이다. 다른 학번의 칸 id가 우연히 같아도 그 키를 물려받지 않는다.
     identities = (json.loads(identities_path.read_text(encoding="utf-8"))
-                  if identities_path.exists() else {})
+                  if identities_path.exists() and not profile.cohort() else {})
     if not isinstance(identities, dict) or any(
             not isinstance(key, str) or not isinstance(value, str)
             or not re.fullmatch(r"\d{6}_\d{2}", value)
@@ -230,9 +231,10 @@ def read_cells(source: Path) -> list[Cell]:
     else:
         db = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
         try:
+            where, values = blocks.cohort_filter(db)
             rows = list(db.execute(
                 "select date, start_time, slot, title, details, professor, category, course, id "
-                "from timetable_event"))
+                "from timetable_event" + where, values))
             rows = [(*row[:-1], identities.get(row[-1], "")) for row in rows]
         finally:
             db.close()

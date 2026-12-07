@@ -19,7 +19,7 @@ from app.file_requests import FilePurpose
 from app.models.previews import PREVIEW_ACTION_KINDS
 from app.database import get_db
 from app.lecture_mastery import lecture_masteries
-from app.jobs.queue import RUNNER_NAME
+from app.jobs.queue import runner_name
 from app.jobs.views import watch_row, watch_runner_row
 from app.models import (
     JOB_KINDS,
@@ -273,7 +273,7 @@ def lecture_deck_job(
         )
         .order_by(PrequizJob.created_at.desc())
     ).first()
-    return {"job": watch_row(job), "runner": watch_runner_row(db.get(RunnerBeat, RUNNER_NAME))}
+    return {"job": watch_row(job), "runner": watch_runner_row(db.get(RunnerBeat, runner_name(db)))}
 
 
 @router.get("/lectures/{subject}/{run_id}/files/{asset_id}")

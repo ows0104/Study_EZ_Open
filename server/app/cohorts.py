@@ -39,6 +39,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from functools import lru_cache
 from typing import Any
 
@@ -48,7 +49,7 @@ from sqlalchemy.orm import Session, with_loader_criteria
 from sqlalchemy.sql.util import find_tables
 
 from app.database import Base
-from app.models import FIRST_COHORT, CourseAlias, Lecture, Notice, TimetableEvent
+from app.models import FIRST_COHORT, Cohort, CourseAlias, Lecture, Notice, TimetableEvent
 from app.naming import nfc
 
 KEY = "cohort"
@@ -85,6 +86,31 @@ def _keyed() -> tuple[list[type], list[type]]:
         elif "event_id" in columns:
             by_event.append(cls)
     return by_lecture, by_event
+
+
+def token_hash(token: str) -> str:
+    """러너 토큰을 표에 두는 모양. 값 자체는 어디에도 두지 않는다."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def of_runner_token(db: Session, token: str) -> str | None:
+    """이 러너 토큰이 어느 학번의 것인가. 어느 학번 것도 아니면 None.
+
+    환경 변수의 토큰(첫 학번)은 여기 오기 전에 `require_runner`가 먼저 본다."""
+    if not token:
+        return None
+    return db.scalar(select(Cohort.id).where(Cohort.runner_token_hash == token_hash(token)))
+
+
+def auto_main_quiz(db: Session, cohort: str | None) -> bool:
+    """이 학번은 올해 필기가 처음 올라온 강의에 Main-Quiz를 자동으로 요청하는가.
+
+    강의 자료가 외부 모델로 나가고 학생에게 공개되는 일이라 학번마다 따로 켠다(2026-12-07 결정: 새 학번은 꺼진 채 시작).
+    학번 줄이 아직 없는 DB(학번이 생기기 전, 검사)에서는 첫 학번만 켜져 있다 — 2026-11-24부터의 동작 그대로다."""
+    row = db.get(Cohort, cohort) if cohort else None
+    if row is None:
+        return cohort == FIRST_COHORT
+    return bool(row.auto_main_quiz)
 
 
 @lru_cache(maxsize=64)

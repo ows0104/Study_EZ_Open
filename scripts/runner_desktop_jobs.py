@@ -16,15 +16,20 @@ sys.path.insert(0, str(ROOT / 'server'))
 from runner import desktop_control as control
 
 
-def scope(root=ROOT):
+# 학번 프로필(runner/profile.py)로 연 창은 main()이 이 셋을 그 학번의 것으로 바꾼다. None이면 예전 그대로다.
+BLOCK_SOURCE = None
+
+
+def scope(root=ROOT, runs=None):
     from runner import ahead
     from runner.blocks import DEFAULT_SOURCE
     today = date.today()
-    subjects, note = ahead.subjects_in_block(Path.home() / 'SynologyDrive', str(today.year), root / 'runs', today, DEFAULT_SOURCE)
+    source = BLOCK_SOURCE or DEFAULT_SOURCE
+    subjects, note = ahead.subjects_in_block(NOTES_ROOT, str(today.year), runs or root / 'runs', today, source)
     if not subjects:
         raise ValueError(note)
     from runner import blocks
-    block = blocks.find(today).block
+    block = blocks.find(today, BLOCK_SOURCE).block
     return subjects, note, (block.start, block.end)
 
 
@@ -255,8 +260,20 @@ def main():
     request = json.load(sys.stdin)
     runs = ROOT / 'runs'
     try:
+        # 학번 프로필이 있는 runs 폴더로 연 창. 자료 폴더·시간표·토큰이 그 학번의 것이고, 토큰이 DB 세션의 학번을 정한다.
+        # 프로필을 못 읽으면 첫 학번으로 물러나지 않고 오류를 보인다(ProfileError는 ValueError다).
+        from runner import profile
+        found = None
+        if request.get('runs'):
+            global NOTES_ROOT, TIMETABLE, BLOCK_SOURCE
+            runs = Path(request['runs'])
+            found = profile.read(runs)
+            if found is None:
+                raise ValueError('러너 프로필이 없는 runs 폴더입니다.')
+            NOTES_ROOT, TIMETABLE, BLOCK_SOURCE = found.root, found.timetable, found.timetable
+        profile.enter(found)
         try:
-            subjects, note, window = scope()
+            subjects, note, window = scope(runs=runs)
         except (OSError, ValueError):
             if request['action'] != 'pause':
                 raise
@@ -264,7 +281,7 @@ def main():
             subjects, note, window = [], '', (date.today(), date.today())
         with SessionLocal() as db:
             # Same runner credential validation as the existing API. Never print credentials.
-            token = os.getenv('STUDYEZ_RUNNER_TOKEN') or get_settings().runner_token
+            token = found.token() if found else (os.getenv('STUDYEZ_RUNNER_TOKEN') or get_settings().runner_token)
             user = require_runner(HTTPAuthorizationCredentials(scheme='Bearer', credentials=token), db)
             if request['action'] in ('read', 'history'):
                 if db.bind.dialect.name == 'postgresql':

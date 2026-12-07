@@ -52,10 +52,13 @@ def _doc_key(event_id: str) -> str:
     return f"{PREFIX}/{event_id}.json"
 
 
-def _figure_key(name: str) -> str:
+def _figure_key(name: str, cohort: str | None) -> str:
+    """그림 이름은 러너가 짓고 학번을 모른다. 새 학번은 자기 자리(`figures/<학번>/`)에 두어 같은 이름이 덮어쓰지 않게 한다.
+    첫 학번의 키는 예전 그대로다."""
     if not FIGURE.match(name):
         raise HTTPException(status_code=422, detail="그림 이름이 올바르지 않습니다.")
-    return f"{PREFIX}/figures/{name}"
+    cohort = cohort or cohorts.NOBODY  # 학번 없는 사람은 첫 학번이 아니다
+    return f"{PREFIX}/figures/{name}" if cohorts.inherits(cohort) else f"{PREFIX}/figures/{cohort or '-'}/{name}"
 
 
 def _load(event_id: str) -> dict[str, Any] | None:
@@ -134,14 +137,14 @@ def jokbo_document(event_id: str, user: CurrentUser = Depends(require_approved_u
     for item in doc["items"]:
         for fig in item.get("figures", []):
             ext = fig["file"].rsplit(".", 1)[-1].lower()
-            fig["url"] = storage.presign_download(_figure_key(fig["file"]), inline=True,
+            fig["url"] = storage.presign_download(_figure_key(fig["file"], user.cohort), inline=True,
                                                   content_type=FIGURE_TYPES.get(ext, "image/png"))
     return {**summary_of(stored), "uploadedAt": stored.get("uploadedAt"), "doc": doc}
 
 
 @admin_router.put("/jokbo/figures/{name}")
 async def put_jokbo_figure(name: str, request: Request, user: CurrentUser = Depends(require_runner)) -> dict[str, Any]:
-    key = _figure_key(name)
+    key = _figure_key(name, user.cohort)
     body = await request.body()
     if not body or len(body) > MAX_FIGURE:
         raise HTTPException(status_code=413, detail="그림은 5MB 이하만 올릴 수 있습니다.")
@@ -153,7 +156,7 @@ async def put_jokbo_figure(name: str, request: Request, user: CurrentUser = Depe
 
 @admin_router.get("/jokbo/figures/{name}")
 def head_jokbo_figure(name: str, user: CurrentUser = Depends(require_runner)) -> dict[str, Any]:
-    head = storage_or_503().head(_figure_key(name))
+    head = storage_or_503().head(_figure_key(name, user.cohort))
     return {"name": name, "size": int(head.get("ContentLength", 0)) if head else None}
 
 
@@ -176,7 +179,7 @@ def put_jokbo(
         raise HTTPException(status_code=422, detail="문서의 eventId가 경로와 다릅니다.")
     storage = storage_or_503()
     missing = sorted({f["file"] for it in doc["items"] for f in it.get("figures", [])
-                      if storage.head(_figure_key(f["file"])) is None})
+                      if storage.head(_figure_key(f["file"], user.cohort)) is None})
     if missing:
         raise HTTPException(status_code=409, detail={"code": "figures_missing", "files": missing})
     stored = {"audience": audience, "uploadedAt": datetime.now(UTC).isoformat(timespec="seconds"), "doc": doc}
@@ -391,7 +394,7 @@ def jokbo_wrong_notes(
         for fig in item.get("figures", []):
             ext = fig["file"].rsplit(".", 1)[-1].lower()
             figures.append({**fig, "url": storage.presign_download(
-                _figure_key(fig["file"]), inline=True, content_type=FIGURE_TYPES.get(ext, "image/png"))})
+                _figure_key(fig["file"], user.cohort), inline=True, content_type=FIGURE_TYPES.get(ext, "image/png"))})
         lecture = doc["lecture"]
         out.append({
             "mark": mark_json(row),
