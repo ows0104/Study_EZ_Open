@@ -17,7 +17,7 @@ git 밖(`runs/_materials/<과목>/jokbo-solve/`)에만 쓴다.
     python -m runner.jokbo_solve pack <setId>  # 해설 작성용 입력 한 세트
     python -m runner.jokbo_solve check <setId> # 그 세트의 해설·소속만 검사
     python -m runner.jokbo_solve upload [--audience admin|all] [--only 18 "CBL 1"]
-    (모든 명령에 --edition 2026-2 를 붙이면 감염과 면역 2차 판, --edition repro-1 이면 생식·성장·발달 1)
+    (모든 명령에 --edition 2026-2 를 붙이면 감염과 면역 2차 판, --edition repro-1 이면 생식·성장·발달 1, research-1 이면 의학연구 1)
 """
 
 from __future__ import annotations
@@ -53,6 +53,7 @@ EDITIONS = {
     "2026-1": {"block": "감염과 면역 1차", "source": None},
     "2026-2": {"block": "감염과 면역 2차", "source": "source-2"},
     "repro-1": {"block": "생식·성장·발달 1", "source": "source", "subject": "생식성장발달 1"},
+    "research-1": {"block": "의학연구 1", "source": "source", "subject": "의학연구 1"},
 }
 TIMETABLE = REPO / "data" / "timetable" / "2026_본1_2학기_시간표.json"
 NOTES = Path.home() / "SynologyDrive" / SUBJECT / "필기" / "2026"
@@ -848,7 +849,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--amgi", type=Path, default=AMGI)
     p.add_argument("--edition", choices=sorted(EDITIONS), default=EDITION,
                    help="2026-1: 감염과 면역 1차(amgi) · 2026-2: 2차(jokbo-solve/source-2) · "
-                        "repro-1: 생식·성장·발달 1(생식성장발달 1/jokbo-solve/source)")
+                        "repro-1: 생식·성장·발달 1(생식성장발달 1/jokbo-solve/source) · "
+                        "research-1: 의학연구 1(의학연구 1/jokbo-solve/source)")
     p.add_argument("--root", type=Path, default=None)
     p.add_argument("--timetable", type=Path, default=TIMETABLE)
     p.add_argument("--notes", type=Path, default=None, help="올해 필기 폴더(파일명으로 교수 확인). 기본: 판의 과목")
