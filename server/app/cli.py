@@ -5,6 +5,10 @@
     python -m app.cli seed-timetable <경로>       다른 것을 먹일 때
     python -m app.cli seed-timetable <경로> --cohort <학번>
                                                  그 학번의 시간표로 넣는다(없으면 첫 학번)
+    python -m app.cli cohort-list                학번과 러너 토큰 유무·자동 Main-Quiz
+    python -m app.cli cohort-add <학번> <이름>    학번을 등록한다(이름은 화면에 보이는 것)
+    python -m app.cli cohort-token <학번>         그 학번의 러너 토큰을 새로 낸다. 값은 이때 한 번만 보인다
+    python -m app.cli cohort-auto <학번> on|off   올해 필기가 처음 올라온 강의의 Main-Quiz 자동 요청
     python -m app.cli purge-artifacts            무엇이 지워질지만 본다
     python -m app.cli purge-artifacts --apply    정말 지운다
     python -m app.cli main-quiz-light            Main-Quiz 사본 칸·그림 표: 무엇을 만들고 채울지만 본다
@@ -32,7 +36,7 @@ import unicodedata
 from datetime import date as Date
 from pathlib import Path
 
-from sqlalchemy import inspect, select, text, update
+from sqlalchemy import func, inspect, select, text, update
 
 from app import cohorts
 from app.database import Base, SessionLocal, engine
@@ -232,6 +236,57 @@ def open_first_cohort() -> None:
         moved = db.execute(update(Profile).where(Profile.cohort.is_(None)).values(cohort=FIRST_COHORT)).rowcount
         db.commit()
     print(f"첫 학번 '{FIRST_COHORT}'을 세우고 계정 {moved}개를 넣었습니다.")
+
+
+def _cohort_row(db, cohort: str) -> Cohort:
+    row = db.get(Cohort, cohort)
+    if row is None:
+        raise SystemExit(f"학번 '{cohort}'이 없습니다. 먼저 cohort-add로 등록하세요.")
+    return row
+
+
+def cohort_list() -> None:
+    with SessionLocal() as db:
+        rows = db.scalars(select(Cohort).order_by(Cohort.created_at)).all()
+        for row in rows:
+            people = db.scalar(select(func.count()).select_from(Profile).where(Profile.cohort == row.id))
+            print(f"{row.id}	{row.label}	계정 {people}	러너 토큰 {'있음' if row.runner_token_hash else '없음'}"
+                  f"	자동 Main-Quiz {'켜짐' if row.auto_main_quiz else '꺼짐'}")
+        if not rows:
+            print("등록된 학번이 없습니다. init-db가 첫 학번을 세웁니다.")
+
+
+def cohort_add(cohort: str, label: str) -> None:
+    """학번 한 줄. 자동 Main-Quiz는 꺼진 채 시작한다. 시간표·러너 토큰·운영자는 따로 넣는다."""
+    if not COHORT_ID.fullmatch(cohort):
+        raise SystemExit("학번은 영문·숫자 16자까지입니다(시간표 칸 id 앞에 붙는다).")
+    with SessionLocal() as db:
+        if db.get(Cohort, cohort) is not None:
+            raise SystemExit(f"학번 '{cohort}'은 이미 있습니다.")
+        db.add(Cohort(id=cohort, label=label.strip() or cohort))
+        db.commit()
+    print(f"학번 '{cohort}'({label})을 등록했습니다. 자동 Main-Quiz는 꺼져 있습니다.")
+
+
+def cohort_token(cohort: str) -> None:
+    """그 학번의 러너 토큰을 새로 낸다. 표에는 해시만 두므로 **값은 지금 한 번만 보인다.** 다시 내면 앞의 토큰은 죽는다."""
+    import secrets
+
+    token = secrets.token_urlsafe(32)
+    with SessionLocal() as db:
+        row = _cohort_row(db, cohort)
+        replaced = row.runner_token_hash is not None
+        row.runner_token_hash = cohorts.token_hash(token)
+        db.commit()
+    print(f"학번 '{cohort}'의 러너 토큰{'을 바꿨습니다(앞의 토큰은 이제 안 됩니다)' if replaced else '을 냈습니다'}. 러너 프로필의 토큰 파일에 넣으세요:")
+    print(token)
+
+
+def cohort_auto(cohort: str, on: bool) -> None:
+    with SessionLocal() as db:
+        _cohort_row(db, cohort).auto_main_quiz = on
+        db.commit()
+    print(f"학번 '{cohort}'의 자동 Main-Quiz 요청을 {'켰습니다' if on else '껐습니다'}.")
 
 
 def init_db() -> None:
@@ -567,6 +622,14 @@ def main() -> None:
             cohort = rest[at + 1]
             del rest[at:at + 2]
         seed_timetable(Path(rest[0]) if rest else latest_timetable(), cohort)
+    elif command == "cohort-list":
+        cohort_list()
+    elif command == "cohort-add" and len(sys.argv) == 4:
+        cohort_add(sys.argv[2], sys.argv[3])
+    elif command == "cohort-token" and len(sys.argv) == 3:
+        cohort_token(sys.argv[2])
+    elif command == "cohort-auto" and len(sys.argv) == 4 and sys.argv[3] in ("on", "off"):
+        cohort_auto(sys.argv[2], sys.argv[3] == "on")
     elif command == "purge-artifacts":
         purge_artifacts(apply="--apply" in sys.argv[2:])
     elif command == "main-quiz-light":

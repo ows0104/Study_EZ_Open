@@ -25,7 +25,7 @@ from app.admin_banks import summaries as bank_summaries
 from app.auth import CurrentUser, require_admin, require_runner
 from app.config import get_settings
 from app.database import get_db
-from app.jobs.queue import RUNNER_NAME, ensure_auto_job
+from app.jobs.queue import ensure_auto_job, runner_name
 from app.jobs.views import job_row, runner_row
 from app.matching import relink
 from app.models import (
@@ -295,9 +295,12 @@ def _auto_main_job(db: Session, lecture: Lecture, fresh: set[str],
     `root_generation.auto_request`가 정한다. 요청하지 못해도 업로드는 성공이다."""
     if "notes_current" not in fresh:
         return None
+    # 학번마다 켜고 끈다. 새 학번은 꺼진 채 시작하고 그 운영자가 켠다(2026-12-07 사용자 결정).
+    if not cohorts.auto_main_quiz(db, lecture.cohort):
+        return None
     from app.routes import root_generation
     return root_generation.auto_request(
-        db, lecture, user or CurrentUser(id=root_generation.RUNNER_OWNER, email="", is_admin=True))
+        db, lecture, user or CurrentUser(id=root_generation.RUNNER_OWNER, email="", is_admin=True, cohort=lecture.cohort))
 
 
 # ---------------------------------------------------------------- 산출물 JSON
@@ -814,7 +817,7 @@ def overview(
         ],
         "timetableCourses": timetable_courses(events.values()),
         "subjects": sorted({lecture.subject for lecture in lectures}),
-        "runner": runner_row(db.get(RunnerBeat, RUNNER_NAME)),
+        "runner": runner_row(db.get(RunnerBeat, runner_name(db))),
     }
 
 

@@ -61,15 +61,34 @@
 
 ### 4. 러너
 
-- 토큰은 학번마다 하나다. 서버에는 해시만 둔다. 발급은 관리자 화면에서 하고 값은 그때 한 번만 보인다.
+서버:
+
+- 토큰은 학번마다 하나다. 서버에는 해시만 둔다(`cohort.runner_token_hash`). 지금은 `server` cli의 `cohort-token <학번>`이 내고 값은 그때 한 번만 보인다. 다시 내면 앞의 토큰은 죽는다. 관리자 화면의 발급은 PR 3이다.
 - 환경 변수 `RUNNER_TOKEN`은 계속 첫 학번의 토큰이다. 도는 러너는 아무것도 안 바꿔도 된다.
 - 러너 토큰으로 들어온 요청은 그 학번으로만 쓴다: 새 강의는 그 학번으로 생기고, 다른 학번 강의에는 올리기·결과 쓰기·일감 집기가 안 된다.
-- 일감 집기·동시 실행 상한(`MAX_RUNNING`)·자동 하루 상한·박동은 학번마다 따로 센다. 한 학번이 밀려도 다른 학번 줄은 선다.
+- 일감 집기·동시 실행 상한(`MAX_RUNNING`)·자동 하루 상한은 따로 가르지 않았다. 요청의 세션이 학번으로 걸러져 그 학번의 일감만 세어진다. 한 학번이 상한에 닿아도 다른 학번 줄은 선다.
+- 박동(`runner_beat`)은 학번마다 한 줄이다. 첫 학번의 이름은 그대로 `local`, 그 밖은 `local:<학번>`. 학생 화면의 「러너가 붙어 있나」는 자기 학번 러너를 본다.
+- 자동 Main-Quiz 요청은 `cohort.auto_main_quiz`가 켜진 학번에서만 선다. 첫 학번은 켜짐(지금 동작), 새 학번은 꺼짐. `cohort-auto <학번> on|off`로 바꾼다 — 켜는 것은 그 학번 운영자의 결정이다.
+  예습 링크를 저장하면 서는 자동 예습 일감은 가르지 않았다(사람이 링크를 넣는 것이 신호다).
+- 족보 그림의 저장소 키: 첫 학번은 그대로 `jokbo-solve/figures/<이름>`, 그 밖은 `jokbo-solve/figures/<학번>/<이름>`. 이름은 러너가 지어 학번을 모르므로 서버가 자리를 가른다.
+
+러너(한 노트북에 여러 대):
+
+- **runs 폴더 하나에 러너 하나, 러너 하나에 학번 하나.** 학번 프로필은 그 runs 폴더의 `runner-profile.json`이다(`runner/profile.py`): 학번 키·이름, 자료 폴더, 시간표, 토큰 파일, (고르면) API 주소·Codex 잠금 폴더.
+  프로필이 없는 runs 폴더는 지금과 같다(첫 학번).
+- 명령마다 프로필을 넘기지 않는다. 러너가 띄우는 자식 명령은 전부 `--runs`를 받으므로 진입점(`runner/cli/main.py`)이 거기서 다시 읽는다. 명령줄에 직접 준 값이 먼저다.
+- **프로필이 깨졌거나 토큰 파일을 못 읽으면 멈춘다.** `server/.env`의 토큰으로 물러나면 그것은 첫 학번의 토큰이라 이 학번의 강의가 첫 학번에 올라간다. 환경 변수의 토큰보다도 프로필이 먼저다.
+- runs 폴더가 다르므로 잠금(`agent.lock`·`desktop-window.lock`)·`desktop-control.json`·실행 기록이 저절로 갈린다. 창은 제목에 학번 이름이 붙고, 바로가기는 `install-runner-desktop.ps1 -Runs <폴더> -Name <이름>`으로 하나 더 만든다.
+- 러너 창이 서버를 읽는 도우미(`scripts/runner_desktop_jobs.py`)는 프로필의 토큰으로 들어가 그 학번의 일감만 본다.
+- 프로필로 도는 프로세스와 그 자식은 환경 변수 `STUDYEZ_COHORT`로 자기 학번을 안다. sqlite 시간표에 여러 학번의 칸이 들었으면 자기 학번 것만 읽고, 첫 학번 시간표의 식별표(`data/timetable/identities/*`)는 다른 학번에 쓰지 않는다.
 - Codex 계정은 하나다(2026-12-07 결정). 러너마다 `CODEX_HOME`을 나누지 않고, 주간 한도는 학번들이 같이 쓴다.
-- 기계 보호는 Codex 동시 실행 잠금이 한다. 러너가 몇이든 같은 잠금 폴더를 봐야 하므로 `STUDYEZ_CODEX_USAGE_DIR`을 러너 프로필이 한 곳으로 맞춘다.
-- 자동 Main-Quiz 요청은 `cohort.auto_main_quiz`가 켜진 학번에서만 선다. 첫 학번은 켜짐(지금 동작), 새 학번은 꺼짐.
-- 한 노트북의 러너 = **프로필 하나에 학번 하나**. 프로필은 자료 폴더(`--root`), runs 폴더(`--runs`), 시간표, 토큰 위치를 묶는다. 프로필 없이 띄우면 지금과 같다.
-- runs 폴더가 다르므로 잠금·`desktop-control.json`·실행 기록이 저절로 갈린다. 창과 바로가기는 학번마다 하나다.
+- 기계 보호는 Codex 동시 실행 잠금이 한다. 잠금 폴더는 설치본 기준(`<설치본>/runs/_llm/usage`)이라 **같은 설치본에서 runs 폴더만 달리 띄우면 저절로 같이 센다.** 설치본이 다르면 프로필의 `codexUsageDir`로 맞춘다.
+
+아직 첫 학번 모양으로 박혀 있는 것(새 학번 시범에서 연다):
+
+- 족보 풀이 올리기 도구(`runner/jokbo_solve.py`): 과목·자료 폴더·해가 코드에 있고, 칸 id에 학번을 붙이지 않는다.
+- 설치본 기준 폴더: `runs/_feedback`(`runner/feedback.py`), 근거 원본 캐시(`quizbank/evidence.py`).
+- 러너 일꾼 수는 러너마다 4다. 두 대면 여덟이 뜨고, 실제 동시 실행은 Codex 잠금이 묶는다.
 
 ### 5. 화면
 
@@ -84,9 +103,10 @@
 | `server/app/auth.py` | 문 셋이 세션에 학번을 싣고 경로를 검사한다. 러너 토큰 → 학번, 운영자 판정 |
 | 새 `server/app/cohorts.py` | 세션 조건, 경로 검사, 강의 키·칸이 이 세션에 열려 있는지(`lecture_shown`·`events_shown`), 겹침(`taken_elsewhere`) |
 | `server/app/routes/*` | 조회는 고치지 않는다. DB를 안 거치는 자리만 직접 묻는다: 족보 문서(칸 id → 저장소), 끝나지 않은 족보 판, 숨긴 강의 키, 강의 올리기의 겹침 409 |
-| `server/app/jobs/queue.py`·`routes/prequiz_jobs.py` | 학번별 집기·상한·박동 |
-| `server/app/cli.py` | `seed-timetable --cohort`, 학번 등록·토큰 발급 명령, `ensure_columns` |
-| `runner` | 프로필 읽기, `--root`를 끝까지 넘기기(`agent.py:823`), 토큰·잠금 폴더 |
+| `server/app/jobs/queue.py`·`routes/prequiz_jobs.py` | 학번별 박동 이름(`runner_name`). 집기·상한은 세션 격리가 한다 |
+| `server/app/cli.py` | `seed-timetable --cohort`, `cohort-list`·`cohort-add`·`cohort-token`·`cohort-auto`, `ensure_columns` |
+| `studyez_contracts/cohorts.py` | 첫 학번의 키(서버와 러너가 같은 값을 쓴다) |
+| `runner` | `profile.py`(runs 폴더의 학번 프로필), 진입점에서 인자에 입히기, 에이전트가 자기 자료 폴더로 블럭을 읽기, 창·도우미·바로가기 |
 | `web` | `/me` 학번, 고르기·관리 화면 |
 
 오류:

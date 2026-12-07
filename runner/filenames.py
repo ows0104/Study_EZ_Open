@@ -264,7 +264,8 @@ def parse(path: str | Path) -> LectureFile | None:
     # A revised schedule must not reuse another lecture's existing storage key.
     # Only explicitly reviewed date/slot + full-topic aliases can change a key.
     aliases_path = Path(__file__).resolve().parents[1] / "data/timetable/identities/2026-2-notes.json"
-    if key.startswith("2611") and aliases_path.exists():
+    # 이 표도 첫 학번 필기의 것이다. 다른 학번(STUDYEZ_COHORT, `runner/profile.py`)에는 안 쓴다.
+    if key.startswith("2611") and aliases_path.exists() and not os.environ.get("STUDYEZ_COHORT", "").strip():
         aliases = json.loads(aliases_path.read_text(encoding="utf-8"))
         topic = stripped
         for prefix in ("미생물학)", "감염학)"):

@@ -22,6 +22,7 @@ from pathlib import Path
 from . import desktop_control as control
 from . import desktop_ui as ui
 from . import history
+from . import profile
 from . import status_phases as phases
 from .background import launch
 from .status import Snapshot, collect, option, process_list, tail
@@ -39,6 +40,8 @@ class JobClient:
 
     def __init__(self, root: Path, runs: Path | None = None):
         self.root, self.next_read = root, 0
+        # 학번 프로필이 있는 runs 폴더만 따로 알린다. 없으면 도우미가 예전처럼 자기 옆의 runs를 쓴다.
+        self.runs = runs if runs and (Path(runs) / profile.NAME).is_file() else None
         self.value, self.checked_at, self.error = {}, 0, ''
         # A pinned runtime links server/.venv; a plain checkout may only have the operating one.
         places = [root] + ([runs.resolve().parent] if runs else [])
@@ -52,8 +55,9 @@ class JobClient:
             env.pop(key, None)
         result = subprocess.run(
             [str(self.python), str(self.root / 'scripts/runner_desktop_jobs.py')],
-            input=json.dumps({'action': action, **({k: row[k] for k in ('subject', 'runId', 'kind', 'jobId', 'to')
-                                                    if k in row} if row else {})}),
+            input=json.dumps({'action': action, **({'runs': str(self.runs)} if self.runs else {}),
+                              **({k: row[k] for k in ('subject', 'runId', 'kind', 'jobId', 'to')
+                                  if k in row} if row else {})}),
             cwd=self.root, env=env, encoding='utf-8', errors='replace', capture_output=True, timeout=45,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True)
         value = json.loads(result.stdout)
@@ -71,9 +75,24 @@ class JobClient:
         return self.value, self.checked_at, self.error
 
 
-def ensure_agent(root: Path):
+def code_root(runs: Path) -> Path:
+    """Where the agent's code lives for this runs folder: its parent when that is a checkout, else this install."""
+    parent = runs.resolve().parent
+    return parent if (parent / 'runner').is_dir() else ROOT
+
+
+def window_title(runs: Path) -> str:
+    """One window per runs folder; a cohort profile adds its label so two runners can be told apart."""
+    try:
+        found = profile.read(runs)
+    except profile.ProfileError:
+        return f'{TITLE} — 프로필 오류'
+    return f'{TITLE} — {found.label}' if found else TITLE
+
+
+def ensure_agent(root: Path, runs: Path | None = None):
     """Serialize launches across windows; never guess that a failed query means idle."""
-    runs = root / 'runs'
+    runs = runs or root / 'runs'
     with control.locked(runs):
         processes = process_list()
         snapshot = collect(runs, processes=processes)
@@ -403,7 +422,7 @@ class DesktopWindow:
     def __init__(self, root, runs, interval=5, *, client=None, start_agent=None, auto_start=True, choose=None):
         self.root, self.runs, self.interval = root, runs, interval
         self.client = client or JobClient(ROOT, runs)
-        self.start_agent = start_agent or (lambda: ensure_agent(runs.resolve().parent))
+        self.start_agent = start_agent or (lambda: ensure_agent(code_root(runs), runs))
         self.choose = choose or self.dialog
         self.auto = control.AutoStart(time.monotonic())
         if not auto_start:
@@ -431,7 +450,7 @@ class DesktopWindow:
         self.history_state = 'empty'
         self.history_results: queue.Queue = queue.Queue()
         ui.setup(root)
-        root.title(TITLE)
+        root.title(window_title(runs))
         width, height, left, top = ui.fit(root, 1180, 780)
         root.geometry(f'{width}x{height}+{left}+{top}')
         root.minsize(min(ui.px(980), width), min(ui.px(620), height))
@@ -1330,11 +1349,11 @@ def single_window(runs: Path):
         return None
 
 
-def raise_existing():
+def raise_existing(title: str = TITLE):
     if os.name != 'nt':
         return
     import ctypes
-    handle = ctypes.windll.user32.FindWindowW(None, TITLE)
+    handle = ctypes.windll.user32.FindWindowW(None, title)
     if handle:
         ctypes.windll.user32.ShowWindow(handle, 9)  # SW_RESTORE
         ctypes.windll.user32.SetForegroundWindow(handle)
@@ -1347,7 +1366,7 @@ def main():
     args = parser.parse_args()
     lock = single_window(args.runs)
     if lock is None:
-        raise_existing()
+        raise_existing(window_title(args.runs))
         return
     if os.name == 'nt':
         try:

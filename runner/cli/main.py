@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from runner import bank, cycle, filenames, publish
+from runner import bank, cycle, filenames, profile, publish
 
+from . import DEFAULT_ROOT
 from .arguments import build_parser
 from .artifacts import run_chosen, run_import, run_promote, run_rebuild, run_release
 from .materials import report_subject, run_jokbo, run_preview
@@ -51,6 +52,13 @@ def run_bank(args, parser) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    # runs 폴더에 학번 프로필이 있으면 자료 폴더·시간표·토큰이 거기서 온다(`runner/profile.py`).
+    # 러너가 띄우는 자식 명령도 `--runs`를 받으므로 같은 자리를 지난다.
+    try:
+        profile.apply(args, default_root=str(DEFAULT_ROOT))
+    except profile.ProfileError as cause:
+        print(f"러너 프로필 오류 — 첫 학번으로 물러나지 않고 멈춘다: {cause}")
+        return 2
 
     # 이름을 직접 대도 막는다. 실수로 한 번 돌리면 재고에 섞여 들어가고,
     # 그 뒤로는 왜 거기 있는지 아무도 모른다.

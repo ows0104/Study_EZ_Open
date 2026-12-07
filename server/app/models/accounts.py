@@ -16,6 +16,7 @@ from sqlalchemy import (
     event,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+from studyez_contracts.cohorts import FIRST_COHORT, FIRST_COHORT_LABEL  # noqa: F401 - 여기서 다시 내보낸다
 
 from app.database import Base
 from app.models.base import _now
@@ -25,10 +26,9 @@ from app.models.base import _now
 # 학번. 시간표·강의·일감·운영자가 갈리는 단위다(docs/changes/2026-12-07-cohort-spaces).
 # ─────────────────────────────────────────────────────────────────────
 
-# 학번이 생기기 전부터 있던 줄 전부가 속하는 학번. 열을 붙일 때의 기본값이라 코드에 있다.
+# FIRST_COHORT: 학번이 생기기 전부터 있던 줄 전부가 속하는 학번. 열을 붙일 때의 기본값이라 코드에 있다.
+# 러너도 같은 값을 써야 해서 정의는 `studyez_contracts/cohorts.py`에 있다.
 # 화면에 보이는 이름은 `cohort.label`이다 — 이 글자는 키일 뿐이다.
-FIRST_COHORT = "first"
-FIRST_COHORT_LABEL = "첫 학번"
 
 
 class Cohort(Base):
@@ -42,7 +42,7 @@ class Cohort(Base):
 
     id: Mapped[str] = mapped_column(String(16), primary_key=True)
     label: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    runner_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    runner_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     auto_main_quiz: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 

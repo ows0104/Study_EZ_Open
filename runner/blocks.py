@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from datetime import date as Date
 from datetime import timedelta
 from pathlib import Path
+from studyez_contracts.cohorts import FIRST_COHORT
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -120,13 +121,26 @@ def read_events(source: Path) -> list[tuple[Date, str, str]]:
 
     db = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
     try:
+        where, values = cohort_filter(db)
         return [
             (Date.fromisoformat(day), course or title, category)
             for day, title, course, category in db.execute(
-                "select date, title, course, category from timetable_event")
+                "select date, title, course, category from timetable_event" + where, values)
         ]
     finally:
         db.close()
+
+
+def cohort_filter(db: sqlite3.Connection) -> tuple[str, tuple[str, ...]]:
+    """sqlite 시간표에 여러 학번의 칸이 들었으면 이 러너의 학번 것만 읽는다.
+
+    로컬 DB에 둘째 학번 시간표를 넣어 보는 순간(`seed-timetable --cohort`) 첫 학번 러너의 블럭 판정에
+    남의 과목이 섞이는 것을 막는다. 학번 열이 없는 옛 DB는 전부 읽는다."""
+    columns = {row[1] for row in db.execute("pragma table_info(timetable_event)")}
+    if "cohort" not in columns:
+        return "", ()
+    from runner import profile
+    return " where cohort = ?", (profile.cohort() or FIRST_COHORT,)
 
 
 def _runs(days: list[Date]) -> list[list[Date]]:
