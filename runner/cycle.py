@@ -649,6 +649,66 @@ def sync_site_edits(args, subjects: list[str], runs_dir: Path, api: str) -> None
         print(f"  {'' if index == 0 else '  '}{line}")
 
 
+AUTOCUT_FAILED = ".autocut-failed.json"
+
+
+def cut_jokbo_if_uncut(args, subject: str, root: Path, runs_dir: Path) -> None:
+    """과목 족보 원본이 있는데 안 잘렸으면 쓸기가 자른다 (2026-12-07, docs/changes/2026-12-07-block-start-auto).
+
+    블럭 첫날마다 사람이 `runner jokbo <과목>`을 불러야 조각이 물렸다. 자르는 데 몇 분이고 모델을 쓰지 않는다.
+    **이미 잘린 과목은 건드리지 않는다** — 원본이 갈려도 다시 자를지는 사람이 정한다(`watch.jokbo_note`).
+    실패하면 그 원본 파일들(이름·크기·수정 시각)을 적어 두고 같은 원본으로는 다시 시도하지 않는다. 쓸기는 계속한다."""
+    if watch.jokbo_state(runs_dir, subject, root, args.this) != watch.JOKBO_UNCUT:
+        return
+    folder = watch.jokbo_source_dir(root, subject, args.this)
+    seen = sorted([p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in folder.glob("*.pdf"))
+    mark = runs_dir / "_materials" / subject / AUTOCUT_FAILED
+    try:
+        if json.loads(mark.read_text(encoding="utf-8")).get("sources") == seen:
+            print(f"  ⚠ {subject}: 족보 자동 절단이 전에 실패했다 — `python -m runner jokbo {subject}`로 직접 확인")
+            return
+    except (OSError, ValueError):
+        pass
+    from runner.cli.materials import run_jokbo
+    import copy
+    one = copy.copy(args)
+    one.subject = subject
+    print(f"  {subject}: 족보 원본이 안 잘려 있어 먼저 자른다")
+    try:
+        code, why = run_jokbo(one), ""
+    except Exception as error:                    # 자르기 실패가 자료 업로드를 멈추지 않는다
+        code, why = 1, f"{type(error).__name__}: {error}"
+    if code:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(json.dumps({"sources": seen, "code": code, "why": why}, ensure_ascii=False), encoding="utf-8")
+        print(f"  ⚠ {subject}: 족보 자동 절단 실패(종료 {code}) {why}")
+    else:
+        mark.unlink(missing_ok=True)
+
+
+def sweep_jokbo_solve(args, subjects: list[str], plans, root: Path, runs_dir: Path, api: str, token: str) -> None:
+    """과목마다 풀이용 족보(강의 패널의 「족보」 칸)를 최신으로 맞춘다 (2026-12-08, docs/changes/2026-12-08-jokbo-solve-auto).
+
+    블럭 시작마다 사람이 세션에 시켜야 생기던 것이다. 원천·빌드·학생 공개 업로드·해설 일꾼 띄우기는
+    `runner.jokbo_solve_auto`가 하고 여기서는 계획의 편(제목·날짜·필기 경로)을 넘기고 결과 줄을 찍는다.
+    """
+    from runner import jokbo_solve_auto
+    timetable = Path(args.timetable or blocks.DEFAULT_SOURCE)
+    for subject in subjects:
+        lectures = {}
+        for plan in plans:
+            if plan.subject != subject:
+                continue
+            notes = [u.path for kind in ("notes_current", "notes_prev") for u in plan.uploads if u.kind == kind]
+            lectures[plan.run_id] = {"title": plan.item.title, "date": plan.item.date,
+                                     "notes": [str(path) for path in notes]}
+        if not lectures:
+            continue
+        for line in jokbo_solve_auto.sweep(runs_dir, subject, lectures, timetable,
+                                           root / subject / "필기" / args.this, api, token):
+            print(f"  {line}")
+
+
 def report_publish(args) -> int:
     """산출물을 서버로. 무엇이 올라갈지 먼저 다 적고 나서 민다.
 
@@ -676,6 +736,8 @@ def report_publish(args) -> int:
     plans: list[publish.LecturePlan] = []
     warnings: list[str] = []
     for subject in subjects:
+        if not args.dry_run:
+            cut_jokbo_if_uncut(args, subject, root, runs_dir)
         subject_plans, subject_warnings = publish.plan_subject(
             root, subject, args.this, args.prev, runs_dir,
             notes_only=args.notes_only, gated=not args.no_gate,
@@ -685,6 +747,7 @@ def report_publish(args) -> int:
         plans.extend(subject_plans)
         warnings.extend(subject_warnings)
 
+    all_plans = list(plans)
     if args.run_id:
         # 한 편만 민다. 과목을 안 줬으면 전 과목을 훑어 이 run을 쓰는 강의를 찾는다 —
         # Pre-Quiz는 작년 run에 산출물이 있어서 run_id만으로는 과목을 모른다.
@@ -773,4 +836,7 @@ def report_publish(args) -> int:
         print(f"  ⚠ 시간표에 못 붙은 강의 {report.unlinked}편 — /admin의 매칭 표에서 손으로 잇는다")
     for line in report.failures:
         print(f"  ✗ {line}")
+    if not args.run_id:
+        # 한 편만 미는 실행(일감 끝의 게시)은 과목 전체의 풀이 자료를 판단할 자리가 아니다.
+        sweep_jokbo_solve(args, subjects, all_plans, root, runs_dir, api, token)
     return 1 if report.failures else 0
