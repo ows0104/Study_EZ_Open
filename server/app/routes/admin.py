@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app import cohorts
 from app.admin_banks import summaries as bank_summaries
 from app.auth import CurrentUser, require_admin, require_runner
 from app.config import get_settings
@@ -101,18 +102,36 @@ class LectureIn(BaseModel):
     model_config = {"populate_by_name": True}
 
 
+def _own_cohort(user: CurrentUser) -> str:
+    """줄을 새로 쓰는 쪽의 학번. 학번이 없는 계정은 어느 학번에도 쓰지 못한다."""
+    if not user.cohort:
+        raise HTTPException(status_code=400, detail="학번이 정해지지 않은 계정입니다.")
+    return user.cohort
+
+
 @router.post("/lectures")
 def upsert_lectures(
     payload: list[LectureIn],
     user: CurrentUser = Depends(require_runner),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    cohort = _own_cohort(user)
+    # 강의 키(와 그 키로 만드는 R2 경로)는 학번을 가리지 않고 하나뿐이다. 다른 학번이 이미 쓰는 키는
+    # 한 줄도 쓰기 전에 거절한다 — 어느 학번인지는 말하지 않는다.
+    taken = [f"{nfc(row.subject)}/{row.run_id}" for row in payload
+             if cohorts.taken_elsewhere(db, row.subject, row.run_id)]
+    if taken:
+        raise HTTPException(status_code=409, detail={
+            "code": "lecture_key_taken",
+            "message": "다른 학번이 이미 쓰는 강의 키입니다. 과목 폴더 이름을 바꿔 올리세요.",
+            "lectures": taken,
+        })
     linked = 0
     for row in payload:
         subject = nfc(row.subject)
         lecture = db.get(Lecture, (subject, row.run_id))
         if lecture is None:
-            lecture = Lecture(subject=subject, run_id=row.run_id)
+            lecture = Lecture(subject=subject, run_id=row.run_id, cohort=cohort)
             db.add(lecture)
         lecture.uid = nfc(row.uid)
         lecture.date = row.date
@@ -645,15 +664,16 @@ def put_course_aliases(
     db: Session = Depends(get_db),
 ) -> dict[str, int]:
     """과목을 이어 준다. 비운 것은 지운다 — 잘못 이은 것을 되돌릴 길이 있어야 한다."""
+    cohort = _own_cohort(user)
     for row in payload:
-        alias = db.get(CourseAlias, row.course_key)
+        alias = db.get(CourseAlias, (cohort, row.course_key))
         subject = nfc(row.subject)
         if not subject:
             if alias is not None:
                 db.delete(alias)
             continue
         if alias is None:
-            alias = CourseAlias(course_key=row.course_key)
+            alias = CourseAlias(cohort=cohort, course_key=row.course_key)
             db.add(alias)
         alias.course = nfc(row.course)
         alias.subject = subject
@@ -899,6 +919,9 @@ def set_approval(
     grant = db.get(AppGrant, (user_id, payload.app))
     if payload.is_approved and grant is None:
         db.add(AppGrant(user_id=user_id, app=payload.app, role=ROLE_MEMBER))
+        # 학번을 안 고른 사람은 승인하는 사람의 학번으로 들어온다. 이미 고른 학번은 건드리지 않는다.
+        if payload.app == APP_STUDYEZ and profile.cohort is None:
+            profile.cohort = user.cohort
     elif not payload.is_approved and grant is not None:
         # 자동 정책 앱은 다음 요청에서 스스로 다시 발급된다. 거두려면 정책을
         # 바꿔야 한다 — 그 사실을 여기서 알린다.

@@ -21,6 +21,37 @@ from app.database import Base
 from app.models.base import _now
 
 
+# ─────────────────────────────────────────────────────────────────────
+# 학번. 시간표·강의·일감·운영자가 갈리는 단위다(docs/changes/2026-12-07-cohort-spaces).
+# ─────────────────────────────────────────────────────────────────────
+
+# 학번이 생기기 전부터 있던 줄 전부가 속하는 학번. 열을 붙일 때의 기본값이라 코드에 있다.
+# 화면에 보이는 이름은 `cohort.label`이다 — 이 글자는 키일 뿐이다.
+# 2026-12-08 사용자 결정: 지금 학년은 본과 26학번이다. 운영 DB에 줄을 세운 뒤에는 키를 바꾸지 않는다.
+FIRST_COHORT = "b26"
+FIRST_COHORT_LABEL = "본과 26학번"
+
+
+class Cohort(Base):
+    """학번 하나. 격리 판정은 `app/cohorts.py`가 한다.
+
+    runner_token_hash  이 학번 러너 토큰의 SHA-256. 값 자체는 두지 않는다.
+    auto_main_quiz     올해 필기가 처음 올라온 강의에 Main-Quiz 요청을 자동으로 넣는가.
+                       강의 자료가 외부 모델로 나가고 학생에게 공개되는 일이라 학번마다 그 운영자가 켠다."""
+
+    __tablename__ = "cohort"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    label: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    runner_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    auto_main_quiz: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+event.listen(Cohort.__table__, "after_create",
+             DDL("ALTER TABLE cohort ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"))
+
+
 class Profile(Base):
     """계정과 플랫폼 관리자 여부. 앱 사용 권한은 AppGrant가 관리한다.
 
@@ -33,6 +64,8 @@ class Profile(Base):
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # 이 사람의 학번. NULL은 「아직 안 골랐다」이고 어느 학번의 것도 안 보인다 — 「전부 보인다」가 아니다.
+    cohort: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # 예습을 시작할 때 AI에 보내는 프롬프트. 사람마다 예습하는 방식이 달라서
     # 각자 고쳐 쓴다. **비어 있으면 화면의 기본값을 쓴다** — 여기에 기본 문구를
     # 복사해 두면 기본이 바뀌어도 옛 문구를 든 사람만 남는다.
@@ -71,6 +104,9 @@ class AppGrant(Base):
     app: Mapped[str] = mapped_column(String(32), primary_key=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default=ROLE_MEMBER)
     granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # admin 역할이 미치는 학번(운영자). 계정의 학번이 이것과 같을 때만 운영자다 —
+    # 학번은 본인이 바꿀 수 있어서, 역할에 학번을 박아 두지 않으면 옮겨 간 학번의 운영자가 된다.
+    cohort: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     __table_args__ = (Index("ix_app_grant_app", "app", "role"),)
 
@@ -95,7 +131,9 @@ event.listen(UserShortcuts.__table__, "after_create",
 
 
 class Notice(Base):
-    """관리자가 쓰는 공지사항. pinned는 목록 순서이며 읽음 표시는 브라우저가 관리한다."""
+    """관리자가 쓰는 공지사항. pinned는 목록 순서이며 읽음 표시는 브라우저가 관리한다.
+
+    cohort가 NULL이면 전체 공지, 아니면 그 학번에만 보인다."""
 
     __tablename__ = "notice"
 
@@ -104,5 +142,6 @@ class Notice(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False, default="")
     pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_by: Mapped[str] = mapped_column(String(320), nullable=False, default="")
+    cohort: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)

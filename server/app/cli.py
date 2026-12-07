@@ -3,6 +3,8 @@
     python -m app.cli init-db                    표를 세우고 빠진 칼럼을 붙인다
     python -m app.cli seed-timetable             data/timetable/의 최신 학기 파일
     python -m app.cli seed-timetable <경로>       다른 것을 먹일 때
+    python -m app.cli seed-timetable <경로> --cohort <학번>
+                                                 그 학번의 시간표로 넣는다(없으면 첫 학번)
     python -m app.cli purge-artifacts            무엇이 지워질지만 본다
     python -m app.cli purge-artifacts --apply    정말 지운다
     python -m app.cli main-quiz-light            Main-Quiz 사본 칸·그림 표: 무엇을 만들고 채울지만 본다
@@ -24,21 +26,27 @@ Alembic이 얹는 무게가 그것으로 막는 사고보다 크다. 스키마�
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unicodedata
 from datetime import date as Date
 from pathlib import Path
 
-from sqlalchemy import inspect, select, text
+from sqlalchemy import inspect, select, text, update
 
+from app import cohorts
 from app.database import Base, SessionLocal, engine
 from app.matching import relink
 from app.models import (
     APP_STUDYEZ,
+    FIRST_COHORT,
+    FIRST_COHORT_LABEL,
     ROLE_ADMIN,
     ROLE_MEMBER,
     AppGrant,
+    Cohort,
     Lecture,
+    Profile,
     TimetableEvent,
 )
 from app.naming import (
@@ -57,6 +65,15 @@ from app.storage import ObjectStorage, StorageNotConfigured
 # 마이그레이션 도구를 두지 않은 사정은 이 파일 첫머리에 있다. 그 대신 **붙인 칼럼을
 # 여기 한 줄로 남긴다** — 다음 사람이 운영 DB와 모델이 어디서 갈라졌는지 볼 자리다.
 ADDED_COLUMNS = (
+    # 2026-12-07 학번별 공간(docs/changes/2026-12-07-cohort-spaces). 이미 있던 줄은 전부 첫 학번이다.
+    # profile만 기본값이 없다 — 새로 가입한 사람은 학번을 안 고른 상태(NULL)여야 하고,
+    # 그 전부터 있던 계정은 `open_first_cohort`가 한 번 채운다.
+    ("profile", "cohort", "VARCHAR(16)"),
+    ("timetable_event", "cohort", f"VARCHAR(16) NOT NULL DEFAULT '{FIRST_COHORT}'"),
+    ("lecture", "cohort", f"VARCHAR(16) NOT NULL DEFAULT '{FIRST_COHORT}'"),
+    ("course_alias", "cohort", f"VARCHAR(16) NOT NULL DEFAULT '{FIRST_COHORT}'"),
+    ("notice", "cohort", "VARCHAR(16)"),
+    ("app_grant", "cohort", "VARCHAR(16)"),
     # 2026-11-12 Main-Quiz 저장 방식: 그림 뺀 사본. 채우기는 `main-quiz-light --apply`.
     ("root_content", "light", "JSON"),
     ("lecture", "preview_source", "JSON"),
@@ -182,10 +199,47 @@ def backfill_app_grants() -> None:
             print(f"app_grant로 옮긴 승인: {made}건")
 
 
+def ensure_course_alias_key() -> None:
+    """`course_alias`의 키를 (cohort, course_key)로. 학번마다 같은 과목을 다른 폴더에 이을 수 있어야 한다.
+
+    새로 세운 DB는 처음부터 그 키다. 이미 서 있던 표만 여기서 바꾼다. 여러 번 돌려도 같다.
+    되돌리기: `ALTER TABLE course_alias DROP CONSTRAINT course_alias_pkey; ALTER TABLE course_alias ADD PRIMARY KEY (course_key);`
+    SQLite는 키를 못 바꾼다. 로컬 옛 DB는 키가 그대로 남고, 학번이 하나인 동안은 차이가 없다."""
+    inspector = inspect(engine)
+    if "course_alias" not in inspector.get_table_names():
+        return
+    key = inspector.get_pk_constraint("course_alias")
+    if key.get("constrained_columns") != ["course_key"]:
+        return
+    if engine.dialect.name != "postgresql":
+        print("course_alias 키는 그대로 둡니다(이 DB는 키를 바꿀 수 없습니다. 새로 세우면 새 키입니다).")
+        return
+    with engine.begin() as connection:
+        connection.execute(text(f'ALTER TABLE course_alias DROP CONSTRAINT "{key["name"]}"'))
+        connection.execute(text("ALTER TABLE course_alias ADD PRIMARY KEY (cohort, course_key)"))
+    print("course_alias 키를 (cohort, course_key)로 바꿨습니다.")
+
+
+def open_first_cohort() -> None:
+    """첫 학번 한 줄을 세우고, 학번이 생기기 전부터 있던 계정을 거기에 넣는다. **한 번만 하는 일이다.**
+
+    첫 학번 줄이 이미 있으면 아무것도 안 한다 — 그 뒤에 가입한 「학번 안 고른 사람」을 끌어넣지 않으려는 것이다."""
+    with SessionLocal() as db:
+        if db.get(Cohort, FIRST_COHORT) is not None:
+            return
+        # 자동 Main-Quiz 요청은 이 학번에 대한 결정이다(2026-11-24). 새 학번은 꺼진 채 시작한다.
+        db.add(Cohort(id=FIRST_COHORT, label=FIRST_COHORT_LABEL, auto_main_quiz=True))
+        moved = db.execute(update(Profile).where(Profile.cohort.is_(None)).values(cohort=FIRST_COHORT)).rowcount
+        db.commit()
+    print(f"첫 학번 '{FIRST_COHORT}'을 세우고 계정 {moved}개를 넣었습니다.")
+
+
 def init_db() -> None:
     Base.metadata.create_all(engine)
     ensure_columns()
+    ensure_course_alias_key()
     backfill_app_grants()
+    open_first_cohort()
     print(f"{len(Base.metadata.tables)}개 표를 준비했습니다.")
 
 
@@ -206,10 +260,16 @@ def latest_timetable() -> Path:
     return found[-1]
 
 
-def seed_timetable(path: Path) -> None:
-    """시간표 JSON → `timetable_event`.
+COHORT_ID = re.compile(r"[A-Za-z0-9]{1,16}")
+
+
+def seed_timetable(path: Path, cohort: str = FIRST_COHORT) -> None:
+    """시간표 JSON → 그 학번의 `timetable_event`.
 
     캘린더가 이것만으로 그려진다. 파이프라인 산출물은 나중에 점으로 붙는다.
+
+    **세션을 그 학번 안에 둔다.** 아래의 「파일에 없는 칸 지우기」와 「강의 다시 붙이기」가
+    다른 학번의 칸과 강의를 건드리지 않는 것은 그 덕이다.
     """
     events = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(events, list):
@@ -222,6 +282,12 @@ def seed_timetable(path: Path) -> None:
     ])
 
     with SessionLocal() as db:
+        # 첫 학번은 줄이 없어도 받는다(학번이 생기기 전의 DB·검사). 오타 난 학번으로 칸이 쌓이는 것만 막는다.
+        if cohort != FIRST_COHORT and db.get(Cohort, cohort) is None:
+            raise SystemExit(f"없는 학번입니다: {cohort}. 먼저 학번을 등록하세요.")
+        if not COHORT_ID.fullmatch(cohort):
+            raise SystemExit(f"학번 키는 영문·숫자 1~16자입니다: {cohort}")
+        cohorts.enter(db, cohort)
         seen: set[str] = set()
         skipped: list[str] = []
         mended: list[str] = []
@@ -232,11 +298,16 @@ def seed_timetable(path: Path) -> None:
             if not event_id or not date_text or not start_time:
                 skipped.append(json.dumps(raw, ensure_ascii=False)[:80])
                 continue
+            # 칸 id는 표 전체에서 하나다. 같은 날 같은 휴일 칸은 학번끼리 같은 id가 되므로
+            # 첫 학번 밖의 칸에는 학번을 붙인다. 첫 학번의 id는 예전 그대로다.
+            # 잇는 글자는 「-」다 — 족보 경로가 칸 id를 [A-Za-z0-9_-]로만 받는다(routes/jokbo.py).
+            if cohort != FIRST_COHORT:
+                event_id = f"{cohort}-{event_id}"
             seen.add(event_id)
 
             event = db.get(TimetableEvent, event_id)
             if event is None:
-                event = TimetableEvent(id=event_id)
+                event = TimetableEvent(id=event_id, cohort=cohort)
                 db.add(event)
             event.date = Date.fromisoformat(date_text)
             event.start_time = start_time
@@ -487,7 +558,15 @@ def main() -> None:
     if command == "init-db":
         init_db()
     elif command == "seed-timetable":
-        seed_timetable(Path(sys.argv[2]) if len(sys.argv) > 2 else latest_timetable())
+        rest = sys.argv[2:]
+        cohort = FIRST_COHORT
+        if "--cohort" in rest:
+            at = rest.index("--cohort")
+            if at + 1 >= len(rest):
+                raise SystemExit("--cohort 뒤에 학번을 주세요.")
+            cohort = rest[at + 1]
+            del rest[at:at + 2]
+        seed_timetable(Path(rest[0]) if rest else latest_timetable(), cohort)
     elif command == "purge-artifacts":
         purge_artifacts(apply="--apply" in sys.argv[2:])
     elif command == "main-quiz-light":
