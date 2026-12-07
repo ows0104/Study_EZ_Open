@@ -84,7 +84,7 @@ function setup(installed, storeVersion, minimum, possible = true, admin = false)
     'react/jsx-runtime': require(path.join(root, 'web/node_modules/react/jsx-runtime')),
     '../../../bridge/manifest.json': { default: JSON.parse(fs.readFileSync(path.join(root, 'bridge/manifest.json'))) },
     './version': versions, './protocol': { ...protocol, EXTENSION_STORE_VERSION: storeVersion },
-    '../useMe': { useMe: () => ({ isAdmin: admin }) },
+    '../useMe': { useMe: () => ({ isAdmin: admin, canManage: admin }) },
     './previewBridge': { extensionPossible: () => possible, extensionVersion: () => installed,
       extensionInputMinimum: () => versions.minimumVersionForInput(installed, 'personal', false),
       extensionCompatible: minimum => versions.versionAtLeast(installed, minimum) },
