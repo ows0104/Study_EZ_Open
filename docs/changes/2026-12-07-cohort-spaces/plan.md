@@ -50,10 +50,13 @@ PR 2 위에 쌓는다(브랜치 `claude/cohort-people`).
 
 처음 계획의 「바꾸기 전에 알린다」는 결정 6으로 바뀌었다(묻는 창 없음, 한 줄 안내). 「승인을 다시 받는지」는 결정 5(승인된 채로)다.
 
-### PR 4 — 문서와 시범 준비
+### PR 4 — 문서와 로컬 시범 (만든 대로)
 
-1. `README.md` 「한 장 그림」, `docs/architecture.md`, `docs/map.md`, `runner/CLAUDE.md`, `server/CLAUDE.md`, 새 `docs/cohorts.md`(학번 열기 절차: 등록 → 토큰 → 프로필 → 시간표 → 운영자 → 첫 강의).
-2. 둘째 학번을 로컬 격리 DB·저장소에서 끝까지 한 번 연다(시간표 넣기 → 러너 프로필로 강의 올리기 → 계정 승인 → 화면). 운영에는 쓰지 않는다.
+1. 새 `docs/cohorts.md`: 학번 여는 순서(등록 → 토큰 → 러너 프로필 → 시간표 → 운영자 → 첫 강의 → 자동 Main-Quiz), 열린 뒤 확인, 닫기, 로컬에서 먼저 열어 보기, 아직 첫 학번 모양인 것.
+2. `README.md` 「현재 흐름」(예전 이름 「한 장 그림」)과 읽을 문서 표, `docs/architecture.md`의 「학번」 절, `docs/map.md` 두 줄, `docs/commands.md`의 학번 명령, `runner/CLAUDE.md`·`server/CLAUDE.md`에 한 줄씩.
+3. 이용방법 화면(`GuidePage.tsx`): 학번이 둘 이상일 때만 「학번」 한 줄과 관리자 단락 하나.
+4. 둘째 학번을 격리된 로컬 sqlite·디스크 저장소에서 끝까지 열었다 — 기록은 `trial.md`. 운영에는 쓰지 않았다.
+5. 시범이 드러낸 셋을 고쳤다: 로컬 시험 계정이 학번을 오갈 수 있게(`auth.py`·`routes/cohorts.py`, 검사 `tests/test_cohort_local.py`), 러너 「마지막 응답」 시각에 시간대, `cohort-list`의 첫 학번 토큰 표시.
 
 ## 검사 명령과 성공 조건
 

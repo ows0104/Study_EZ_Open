@@ -112,6 +112,27 @@ Main-Quiz 한 요청만 다른 모델(예: Claude Code CLI)로 돌릴 때는 `ru
 
 러너 동시성·대기·재시도 정책은 [runner 안내](../runner/CLAUDE.md)를 본다.
 
+### 다른 학번의 러너
+
+runs 폴더에 `runner-profile.json`을 두고 모든 러너 명령에 `--runs <그 폴더>`를 더한다. 자료 폴더·시간표·토큰은 프로필에서 온다.
+프로필이 없는 runs 폴더는 첫 학번이고 예전과 같다. 전체 순서는 [학번 열기](cohorts.md).
+
+```powershell
+python -m runner publish --all --notes-only --dry-run --runs D:2uns
+python -m runner agent --runs D:2uns
+powershell -File scripts/install-runner-desktop.ps1 -Runs D:2uns -Name "27학번"
+```
+
+서버 쪽 학번 명령(`server/`에서 `.venv/Scripts/python.exe -m app.cli …`, `.env`가 운영이면 운영 DB에 쓴다):
+
+| 할 일 | 명령 |
+|---|---|
+| 학번과 러너 토큰·자동 Main-Quiz 보기 | `cohort-list` |
+| 학번 등록 | `cohort-add <키> <이름>` |
+| 러너 토큰 내기(값은 한 번만 보인다) | `cohort-token <키>` |
+| 자동 Main-Quiz 켜기·끄기 | `cohort-auto <키> on` / `off` |
+| 그 학번의 시간표 넣기 | `seed-timetable <파일> --cohort <키>` |
+
 ### 러너 기계 준비물: PowerShell 7.7+
 
 Codex 일꾼은 Windows PowerShell 5.1에서 파이프(`… | python -`)로 넘긴 한글을 `?`로 바꾼다.

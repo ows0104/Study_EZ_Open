@@ -53,6 +53,7 @@
   관리 권한은 둘이다. `user.is_admin`은 **플랫폼 관리자만**이고, 학번의 운영자까지는 `user.manages`다(운영자 = `app_grant`의 admin 역할에 적힌 학번이 지금 내 학번과 같은 사람).
   새 관리 경로는 `require_admin`(운영자에게도 열린다)과 `require_platform_admin`(학번을 가로지르는 것) 중에서 고른다. 모르면 닫힌 쪽이다.
   사람(`profile`·`app_grant`) 조회는 세션 조건에 안 걸린다 — `cohorts.people`·`cohorts.person`으로 거른다. 검사는 `tests/test_cohort_people.py`.
+  로컬 시험 모드의 고정 계정은 계정 줄이 없으면 첫 학번이고, 학번을 바꾸면 줄이 서서 그 학번으로 본다(`tests/test_cohort_local.py`). 여는 순서는 [학번 열기](../docs/cohorts.md).
 - 라우트 변경 시 `tests/test_route_contract.py`와 호출하는 웹·러너·확장을 확인한다.
 - 학생 응답과 관리자 응답을 구분한다. 화면에서 숨기는 것만으로 개인정보가 제거되지는 않는다.
 - 기존 퀴즈 간격은 `srs.py`가 계산한다. 웹에 같은 정책을 복제하지 않는다.

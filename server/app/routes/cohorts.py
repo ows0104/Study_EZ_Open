@@ -18,7 +18,9 @@ from sqlalchemy.orm import Session
 
 from app import cohorts
 from app.auth import CurrentUser, get_current_user, require_admin, require_platform_admin
+from app.config import get_settings
 from app.database import get_db
+from app.file_requests import iso
 from app.jobs.queue import runner_name_of
 from app.models import APP_STUDYEZ, ROLE_ADMIN, AppGrant, Cohort, Profile, RunnerBeat
 
@@ -52,8 +54,11 @@ def choose_cohort(
         raise HTTPException(status_code=404, detail="없는 학번입니다.")
     profile = db.get(Profile, user.id)
     if profile is None:
-        # 로컬 시험 모드의 고정 계정에는 계정 줄이 없다.
-        raise HTTPException(status_code=409, detail="이 계정은 학번을 바꿀 수 없습니다.")
+        if not get_settings().local_test_mode:
+            raise HTTPException(status_code=409, detail="이 계정은 학번을 바꿀 수 없습니다.")
+        # 로컬 시험 모드의 고정 계정에는 계정 줄이 없다. 처음 바꿀 때 세운다 — 그 뒤로 문이 이 줄의 학번을 읽는다.
+        profile = Profile(id=user.id, email=user.email, is_admin=True)
+        db.add(profile)
     profile.cohort = chosen.id
     db.commit()
     return {"cohort": {"id": chosen.id, "label": chosen.label or chosen.id}}
@@ -85,7 +90,7 @@ def admin_cohorts(user: CurrentUser = Depends(require_admin), db: Session = Depe
             "autoMainQuiz": cohorts.auto_main_quiz(db, row.id),
             # 첫 학번의 러너는 서버 환경 변수의 토큰을 쓴다. 여기서 내는 토큰은 그 밖의 학번 것이다.
             "runnerToken": "environment" if cohorts.inherits(row.id) else ("issued" if row.runner_token_hash else "none"),
-            "runnerSeenAt": beat.last_seen.isoformat() if beat and beat.last_seen else None,
+            "runnerSeenAt": iso(beat.last_seen) if beat and beat.last_seen else None,
         })
     return out
 
