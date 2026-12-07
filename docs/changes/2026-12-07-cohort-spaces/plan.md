@@ -23,13 +23,13 @@ PR 넷으로 나눈다. 앞의 것이 병합·배포돼야 뒤의 것이 뜻이 
 PR 1 위에 쌓는다(브랜치 `claude/cohort-runner`).
 
 1. `server/app/auth.py` `require_runner`: 토큰 해시(`cohort.runner_token_hash`, 유일) → 학번. 환경 변수 토큰 = 첫 학번. 러너 학번 밖의 강의 거절과 새 강의에 학번 찍기는 PR 1의 문이 이미 한다.
-2. `server/app/cli.py`: `cohort-list`·`cohort-add`·`cohort-token`·`cohort-auto`.
+2. `server/app/cli.py`: `cohort-list`·`cohort-add`·`cohort-token`·`cohort-auto`. `init-db`는 토큰 해시의 유일 색인이 없으면 붙인다(`ensure_cohort_token_index`) — PR 1의 코드로 표가 먼저 섰어도 순서와 무관하게 유일해진다.
 3. `server/app/jobs/queue.py`: `runner_name(db)` — 박동이 학번마다 한 줄. 쓰는 곳 다섯(`prequiz_jobs.py`·`jobs/views.py`·`admin.py`·`lectures.py`). 일감 집기·`MAX_RUNNING`·자동 하루 상한은 세션 격리로 이미 학번별이라 고치지 않았다(검사로 확인).
 4. `server/app/routes/admin.py` `_auto_main_job`: `cohort.auto_main_quiz`가 꺼진 학번은 자동 요청을 안 넣는다.
 5. `server/app/routes/jokbo.py`: 족보 그림 키를 학번마다(첫 학번은 그대로).
 6. `studyez_contracts/cohorts.py`: 첫 학번의 키를 서버와 러너가 같이 쓴다.
 7. `runner/profile.py`와 진입점(`cli/main.py`), `agent.py`(자기 자료 폴더로 블럭 읽기 — 전에는 `watch.DEFAULT_ROOT` 고정), `blocks.py`·`ahead.py`(sqlite 시간표의 학번 필터, 식별표는 첫 학번만), `filenames.py`, `desktop.py`(창 제목·도우미에 runs 알리기·러너 띄우기), `scripts/runner_desktop_jobs.py`, `scripts/install-runner-desktop.ps1 -Runs -Name`.
-8. 검사: `server/tests/test_cohort_isolation.py`의 러너 부분을 진짜 학번 토큰으로 바꾸고 `runners`를 더했다. `tests/runner/test_profile.py`.
+8. 검사: `server/tests/test_cohort_isolation.py`의 러너 부분을 진짜 학번 토큰으로 바꾸고 `runners`를 더했다. `tests/runner/test_profile.py`. `server/tests/test_cohort_cli.py`(색인 덧붙이기·학번 명령).
 
 처음 계획의 `--profile <파일>` 인자는 두지 않았다. 러너가 띄우는 자식 명령이 전부 `--runs`를 받으므로 프로필을 runs 폴더에 두면 넘길 것이 없다.
 

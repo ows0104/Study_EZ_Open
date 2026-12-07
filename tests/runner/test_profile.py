@@ -34,8 +34,11 @@ def arguments(runs, **given):
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch):
-    monkeypatch.delenv(profile.ENV, raising=False)
-    monkeypatch.delenv("STUDYEZ_CODEX_USAGE_DIR", raising=False)
+    """프로필 적용은 이 프로세스의 환경을 바꾼다. 검사가 끝나면 되돌려 다른 검사가 둘째 학번으로 돌지 않게 한다.
+    (없는 변수를 delenv만 하면 monkeypatch가 되돌릴 것을 기억하지 않는다. 먼저 세운 뒤 지운다.)"""
+    for name in (profile.ENV, "STUDYEZ_CODEX_USAGE_DIR"):
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
 
 
 def test_no_profile_changes_nothing(tmp_path, monkeypatch):

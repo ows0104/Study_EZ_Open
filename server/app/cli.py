@@ -224,6 +224,22 @@ def ensure_course_alias_key() -> None:
     print("course_alias 키를 (cohort, course_key)로 바꿨습니다.")
 
 
+def ensure_cohort_token_index() -> None:
+    """`cohort.runner_token_hash`는 유일해야 한다 — 토큰 하나가 두 학번을 가리키면 안 된다.
+
+    새로 세운 표는 처음부터 유일하다. 그 칸이 유일해지기 전에 선 표만 여기서 색인을 붙인다. 여러 번 돌려도 같다."""
+    inspector = inspect(engine)
+    if "cohort" not in inspector.get_table_names():
+        return
+    unique = [found["column_names"] for found in inspector.get_unique_constraints("cohort")]
+    unique += [found["column_names"] for found in inspector.get_indexes("cohort") if found.get("unique")]
+    if ["runner_token_hash"] in unique:
+        return
+    with engine.begin() as connection:
+        connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_cohort_runner_token_hash ON cohort (runner_token_hash)"))
+    print("cohort.runner_token_hash에 유일 색인을 붙였습니다.")
+
+
 def open_first_cohort() -> None:
     """첫 학번 한 줄을 세우고, 학번이 생기기 전부터 있던 계정을 거기에 넣는다. **한 번만 하는 일이다.**
 
@@ -293,6 +309,7 @@ def init_db() -> None:
     Base.metadata.create_all(engine)
     ensure_columns()
     ensure_course_alias_key()
+    ensure_cohort_token_index()
     backfill_app_grants()
     open_first_cohort()
     print(f"{len(Base.metadata.tables)}개 표를 준비했습니다.")
