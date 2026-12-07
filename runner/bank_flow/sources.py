@@ -1,7 +1,6 @@
 """Select the attached PDF and cache lecture-specific exam source slices."""
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 import sys
@@ -23,23 +22,18 @@ JOKBO_PDF_DIR = "jokbo-pdf"
 
 
 def jokbo_attachment(runs_dir: Path, subject: str, run_id: str, slice_md: Path) -> Path:
-    """사이트에 올릴 족보 파일. 그 조각으로 만든 검증된 PDF가 있으면 PDF, 없으면 조각(.md) 그대로.
+    """사이트에 올릴 족보 파일. 그 조각으로 만든 검증된 PDF가 있으면 PDF, 없으면 만들고, 만들 수 없으면 조각(.md) 그대로.
 
     Main-Quiz 앞 단계(map-tree)는 PDF 쪽만 읽는다 — .md 족보가 붙은 편은 자동 요청이 통째로 건너뛰어진다
-    (2026-11-30 생식성장발달 1). PDF는 `runs/_materials/<과목>/jokbo-pdf/`에 사람이 만들어 둔다
-    (docs/changes/2026-11-30-jokbo-pdf-sweep/build_pdfs.py, 공통 PDF 형식). manifest가 **같은 조각**에서
-    만들었다고 적고 파일 해시가 맞을 때만 쓴다 — 족보를 다시 자르면 조각 경로가 바뀌어 .md로 돌아간다.
+    (2026-11-30 생식성장발달 1, 2026-12-07 의학연구 1). PDF는 `runs/_materials/<과목>/jokbo-pdf/`에 쓸기가 스스로 만든다
+    (`runner.jokbo_pdf_auto`, 공통 PDF 형식, docs/changes/2026-12-07-block-start-auto). manifest가 **같은 조각**에서
+    만들었다고 적고 파일 해시가 맞을 때만 쓴다 — 족보를 다시 자르면 조각 경로가 바뀌어 새로 만든다.
     """
-    folder = runs_dir / "_materials" / subject / JOKBO_PDF_DIR
+    from runner import jokbo_pdf_auto
     try:
-        row = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["runs"][run_id]
-        pdf = folder / row["file"]
-        same_slice = Path(row["slice"]).resolve() == Path(slice_md).resolve()
-        if same_slice and pdf.is_file() and hashlib.sha256(pdf.read_bytes()).hexdigest() == row["sha256"]:
-            return pdf
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    return slice_md
+        return jokbo_pdf_auto.ensure(runs_dir, subject, run_id, slice_md) or slice_md
+    except Exception:                 # PDF를 못 만드는 것이 쓸기를 멈추게 하지 않는다
+        return slice_md
 
 
 def jokbo_slices(runs_dir: Path, subject: str, sources: dict[str, Path]) -> dict[str, Path]:

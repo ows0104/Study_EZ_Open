@@ -293,9 +293,16 @@ def _auto_main_job(db: Session, lecture: Lecture, fresh: set[str],
     """올해 필기가 **처음** 올라온 강의에 Main-Quiz를 요청한다(2026-11-24 사용자 결정).
 
     다시 올린 필기는 `fresh`에 없으므로 쓸기마다 같은 요청이 서지 않는다. 무엇을 건너뛰는지는
-    `root_generation.auto_request`가 정한다. 요청하지 못해도 업로드는 성공이다."""
+    `root_generation.auto_request`가 정한다. 요청하지 못해도 업로드는 성공이다.
+
+    족보가 필기보다 늦게 오는 경우도 받는다(2026-12-07, docs/changes/2026-12-07-block-start-auto): 필기가 먼저 올라왔을 때
+    족보가 아직 `.md`면 그 요청은 건너뛰어지고(앞 단계는 PDF만 읽는다) 다시 서지 않았다. 올해 필기가 이미 있는 강의에
+    족보가 새로 올라오면 같은 요청을 한 번 더 시도한다. 이미 요청됐거나 공개된 강의는 `auto_request`가 그대로 둔다."""
     if "notes_current" not in fresh:
-        return None
+        has_notes = "jokbo" in fresh and db.scalars(select(Asset.id).where(
+            Asset.subject == lecture.subject, Asset.run_id == lecture.run_id, Asset.kind == "notes_current").limit(1)).first()
+        if not has_notes:
+            return None
     # 학번마다 켜고 끈다. 새 학번은 꺼진 채 시작하고 그 운영자가 켠다(2026-12-07 사용자 결정).
     if not cohorts.auto_main_quiz(db, lecture.cohort):
         return None

@@ -114,3 +114,5 @@ docs/changes/**/*.bin
 
 # Temporary Google OIDC credentials created by the official GitHub auth action.
 gha-creds-*.json
+# 세션별 worktree 자리(docs/development/collaboration.md "정리"). 안쪽은 각자 자기 브랜치다.
+/.worktrees/
