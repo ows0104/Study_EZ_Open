@@ -174,7 +174,7 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
   hiddenKeys?: string[]; onVisibility?: (keys: string[], hidden: boolean, count: number) => void; managing?: boolean;
   onDeleteQuiz?: (lectures: StudyLecture[]) => void;
 }) {
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   const navigate = useNavigate();
   const rows = useMemo(() => lectureRows(events), [events]);
   const hasMainQuiz = rows.some(l => l.mainQuiz);

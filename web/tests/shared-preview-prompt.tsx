@@ -13,7 +13,7 @@ window.fetch = async (input, init) => {
   const url = new URL(String(input), location.origin);
   state.requests.push(`${init?.method || "GET"} ${url.pathname}`);
   let result: object;
-  if (url.pathname === "/api/me") result = { id: "test", isAdmin: !options.has("student"), isApproved: true };
+  if (url.pathname === "/api/me") result = { id: "test", isAdmin: !options.has("student"), canManage: !options.has("student"), isApproved: true };
   else if (url.pathname === "/api/admin/preview-prompt") {
     if (state.fail) return new Response(JSON.stringify({ detail: "저장 서버 오류" }), { status: 500 });
     if (init?.method === "PUT") {

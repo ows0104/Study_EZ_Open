@@ -37,7 +37,7 @@ window.fetch = async (input, init) => {
   const body = init?.body ? JSON.parse(String(init.body)) : {};
   const id = Number(body.reviewToken?.split("-")[1]);
   let result: unknown, status = 200;
-  if (path === "/api/me") result = { id: "student", isAdmin: false };
+  if (path === "/api/me") result = { id: "student", isAdmin: false, canManage: false };
   else if (path.endsWith("/next")) { nextCalls++; result = next(index); }
   else if (path.endsWith("/prepare")) result = answer(id);
   else if (path.endsWith("/prepare-buffer")) {

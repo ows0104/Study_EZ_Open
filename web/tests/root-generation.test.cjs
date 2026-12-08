@@ -20,7 +20,7 @@ test('actual admin UI -> queue -> live worker -> synthetic model child -> atomic
       }
     });
   });
-  await context.route('**/api/me',route=>route.fulfill({json:{id:'admin',email:'admin@example.com',isApproved:true,isAdmin:true}}));
+  await context.route('**/api/me',route=>route.fulfill({json:{id:'admin',email:'admin@example.com',isApproved:true,isAdmin: true, canManage: true}}));
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try{
     await page.goto(url);

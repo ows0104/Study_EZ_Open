@@ -70,7 +70,7 @@ def rows(db: Session, is_admin: bool):
 
 @router.get('/timetable/quiz-publication')
 def read_publication(user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
-    return rows(db, user.is_admin)
+    return rows(db, user.manages)
 
 
 @router.get('/admin/quiz-publication/sources')

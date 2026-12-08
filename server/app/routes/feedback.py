@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser, require_admin, require_approved_user
+from app.auth import CurrentUser, require_platform_admin, require_approved_user
 from app.database import get_db
 from app.models.feedback import SiteFeedback
 from app.models import PreItem
@@ -160,7 +160,7 @@ def _save_feedback(payload: FeedbackIn, message: str, user: CurrentUser, db: Ses
 
 @router.get("/admin/feedback")
 def feedback_board(
-    user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_platform_admin), db: Session = Depends(get_db),
 ) -> list[dict]:
     rows = db.scalars(select(SiteFeedback).order_by(SiteFeedback.id.desc()).limit(200)).all()
     return [{
@@ -173,7 +173,7 @@ def feedback_board(
 @router.patch("/admin/feedback/{feedback_id}")
 def update_feedback(
     feedback_id: int, payload: StatusIn,
-    user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_platform_admin), db: Session = Depends(get_db),
 ) -> dict:
     row = db.get(SiteFeedback, feedback_id)
     if row is None:
@@ -186,7 +186,7 @@ def update_feedback(
 @router.get("/admin/feedback/{feedback_id}/screenshots/{index}")
 def feedback_screenshot(
     feedback_id: int, index: int,
-    user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_platform_admin), db: Session = Depends(get_db),
 ) -> Response:
     row = db.get(SiteFeedback, feedback_id)
     if row is None or index < 0 or index >= len(row.screenshots):

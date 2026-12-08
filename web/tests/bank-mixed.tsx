@@ -30,7 +30,7 @@ window.fetch = async (input, init) => {
   const body = init?.body ? JSON.parse(String(init.body)) : {};
   const run = path.split("/")[4];
   let result: object;
-  if (path === "/api/me") result = { id: "mixed-test", isAdmin: false, isApproved: true };
+  if (path === "/api/me") result = { id: "mixed-test", isAdmin: false, canManage: false, isApproved: true };
   else if (path === "/api/timetable") result = { events: ["first", "second"].map((runId, i) => ({ date: `2026-10-${10 + i}`,
     lectures: [{ subject: "test", runId, title: runId === "first" ? "기전 강의" : "비교 강의", marks: { quiz: true } }] })) };
   else if (path === "/api/bank/batch/next") {

@@ -72,7 +72,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import case, func, select, union
 from sqlalchemy.orm import Session
 
-from app import srs
+from app import cohorts, srs
 from app.auth import CurrentUser, require_admin
 from app.database import get_db
 from app.file_requests import FILE_PURPOSES, request_stats
@@ -358,7 +358,8 @@ def usage(
     }
 
     rows: list[dict[str, Any]] = []
-    for profile in db.scalars(select(Profile)).all():
+    # 자기 학번 사람만. 수는 강의 키로 세므로 세션의 학번 조건이 이미 이 학번의 활동으로 묶는다.
+    for profile in db.scalars(select(Profile).where(cohorts.people(user.cohort, platform=user.is_admin))).all():
         uid = profile.id
         rows.append(
             {
@@ -435,7 +436,7 @@ def usage_detail(
     제목은 비어 있고, 화면은 `run_id` 로 그린다 — 조용히 버리면 받아 간 수가
     요약과 안 맞는다.
     """
-    profile = db.get(Profile, user_id)
+    profile = cohorts.person(db, user_id, user.cohort, platform=user.is_admin)
     if profile is None:
         raise HTTPException(status_code=404, detail="계정을 찾을 수 없습니다.")
 
@@ -654,7 +655,7 @@ def usage_timeline(
     **마지막 시각만 남는 기록**(족보 문항·링크 열기·대화 만들기·링크 저장·메모·자료 요청)은 그 마지막
     시각에 한 건으로만 선다 — 그 전에 몇 번 했는지는 표가 들고 있지 않다. 화면이 이 차이를 적는다.
     """
-    profile = db.get(Profile, user_id)
+    profile = cohorts.person(db, user_id, user.cohort, platform=user.is_admin)
     if profile is None:
         raise HTTPException(status_code=404, detail="계정을 찾을 수 없습니다.")
     if window not in WINDOW_KEYS:

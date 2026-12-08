@@ -48,7 +48,7 @@ export function BankSolve({ base: initialBase, lecture: initialLecture, onFinish
   base: string; lecture: { subject: string; runId: string }; onFinished: (summary: BankSession | null) => void;
   batch?: BatchStudy;
 }) {
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   const [current, setCurrent] = useState<BankNext | null>(null);
   const [transition, setTransition] = useState<BankNext | null>(null);
   const activeLecture = useRef(batch ? batch.resumeLecture ?? null : initialLecture);

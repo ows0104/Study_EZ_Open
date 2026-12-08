@@ -2,14 +2,46 @@
 export type Me = {
   id: string;
   email: string;
+  /**
+   * **플랫폼 관리자인가.** 학번을 가로지르는 일(학번 등록·러너 토큰·운영자 지정·전체 공지·기본 프롬프트·피드백함)을 한다.
+   * Spotter도 `/api/me`의 이 값을 읽으므로 뜻을 넓히지 않는다.
+   */
   isAdmin: boolean;
+  /**
+   * **내 학번을 관리할 수 있는가.** 플랫폼 관리자와 그 학번의 운영자가 참이다.
+   * 화면의 「관리」와 강의 옆 관리 도구는 전부 이것을 본다.
+   */
+  canManage: boolean;
   isApproved: boolean;
+  /** 내 학번. 아직 안 골랐으면 null이고 그때는 어느 학번의 강의도 안 보인다. */
+  cohort: Cohort | null;
+  /** 학번이 둘 이상인가. 하나뿐이면 학번 고르기·학번 이름·학번 관리를 그리지 않는다. */
+  multiCohort: boolean;
+};
+
+/** 학번(cohort). 시간표·강의·자료·공지·관리 화면이 학번마다 따로다. */
+export type Cohort = { id: string; label: string };
+
+/** 관리 화면의 학번 한 줄. 플랫폼 관리자는 전부, 운영자는 자기 학번만 받는다. */
+export type AdminCohort = Cohort & {
+  mine: boolean;
+  people: number;
+  operators: string[];
+  autoMainQuiz: boolean;
+  /** environment = 첫 학번(서버 환경 변수의 토큰), issued = 발급됨, none = 아직 없음. */
+  runnerToken: "environment" | "issued" | "none";
+  runnerSeenAt: string | null;
 };
 
 export type AppUser = {
   id: string;
   email: string;
+  /** 플랫폼 관리자. */
   isAdmin: boolean;
+  /** 이 학번의 운영자. */
+  isOperator: boolean;
+  /** 학번을 아직 안 고른 사람은 null. 승인하면 승인한 사람의 학번으로 들어온다. */
+  cohort: string | null;
   isApproved: boolean;
   createdAt: string | null;
 };

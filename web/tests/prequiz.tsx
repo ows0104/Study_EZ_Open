@@ -42,7 +42,7 @@ window.fetch = async (input, init) => {
     ] } : {}),
   });
   let result: object;
-  if (path === "/api/me") result = { isAdmin: false };
+  if (path === "/api/me") result = { isAdmin: false, canManage: false };
   else if (path === "/api/feedback/prequiz") {
     reports.push(body);
     document.getElementById("requests")!.textContent = JSON.stringify({ grades, reports });

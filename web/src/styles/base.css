@@ -3759,6 +3759,16 @@ button.notice-title:hover:not(:disabled) {
 .settings-page { max-width: 720px; }
 .settings-section { padding: 18px 0; border-top: 1px solid var(--line); }
 .settings-section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+/* 학번 고르기(설정·승인 대기 화면). 학번이 둘 이상일 때만 선다. */
+.cohort-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cohort-picker-row select { min-width: 160px; }
+.gate .cohort-picker { border-top: 0; padding: 4px 0 12px; }
+.admin-cohort { font-size: 14px; font-weight: 400; color: var(--ink-3); }
+/* 학번 표. 칸이 여섯이라 좁히면 「켜짐 — 끄기」가 세 줄로 꺾인다 — 칸은 안 꺾고, 좁은 화면에서는 표를 옆으로 민다. */
+.admin-cohorts { overflow-x: auto; }
+.admin-cohorts .admin-table { width: auto; min-width: 640px; margin-bottom: 14px; }
+.admin-cohorts .admin-table th, .admin-cohorts .admin-table td { white-space: nowrap; padding-right: 18px; }
+.admin-cohorts-actions button { margin-right: 6px; }
 .accent-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
 .accent-option {
   display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 0; padding: 10px 12px; border: 1px solid var(--line);

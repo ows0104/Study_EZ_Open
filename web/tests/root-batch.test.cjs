@@ -40,7 +40,7 @@ async function launch(user){
   const context=await browser.newContext({viewport:{width:1360,height:900},extraHTTPHeaders:{'X-Root-Test-User':user}});
   context.setDefaultTimeout(15000);
   await context.addInitScript(()=>localStorage.setItem('studyez:quiz-timer','off'));
-  await context.route('**/api/me',r=>r.fulfill({json:{id:user,email:user+'@example.com',isApproved:true,isAdmin:false}}));
+  await context.route('**/api/me',r=>r.fulfill({json:{id:user,email:user+'@example.com',isApproved:true,isAdmin: false, canManage: false}}));
   return {browser,page:await context.newPage()};
 }
 

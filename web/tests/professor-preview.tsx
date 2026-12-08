@@ -57,7 +57,7 @@ Object.assign(window, { professorPreviewTest: {
 window.fetch = async (input) => {
   const url = new URL(String(input), location.origin);
   let result: object;
-  if (url.pathname === "/api/me") result = { id: "test", isAdmin: false, isApproved: true };
+  if (url.pathname === "/api/me") result = { id: "test", isAdmin: false, canManage: false, isApproved: true };
   else if (url.pathname === "/api/timetable") result = { events };
   else if (url.pathname === "/api/timetable/study-progress") result = { lectures: [] };
   else if (url.pathname.startsWith("/api/lectures/")) {

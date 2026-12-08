@@ -1,10 +1,12 @@
-"""기본 예습 링크를 만들 때 사용하는 공통 문구. 읽기와 쓰기 모두 관리자 전용."""
+"""기본 예습 링크를 만들 때 사용하는 공통 문구.
+
+모든 학번이 같이 쓰는 한 줄이다. 읽기는 자기 학번의 공통 대화를 만드는 운영자도 하고, 고치기는 플랫폼 관리자만 한다."""
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser, require_admin
+from app.auth import CurrentUser, require_admin, require_platform_admin
 from app.database import get_db
 from app.models import SitePrompt
 
@@ -28,7 +30,7 @@ def read_prompt(
 @router.put("/preview-prompt")
 def write_prompt(
     payload: PromptIn,
-    user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_platform_admin), db: Session = Depends(get_db),
 ) -> dict[str, str]:
     # 한 개의 key에 대해 동시 최초 저장도 원자적으로 처리한다.
     from sqlalchemy.dialects.postgresql import insert as pg_insert

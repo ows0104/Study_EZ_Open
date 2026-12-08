@@ -23,7 +23,7 @@ window.fetch = async (input, init) => {
   const body = init?.body ? JSON.parse(String(init.body)) : {};
   requests.push(path);
   let result: unknown, status = 200;
-  if (path === "/api/me") result = { id: "admin", isAdmin: true, isApproved: true };
+  if (path === "/api/me") result = { id: "admin", isAdmin: true, canManage: true, isApproved: true };
   else if (path === "/api/timetable") result = { events: [] };
   else if (path.endsWith("/next")) result = { question, reviewToken: saved ? "new-token" : "token", preloadSlides: [] };
   else if (path.endsWith("/prepare")) result = { answer: "ANSWER", answerUnits: ["ANSWER"], correctOptionIds: [],

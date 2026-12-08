@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser, require_admin
+from app.auth import CurrentUser, require_platform_admin
 from app.database import get_db
 from app.models import (
     SPOTTER_ALERT_MIN,
@@ -291,7 +291,7 @@ def update_thread(
     kind: str,
     subject: str,
     payload: ThreadPatch,
-    user: CurrentUser = Depends(require_admin),
+    user: CurrentUser = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """결론을 적고 닫는다.
@@ -335,7 +335,7 @@ def list_flagged(
 @router.post("/admin/reports/{question_id}/close")
 def close_question(
     question_id: str,
-    user: CurrentUser = Depends(require_admin),
+    user: CurrentUser = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> dict[str, int]:
     """이 문항에 걸린 제보를 한꺼번에 닫는다.

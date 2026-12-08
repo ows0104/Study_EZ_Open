@@ -57,7 +57,7 @@ export function Quiz({
   const [undoable, setUndoable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
 
   /**
    * 되돌리기가 세운 카드. 순서를 무시하고 이것을 먼저 낸다.

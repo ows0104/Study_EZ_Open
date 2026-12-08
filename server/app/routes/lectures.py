@@ -185,7 +185,7 @@ def read_lecture(
             }
             for asset in assets
         ],
-        "preview": _preview_payload(preview, is_admin=user.is_admin),
+        "preview": _preview_payload(preview, is_admin=user.manages),
         # 내 개인 대화. 남의 것은 절대 안 나간다 — 개인 대화 URL은 만든 계정에서만
         # 열리므로 남에게 주면 죽은 링크이고, 무엇을 물었는지만 새어 나간다.
         "myPreview": (
@@ -208,10 +208,10 @@ def read_lecture(
         "mastery": lecture_masteries(db, user, [(subject, run_id)]).get((subject, run_id)),
         # Quiz Bank 요약(2026-10-04). 학생에게는 관리자가 연 은행만 나간다.
         "bank": quiz_bank.summary(db, lecture, db.get(QuizBank, (lecture.subject, lecture.run_id)),
-                                  is_admin=user.is_admin, user_id=user.id),
+                                  is_admin=user.manages, user_id=user.id),
     }
 
-    if user.is_admin:
+    if user.manages:
         payload["runMeta"] = {
             meta.quiz_kind: {
                 "reviewFlagged": meta.review_flagged,

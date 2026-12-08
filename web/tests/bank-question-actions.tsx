@@ -19,7 +19,7 @@ window.fetch = async (input, init) => {
   const path = new URL(String(input), location.origin).pathname;
   let body: unknown = {};
   let status = 200;
-  if (path.endsWith("/me")) body = { isAdmin: admin, isApproved: true };
+  if (path.endsWith("/me")) body = { isAdmin: admin, canManage: admin, isApproved: true };
   else if (path.endsWith("/timetable")) body = { events: [] };
   else if (path.endsWith("/next")) body = next;
   else if (path.endsWith("/prepare") || path.endsWith("/reveal")) body = personal && personal.answer !== answer.answer

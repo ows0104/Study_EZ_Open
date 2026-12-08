@@ -55,7 +55,7 @@ else localStorage.removeItem("jokbo-run:mix");
 window.fetch = async input => {
   const url = new URL(String(input instanceof Request ? input.url : input), location.origin);
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-  if (url.pathname === "/api/me") return json({ id: "today-fixture", email: "student@example.com", isAdmin: false, isApproved: true });
+  if (url.pathname === "/api/me") return json({ id: "today-fixture", email: "student@example.com", isAdmin: false, canManage: false, isApproved: true });
   if (url.pathname === "/api/timetable") return json({ events });
   if (url.pathname === "/api/root-learning") return scene === "fail" ? json({ detail: "fixture" }, 500) : json({ lectures: catalog });
   if (url.pathname === "/api/me/study-hidden") return json({ keys: [] });

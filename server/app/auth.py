@@ -54,6 +54,10 @@ class CurrentUser:
     `cohort`는 이 사람의 학번이다. 로그인한 사람은 `get_current_user`가 계정의 값을 그대로 싣는다
     (안 골랐으면 None이고 아무 강의도 안 보인다). 기본값이 첫 학번인 것은 학번이 생기기 전에
     쓰인 코드·검사가 이 객체를 직접 만들기 때문이다 — 로그인 경로는 기본값에 기대지 않는다.
+
+    `operates`는 **지금 학번의 운영자**인가다. 운영자는 자기 학번의 관리 화면을 쓴다(`manages`).
+    `is_admin`의 뜻은 그대로 플랫폼 관리자다 — 운영자에게 열 자리만 `manages`를 묻게 했으므로,
+    빠뜨린 자리는 운영자에게 닫힌 채로 남는다(열린 채로 새지 않는다).
     """
 
     id: str
@@ -61,6 +65,12 @@ class CurrentUser:
     is_admin: bool
     apps: dict[str, str] = field(default_factory=dict)
     cohort: str | None = FIRST_COHORT
+    operates: bool = False
+
+    @property
+    def manages(self) -> bool:
+        """지금 학번의 강의·사람·일감을 관리할 수 있나. 플랫폼 관리자이거나 이 학번의 운영자다."""
+        return self.is_admin or self.operates
 
     @property
     def is_approved(self) -> bool:
@@ -139,12 +149,15 @@ def get_current_user(
         profile.email = email
         db.commit()
 
-    apps = {
-        app: role
-        for app, role in db.execute(select(AppGrant.app, AppGrant.role).where(AppGrant.user_id == user_id))
-    }
+    grants = db.execute(select(AppGrant.app, AppGrant.role, AppGrant.cohort).where(AppGrant.user_id == user_id)).all()
+    apps = {app: role for app, role, _ in grants}
+    # 운영자 역할은 그 역할에 적힌 학번 안에서만 선다. 학번은 본인이 바꿀 수 있어서,
+    # 계정의 학번만 보면 옮겨 간 학번의 운영자가 된다. 학번이 안 적힌 admin 역할(옛 줄)은 운영자가 아니다.
+    operates = any(app == APP_STUDYEZ and role == ROLE_ADMIN and scope is not None and scope == profile.cohort
+                   for app, role, scope in grants)
     cohorts.enter(db, profile.cohort)
-    return CurrentUser(id=user_id, email=email, is_admin=profile.is_admin, apps=apps, cohort=profile.cohort)
+    return CurrentUser(id=user_id, email=email, is_admin=profile.is_admin, apps=apps, cohort=profile.cohort,
+                       operates=operates)
 
 
 def require_app(app: str, role: str | None = None) -> Callable[..., CurrentUser]:
@@ -198,16 +211,34 @@ def _enter_cohort(request: Request | None, db: Session, user: CurrentUser) -> No
 
 
 def _admin(user: CurrentUser) -> CurrentUser:
-    if not user.is_admin:
+    if not user.manages:
         raise HTTPException(status_code=403, detail="관리자만 쓸 수 있습니다.")
+    return user
+
+
+def _platform(user: CurrentUser) -> CurrentUser:
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="플랫폼 관리자만 쓸 수 있습니다.")
     return user
 
 
 def require_admin(
     user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db), request: Request = None
 ) -> CurrentUser:
+    """자기 학번의 관리. 플랫폼 관리자와 그 학번 운영자가 지난다.
+
+    여기 걸린 경로는 강의 키·시간표 칸으로 읽고 쓰므로 세션의 학번 조건이 범위를 자기 학번으로 묶는다.
+    학번으로 안 갈리는 것(전체 설정, 다른 앱, 학번 자체)은 `require_platform_admin`에 건다."""
     _enter_cohort(request, db, user)
     return _admin(user)
+
+
+def require_platform_admin(
+    user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db), request: Request = None
+) -> CurrentUser:
+    """학번을 가로지르는 일. 운영자는 못 지난다."""
+    _enter_cohort(request, db, user)
+    return _platform(user)
 
 
 def require_runner(
@@ -227,8 +258,14 @@ def require_runner(
         user = CurrentUser(id="runner", email="", is_admin=True, cohort=FIRST_COHORT)
     elif (cohort := cohorts.of_runner_token(db, token)) is not None:
         # 학번마다 발급한 토큰(`cli cohort-token`). 표에는 해시만 있다.
-        user = CurrentUser(id="runner", email="", is_admin=True, cohort=cohort)
+        # 그 학번의 운영자와 같은 힘이다 — 학번을 가로지르는 일(`require_platform_runner`)은 못 한다.
+        user = CurrentUser(id="runner", email="", is_admin=False, operates=True, cohort=cohort)
     else:
         user = _admin(get_current_user(credentials, db))
     _enter_cohort(request, db, user)
     return user
+
+
+def require_platform_runner(user: CurrentUser = Depends(require_runner)) -> CurrentUser:
+    """학번으로 안 갈리는 것을 밀어 넣는 쪽(Spotter 자료). 첫 학번 러너의 환경 변수 토큰이나 플랫폼 관리자만 지난다."""
+    return _platform(user)

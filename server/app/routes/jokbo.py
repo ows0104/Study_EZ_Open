@@ -82,7 +82,7 @@ def _load_cached(event_id: str) -> dict[str, Any] | None:
 
 
 def _visible(stored: dict[str, Any] | None, user: CurrentUser) -> dict[str, Any]:
-    if stored is None or (stored.get("audience") != "all" and not user.is_admin):
+    if stored is None or (stored.get("audience") != "all" and not user.manages):
         raise HTTPException(status_code=404, detail="이 강의의 족보가 아직 없습니다.")
     return stored
 
@@ -124,7 +124,7 @@ def jokbo_summaries(payload: SummariesIn, user: CurrentUser = Depends(require_ap
         stored = list(pool.map(_load_cached, ids))
     out = []
     for doc in stored:
-        if doc is not None and (doc.get("audience") == "all" or user.is_admin):
+        if doc is not None and (doc.get("audience") == "all" or user.manages):
             out.append(summary_of(doc))
     return {"summaries": out}
 
@@ -379,7 +379,7 @@ def jokbo_wrong_notes(
     for row in rows:
         if row.event_id not in docs:
             stored = _load_cached(row.event_id)
-            docs[row.event_id] = stored if stored and (stored.get("audience") == "all" or user.is_admin) else None
+            docs[row.event_id] = stored if stored and (stored.get("audience") == "all" or user.manages) else None
         stored = docs[row.event_id]
         item = find_item(stored["doc"], row.item_id) if stored else None
         if item is None:

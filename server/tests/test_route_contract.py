@@ -60,6 +60,9 @@ def check_bank_schema_identity():
 # 2026-11-23 에 둘이 늘었다 — `GET …/card-review/count` 와 `GET …/bank-feedback/count`. 관리 화면이 뜰 때
 # 탭 이름 옆 숫자만 읽고 목록은 탭을 열 때 읽게 했다(신고 목록이 Main-Quiz 원본 82 MB를 읽어 화면 전체를 늦췄다).
 # 2026-12-03 에 둘이 늘었다 — `GET`·`PUT /api/me/shortcuts`. 풀이 화면 단축키를 계정마다 저장한다.
+# 2026-12-07 에 여덟이 늘었다 — 학번(`routes/cohorts.py`, docs/changes/2026-12-07-cohort-spaces).
+# 본인이 학번을 고르고(`GET /api/cohorts`, `PUT /api/me/cohort`), 관리 화면이 학번을 보고 열고
+# 이름·러너 토큰·자동 Main-Quiz를 다루며, 플랫폼 관리자가 운영자를 세운다(`PUT …/users/{user_id}/operator`).
 # 2026-10-06: 개인 복습 대화를 예습과 별도로 저장하는 my-review 경로.
 # 2026-11-06: Main Quiz 공통 진입에서 기존 공개·계정·중지 조건을 지키며
 # 검토된 새 자료와 기존 은행을 고르는 읽기 전용 경로 하나를 추가한다.
@@ -138,6 +141,14 @@ GET /api/admin/usage
 GET /api/admin/usage/{user_id}
 GET /api/admin/usage/{user_id}/timeline
 GET /api/admin/users
+PUT /api/admin/users/{user_id}/operator
+GET /api/admin/cohorts
+POST /api/admin/cohorts
+PUT /api/admin/cohorts/{cohort_id}
+POST /api/admin/cohorts/{cohort_id}/runner-token
+PUT /api/admin/cohorts/{cohort_id}/auto-main-quiz
+GET /api/cohorts
+PUT /api/me/cohort
 GET /api/bundles/decks
 GET /api/bundles/decks/{subject}/{run_id}/{kind}
 GET /api/health

@@ -15,7 +15,7 @@ async function screenshot(page,name){if(process.env.ROOT_TEST_OUTPUT){fs.mkdirSy
 
 test('actual API: no textbox, preserved drafts/retries/conflicts, four ratings, PDF page, graph and undo',async()=>{
  const browser=await chromium.launch({headless:true,channel:'chrome'});const context=await contextFor(browser);
- await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin:false}}));
+ await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin: false, canManage: false}}));
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const draft='studyez:root-draft:["","test","demo"]:["v1","task1"]';
  await page.addInitScript(key=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,'retired draft preserved');},draft);
@@ -223,7 +223,7 @@ test('내 중요도: change it while solving, keep it on reload, then 원래대�
 
 test('clicked toggles stay the default after reload: menu collapse and map question/link toggles (2026-11-11)',async()=>{
  const browser=await chromium.launch({headless:true,channel:'chrome'});const context=await contextFor(browser,{extraHTTPHeaders:{'X-Root-Test-User':'prefs-user'}});
- await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin:false}}));
+ await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin: false, canManage: false}}));
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const openMap=async()=>{await page.getByRole('button',{name:'문항 지도',exact:true}).click();await page.getByRole('heading',{name:'문항 지도',exact:true}).waitFor();await page.getByRole('button',{name:'개념 지도',exact:true}).click();await page.getByRole('heading',{name:'개념 지도',exact:true}).waitFor();};
  try{
@@ -276,7 +276,7 @@ test('exclude draws the next question at once while saving is slow, and Z brings
 
 test('Z undoes every reveal and rating step by step from any screen, also after reload (2026-11-11)',async()=>{
  const browser=await chromium.launch({headless:true,channel:'chrome'});const context=await contextFor(browser,{extraHTTPHeaders:{'X-Root-Test-User':'undo-user'}});
- await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin:false}}));
+ await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin: false, canManage: false}}));
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const q=n=>page.getByText(`Synthetic question ${n}?`,{exact:true});
  const answerShown=()=>page.locator('.quiz-grade').count().then(n=>n===4);
@@ -303,7 +303,7 @@ test('Z undoes every reveal and rating step by step from any screen, also after 
 
 test('quiz timer: on by default, Tab pauses, question 0s reveals, answer 40s rates Again, switch off persists',async()=>{
  const browser=await chromium.launch({headless:true,channel:'chrome'});const context=await contextFor(browser,{timer:true,extraHTTPHeaders:{'X-Root-Test-User':'timer-user'}});
- await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin:false}}));
+ await context.route('**/api/me',r=>r.fulfill({json:{id:'a',email:'a@example.com',isApproved:true,isAdmin: false, canManage: false}}));
  const page=await context.newPage(),errors=[],events=[];page.on('pageerror',e=>errors.push(e.message));
  await context.route('**/api/root-learning/sessions/*/events',route=>{events.push(route.request().postDataJSON());return route.continue();});
  await page.clock.install();

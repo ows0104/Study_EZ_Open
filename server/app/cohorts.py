@@ -40,6 +40,8 @@
 from __future__ import annotations
 
 import hashlib
+import re
+import secrets
 from functools import lru_cache
 from typing import Any
 
@@ -49,7 +51,7 @@ from sqlalchemy.orm import Session, with_loader_criteria
 from sqlalchemy.sql.util import find_tables
 
 from app.database import Base
-from app.models import FIRST_COHORT, Cohort, CourseAlias, Lecture, Notice, TimetableEvent
+from app.models import FIRST_COHORT, Cohort, CourseAlias, Lecture, Notice, Profile, TimetableEvent
 from app.naming import nfc
 
 KEY = "cohort"
@@ -111,6 +113,75 @@ def auto_main_quiz(db: Session, cohort: str | None) -> bool:
     if row is None:
         return cohort == FIRST_COHORT
     return bool(row.auto_main_quiz)
+
+
+def people(cohort: str | None, *, platform: bool):
+    """관리 화면에 보일 계정의 조건. 계정 표는 강의 키가 없어 세션 조건이 안 걸린다 — 사람을 읽는 자리가 직접 건다.
+
+    운영자는 자기 학번 사람만 본다. 플랫폼 관리자는 거기에 더해 학번을 아직 안 고른 사람도 본다
+    (그 사람을 들여 줄 사람이 달리 없다). 다른 학번 사람은 플랫폼 관리자도 자기 학번을 바꿔서 본다."""
+    own = Profile.cohort == (cohort or NOBODY)
+    return or_(own, Profile.cohort.is_(None)) if platform else own
+
+
+def person(db: Session, user_id: str, cohort: str | None, *, platform: bool) -> Profile | None:
+    """이 관리자가 다룰 수 있는 계정이면 그 줄, 아니면 None(없는 계정과 같게 답한다)."""
+    return db.scalars(select(Profile).where(Profile.id == user_id, people(cohort, platform=platform))).first()
+
+
+# 학번 키는 시간표 칸 id와 저장소 키 앞에 붙는다. 그래서 영문·숫자뿐이다.
+COHORT_ID = re.compile(r"[A-Za-z0-9]{1,16}")
+
+
+class CohortError(ValueError):
+    """학번을 등록·수정할 수 없다. 메시지는 사람에게 그대로 보인다."""
+
+
+def listed(db: Session) -> list[Cohort]:
+    return list(db.scalars(select(Cohort).order_by(Cohort.created_at, Cohort.id)))
+
+
+def _row(db: Session, cohort: str) -> Cohort:
+    row = db.get(Cohort, cohort)
+    if row is None:
+        raise CohortError(f"학번 '{cohort}'이 없습니다. 먼저 등록하세요.")
+    return row
+
+
+def register(db: Session, cohort: str, label: str) -> Cohort:
+    """학번 한 줄. 자동 Main-Quiz는 꺼진 채 시작한다. 시간표·러너 토큰·운영자는 따로 넣는다. commit은 부르는 쪽이 한다."""
+    if not COHORT_ID.fullmatch(cohort):
+        raise CohortError("학번은 영문·숫자 16자까지입니다(시간표 칸 id 앞에 붙는다).")
+    if db.get(Cohort, cohort) is not None:
+        raise CohortError(f"학번 '{cohort}'은 이미 있습니다.")
+    row = Cohort(id=cohort, label=label.strip() or cohort)
+    db.add(row)
+    return row
+
+
+def issue_runner_token(db: Session, cohort: str) -> tuple[str, bool]:
+    """그 학번의 러너 토큰을 새로 낸다. 표에는 해시만 두므로 값은 이 반환값으로 한 번만 나간다.
+
+    돌려주는 것: (토큰, 앞의 토큰을 바꿨나). 다시 내면 앞의 토큰은 죽는다. commit은 부르는 쪽이 한다."""
+    row = _row(db, cohort)
+    replaced = row.runner_token_hash is not None
+    token = secrets.token_urlsafe(32)
+    row.runner_token_hash = token_hash(token)
+    return token, replaced
+
+
+def set_auto_main_quiz(db: Session, cohort: str, on: bool) -> Cohort:
+    row = _row(db, cohort)
+    row.auto_main_quiz = bool(on)
+    return row
+
+
+def rename(db: Session, cohort: str, label: str) -> Cohort:
+    row = _row(db, cohort)
+    if not label.strip():
+        raise CohortError("학번 이름이 비어 있습니다.")
+    row.label = label.strip()
+    return row
 
 
 @lru_cache(maxsize=64)

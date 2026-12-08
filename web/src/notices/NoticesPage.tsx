@@ -11,7 +11,14 @@ import { markNoticeSeen } from "./seen";
  * 탭들은 파이프라인을 돌리는 자리이고, 공지는 쓴 것이 학생에게 어떻게 보이는지를
  * 그 자리에서 보는 편이 낫다.
  */
-export function NoticesPage({ isAdmin, onSeen }: { isAdmin: boolean; onSeen: (latest: number) => void }) {
+export function NoticesPage({ isAdmin, canWriteEveryCohort = false, canEditEveryCohort = false, onSeen }: {
+  isAdmin: boolean;
+  /** 「모든 학번에」를 고를 수 있나. 플랫폼 관리자이고 학번이 둘 이상일 때다. */
+  canWriteEveryCohort?: boolean;
+  /** 전체 공지를 고치고 지울 수 있나. 운영자는 자기 학번의 공지만 다룬다. */
+  canEditEveryCohort?: boolean;
+  onSeen: (latest: number) => void;
+}) {
   const [notices, setNotices] = useState<Notice[] | null>(null);
   const [error, setError] = useState("");
   // 펼친 공지. 처음에는 맨 위 하나만 편다 — 들어온 이유가 대개 그 글이다.
@@ -69,6 +76,7 @@ export function NoticesPage({ isAdmin, onSeen }: { isAdmin: boolean; onSeen: (la
 
       {editing === 0 ? (
         <NoticeEditor
+          canWriteEveryCohort={canWriteEveryCohort}
           onCancel={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);
@@ -89,6 +97,7 @@ export function NoticesPage({ isAdmin, onSeen }: { isAdmin: boolean; onSeen: (la
               <li key={notice.id}>
                 <NoticeEditor
                   notice={notice}
+                  canWriteEveryCohort={canWriteEveryCohort}
                   onCancel={() => setEditing(null)}
                   onSaved={() => {
                     setEditing(null);
@@ -104,13 +113,14 @@ export function NoticesPage({ isAdmin, onSeen }: { isAdmin: boolean; onSeen: (la
                   onClick={() => toggle(notice.id)}
                 >
                   {notice.pinned ? <span className="badge">고정</span> : null}
+                  {canWriteEveryCohort && notice.everyCohort ? <span className="badge">모든 학번</span> : null}
                   <strong>{notice.title}</strong>
                   <time>{dateLabel(notice.createdAt)}</time>
                 </button>
                 {open.has(notice.id) ? (
                   <div className="notice-body">
                     {notice.body ? <NoticeText text={notice.body} /> : null}
-                    {isAdmin ? (
+                    {isAdmin && (!notice.everyCohort || canEditEveryCohort) ? (
                       <div className="notice-admin">
                         {edited(notice) ? <small>고친 때 {dateLabel(notice.updatedAt)}</small> : null}
                         <button onClick={() => setEditing(notice.id)}>고치기</button>
@@ -130,16 +140,20 @@ export function NoticesPage({ isAdmin, onSeen }: { isAdmin: boolean; onSeen: (la
 
 function NoticeEditor({
   notice,
+  canWriteEveryCohort,
   onCancel,
   onSaved,
 }: {
   notice?: Notice;
+  canWriteEveryCohort: boolean;
   onCancel: () => void;
   onSaved: (saved: Notice) => void;
 }) {
   const [title, setTitle] = useState(notice?.title ?? "");
   const [body, setBody] = useState(notice?.body ?? "");
   const [pinned, setPinned] = useState(notice?.pinned ?? false);
+  // 새 공지는 내 학번에만 선다. 모든 학번에 올리려면 골라야 한다.
+  const [everyCohort, setEveryCohort] = useState(notice?.everyCohort ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -149,7 +163,8 @@ function NoticeEditor({
     try {
       const saved = await api<Notice>(notice ? `/api/admin/notices/${notice.id}` : "/api/admin/notices", {
         method: notice ? "PUT" : "POST",
-        body: JSON.stringify({ title, body, pinned }),
+        // 범위를 안 보내면 서버가 새 공지는 내 학번에, 고치는 공지는 지금 범위 그대로 둔다.
+        body: JSON.stringify({ title, body, pinned, ...(canWriteEveryCohort ? { everyCohort } : {}) }),
       });
       onSaved(saved);
     } catch (cause) {
@@ -186,6 +201,12 @@ function NoticeEditor({
           <input type="checkbox" checked={pinned} onChange={(event) => setPinned(event.target.checked)} />
           맨 위에 고정
         </label>
+        {canWriteEveryCohort ? (
+          <label className="notice-pin">
+            <input type="checkbox" checked={everyCohort} onChange={(event) => setEveryCohort(event.target.checked)} />
+            모든 학번에
+          </label>
+        ) : null}
         <button type="button" onClick={onCancel} disabled={saving}>
           취소
         </button>

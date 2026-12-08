@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, get_current_user, require_approved_user
@@ -27,10 +28,15 @@ def read_me(user: CurrentUser = Depends(get_current_user), db: Session = Depends
     return {
         "id": user.id,
         "email": user.email,
+        # isAdmin은 플랫폼 관리자다(학번을 가로지르는 것). Spotter 화면도 이 값을 읽으므로 뜻을 넓히지 않는다.
+        # 화면의 「관리」는 canManage를 본다 — 플랫폼 관리자와 내 학번의 운영자가 참이다.
         "isAdmin": user.is_admin,
+        "canManage": user.manages,
         "isApproved": user.is_approved,
         # 학번. 안 골랐으면 null이고 그때는 어느 학번의 강의도 안 보인다.
         "cohort": {"id": cohort.id, "label": cohort.label or cohort.id} if cohort else None,
+        # 학번이 둘 이상인가. 하나뿐인 동안 화면은 학번 고르기·학번 이름·학번 관리를 그리지 않는다.
+        "multiCohort": (db.scalar(select(func.count()).select_from(Cohort)) or 0) > 1,
     }
 
 

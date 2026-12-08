@@ -101,7 +101,7 @@ export function CalendarPage() {
   const info = useMemo(() => displayInfo(events ?? []), [events]);
   const opened = entries.find(entry => entry.id === params.get("event")) ?? null;
   const { plan: todayPlan, loading: planLoading } = useTodayPlan();
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   // 「이번 블럭 예습 링크 만들기」를 연 블럭(관리자). 연 동안은 주를 넘겨도 그 블럭을 쥔다.
   const [batchBlock, setBatchBlock] = useState("");
 

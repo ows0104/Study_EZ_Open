@@ -41,7 +41,7 @@ window.fetch = async (input, init) => {
   const url = new URL(String(input), location.origin);
   const path = decodeURIComponent(url.pathname);
   let result: object;
-  if (path === "/api/me") result = { id: "management-test", isAdmin: !options.has("student"), isApproved: true };
+  if (path === "/api/me") result = { id: "management-test", isAdmin: !options.has("student"), canManage: !options.has("student"), isApproved: true };
   else if (path === "/api/timetable/quiz-publication") result = { lectures: Array.from({ length: 10 }, (_, i) => ({
     subject: "약리학", runId: String(i), title: `강의 ${i}`, shareUrl: i === 0 ? "https://chatgpt.com/share/test" : "",
     responseSource: i === 0 && options.has("manual") ? "manual" : "link",

@@ -51,7 +51,7 @@ function LegacyBankStudyPage() {
   const [solving, setSolving] = useState(false);
   const [finished, setFinished] = useState<BankSession | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const admin = useMe()?.isAdmin;
+  const admin = useMe()?.canManage;
   const restore = useCallback(() => { setFinished(null); setSolving(true); }, []);
   const { undo, undoBusy } = useBankUndo(base, info?.undoToken, restore, setUndoError, solving);
   useSolvingChrome(solving);

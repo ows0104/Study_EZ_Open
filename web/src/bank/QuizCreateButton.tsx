@@ -8,7 +8,7 @@ import { loadLatestBankPrompt } from "./prompt";
 
 /** A human click prepares the latest prompt and attachments; sending stays manual. */
 export function QuizCreateButton({ runId, title }: { runId: string; title: string }) {
-  const isAdmin = Boolean(useMe()?.isAdmin);
+  const isAdmin = Boolean(useMe()?.canManage);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");

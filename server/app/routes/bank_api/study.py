@@ -634,7 +634,7 @@ def _batch_entries(payload: BatchIn, user: CurrentUser, db: Session) -> list[dic
         if key not in by_key:
             raise HTTPException(404, "선택한 강의를 찾을 수 없습니다.")
         lecture, row, state_row = by_key[key]
-        if row is None or not user.is_admin and not row.open_to_students:
+        if row is None or not user.manages and not row.open_to_students:
             raise HTTPException(404, "선택한 강의에 공개된 문제은행이 없습니다.")
         bank = _study_bank(db, row, user)
         state = state_row.state if state_row and state_row.build_id == row.build_id else engine.empty_state()

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ACCENTS, loadAccent, saveAccent, type AccentId } from "../theme";
 import { useStartScreen, type StartScreen } from "../today/startScreen";
+import { useMe } from "../useMe";
+import { CohortPicker } from "./CohortPicker";
 import "../today/today.css";
 
 const START_SCREENS: { id: StartScreen; name: string; sub: string }[] = [
@@ -12,6 +14,7 @@ const START_SCREENS: { id: StartScreen; name: string; sub: string }[] = [
 export function SettingsPage({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const [accent, setAccent] = useState<AccentId>(loadAccent);
   const [start, setStart] = useStartScreen();
+  const me = useMe();
   return (
     <div className="settings-page">
       <header className="page-head">
@@ -58,6 +61,9 @@ export function SettingsPage({ email, onSignOut }: { email: string; onSignOut: (
           ))}
         </div>
       </section>
+
+      {/* 학번이 둘 이상일 때만 선다(CohortPicker). */}
+      {me ? <CohortPicker current={me.cohort} heading="학번" /> : null}
 
       <section className="settings-section">
         <h2>계정</h2>

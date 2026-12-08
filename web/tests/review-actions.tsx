@@ -16,7 +16,7 @@ const prompts: Record<string, string> = {};
 window.fetch = async (input, init) => {
   const path = new URL(String(input), location.origin).pathname;
   let payload: object = {};
-  if (path.endsWith("/me")) payload = { isAdmin: admin, isApproved: true };
+  if (path.endsWith("/me")) payload = { isAdmin: admin, canManage: admin, isApproved: true };
   else if (path.endsWith("/preview-prompt") || path.endsWith("/review-prompt")) {
     if (init?.method === "PUT") prompts[path] = JSON.parse(String(init.body)).prompt;
     payload = { prompt: prompts[path] ?? "" };

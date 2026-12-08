@@ -27,7 +27,7 @@ export function BankStart({ base, info, finished, lecture, onStarted, onUndo, un
   const [size, setSize] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const admin = useMe()?.isAdmin;
+  const admin = useMe()?.canManage;
 
   async function start() {
     setBusy(true);

@@ -50,7 +50,7 @@ def read_bank(subject: str, run_id: str, user: CurrentUser = Depends(require_app
               db: Session = Depends(get_db), target: int = Query(90, ge=50, le=100)) -> dict[str, Any]:
     lecture = lecture_or_404(db, subject, run_id)
     row = _bank_or_404(db, lecture, user)
-    out = {"summary": summary(db, lecture, row, is_admin=user.is_admin, user_id=user.id), "examDate": exam_date_for(db, lecture),
+    out = {"summary": summary(db, lecture, row, is_admin=user.manages, user_id=user.id), "examDate": exam_date_for(db, lecture),
            "sizes": engine.DEFAULT["session"]["sizes"], "defaultSize": engine.DEFAULT["session"]["defaultSize"],
            "session": None, "previousSessions": [], "conceptMap": [], "mastery": None, "undoToken": None}
     if bank_usable(row.bank, row.validation):
@@ -71,7 +71,7 @@ def read_bank(subject: str, run_id: str, user: CurrentUser = Depends(require_app
             out["undoToken"] = undo_token(state.state)
         # 개념 지도는 첫 회차 전에도 그린다 — 숙련도가 다 0인 지도가 「무엇을 공부할지」의 답이다.
         out["conceptMap"] = engine.concept_map(bank, current, now=now)
-        out["mastery"] = for_bank(row, state, is_admin=user.is_admin, now=now, bank=bank)
+        out["mastery"] = for_bank(row, state, is_admin=user.manages, now=now, bank=bank)
         out["lectureGoal"] = lecture_goal(bank, current, lecture.title, now)
     return out
 
