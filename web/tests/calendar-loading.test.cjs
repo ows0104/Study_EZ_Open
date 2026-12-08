@@ -40,12 +40,13 @@ test('startup loads metadata first; learning follows for the visible range; bund
     await page.getByRole('button', { name: '이전', exact: true }).click();
     await page.getByRole('button', { name: /시간표 강의 0/ }).click();
     await page.getByRole('heading', { name: '시간표 강의 0', exact: true }).waitFor();
-    // 2026-12-08: 관리 도구는 패널 맨 위 「관리자」 접힘 안(만들기 셋), 강의 정보는 「더 보기」 안 「강의 정보」 접힘 안이다.
-    await page.getByText('관리자', { exact: true }).click();
-    await page.getByRole('heading', { name: '복습 퀴즈 만들기', exact: true }).waitFor();
-    await page.getByRole('heading', { name: '예습 퀴즈 만들기', exact: true }).waitFor();
+    // 2026-12-08(panel-make-buttons): 관리자 묶음은 없다. 관리자에게는 예습 대화·예습 퀴즈·복습 퀴즈 줄 단추 오른쪽에 점선 「만들기」가 선다.
+    // 강의 정보는 「더 보기」 밖 본문에 접혀 있다.
+    assert.equal(await page.getByText('관리자', { exact: true }).count(), 0);
+    await page.locator('.step-make').first().waitFor();
+    assert.equal(await page.locator('.step-make').count() >= 3, true);
     assert((await requests()).some(r => r === '/api/lectures/subject/run-0'));
-    await page.getByText('더 보기', { exact: true }).click();
+    assert.equal(await page.locator('.panel-more .panel-info-fold').count(), 0);
     await page.getByText('강의 정보', { exact: true }).click();
     await page.getByRole('link', { name: '강의 화면 전체 보기 →', exact: true }).waitFor();
     assert.equal(await page.getByText(/덱 받기|덱 다운로드/).count(), 0);
@@ -111,6 +112,9 @@ for (const [query, read] of [['share', 'https://chatgpt.com/share/common-0'], ['
       assert.equal(await readLink.getAttribute('href'), read);
       assert.equal(await page.getByRole('link', { name: '공통 대화 ↗' }).count(), 0);
       assert.equal(await page.getByRole('button', { name: '개인 대화 만들기' }).count(), 0);
+      // 학생에게는 만들기 단추도, 더 보기의 예습 대화 만들기·고치기도 없다(2026-12-08).
+      assert.equal(await page.locator('.step-make').count(), 0);
+      assert.equal(await page.getByText('예습 대화 만들기 · 고치기').count(), 0);
     } finally { await browser.close(); }
   });
 }

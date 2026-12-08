@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-08-panel-make-buttons",
+  "title": "강의 패널 만들기 단추를 단계 줄로·관리자 묶음 제거·예습 대화 도구 제거·강의 정보 더 보기 밖으로",
+  "area": "site",
+  "created_at": "2026-12-08T07:30:00+00:00",
+  "required_checks": [
+    "web"
+  ],
+  "approvals": {},
+  "checks": [],
+  "review": null,
+  "lifecycle": {
+    "status": "review",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-08T07:30:00+00:00"
+}

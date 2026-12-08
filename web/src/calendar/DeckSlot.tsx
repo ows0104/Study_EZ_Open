@@ -520,3 +520,89 @@ function DeckAction({
     />
   );
 }
+
+/**
+ * 강의 패널 「예습 퀴즈」 줄의 관리자 「만들기」(2026-12-08 사용자 「관리자 세션 그냥 없애고 … 퀴즈 … 오른쪽에 만들기 버튼」).
+ * `DeckMake`와 같은 일감(`prequiz-job?kind=`)을 걸고 읽는다. 받는 칸은 없다(같은 날 「덱 받기는 이제 모두 없애기」).
+ * 단추 글이 상태다 — 만들기 · 다시 만들기 · 대기/만드는 중/멈춤 등(`jobShort`). 긴 사정은 title과 아래 한 줄이 말한다.
+ */
+export function DeckMakeButton({
+  kind,
+  label,
+  made,
+  lecture,
+  blocked,
+}: {
+  kind: DeckKind;
+  label: string;
+  /** 이미 만들어진 편인가. 그러면 「다시 만들기」이고 누르면 묻는다. */
+  made: boolean;
+  lecture: LectureRef;
+  blocked?: DeckBlocked;
+}) {
+  const base = `/api/admin/lectures/${encodeURIComponent(lecture.subject)}/${encodeURIComponent(lecture.runId)}`;
+  const [job, setJob] = useState<PrequizJob | null>(null);
+  const [runner, setRunner] = useState<RunnerBeat | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [askingRemake, setAskingRemake] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    api<{ job: PrequizJob | null; runner: RunnerBeat | null }>(`${base}/prequiz-job?kind=${kind}`)
+      .then((answer) => { setJob(answer.job); setRunner(answer.runner); })
+      .catch(() => {});
+  }, [base, kind]);
+  useEffect(load, [load]);
+  const open = jobMoving(job);
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setInterval(load, 10_000);
+    return () => window.clearInterval(timer);
+  }, [open, load]);
+  // 끝나면 강의 상세를 다시 읽는다(「풀기」가 열리고 이 단추가 「다시 만들기」로 바뀐다).
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open && job?.state === "done") bumpPreviewVersion();
+    wasOpen.current = open;
+  }, [open, job?.state]);
+
+  async function ask(force: boolean) {
+    setAsking(true);
+    setError("");
+    try {
+      const answer = await api<{ job: PrequizJob }>(`${base}/prequiz-job?kind=${kind}`, {
+        method: "POST",
+        body: force ? JSON.stringify({ force: true }) : undefined,
+      });
+      setJob(answer.job);
+      if (force && !answer.job.force) setError("이미 만드는 중이라 이번 판에는 안 걸립니다. 끝난 뒤에 다시 눌러 주세요.");
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  const text = asking ? "맡기는 중…" : open && job ? jobShort(job, runner) : job?.state === "held" ? "지금 만들기" : made ? "다시 만들기" : "만들기";
+  const line = job && (open || job.state === "held") ? `${label} — ${jobLine(job, runner)}` : "";
+  const failed = job?.state === "failed" && !(made && !job.force) ? job.message : "";
+  return (
+    <>
+      <button type="button" className="step-make" disabled={asking || open || Boolean(blocked)}
+        title={blocked ? blocked.why : line || `${label} ${made ? "다시 만들기" : "만들기"} (관리자)`}
+        onClick={() => (made ? setAskingRemake(true) : void ask(false))}>
+        {blocked ? blocked.short : text}
+      </button>
+      {askingRemake ? (
+        <RemakeConfirm
+          message={REMAKE_MESSAGE[kind]}
+          confirm="다시 만들기"
+          onConfirm={() => { setAskingRemake(false); void ask(true); }}
+          onCancel={() => setAskingRemake(false)}
+        />
+      ) : null}
+      {line ? <p className="step-make-note">{line}</p> : null}
+      {failed || error ? <p className="step-make-note is-error">{error || failed}</p> : null}
+    </>
+  );
+}

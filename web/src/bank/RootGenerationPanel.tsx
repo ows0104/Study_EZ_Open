@@ -19,7 +19,9 @@ type Generation={id:string;requestId?:string;state:string;stage:string;message:s
     examPointAdditions?:{question_id:string;question:string}[];
     issues:string[];questionNotes:{source:string;question_id:string;verdict:string;note:string}[];
     coverage:{point_id:string;status:string;reason:string}[]}|null};
-type Props={subject:string;runId:string;onPublished?:()=>void};
+// compact: 강의 패널 「복습 퀴즈」 줄의 관리자 「만들기」 단추 하나(2026-12-08 사용자 「관리자 세션 그냥 없애고 … 복습 퀴즈도 마찬가지로」).
+// 학생 공개로 게시된 강의에는 서지 않는다(만들 것이 없다). 이어 하기·새로 출제 이유 칸은 필요할 때만 줄 아래에. 「족보 빼고」는 Main-Quiz 화면에만.
+type Props={subject:string;runId:string;onPublished?:()=>void;compact?:boolean};
 // The click is this lecture's approval to send its sources to Codex CLI and, once validated, to publish (2026-11-09).
 // 2026-11-11 사용자 「예습퀴즈처럼 다 빼고 버튼 하나만 남겨줘. 선택지는 지금 가장 최신 파이프라인으로. 기본 학생 공개.
 // 체크하면 학생 비공개.」 (docs/changes/2026-11-11-main-quiz-one-button): a new request is always the newest pipeline,
@@ -36,7 +38,7 @@ const MAP_TREES=['map-tree/1','map-tree/2','map-tree/3',LEAN,V6];
 export function RootGenerationPanel(props:Props) {
   return <GenerationPanel key={props.subject+'/'+props.runId} {...props}/>;
 }
-function GenerationPanel({subject,runId,onPublished}:Props) {
+function GenerationPanel({subject,runId,onPublished,compact=false}:Props) {
   const base=`/api/admin/root-learning/lectures/${encodeURIComponent(subject)}/${encodeURIComponent(runId)}/generation`;
   // 「족보 빼고 출제」(docs/changes/2026-12-04-main-quiz-notes-only): v6 요청에서만. 등록된 족보는 그대로 두고 올해 필기만 보낸다.
   const [notesOnly,setNotesOnly]=useState(false);
@@ -90,6 +92,18 @@ function GenerationPanel({subject,runId,onPublished}:Props) {
   // 학생 공개로 게시된 판이 있으면 서버가 새 요청을 거절한다 — 단추를 미리 잠근다. 비공개 시범 판 뒤에는 새로 요청할 수 있다.
   const published=!!job?.published&&!job.privatePilot;
   const label=busy?'요청 중…':published?'게시됨':job?.state==='queued'&&pending?'러너 대기':pending?'만드는 중…':resumable?'이어서 만들기':'만들기';
+  if(compact){
+    if(published)return null;
+    const short=busy?'요청 중…':job?.state==='queued'&&pending?'러너 대기':pending?'만드는 중…':resumable?'이어서 만들기':'만들기';
+    return <>
+      <button type="button" className="step-make" title={job&&!published?job.stage||job.message||'복습 퀴즈 만들기 (관리자)':'복습 퀴즈 만들기 · v6 · 학생 공개 (관리자)'}
+        disabled={!loaded&&!error||busy||pending||needsReason&&!reason.trim()}
+        onClick={()=>{if(!loaded){setError('');setLoadVersion(v=>v+1);}else void send(resumable?'resume':'new');}}>{loaded?short:error?'다시 확인':'확인 중…'}</button>
+      {restartable&&<button type="button" className="step-make" disabled={busy||!reason.trim()} onClick={()=>void send('restart')}>새로 출제</button>}
+      {needsReason&&<input className="step-make-reason" aria-label="이어 하기 이유" placeholder="이어 하기·새로 출제 이유" value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/>}
+      {error&&<p className="step-make-note is-error" role="alert">{error}</p>}
+    </>;
+  }
   return <section className="root-card root-generation" aria-label="복습 퀴즈 만들기"><h3>복습 퀴즈 만들기</h3>
     {needsReason&&<label>이유 (이어 하기·새로 출제 모두 이유가 있을 때만 다시 돕니다)<input aria-label="이어 하기 이유" value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></label>}
     <div className="root-generation-action">

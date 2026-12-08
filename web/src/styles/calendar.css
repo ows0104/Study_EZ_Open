@@ -2400,19 +2400,20 @@ button.event-panel-note:hover {
 .ghost-button { min-height: 0; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font-size: 13px; color: var(--ink-2); cursor: pointer; }
 .ghost-button:hover { background: var(--hover); color: var(--ink); }
 
-/* 관리자 묶음은 제목 바로 아래, 접어서(2026-12-08-admin-panel-tidy). 학습 단계와 점선 한 줄로 가른다. */
-.event-panel-admin { margin: 6px 0 12px; padding-bottom: 6px; border-bottom: 1px dashed var(--line-strong); }
-.event-panel-admin > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-size: 12.5px; font-weight: 600; color: var(--ink-3); padding: 4px 0; }
-.event-panel-admin > summary::-webkit-details-marker { display: none; }
-.event-panel-admin > summary::before { content: "▸"; font-size: 11px; }
-.event-panel-admin[open] > summary::before { content: "▾"; }
-.event-panel-admin-body { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 6px; }
-.event-panel-admin-body > .step-tools { margin-top: 0; }
-.event-panel-admin-body > .root-generation { margin: 0; padding: 10px 10px 4px; border: 0; border-radius: 10px; background: var(--surface-2); }
-.event-panel-admin-body > .root-generation h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
-.event-panel-admin-body > .root-generation .root-generation-action { margin: 0 0 6px; }
-.event-panel-admin-body > .root-generation label { margin: 6px 0; font-size: 13px; }
-/* 「더 보기」 안의 강의 정보 접기 — 학생에게도 선다. */
+/* 관리자의 「만들기」는 단계 줄 단추 오른쪽에 작게(2026-12-08-panel-make-buttons). 점선 테두리가 「관리자만 보는 것」을 말한다. */
+.step-row > .step-make {
+  box-sizing: border-box; height: 34px; margin: 0; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 9px;
+  background: none; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.step-row > .step-make:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.step-row > .step-make:disabled { color: var(--ink-3); cursor: default; }
+.step-row > .step-make-reason { flex: 1 0 100%; box-sizing: border-box; height: 32px; margin: 6px 0 0; padding: 0 8px; font-size: 12.5px; }
+.step-row > .step-make-note { flex: 1 0 100%; margin: 4px 0 0; text-align: right; color: var(--ink-3); font-size: 12px; }
+.step-row > .step-make-note.is-error { color: var(--warn); }
+.step-row > .panel-confirm { flex: 1 0 100%; margin-top: 6px; }
+/* 줄 아래 붙는 것(사정 한 줄·이유 칸·확인)은 단추 열 폭을 넓히지 않는다 — 넓히면 왼쪽 단계 이름이 세로로 눌린다. */
+.step-row > .step-make-note, .step-row > .step-make-reason, .step-row > .panel-confirm { contain: inline-size; }
+/* 강의 정보 접기 — 학생에게도 선다. 기본은 「더 보기」 밖 본문. */
 .panel-info-fold { margin: 0 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .panel-info-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 2px 0 6px; }
 .panel-info-fold .event-panel-notes { margin-top: 2px; }
