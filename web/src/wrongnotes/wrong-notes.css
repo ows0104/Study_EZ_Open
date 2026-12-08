@@ -104,3 +104,7 @@
   .wn-head-actions{width:100%}.wn-head-actions>*{flex:1 1 auto;justify-content:center}
   .wn .jokbo-star-label{display:none}
 }
+
+/* 블럭 드롭다운(2026-12-08-wrongnote-block, bank/BlockPicker.tsx). 제목 바로 옆, 메뉴는 왼쪽에 맞춘다. */
+.wn-title{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.wn-block .block-menu{left:0;right:auto}

@@ -16,6 +16,7 @@ import { useQuizPublication } from "./useQuizPublication";
 import { QuizPublicationCell } from "./QuizPublicationCell";
 import { currentStudyBlock, studyBlockKey, studyBlockNames, studyCourseOf } from "./studyBlocks";
 import { useStudyCourse } from "./useStudyCourse";
+import { BlockPicker, OTHER_BLOCK, blocksOf, nextBlockOf, shortDate } from "./BlockPicker";
 import "./overview.css";
 import { useOptionalExclusion } from "./optionalExclusion";
 import { rootRate, useRootSummaries } from "./useRootCatalog";
@@ -63,7 +64,7 @@ export type StudyLecture = Pick<LectureRef, "subject" | "runId" | "title" | "ban
   sources?: (PreviewSource | null | undefined)[];
 };
 
-const OTHER = "기타 강의";
+const OTHER = OTHER_BLOCK;
 
 export function lectureRows(events: TimetableEvent[]): StudyLecture[] {
   const rows = new Map<string, StudyLecture>();
@@ -115,35 +116,6 @@ function rateBand(score: number) {
   if (score < 50) return "is-band2";
   if (score < 75) return "is-band3";
   return "is-band4";
-}
-
-const shortDate = (date: string) => date.slice(5).replace("-", ".");
-
-type Block = { name: string; start: string; end: string };
-
-function BlockPicker({ blocks, value, current, next, onChange }: {
-  blocks: Block[]; value: string; current: string; next: string; onChange: (name: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const mark = (name: string) => name === current ? <span className="block-now">이번 블럭</span>
-    : name === next ? <span className="block-now is-next">다음 블럭</span> : null;
-  return <div className="block-picker">
-    <button type="button" className="pill-button block-picker-button" data-block={value} aria-expanded={open} aria-haspopup="listbox"
-      onClick={() => setOpen(old => !old)}>
-      <span className="block-picker-label">블럭</span>{value || "—"}{mark(value)}<Icon.chevronDown />
-    </button>
-    {open ? <>
-      <div className="block-scrim" onClick={() => setOpen(false)} />
-      <div className="block-menu" role="listbox" aria-label="블럭"
-        onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>
-        {blocks.map(b => <button type="button" key={b.name} role="option" aria-selected={b.name === value}
-          onClick={() => { onChange(b.name); setOpen(false); }}>
-          <span className="block-menu-text"><b>{b.name}{mark(b.name)}</b><small>{shortDate(b.start)} – {shortDate(b.end)}</small></span>
-          {b.name === value ? <Icon.check /> : null}
-        </button>)}
-      </div>
-    </> : null}
-  </div>;
 }
 
 function Check({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: (checked: boolean) => void }) {
@@ -205,17 +177,8 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
   const hidden = new Set(hiddenKeys);
   const isHidden = (l: StudyLecture) => hidden.has(l.key) || Boolean(l.eventKey && hidden.has(l.eventKey));
 
-  const blocks = useMemo(() => {
-    const out = new Map<string, Block>();
-    for (const l of rows) {
-      const b = out.get(l.course);
-      if (!b) out.set(l.course, { name: l.course, start: l.date, end: l.date });
-      else { if (l.date < b.start) b.start = l.date; if (l.date > b.end) b.end = l.date; }
-    }
-    return [...out.values()].sort((a, b) => Number(a.name === OTHER) - Number(b.name === OTHER) || a.start.localeCompare(b.start));
-  }, [rows]);
-  const currentIndex = blocks.findIndex(b => b.name === automatic);
-  const nextBlock = currentIndex >= 0 ? blocks.slice(currentIndex + 1).find(b => b.name !== OTHER)?.name ?? "" : "";
+  const blocks = useMemo(() => blocksOf(rows), [rows]);
+  const nextBlock = nextBlockOf(blocks, automatic);
   const block = blocks.find(b => b.name === course);
 
   const inCourse = rows.filter(l => !course || l.course === course);

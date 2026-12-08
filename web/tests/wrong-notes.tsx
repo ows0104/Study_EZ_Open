@@ -1,5 +1,6 @@
 /** 오답노트 개편(2026-12-08-wrong-notes-redesign): 족보·퀴즈 스위치, 강의 체크 드롭다운, 별표만, X(처음만 알림)·다시 담기,
  *  퀴즈 카드의 정답 보기·선지 보기·객관식 스위치·근거 슬라이드 접힘, 「퀴즈로 풀기」 주소와 족보 오답 풀기 시작 화면.
+ *  블럭 드롭다운(2026-12-08-wrongnote-block): 들어올 때 이번 블럭만 묻고, 다른 블럭은 고를 때 묻는다.
  *  `?stay=1`이면 검사를 돌리지 않고 화면만 띄운다(눈으로 볼 때). */
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -50,6 +51,8 @@ const jokboItems = [
   entry("E1", "3", "지혈과 혈전", "2026-11-03", item("A2", 7, "1차 지혈에 해당하지 않는 것은?"), "mid", false, 0),
   entry("E2", "5", "항응고제", "2026-11-05", item("B1", 21, "미분획 헤파린의 해독제는?"), "high", false, 1),
 ];
+// 지난 블럭(심혈관)의 오답. 처음에는 묻지도 않는다.
+const oldJokbo = entry("E0", "2", "심장 주기", "2026-10-06", item("C1", 4, "등용적 수축기에 열려 있는 판막은?"), "high", false, 1);
 const docOf = (eventId: string, number: string, title: string, items: JokboItem[]): JokboDoc => ({
   schema: "jokbo-solve/1",
   lecture: { eventId, runId: null, number, title, date: "2026-11-03", currentProfessors: ["김교수"], professorSource: "notes" },
@@ -78,6 +81,21 @@ const quizNotes = {
       question: { ...question("Q4", "Important", "헤파린의 길항제는?"), figures: 0 } },
   ],
 };
+const oldQuiz = { subject: "생리학", runId: "261006_01", taskId: "t0", questionId: "Q0", lastAt: "2026-10-07T01:00:00+00:00", wrongCount: 1, starred: false, wrong: true,
+  question: { ...question("Q0", "Core", "심박출량을 정하는 두 가지는?"), figures: 0 } };
+const oldLecture = { subject: "생리학", runId: "261006_01", revision: "r1", title: "심장 주기", date: "2026-10-06", count: 1 };
+
+// 시간표: 지난 블럭 「심혈관」(10월)과 이번 블럭 「혈액」(11월). E3은 「혈액」의 2시간째 칸(강의 줄로는 E1과 합쳐진다).
+const lectureRef = (subject: string, runId: string, title: string) => ({ subject, runId, title, professors: ["김교수"],
+  marks: { mainQuiz: true }, prequizProgress: null, grabbed: {} });
+const slot = (id: string, date: string, course: string, lectures: unknown[], startTime = "09:00") => ({
+  id, date, startTime, endTime: "09:50", title: course, details: "", professor: "김교수", category: "lecture", course, slot: null, lectures });
+const timetable = { events: [
+  slot("E0", "2026-10-06", "심혈관", [lectureRef("생리학", "261006_01", "심장 주기")]),
+  slot("E1", "2026-11-03", "혈액", [lectureRef("약리학", "261103_02", "지혈과 혈전")]),
+  slot("E3", "2026-11-03", "혈액", [lectureRef("약리학", "261103_02", "지혈과 혈전")], "10:00"),
+  slot("E2", "2026-11-05", "혈액", [lectureRef("약리학", "261105_01", "항응고제")]),
+] };
 const answers: Record<string, string> = { Q1: "GP Ib-IX-V · 혈소판 부착", Q2: "내인성·공통 경로", Q3: "II, VII, IX, X", Q4: "프로타민" };
 const detail = (id: string) => {
   const note = quizNotes.items.find(n => n.questionId === id)!;
@@ -103,8 +121,19 @@ window.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
   const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { "Content-Type": "application/json" } });
   // 계정 설정(스위치·보기 선택): 보낸 값을 기억한다.
   if (path === "/api/me/preferences") { if (method === "PATCH") Object.assign(prefs, body.values); return json({ values: prefs }); }
-  if (path === "/api/jokbo/wrong-notes") return json({ items: jokboItems, missing: 1 });
-  if (path === "/api/root-learning/wrong-notes") return json(quizNotes);
+  if (path === "/api/timetable") return json(timetable);
+  // 블럭 거르기: event=·lecture=가 있으면 그것만, 없으면 전부(서버와 같다).
+  if (path === "/api/jokbo/wrong-notes") {
+    const wanted = url.searchParams.getAll("event");
+    const all = [oldJokbo, ...jokboItems];
+    return json({ items: wanted.length ? all.filter(e => wanted.includes(e.lecture.eventId)) : all, missing: wanted.includes("E0") ? 0 : 1 });
+  }
+  if (path === "/api/root-learning/wrong-notes") {
+    const wanted = url.searchParams.getAll("lecture");
+    if (!wanted.length) return json({ ...quizNotes, lectures: [oldLecture, ...quizNotes.lectures], items: [oldQuiz, ...quizNotes.items] });
+    if (wanted.includes("생리학/261006_01")) return json({ stars: true, lectures: [oldLecture], items: [oldQuiz] });
+    return json(quizNotes);
+  }
   if (path === "/api/jokbo/notes") return json({ notes: url.searchParams.get("starred")
     ? [{ itemId: "A1", eventId: "E1", memo: "", starred: true }, { itemId: "Z9", eventId: "E9", memo: "", starred: true }]
     : jokboItems.filter(e => e.lecture.eventId === url.searchParams.get("eventId")).map(e => ({ itemId: e.item.id, eventId: e.lecture.eventId, memo: "", starred: e.starred })) });
@@ -142,6 +171,12 @@ async function main() {
 
   // ── 스위치: 두 수가 처음부터 보인다 ──
   await until(() => $$(".wn-source button b").every(b => b.textContent !== "…") && $(".jokbo-note"));
+  // ── 블럭: 이번 블럭만 묻는다 ──
+  const asked = (head: string) => calls.filter(c => c.method === "GET" && c.path.startsWith(head)).map(c => c.path);
+  check(text(".wn-block .block-picker-button").includes("혈액") && text(".wn-block .block-picker-button").includes("이번 블럭"), "블럭 드롭다운: 이번 블럭 「혈액」");
+  check(asked("/api/jokbo/wrong-notes").join("|") === "/api/jokbo/wrong-notes?event=E1&event=E3&event=E2", "족보는 이번 블럭 칸만(2시간째 칸 포함) 묻는다");
+  check(asked("/api/root-learning/wrong-notes").join("|") === `/api/root-learning/wrong-notes?${new URLSearchParams([["lecture", "약리학/261103_02"], ["lecture", "약리학/261105_01"]])}`,
+    "퀴즈는 이번 블럭 강의만 묻는다");
   check($$(".wn-source button").map(b => b.textContent).join("|") === "족보3|퀴즈4", "스위치에 족보 3 · 퀴즈 4(오답 3 + 별표로만 1)");
   check($(".wn-source button[aria-checked=true]")?.textContent?.startsWith("족보"), "처음은 족보 탭");
 
@@ -149,9 +184,10 @@ async function main() {
   check($$(".jokbo-note").length === 3 && !byText("button", "모르겠음") && !byText("button", "주의"), "족보 3장, 모르겠음·주의 칩 없음");
   check($$(".wn-group-head button").map(b => b.textContent).join("|") === "3. 지혈과 혈전2|5. 항응고제1", "강의 묶음 둘");
   check($$(".jokbo-note.is-starred").length === 1, "별표한 카드만 노란 띠");
-  check(text(".wn-solve").includes("3") && $(".wn-solve")?.getAttribute("href") === "/study/jokbo-mix?wrong=1", "퀴즈로 풀기 3 → 족보 오답 풀기");
-  await until(() => text(".jokbo-star-link").includes("2"));
-  check(text(".jokbo-star-link").includes("2"), "별표 모아풀기는 오답노트 밖 별표까지 2");
+  check(text(".wn-solve").includes("3") && $(".wn-solve")?.getAttribute("href") === "/study/jokbo-mix?wrong=1&e=E1&e=E2", "퀴즈로 풀기 3 → 족보 오답 풀기(이 블럭 강의)");
+  await tick(80);
+  check(text(".jokbo-star-link").includes("1") && $(".jokbo-star-link")?.getAttribute("href") === "/study/jokbo-mix?starred=1&e=E1",
+    "별표 모아풀기는 이 블럭 별표만(다른 블럭 칸 E9의 별표는 빼고) 1");
   check(text(".wn-note-line").includes("볼 수 없는 문제 1"), "볼 수 없는 문제 수");
 
   // 강의 묶음 접기
@@ -251,9 +287,22 @@ async function main() {
   await until(() => sent("PUT", "/Q3/wrong-note").length === 2);
   check(sent("PUT", "/Q3/wrong-note").at(-1)?.body.removed === false, "다시 담기");
 
-  // ── 족보 오답 풀기 시작 화면 ──
+  // ── 다른 블럭은 고를 때 묻는다 ──
   await click($$(".wn-source button")[0]);
-  await until(() => toggle(".wn-bar", "별표만"));
+  await until(() => $(".jokbo-note") && toggle(".wn-bar", "별표만"));
+  check(!asked("/api/jokbo/wrong-notes").some(p => p.includes("E0")) && !$$(".jokbo-note").some(c => c.textContent?.includes("등용적")), "지난 블럭 오답은 아직 없다");
+  await click($(".wn-block .block-picker-button"));
+  check($$(".wn-block .block-menu [role=option]").map(b => b.querySelector("b")?.textContent).join("|") === "심혈관|혈액이번 블럭", "블럭 메뉴: 심혈관 · 혈액(이번 블럭)");
+  await click(byText(".wn-block .block-menu [role=option]", "심혈관"));
+  await until(() => $$(".jokbo-note").length === 1 && $$(".wn-source button b").every(b => b.textContent !== "…"));
+  check(asked("/api/jokbo/wrong-notes").at(-1) === "/api/jokbo/wrong-notes?event=E0" && $(".jokbo-note")?.textContent?.includes("등용적"), "심혈관을 고르면 그 칸만 묻고 그 오답만 보인다");
+  check($$(".wn-source button").map(b => b.textContent).join("|") === "족보1|퀴즈1", "스위치 수도 고른 블럭의 것");
+  await click($(".wn-block .block-picker-button"));
+  await click(byText(".wn-block .block-menu [role=option]", "혈액"));
+  await until(() => $$(".jokbo-note").length === 3);
+  check($$(".jokbo-note").length === 3 && text(".wn-block .block-picker-button").includes("혈액"), "이번 블럭으로 돌아온다");
+
+  // ── 족보 오답 풀기 시작 화면 ──
   await click($(".wn-solve"));
   await until(() => where.startsWith("/study/jokbo-mix") && $(".mq-start-button .mq-card-count")?.textContent === "3");
   check(text("h1").startsWith("족보 오답 풀기 · 2개 강의"), "족보 오답 풀기 시작 화면");
