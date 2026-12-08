@@ -9,13 +9,10 @@ import { CalendarGrid } from "./CalendarGrid";
 import { EventChip } from "./EventChip";
 import { displayInfo } from "./kinds";
 import { useCalendarTimetable } from "./useCalendarTimetable";
-import { useTodayPlan } from "./useTodayPlan";
 import { useMe } from "../useMe";
-import { hasNoQuestions, type ExamPlan } from "../types/studyPlan";
 import {
   addDays,
   calendarRange,
-  prequizDone,
   startOfWeek,
   studyDayKey,
   toDateKey,
@@ -35,7 +32,8 @@ const EventPanel = lazy(() => import("./EventPanel").then(m => ({ default: m.Eve
  */
 export function CalendarPage() {
   const [params, setParams] = useSearchParams();
-  // 주간만 보여 준다(2026-11-07 사용자 지시: 월간·주/월 전환·오늘 버튼 없음, 날짜 줄 양끝 화살표로 넘긴다).
+  // 주간만 보여 준다(2026-11-07 사용자 지시: 월간·주/월 전환 없음, 날짜 줄 양끝 화살표로 넘긴다).
+  // 「오늘」 버튼은 2026-12-08 사용자 「조금 불편한 거 같아」로 머리 오른쪽에 되살렸다.
   const mode: CalendarMode = "week";
   const savedDate = params.get("date") ?? "";
   const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(savedDate) ? new Date(`${savedDate}T12:00:00`) : new Date();
@@ -100,7 +98,6 @@ export function CalendarPage() {
   const entries = useMemo(() => toCalendarEntries(events ?? []), [events]);
   const info = useMemo(() => displayInfo(events ?? []), [events]);
   const opened = entries.find(entry => entry.id === params.get("event")) ?? null;
-  const { plan: todayPlan, loading: planLoading } = useTodayPlan();
   const isAdmin = Boolean(useMe()?.canManage);
   // 「이번 블럭 예습 링크 만들기」를 연 블럭(관리자). 연 동안은 주를 넘겨도 그 블럭을 쥔다.
   const [batchBlock, setBatchBlock] = useState("");
@@ -110,17 +107,8 @@ export function CalendarPage() {
   const span = `${weekStart.getMonth() + 1}.${weekStart.getDate()} – ${weekEnd.getMonth() + 1}.${weekEnd.getDate()}`;
 
   // 머리 줄의 하루는 한국시간 새벽 4시에 바뀐다(2026-11-10 사용자 지시, 학습일과 같은 기준).
-  // 「내일 예습」: 내일 날짜 강의 중 예습 퀴즈를 아직 끝내지 않은 것. 실습은 시험에 안 나와 세지 않는다(2026-11-11 사용자 지시).
-  const now = new Date();
-  const todayKey = studyDayKey(now);
-  const tomorrowKey = studyDayKey(new Date(now.getTime() + 86_400_000));
-  const tomorrowLectures = entries
-    .filter(e => e.date === tomorrowKey && info.get(e.id)?.kind !== "practice") // CBL·TBL도 category는 practice라 kind로 가른다
-    .flatMap(e => e.lectures);
-  const preLoading = tomorrowLectures.some(l => l.studyLoaded === false);
-  // 강의 하나 = 막대 한 칸. 예습 퀴즈가 올라온 강의만 센다.
-  const preSlots = tomorrowLectures.filter(l => l.marks.prequiz).map(l => prequizDone(l));
-  const preTomorrow = preSlots.filter(done => !done).length;
+  const todayKey = studyDayKey(new Date());
+  const onThisWeek = toDateKey(weekStart) === toDateKey(startOfWeek(new Date()));
   const exam = nextExam(entries, events ?? [], todayKey);
 
   function step(direction: -1 | 1) {
@@ -143,8 +131,6 @@ export function CalendarPage() {
               {examElsewhere(exam.entry, info, weekBlock(entries, info, weekStart)) ? <small>{exam.entry.title}</small> : null}
               {exam.days === 0 ? "D-day" : `D-${exam.days}`}</span> : null}
           </h1>
-          {/* 내일 강의의 예습·오늘 복습. 머리 오른쪽 끝, 좁은 화면에서는 아래 줄(2026-11-07 사용자 지시).
-              C안(2026-11-11): 남은 양을 크게, 한 양은 아래 막대로. 다 하면 칸이 회색으로 가라앉는다. */}
           {isAdmin && (batchBlock || weekBlock(entries, info, weekStart)) ? (
             <button type="button" className="block-preview-open" aria-expanded={Boolean(batchBlock)}
               title="이 블럭의 예습 기본 링크를 60초 간격으로 자동전송 (관리자)"
@@ -152,10 +138,9 @@ export function CalendarPage() {
               블럭 예습 링크
             </button>
           ) : null}
-          <div className="today-board" aria-label="오늘 할 일">
-            <PreCard loading={preLoading} slots={preSlots} remaining={preTomorrow} />
-            <ReviewCard loading={planLoading} plan={todayPlan} />
-          </div>
+          {/* 머리 오른쪽의 내일 예습·오늘 복습 칸은 뺐다(2026-12-08 사용자). 그 자리에 오늘로 돌아오는 단추. */}
+          <button type="button" className="pill-button calendar-today" disabled={onThisWeek}
+            onClick={() => remember("date", null)}>오늘</button>
         </header>
         {isAdmin && batchBlock ? (
           <BlockPreviewBatch key={batchBlock} block={batchBlock} entries={entries} info={info} todayKey={todayKey}
@@ -251,47 +236,4 @@ export function nextExam(entries: CalendarEntry[], events: { id: string; details
     label: order ? `${order[1]}차 시험` : "시험",
     dateLabel: `${date.getMonth() + 1}월 ${date.getDate()}일${day ? ` (${day})` : ""}`,
   };
-}
-
-/** 「내일 예습」: 남은 강의 수, 강의마다 한 칸짜리 막대. */
-function PreCard({ loading, slots, remaining }: { loading: boolean; slots: boolean[]; remaining: number }) {
-  const done = !loading && slots.length > 0 && remaining === 0;
-  return (
-    <span className={`today-card is-pre ${done ? "is-done" : ""}`}>
-      <span className="today-card-row">
-        <span className="today-card-label">내일 예습</span>
-        <b>{loading ? "…" : done ? <>✓ {slots.length}<small>강의</small></> : <>{remaining}<small>강의</small></>}</b>
-      </span>
-      {!loading && slots.length ? (
-        <span className="today-card-bar is-split" role="img" aria-label={`내일 예습 ${slots.length - remaining}/${slots.length}강의`}>
-          {slots.map((filled, index) => <i key={index} className={filled ? "is-filled" : ""} />)}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-/** 「오늘 복습」: 시험 대비 오늘 확보 목표(%p) 중 남은 양, 막대는 진행률.
- *  푼 문제 = 그 시험 강의들의 오늘(새벽 4시 기준) Main-Quiz 평가 수 `reviewedToday`(2026-11-13 사용자 지시).
- *  하루 목표를 문제 수로 환산하는 일은 docs/changes/2026-11-13-daily-goal-questions/handoff.md.
- *  시험 범위에 열린 Main-Quiz가 없으면 목표 숫자와 막대를 숨긴다(`hasNoQuestions`). */
-function ReviewCard({ loading, plan }: { loading: boolean; plan: ExamPlan | null }) {
-  const empty = Boolean(plan && hasNoQuestions(plan));
-  const done = Boolean(plan?.met) && !empty;
-  return (
-    <span className={`today-card is-review ${done ? "is-done" : ""}`}>
-      <span className="today-card-row">
-        <span className="today-card-label">오늘 복습{plan ? <small className="today-card-solved">
-          {empty ? "아직 풀 문제 없음" : `푼 문제 ${plan.reviewedToday.toLocaleString("ko-KR")}`}</small> : null}</span>
-        <b>{loading && !plan ? "…" : !plan || empty ? "–"
-          : done ? <>✓ {plan.requiredGain.toFixed(1)}<small>%p</small></>
-          : <>{plan.remainingGain.toFixed(1)}<small>%p</small></>}</b>
-      </span>
-      {plan && !empty ? (
-        <span className="today-card-bar" role="progressbar" aria-label="오늘 복습 목표" aria-valuemin={0} aria-valuemax={100} aria-valuenow={plan.progressPercent}>
-          <i className="is-filled" style={{ width: `${plan.progressPercent}%` }} />
-        </span>
-      ) : null}
-    </span>
-  );
 }

@@ -17,7 +17,7 @@ test('calendar tags, fallback notes, provenance, keyboard and mobile', async () 
     // 2026-11 개편: 작년과 다르고 최근 5년 안에 맡았으면 그 해 두 자리, 기록이 없으면 N, 같거나 확인 필요면 표시 없음.
     assert.equal(await changed.locator('.prof-tag').innerText(), '23');
     const fresh = page.getByRole('button', { name: /신규 교수 강의/ });
-    assert.equal(await fresh.locator('.prof-tag').innerText(), 'N');
+    assert.equal(await fresh.locator('.prof-tag').innerText(), 'New');
     assert.match(await fresh.getAttribute('title'), /작년 자료 사용/);
     assert.match(await fresh.getAttribute('title'), /2024년/);
     const unknown = page.getByRole('button', { name: /담당 확인 강의/ });
@@ -41,7 +41,7 @@ test('calendar tags, fallback notes, provenance, keyboard and mobile', async () 
     await page.keyboard.press('Escape');
     await fresh.click();
     await panel.getByRole('heading', { name: '신규 교수 강의', exact: true }).waitFor();
-    assert.equal(await panel.locator('.event-panel-prof .prof-tag').innerText(), 'N');
+    assert.equal(await panel.locator('.event-panel-prof .prof-tag').innerText(), 'New');
     assert.match(await panel.locator('.event-panel-prof .prof-tag').getAttribute('title'), /최근 5년/);
     await page.keyboard.press('Escape');
     // 월간 보기는 없앴다(2026-11-07). 칸의 N은 주간에서 확인한다(위).
