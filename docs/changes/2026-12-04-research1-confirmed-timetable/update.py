@@ -26,7 +26,9 @@ ROOT = HERE.parents[2]
 SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
 # 이 판 뒤에 검토된 판. 원본이 그 판이어도 받는다.
 LATER = [ROOT / "docs/changes/2026-12-04-research1-professors/source.json",
-         ROOT / "docs/changes/2026-12-06-research1-titles/source.json"]
+         ROOT / "docs/changes/2026-12-06-research1-titles/source.json",
+         ROOT / "docs/changes/2026-12-08-research1-hour-split/source.json",
+         ROOT / "docs/changes/2026-12-08-research1-part-numbers/source.json"]
 COLUMNS = ("date", "start_time", "end_time", "title", "details", "professor", "category",
            "course", "course_key", "slot")
 

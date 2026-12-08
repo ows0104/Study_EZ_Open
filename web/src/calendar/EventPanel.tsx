@@ -46,7 +46,7 @@ import { useFlagPreference } from "../preferences";
  * 「어느 단계를 끝냈고 다음이 무엇인지 안 보인다 · 누를 것이 너무 많다」였다. 예습 → 복습 → 족보의 단추는 그대로 두고,
  * 회독·메모·카드 단계·강의록·덱은 「더 보기」로 접었다(열어 둔 사람은 이 기기에서 계속 열려 있다).
  *
- * **단계는 번호와 세로선으로 잇고, 단계마다 늘 보이는 단추는 하나다(같은 날 사용자 — 「정보와 버튼이 너무 많은데
+ * **단계마다 늘 보이는 단추는 하나다(번호·세로선·「수업」 줄은 2026-12-08에 뺐다)(같은 날 사용자 — 「정보와 버튼이 너무 많은데
  * 뭘 어떻게 해야할지 직관적이지 않고, 플로우가 안 보여」).** ① 예습(수업 전) → ② 복습(수업 후) → ③ 족보(시험 전).
  * 대화를 여는 것은 단추 옆 글자 링크, 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내·오류 제보는 「더 보기」 안이다.
  * 개념 지도 링크와 족보의 교수별 문제 수는 뺐다.
@@ -351,7 +351,7 @@ function KeyActions({
   }
 
   const preDone = Boolean(detail.prequiz && detail.prequiz.itemCount > 0 && detail.prequiz.answered >= detail.prequiz.itemCount);
-  // 상태 글(문제 수·카드 수)은 패널에서 뺐다(2026-12-06 사용자 「아래 회색 글씨들 다 필요없고」). 끝남은 번호 자리의 ✓, 할 일은 「다음」이 말한다.
+  // 상태 글(문제 수·카드 수)은 패널에서 뺐다(2026-12-06 사용자 「아래 회색 글씨들 다 필요없고」). 끝남은 이름 뒤의 ✓, 할 일은 「다음」이 말한다.
   const pre = detail.prequiz && detail.prequiz.itemCount > 0 ? detail.prequiz : null;
   const sharedUrl = detail.preview?.shareUrl;
   const myUrl = detail.myPreview?.conversationUrl;
@@ -367,7 +367,7 @@ function KeyActions({
   const currentNotes = fileOf("notes_current");
 
   // 강의 패널 칸 차례·고정(설정, calendar/panelOrder.ts). 고정한 칸은 본문에, 푼 칸은 「더 보기」 안에 같은 차례로 선다.
-  // 묶음(예습·복습)의 둘째 칸은 앞 칸과 한 번호를 쓴다. 「수업」 구분선은 본문의 예습 묶음 바로 다음.
+  // 묶음(예습·복습)의 둘째 칸은 앞 칸에 붙는다(is-sub). 묶음 사이 얇은 선은 CSS.
   const layout = panelLayout(usePanelPrefs());
   const memoFolded = layout.more.some(run => run.leaves.includes("memo"));
   const leaf = (id: PanelLeaf, sub: boolean): ReactNode => {
@@ -491,18 +491,18 @@ function KeyActions({
       );
     }
   };
-  const runs = (list: PanelRun[], inBody: boolean) => list.map(run => (
+  const runs = (list: PanelRun[]) => list.map(run => (
     <Fragment key={run.top}>
       {run.leaves.map((id, i) => <Fragment key={id}>{leaf(id, i > 0)}</Fragment>)}
-      {inBody && run.top === "pre" ? <p className="step-class" role="separator"><span>수업</span></p> : null}
     </Fragment>
   ));
 
   return (
     <div className="event-panel-actions">
-      {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 어려우면 복습 대화. 기본 차례이고,
-          차례·고정은 설정에서 바꾼다(2026-12-08-settings-hub). 묶음: 1 = 예습, (수업은 점선), 2 = 족보, 3 = 복습. 번호는 CSS가 센다. */}
-      {runs(layout.body, true)}
+      {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 족보 → 복습 퀴즈 → 어려우면 복습 대화. 기본 차례이고,
+          차례·고정은 설정에서 바꾼다(2026-12-08-settings-hub). 번호와 「수업」 가로줄은 없앴다
+          (2026-12-08 사용자 「순서는 그대로 하되 숫자는 없애고 수업으로 나누는 가로줄도 없애줘」). */}
+      {runs(layout.body)}
 
       {layout.more.length ? (
         <details className="panel-more" open={moreOpen}>
@@ -510,7 +510,7 @@ function KeyActions({
             <span>더 보기</span>
             {detail.myMemo && memoFolded && !moreOpen ? <em>메모 있음</em> : null}
           </summary>
-          {runs(layout.more, false)}
+          {runs(layout.more)}
         </details>
       ) : null}
 

@@ -33,6 +33,9 @@ deploy-revision.ps1이 해당 버전으로 100% 트래픽을 명시 전환하고
 2026-12-03 풀이 단축키 사용자 지정은 API 배포 전에 `user_shortcuts` 표를 만들고 RLS를 확인한다(`changes/2026-12-03-custom-shortcuts/create_table.py`).
 표 없이 배포하면 `/api/me/shortcuts`만 실패하고 풀이 화면은 기본 키로 동작한다([설계](changes/2026-12-03-custom-shortcuts/spec.md)).
 
+2026-12-08 스위치 값 계정별 저장은 API 배포 전에 `user_preferences` 표를 만들고 RLS를 확인한다(`changes/2026-12-08-account-switches/create_table.py`).
+표 없이 배포하면 `/api/me/preferences`만 실패하고 스위치는 이 브라우저에 남긴 값으로 동작한다([설계](changes/2026-12-08-account-switches/spec.md)).
+
 2026-12-03 족보 내 메모·별표는 API 배포 전에 `jokbo_note` 표를 만들고 RLS를 확인한다(`changes/2026-12-03-jokbo-memo-star/create_table.py`,
 `jokbo_run`도 같이 만든다). 표 없이 배포하면 `/api/jokbo/notes`·메모·별표 쓰기와 **오답노트 읽기**(`/api/jokbo/wrong-notes`)가 실패한다.
 

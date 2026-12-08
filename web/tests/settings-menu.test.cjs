@@ -16,6 +16,7 @@ const globals = {
   },
   window: { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} },
   Event: class {},
+  setTimeout: () => 0,
 };
 const loaded = new Map();
 function load(file) {
@@ -27,6 +28,8 @@ function load(file) {
   loaded.set(file, exports);
   const require = name => {
     if (name === 'react') return { useSyncExternalStore: () => null, useState: () => [], useCallback: f => f };
+    if (name === './api') return { api: () => new Promise(() => {}), ApiError: class extends Error {} };
+    if (name === './supabase') return { auth: null };
     return load(path.join(path.dirname(file), `${name}.ts`));
   };
   vm.runInContext(js, vm.createContext({ exports, require, ...globals }));
@@ -50,7 +53,7 @@ test('메뉴: 묶음 안 순서를 저장하면 다른 묶음 자리는 그대�
   assert.deepEqual(plain(m.orderedGroup(prefs, 'study')), ['wrong-notes', 'today', 'calendar', 'study', 'notes']);
   assert.deepEqual(plain(m.orderedGroup(prefs, 'community')), ['notices']);
   // 짧은 글자 값만 저장한다(계정 저장 형식과 같음).
-  for (const [key, value] of store) {
+  for (const [key, value] of [...store].filter(([key]) => key.startsWith('studyez-menu'))) {
     assert.match(key, /^[A-Za-z][A-Za-z0-9:._-]{0,63}$/);
     assert.match(value, /^[A-Za-z0-9:._-]{1,64}$/);
   }

@@ -84,19 +84,19 @@ const inside = () => buttons().filter(b => b.classList.contains("is-in")).map(b 
     render(info(ALL));
     check(toggle() && toggle().disabled, "every tier on: the toggle has nothing to narrow");
     render(info(NARROW));
-    check(toggle().getAttribute("aria-pressed") === "true" && !toggle().disabled, "older choice without prereqs: on");
+    check(toggle().getAttribute("aria-checked") === "true" && !toggle().disabled, "older choice without prereqs: on");
     flushSync(() => toggle().click());
     check(JSON.stringify(sent) === JSON.stringify([NARROW, false]), "click sends the same tiers and off");
     render(info(NARROW, false));
-    check(toggle().getAttribute("aria-pressed") === "false", "off is shown");
+    check(toggle().getAttribute("aria-checked") === "false", "off is shown");
 
     // ── 미열람 먼저 ──
     render(info(ALL));
-    check(first().getAttribute("aria-pressed") === "false" && !first().disabled, "unseen-first: off by default, usable with every tier");
+    check(first().getAttribute("aria-checked") === "false" && !first().disabled, "unseen-first: off by default, usable with every tier");
     flushSync(() => first().click());
     check(JSON.stringify(sent) === JSON.stringify([ALL, null, true]), "click sends the same tiers, prereqs left alone, and on");
     render(info(NARROW, false, true));
-    check(first().getAttribute("aria-pressed") === "true", "on is shown");
+    check(first().getAttribute("aria-checked") === "true", "on is shown");
     flushSync(() => first().click());
     check(JSON.stringify(sent) === JSON.stringify([NARROW, null, false]), "click again sends off");
     results.push("ALL PASSED"); out();

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, openSignedFile } from "../api";
+import { useFlagPreference } from "../preferences";
+import { Toggle } from "../Toggle";
 import { bumpPreviewVersion } from "../bridge/previewBridge";
 import { Stem } from "../lecture/Stem";
 import { editorQuestion, saveQuestion } from "../bank/authoring";
@@ -24,8 +26,8 @@ export function BankCardReview() {
   const focusId = subject && runId ? search.get("question") ?? "" : "";
   const [board, setBoard] = useState<BankReviewBoard | null>(null);
   const [error, setError] = useState("");
-  const [showDone, setShowDone] = useState(false);
-  const [showAll, setShowAll] = useState(false);
+  const [showDone, setShowDone] = useFlagPreference("studyez:card-review-done");
+  const [showAll, setShowAll] = useFlagPreference("studyez:card-review-all");
   const load = useCallback(async () => {
     const query = new URLSearchParams();
     if (subject) query.set("subject", subject);
@@ -52,8 +54,8 @@ export function BankCardReview() {
     <div className="card-review-actions">
       {board ? <span>미검토 {board.open}개 · 처리한 문항 {board.done}개</span> : null}
       <button onClick={() => void load()}>새로 불러오기</button>
-      <label><input type="checkbox" checked={showDone} onChange={e => setShowDone(e.target.checked)} /> 처리한 문항도 보기</label>
-      {subject ? <label><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> 이 강의 전체 문항</label> : null}
+      <Toggle checked={showDone} onChange={setShowDone}>처리한 문항도 보기</Toggle>
+      {subject ? <Toggle checked={showAll} onChange={setShowAll}>이 강의 전체 문항</Toggle> : null}
     </div>
     {error ? <p className="notice is-error" role="alert">{error}</p> : null}
     {!board && !error ? <p>불러오는 중…</p> : null}

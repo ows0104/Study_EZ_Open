@@ -56,6 +56,7 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 | 풀이 단축키(예습·Main-Quiz·족보) 행동 표·사용자 지정 | [catalog.ts](../web/src/shortcuts/catalog.ts), [지정 창](../web/src/shortcuts/ShortcutDialog.tsx), [저장](../web/src/shortcuts/store.ts), [API](../server/app/routes/me.py) `/me/shortcuts`, [설계](changes/2026-12-03-custom-shortcuts/spec.md) |
 | 로그인·API 요청 | [web/src/auth.tsx](../web/src/auth.tsx), [web/src/api.ts](../web/src/api.ts), [server/app/auth.py](../server/app/auth.py) |
 | 학번(다른 학년) 격리·운영자·학번 고르기·학번 탭 | [cohorts.py](../server/app/cohorts.py), [학번 경로](../server/app/routes/cohorts.py), [CohortPicker.tsx](../web/src/settings/CohortPicker.tsx), [CohortsTab.tsx](../web/src/admin/CohortsTab.tsx), [여는 순서](cohorts.md), [설계](changes/2026-12-07-cohort-spaces/spec.md) |
+| 스위치(공용 토글)·계정별 값 저장 | [Toggle.tsx](../web/src/Toggle.tsx), [preferences.ts](../web/src/preferences.ts), [서버 `/api/me/preferences`](../server/app/routes/me.py), [설계](changes/2026-12-08-account-switches/spec.md) |
 | 화면 색·여백 | [web/src/styles](../web/src/styles) |
 | 덱 모아받기 | [web/src/bundle](../web/src/bundle), [bundles.py](../server/app/routes/bundles.py) |
 
@@ -67,7 +68,7 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 | 자료 탐색·연도 매칭 | [runner/watch.py](../runner/watch.py), [runner/filenames.py](../runner/filenames.py), [runner/matching.py](../runner/matching.py) |
 | 족보 정리·PDF 첨부 | [공통 형식 정책](policies/jokbo-attachments.md), [runner 안내](../runner/CLAUDE.md#족보) |
 | 강의별 족보 풀이 자료(같은/다른 교수 구획·해설) | [runner/jokbo_solve.py](../runner/jokbo_solve.py), [계약](../studyez_contracts/jokbo/solve.py), [설계](changes/2026-11-13-jokbo-solve/spec.md) |
-| 족보 오답노트(좌측 메뉴, 강의 구분 없이 한 화면·상중하 표시) | [web/src/jokbo/WrongNotePage.tsx](../web/src/jokbo/WrongNotePage.tsx), [server/app/routes/jokbo.py](../server/app/routes/jokbo.py), 표 `jokbo_mark`, [설계](changes/2026-11-14-jokbo-wrong-notes/spec.md) |
+| 오답노트(좌측 메뉴, 족보·퀴즈 두 탭, 「퀴즈로 풀기」 진입) | [web/src/jokbo/WrongNotePage.tsx](../web/src/jokbo/WrongNotePage.tsx), [web/src/wrongnotes](../web/src/wrongnotes), 족보: [server/app/routes/jokbo.py](../server/app/routes/jokbo.py) 표 `jokbo_mark`, 퀴즈: [wrong_notes.py](../server/app/root_learning/wrong_notes.py)(마지막 평가 Again, `root_event` kind `wrongnote`), [설계](changes/2026-12-08-wrong-notes-redesign/spec.md), [처음 설계](changes/2026-11-14-jokbo-wrong-notes/spec.md) |
 | 자동 작업 실행·대기 | [runner/agent.py](../runner/agent.py), [runner/cycle.py](../runner/cycle.py) |
 | 학번별 러너(runs 폴더의 프로필) | [runner/profile.py](../runner/profile.py), [runner 안내](../runner/CLAUDE.md#학번-프로필--runs-폴더-하나에-러너-하나), [여는 순서](cohorts.md#러너-프로필) |
 | 상태 판정·재시도 기록 | [runner/agent_state.py](../runner/agent_state.py) |

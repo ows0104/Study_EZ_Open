@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { RootMapData, RootSummary } from '../types/rootLearning';
 import { useFlagPreference } from '../preferences';
+import { Toggle } from '../Toggle';
 import { ancestors, buildTree, contentRelations, lanes, lanesPerRow, questionsOf, STATUS_LABEL, type Status, type TreeNode } from './rootMapTree';
 
 /*
@@ -328,8 +329,8 @@ export function RootMap({map,summary,title='강의 전체',onBack,backTo='questi
           <button onClick={()=>fitAll(undefined,true)}>전체</button></>}
         <span className="mq-map-legend" aria-label="학습 상태 색">{STATUSES.map(s=><span key={s} className={s}>{STATUS_LABEL[s]}</span>)}</span>
         {tree.currentId&&<button onClick={()=>choose(tree.currentId!)}>현재 문제</button>}
-        <button aria-pressed={allOpen} onClick={()=>{setAllOpen(!allOpen);if(allOpen)setOpen(new Set());}}>{allOpen?'문항 접기':'문항 펼치기'}</button>
-        {!narrow&&<button aria-pressed={showAll} onClick={()=>setShowAll(!showAll)}>연결선 {showAll?'숨기기':'전체'}</button>}
+        <Toggle checked={allOpen} onChange={next=>{setAllOpen(next);if(!next)setOpen(new Set());}}>문항 펼치기</Toggle>
+        {!narrow&&<Toggle checked={showAll} onChange={setShowAll}>연결선 전체</Toggle>}
         <button onClick={()=>setLarge(!large)}>{large?'작게 보기':'크게 보기'}</button>
         </div>
       </div>

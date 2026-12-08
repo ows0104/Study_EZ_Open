@@ -202,10 +202,7 @@
 .mq-range input[type=range]:disabled::-webkit-slider-thumb{cursor:default;border-color:var(--line-strong,var(--line))}
 .mq-range input[type=range]:disabled::-moz-range-thumb{cursor:default;border-color:var(--line-strong,var(--line))}
 /* 선행 문항(2026-11-18-prereq-toggle). 모두 고르면 효과가 없어 흐리게. */
-.main-quiz-learning .mq-focus .mq-focus-prereqs{display:inline-flex;align-items:center;gap:6px;height:34px;min-height:0;padding:0 14px;
-  border-radius:999px;border:1px solid var(--line-strong,var(--line));background:var(--surface);color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;opacity:1}
-.mq-focus .mq-focus-prereqs svg{width:14px;height:14px;flex:none;margin-left:-3px}
-.main-quiz-learning .mq-focus .mq-focus-prereqs[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.main-quiz-learning .mq-focus .mq-focus-prereqs{height:34px;min-height:0;font-size:13.5px}
 .main-quiz-learning .mq-focus .mq-focus-prereqs:disabled{opacity:.45;cursor:default}
 .mq-card-count{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 7px;margin-left:2px;
   border-radius:7px;background:color-mix(in srgb,var(--on-accent) 22%,transparent);color:var(--on-accent);
@@ -345,10 +342,6 @@
 .mq-timer-left.is-paused{color:var(--ink);font-weight:600}
 .mq-timer-left.is-low{color:#b23a3a;font-weight:700}
 .main-quiz-learning .main-quiz-tools .mq-timer-switch{display:inline-flex;align-items:center;gap:6px;min-height:0;height:28px;padding:0 6px;font-size:12px;color:var(--ink-3)}
-.mq-timer-switch i{position:relative;width:24px;height:14px;border-radius:7px;background:var(--line);transition:background .15s}
-.mq-timer-switch i::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--surface);transition:transform .15s}
-.mq-timer-switch[aria-checked="true"] i{background:var(--accent)}
-.mq-timer-switch[aria-checked="true"] i::after{transform:translateX(10px)}
 /* 주관식/객관식 모드(2026-11-14) */
 .mq-mode{display:inline-flex;width:max-content;align-self:flex-start;margin-top:10px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--surface);gap:2px}
 .mq-mode button{border:0;background:transparent;color:var(--ink-3);font:inherit;font-size:.85rem;min-height:34px;padding:4px 16px;border-radius:6px;cursor:pointer}
@@ -411,3 +404,8 @@
 .mq-qmap-panel ul{list-style:none;margin:0;padding:0}.mq-qmap-panel li button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:4px 6px;border-radius:6px;cursor:pointer}
 .mq-qmap-panel li button:hover{background:var(--hover)}
 @media(max-width:760px){.mq-qmap-legend{padding-left:12px}.mq-qmap-panel{flex:none;max-width:none;max-height:45%;border-left:0;border-top:1px solid var(--line)}}
+/* 별표(2026-12-08-mq-star): 아래 막대의 답 보기·평가 단추 왼쪽. 족보 별표와 같은 노란 별. */
+.main-quiz-learning .quiz-bar .mq-star{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.main-quiz-learning .quiz-bar .mq-star>span:first-child{font-size:14px;line-height:1}
+.main-quiz-learning .quiz-bar .mq-star.is-on{border-color:#d9a400;color:var(--ink);font-weight:600}
+.main-quiz-learning .quiz-bar .mq-star.is-on>span:first-child{color:#d9a400}

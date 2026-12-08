@@ -20,8 +20,11 @@ function modules(globals = {}) {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
     vm.runInNewContext(output, {
-      exports, Date, Intl, console, URLSearchParams, ...globals,
-      require: id => id.endsWith('.css') ? {} : id.startsWith('.') ? load(path.resolve(path.dirname(file), id)) : webRequire(id),
+      exports, Date, Intl, console, URLSearchParams, setTimeout: () => 0, ...globals,
+      // 화면 설정 저장(preferences.ts)이 계정 저장을 부르는 곳은 비운다 — 계산만 본다.
+      require: id => id.endsWith('.css') ? {} : id === './api' ? { api: () => new Promise(() => {}), ApiError: class extends Error {} }
+        : id === './supabase' ? { auth: null }
+        : id.startsWith('.') ? load(path.resolve(path.dirname(file), id)) : webRequire(id),
     }, { filename: file });
     return exports;
   }

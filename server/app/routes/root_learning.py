@@ -126,6 +126,11 @@ def with_memo(answer, notes, q):
     return {**answer, 'memo': notes.get(q['question_id'], '')}
 
 
+def carried_of(doc):
+    """이전 판 (revision, question_id) → 지금 question_id. 가벼운 문서에만 있고 없으면 빈 것(별표는 이 판 것만)."""
+    return getattr(doc.document, 'carried_questions', None) or {}
+
+
 def overview_data(db, row, user, when):
     configured = policy.configured_policy()
     if configured is None:
@@ -521,6 +526,7 @@ def project_session(db, row, doc, user, when):
         reveal = row.state['reveals'].get(task['task_id'])
         out['task'] = {'id': task['task_id'], 'question': learner_front(doc, shown, db, user.id),
                        'answer': with_memo(revealed_answer(db, doc, shown), mine.memos(events, doc.revision), q) if reveal else None,
+                       'starred': q['question_id'] in mine.stars(events, doc.revision, carried_of(doc)),
                        'response': reveal['response'] if reveal else None,
                        'attempted': reveal['attempted'] if reveal else None,
                        'helped': row.state['mapSeen'] or (reveal['helped'] if reveal else prior_exposure(doc.document, task, q, row.state)),
@@ -876,6 +882,24 @@ def save_memo(subject: str, run_id: str, question_id: str, payload: Memo, user: 
     return store_mine(db, doc, user, payload.requestId, 'memo', data, {'memo': text}, now())
 
 
+class Star(Start):
+    starred: bool
+
+
+@router.put(BASE + '/questions/{question_id}/star')
+def save_star(subject: str, run_id: str, question_id: str, payload: Star, user: CurrentUser = Depends(require_approved_user),
+              db: Session = Depends(get_db)):
+    """별표를 붙이거나 뗀다(2026-12-08-mq-star). 별표 문항은 오답노트 퀴즈 탭에 보인다. 학습 기록·일정은 그대로다."""
+    request = {**payload.model_dump(), 'question_id': question_id}
+    if (done := replayed(db, user, payload.requestId, 'star', request)) is not None:
+        return done
+    doc = active(db, subject, run_id, user)
+    events = content.events_for(db, subject, run_id, user.id)
+    visible_question(db, doc, user.id, events, question_id)
+    data = {'_request': request, 'question_id': question_id, 'starred': payload.starred, 'seq': mine.next_seq(events, 'star')}
+    return store_mine(db, doc, user, payload.requestId, 'star', data, {'starred': payload.starred}, now())
+
+
 # ── Optional 계산 제외 (2026-11-13) ──────────────────────────────────────────
 # 계정 단위 토글. 켜면 사이트 전체의 Main-Quiz 학습률·카드 수·목표 요약에서 Optional 문항을 없는 것처럼 센다.
 # 문항·풀이·기록·계획은 그대로다. append-only root_event(kind='optional', subject·run_id 빈 값, 표 추가 없음).
@@ -1043,6 +1067,7 @@ def prepare(session_id: str, start: int | None = Query(None, ge=0), count: int =
     events = content.events_for(db, row.subject, row.run_id, user.id)
     mine_doc, available, problems = with_mine(db, doc, user.id, events)
     notes = mine.memos(events, doc.revision)
+    stars = mine.stars(events, doc.revision, carried_of(doc))
     generation = active_generation(db, doc)
     edits = personal_edits(db, doc, user.id)
     tiers = content.tiers_for(db, doc, user.id)
@@ -1054,6 +1079,7 @@ def prepare(session_id: str, start: int | None = Query(None, ge=0), count: int =
             shown = content.with_tier(with_personal(q, edits), tiers)
             frame['task'] = {'id': task['task_id'], 'question': learner_front(doc, shown, db, user.id),
                              'answer': with_memo(revealed_answer(db, doc, shown, generation), notes, q),
+                             'starred': q['question_id'] in stars,
                              'helped': row.state['mapSeen'] or prior_exposure(doc.document, task, q, row.state),
                              'prerequisite': is_prerequisite(task)}
         out['frames'].append(frame)
@@ -1259,6 +1285,18 @@ class MixStart(Start):
     prereqs: bool = False
     # 미열람 먼저(2026-12-02-mix-unseen-first): 미열람 묶음을 복습 대상보다 먼저. 미열람 문항 보기가 켜졌을 때만 뜻이 있다.
     unseenFirst: bool = False
+    # 오답 풀기(2026-12-08-wrong-notes-redesign): 지금 오답노트에 있는 문항만, 복습 주기와 상관없이.
+    # 고른 중요도는 그대로 거른다. unseen·ignoreSchedule은 뜻이 없다(오답은 본 문항이고 주기를 보지 않는다).
+    wrong: bool = False
+    # 별표 모아풀기(2026-12-08-mq-star): 별표 붙은 문항만, 복습 주기와 상관없이(오답 풀기와 같은 방식).
+    # wrong과 같이 주면 둘 다인 문항만. unseen·ignoreSchedule은 뜻이 없다.
+    starred: bool = False
+
+
+def starred_tasks(row, events):
+    """별표 붙은 문항의 과제 ID들(2026-12-08-mq-star). 한 문항의 과제(방향)가 여럿이면 전부."""
+    stars = mine.stars(events, row.revision, getattr(row.document, 'carried_questions', None))
+    return {t['task_id'] for t in row.document['tasks'] if t['question_id'] in stars}
 
 
 def mix_inputs(db, row, user, when):
@@ -1298,8 +1336,22 @@ def mix_overview(subject: str, run_id: str, user: CurrentUser = Depends(require_
     when = now()
     configured, classes, tiers, _ = mix_inputs(db, row, user, when)
     sessions = mix_sessions(db, row, user, when, configured)
+    from app.root_learning import wrong_notes
+    events = content.events_for(db, row.subject, row.run_id, user.id)
+    wrong = dict.fromkeys(policy.TIERS, 0)
+    for entry in wrong_notes.entries(row.document, events, when, configured):
+        if not entry['removed'] and entry['task_id'] in classes:
+            wrong[tiers.get(entry['task_id'], 'Core')] += 1
+    starred = dict.fromkeys(policy.TIERS, 0)
+    for task_id in starred_tasks(row, events):
+        if task_id in classes:
+            starred[tiers.get(task_id, 'Core')] += 1
     # closed: 오늘 다 푼 모아풀기 회차. 새로고침 전에 끝낸 강의도 마침 화면에 결과로 남긴다(#219 e198b5c8와 같은 뜻).
     return {'revision': row.revision, 'title': row.document['title'], 'counts': mix.counts(classes, tiers),
+            # wrong: 중요도마다 지금 오답노트에 있는 과제 수(2026-12-08-wrong-notes-redesign, 오답 풀기 시작 화면).
+            'wrong': wrong,
+            # starred: 중요도마다 별표 붙은 과제 수(2026-12-08-mq-star, 별표 모아풀기 시작 화면).
+            'starred': starred,
             # focus: 이 강의에 저장한 오늘 학습 중요도. 시작 화면의 강의별 기본값이다(2026-11-27-mix-lane-focus). 고른 적 없으면 null.
             'focus': content.saved_focus(db, row.subject, row.run_id, user.id),
             # phases: 복습 대상·미열람·복습 주기 이전 묶음(2026-11-19-mix-urgency-order). 옛 회차는 없다.
@@ -1322,6 +1374,10 @@ def mix_start(subject: str, run_id: str, payload: MixStart, user: CurrentUser = 
         request.pop('prereqs')  # 예전 요청과 같은 모양
     if not request['unseenFirst']:
         request.pop('unseenFirst')
+    if not request['wrong']:
+        request.pop('wrong')
+    if not request['starred']:
+        request.pop('starred')
     previous = db.get(RootEvent, (user.id, payload.requestId))
     if previous:
         if (previous.kind, previous.subject, previous.run_id, previous.payload.get('_request')) != ('start', subject, run_id, request):
@@ -1333,15 +1389,33 @@ def mix_start(subject: str, run_id: str, payload: MixStart, user: CurrentUser = 
                'ignoreSchedule': payload.ignoreSchedule, 'order': payload.order}
     if payload.prereqs:
         options['prereqs'] = True  # 끈 회차는 예전 조건 그대로라 열린 회차를 잇는다.
-    unseen_first = payload.unseen and payload.unseenFirst
+    only = payload.wrong or payload.starred
+    unseen_first = payload.unseen and payload.unseenFirst and not only
     if unseen_first:
         options['unseenFirst'] = True  # 미열람을 안 보면 순서가 같아 예전 조건 그대로다.
+    if only:
+        # 오답 풀기·별표 모아풀기 회차는 보통 모아풀기 회차와 따로 잇는다. 주기·미열람 체크는 조건에 넣지 않는다.
+        options = {'tiers': options['tiers'], 'order': payload.order,
+                   **({'wrong': True} if payload.wrong else {}), **({'starred': True} if payload.starred else {}),
+                   **({'prereqs': True} if payload.prereqs else {})}
     day = policy.study_day(when, configured).isoformat()
     # 같은 학습일·같은 조건의 안 끝난 회차는 그대로 잇는다(R6).
     session = next((s for s in open_mix_sessions(db, row, user, when, configured) if s.state['mix'] == options), None)
     if session is None:
-        tasks = mix.select(row.document, classes, tiers, options['tiers'], payload.unseen, payload.ignoreSchedule,
-                           prereqs=payload.prereqs, links=content.existence_links(db, row) if payload.prereqs else None)
+        links = content.existence_links(db, row) if payload.prereqs else None
+        if only:
+            from app.root_learning import wrong_notes
+            events = content.events_for(db, subject, run_id, user.id)
+            chosen = None
+            if payload.wrong:
+                chosen = {e['task_id'] for e in wrong_notes.entries(row.document, events, when, configured) if not e['removed']}
+            if payload.starred:
+                marked = starred_tasks(row, events)
+                chosen = marked if chosen is None else chosen & marked
+            tasks = mix.select_only(row.document, classes, tiers, options['tiers'], chosen, prereqs=payload.prereqs, links=links)
+        else:
+            tasks = mix.select(row.document, classes, tiers, options['tiers'], payload.unseen, payload.ignoreSchedule,
+                               prereqs=payload.prereqs, links=links)
         if not tasks:
             raise HTTPException(409, '고른 조건에 맞는 문항이 없습니다.')
         # 복습 대상 → 미열람 → 복습 주기 이전(급한 순) 묶음(2026-11-19-mix-urgency-order). 웹이 강의를 건너 같은 묶음 순으로 낸다.
@@ -1392,3 +1466,77 @@ def question_detail(subject: str, run_id: str, question_id: str, user: CurrentUs
     notes = mine.memos(content.events_for(db, subject, run_id, user.id), doc.revision)
     return {'question': learner_front(doc, current, db, user.id),
             'answer': with_memo(revealed_answer(db, doc, current), notes, current)}
+
+
+# ── 오답노트 (2026-12-08) ────────────────────────────────────────────────────
+# docs/changes/2026-12-08-wrong-notes-redesign. 마지막 평가가 Again인 문항을 강의를 가리지 않고 모은다(읽기 전용 계산).
+# 사람이 뺀 것만 root_event(kind='wrongnote')에 남긴다 — 표 추가 없음. 복습일·학습률·평가 기록은 그대로다.
+# 목록은 가벼운 사본만 읽는다(그림·선지·답 없음). 카드가 보일 때 기존 상세(…/questions/{id}/detail)가 풀이 화면과 같은 앞면·답면을 준다.
+
+class WrongNote(Start):
+    removed: bool
+
+
+@router.get('/root-learning/wrong-notes')
+def wrong_note_list(user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
+    from app.root_learning import wrong_notes
+    configured = policy.configured_policy()
+    if configured is None or not content.globally_enabled():
+        return {'lectures': [], 'items': [], 'stars': True}
+    # 평가하거나 별표를 붙인 적 있는 강의만 본다. 강의 하나에 이벤트 조회 한 번이라, 열린 강의 전부를 돌지 않는다.
+    keys = sorted({(s, r) for s, r in db.execute(select(RootEvent.subject, RootEvent.run_id).where(
+        RootEvent.user_id == user.id, RootEvent.kind.in_(('rate', 'star'))).distinct()) if s and r})
+    docs = light.current_rows(db, content.published_for(db, keys, user))
+    when, lectures, items = now(), [], []
+    for key in keys:
+        row = docs.get(key)
+        if row is None:
+            continue
+        try:
+            events = content.events_for(db, *key, user.id)
+            stars = mine.stars(events, row.revision, getattr(row.document, 'carried_questions', None))
+            found = [e for e in wrong_notes.entries(row.document, events, when, configured, stars) if not e['removed']]
+            if not found:
+                continue
+            edits, tiers = personal_edits(db, row, user.id), state.personal_tiers(row.document, events)
+            questions = {q['question_id']: q for q in row.document['bank_snapshot']['questions']}
+            mine_rows = []
+            for entry in found:
+                q = questions.get(entry['question_id'])
+                if q is None:
+                    continue
+                q = content.with_tier(with_personal(q, edits), tiers)
+                mine_rows.append({'subject': row.subject, 'runId': row.run_id, 'taskId': entry['task_id'],
+                                  'questionId': entry['question_id'], 'lastAt': entry['lastAt'], 'wrongCount': entry['wrongCount'],
+                                  # 별표(2026-12-08-mq-star). wrong 거짓 = 오답은 아니고 별표로만 담긴 문항(X 없음).
+                                  'starred': entry['question_id'] in stars, 'wrong': entry['wrong'],
+                                  'question': {**content.front({**q, 'stimuli': []}), 'figures': len(q.get('stimuli') or [])}})
+        except Exception:
+            # 한 강의의 계산 실패가 목록 전체를 막지 않는다(catalog와 같다).
+            log.exception('Main-Quiz 오답노트 계산 실패 %s/%s', *key)
+            continue
+        if not mine_rows:
+            continue
+        lecture = db.get(Lecture, key)
+        lectures.append({'subject': row.subject, 'runId': row.run_id, 'revision': row.revision,
+                         # 판 문서의 제목: 오답 풀기 시작 화면·풀이 화면(모아풀기)과 같은 이름으로 보인다.
+                         'title': row.document['title'],
+                         'date': lecture.date.isoformat() if lecture else '', 'count': len(mine_rows)})
+        items.extend(mine_rows)
+    lectures.sort(key=lambda l: (l['date'], l['runId']))
+    return {'lectures': lectures, 'items': items, 'stars': True}
+
+
+@router.put(BASE + '/questions/{question_id}/wrong-note')
+def save_wrong_note(subject: str, run_id: str, question_id: str, payload: WrongNote,
+                    user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
+    """오답노트에서 빼거나(removed) 다시 담는다. 뺀 뒤 다시 Again으로 평가하면 다시 담긴다."""
+    from app.root_learning import wrong_notes
+    request = {**payload.model_dump(), 'question_id': question_id}
+    if (done := replayed(db, user, payload.requestId, wrong_notes.KIND, request)) is not None:
+        return done
+    doc = active(db, subject, run_id, user)
+    events = content.events_for(db, subject, run_id, user.id)
+    visible_question(db, doc, user.id, events, question_id)
+    data = {'_request': request, 'question_id': question_id, 'removed': payload.removed, 'seq': wrong_notes.next_seq(events)}
+    return store_mine(db, doc, user, payload.requestId, wrong_notes.KIND, data, {'removed': payload.removed}, now())

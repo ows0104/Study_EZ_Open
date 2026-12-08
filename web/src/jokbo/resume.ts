@@ -38,6 +38,8 @@ export type Restored = { items: JokboItem[]; results: RunResult[]; shown: boolea
 export const MIX_RUN = "jokbo-run:mix";
 /** 별표만 모아풀기(2026-12-03-jokbo-memo-star)의 판. 강의 모아풀기 판과 따로 둔다. */
 export const STAR_RUN = "jokbo-run:starred";
+/** 오답 풀기(2026-12-08-wrong-notes-redesign)의 판. 서버 `RUN_SLOT`의 `wrong`. */
+export const WRONG_RUN = "jokbo-run:wrong";
 /** history state 열쇠: 풀이 중이거나 「이어풀기」로 열린 화면(`runHistory.ts`). */
 export const RUN_STATE = "jokboRun";
 export const eventRun = (eventId: string) => `jokbo-run:event:${eventId}`;

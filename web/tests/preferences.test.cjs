@@ -9,7 +9,9 @@ const ts = require('typescript');
 function load(localStorage) {
   const source = fs.readFileSync(path.join(__dirname, '../src/preferences.ts'), 'utf8');
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const context = vm.createContext({ exports: {}, localStorage, require: () => ({ useState: () => [], useCallback: f => f }) });
+  const context = vm.createContext({ exports: {}, localStorage, setTimeout: () => 0, require: name => name === './api' ? { api: () => new Promise(() => {}), ApiError: class extends Error {} }
+    : name === './supabase' ? { auth: null }
+    : { useState: () => [], useCallback: f => f, useSyncExternalStore: () => null } });
   vm.runInContext(js, context);
   return context.exports;
 }

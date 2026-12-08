@@ -464,7 +464,9 @@ def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | No
     for w in words:
         if re.fullmatch(r"\d{2}(?:-\d)?", w[4]) and abs(w[1] - head_y) < 8:
             year_cols[w[4]] = (w[0] + w[2]) / 2
-    if len(year_cols) < 3:
+    # 옛 판 표는 연도 열이 둘뿐일 수 있다(의학연구 1 2020판 `20 · 19`). 셋을 요구하면 표를 통째로
+    # 버려 그 판에서 가져온 2019년 문항이 모두 「교수 미상」이 됐다.
+    if len(year_cols) < 2:
         return [], {}, "연도 열 머리글을 찾지 못했다"
     title_x_max = min(year_cols.values()) - 22
 
@@ -488,7 +490,34 @@ def parse_toc(doc: fitz.Document) -> tuple[list[tuple[str, str]], dict, str | No
         gaps = sorted(b - a for a, b in zip(ys, ys[1:]) if b - a > 1)
         if gaps:
             cut_y = ys[-1] + max(0.75 * gaps[len(gaps) // 2], 16)
-            words = [w for w in words if w[1] <= cut_y]
+            # **마지막 행이 묶음 머리일 수 있다.** 의학연구 1 2026판 `B 통계학`은 자기 줄의 연도 칸이 비어
+            # 있고, 그 아래 번호 없는 하위 행 네 줄(`T 검정과 분산분석` · `카이제곱 …` · `상관분석 …` ·
+            # `로짓회귀분석 …`)에 교수가 있다. 위 규칙이 그 줄까지 잘라 B 칸이 통째로 비었고, 통계 문항
+            # 35개가 모두 「교수 미상」이 됐다. 마지막 행 자기 줄에 이름이 없을 때만 아래로 내려 읽는다 —
+            # 이름이 있는 보통 마지막 행(기초신경과학 `40` · 17년판 `17`) 아래의 안내문·다른 표 행은 그대로
+            # 자른다. 내려 읽는 줄은 연도 열 자리에 이름만 있고 왼쪽 제목 칸에 글이 함께 있어야 한다.
+            # 이름(만) 남기고 하위 행의 제목 글은 버린다(마지막 행의 제목·조각 이름이 바뀌지 않게).
+            # 이름은 가장 가까운 행(마지막 행)에 붙어, 하위 강의 교수 전원이 그 해 공동 담당으로 적힌다.
+            step = max(gaps[len(gaps) // 2], 16)
+            in_cols = lambda w: (min(abs(c - (w[0] + w[2]) / 2) for c in year_cols.values()) <= 26)
+            right = [w for w in words if (w[0] + w[2]) / 2 >= title_x_max]
+            titles = [w[1] for w in words if (w[0] + w[2]) / 2 < title_x_max]
+            keep = []
+            if not any(abs(w[1] - ys[-1]) <= 10 for w in right):
+                lines: dict[int, list] = {}
+                for w in right:
+                    if w[1] > cut_y:
+                        lines.setdefault(round(w[1]), []).append(w)
+                last_y = ys[-1]
+                for y in sorted(lines):
+                    line = lines[y]
+                    if (y - last_y > 2.5 * step
+                            or not all(re.fullmatch(r"[가-힣]{2,4}", w[4]) and in_cols(w) for w in line)
+                            or not any(abs(t - y) <= 12 for t in titles)):
+                        break
+                    keep += line
+                    last_y = y
+            words = [w for w in words if w[1] <= cut_y] + keep
     grouped = [{"ys": [w[1]], "parts": [], "anchor": w} for w in sorted(anchors, key=lambda w: w[1])]
     if grouped:
         for w in words:
@@ -611,6 +640,30 @@ MAX_HEADER_LINES = 4      # 섹션 제목이 표 칸에서 최대 몇 줄로 쪼
 MIN_ALIAS = 6             # 별칭으로 인정할 최소 글자 수 (짧으면 오탐이 난다)
 
 
+class _TitleIndex(dict):
+    """제목 색인. **대소문자를 가리지 않는다.** 의학연구 1 2020판은 표가 `C Critical appraisal`,
+    본문 머리가 `C Critical Appraisal` 이다. 가리면 C 섹션을 못 열어 그 문항(민경복)이 앞 섹션
+    `B 연구윤리`(김옥주)에 흡수되고, 그 해 B 칸의 교수로 잘못 적힌다. 한글은 영향이 없다."""
+
+    def __setitem__(self, k, v):
+        super().__setitem__(k.casefold(), v)
+
+    def __getitem__(self, k):
+        return super().__getitem__(k.casefold())
+
+    def __contains__(self, k):
+        return isinstance(k, str) and super().__contains__(k.casefold())
+
+    def get(self, k, default=None):
+        return super().get(k.casefold(), default)
+
+    def setdefault(self, k, default=None):
+        return super().setdefault(k.casefold(), default)
+
+    def pop(self, k, *default):
+        return super().pop(k.casefold(), *default)
+
+
 def title_aliases(lectures: list[tuple[str, str]]) -> dict:
     """{정규화제목: (key, 원제목)}. 본문 헤더가 목차 제목보다 짧은 경우까지 잡는다.
 
@@ -622,7 +675,7 @@ def title_aliases(lectures: list[tuple[str, str]]) -> dict:
     그래서 쉼표 앞 토막도 별칭으로 등록한다. 다만 두 강의가 같은 별칭을 만들면
     어느 쪽인지 알 수 없으므로 **그 별칭은 버린다.** 잘못 여는 것이 안 여는 것보다 나쁘다.
     """
-    index: dict[str, tuple[str, str]] = {}
+    index: dict[str, tuple[str, str]] = _TitleIndex()
     dropped: set[str] = set()
 
     for k, t in lectures:                       # 정식 제목 먼저. 별칭이 이걸 덮지 못한다.
@@ -637,11 +690,11 @@ def title_aliases(lectures: list[tuple[str, str]]) -> dict:
             continue
         for form in (head, f"{k}{head}"):
             key = norm(form)
-            if not key or len(key) < MIN_ALIAS or key in dropped:
+            if not key or len(key) < MIN_ALIAS or key.casefold() in dropped:
                 continue
             if key in index and index[key][0] != k:
                 index.pop(key)                  # 두 강의가 같은 별칭을 만들면 둘 다 버린다
-                dropped.add(key)
+                dropped.add(key.casefold())
             else:
                 index[key] = (k, t)
     return index

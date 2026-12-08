@@ -1,0 +1,430 @@
+[
+  {
+    "before": {
+      "id": "official-7bdd231e1b2f",
+      "date": "2026-12-07",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "연구설계-1: 사례군연구,",
+      "course": "의학연구 1",
+      "details": "단면연구, 생태학적연구\n(담당교수: 이동욱)",
+      "professor": "이동욱",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-7bdd231e1b2f",
+      "date": "2026-12-07",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "연구설계) 사례군연구, 단면연구, 생태학적연구\n(담당교수: 이동욱)",
+      "professor": "이동욱",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-83b23a66b252",
+      "date": "2026-12-07",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "연구설계-2: 환자대조군 연구",
+      "course": "의학연구 1",
+      "details": "(담당교수: 이동욱)",
+      "professor": "이동욱",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-83b23a66b252",
+      "date": "2026-12-07",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "연구설계) 환자대조군 연구\n(담당교수: 이동욱)",
+      "professor": "이동욱",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-0e1a2ceb99bf",
+      "date": "2026-12-07",
+      "startTime": "13:00",
+      "endTime": "13:50",
+      "title": "연구설계-3: 코호트연구",
+      "course": "의학연구 1",
+      "details": "(담당교수: 박수경)",
+      "professor": "박수경",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-0e1a2ceb99bf",
+      "date": "2026-12-07",
+      "startTime": "13:00",
+      "endTime": "13:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "연구설계) 코호트연구\n(담당교수: 박수경)",
+      "professor": "박수경",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-dace2f55ef7a",
+      "date": "2026-12-07",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "연구설계-4: 실험역학연구",
+      "course": "의학연구 1",
+      "details": "및 무작위배정임상시험\n(담당교수: 박수경)",
+      "professor": "박수경",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-dace2f55ef7a",
+      "date": "2026-12-07",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "연구설계) 실험역학연구 및 무작위배정임상시험\n(담당교수: 박수경)",
+      "professor": "박수경",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-f992abc39402",
+      "date": "2026-12-07",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "연구설계-5: 신뢰도/타당도 및 바이어스",
+      "course": "의학연구 1",
+      "details": "(담당교수: 신애선)",
+      "professor": "신애선",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-f992abc39402",
+      "date": "2026-12-07",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "연구설계) 신뢰도/타당도 및 바이어스\n(담당교수: 신애선)",
+      "professor": "신애선",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-4de502f75c7c",
+      "date": "2026-12-08",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "title": "연구계획서 작성법 및",
+      "course": "의학연구 1",
+      "details": "학생 주도 연구 실습 소개\n(담당교수: 이동욱)",
+      "professor": "이동욱",
+      "category": "practice",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-4de502f75c7c",
+      "date": "2026-12-08",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "title": "연구계획서 작성법 및",
+      "course": "의학연구 1",
+      "details": "학생 주도 연구 실습 소개\n(담당교수: 이동욱)",
+      "professor": "이동욱",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-183e02c47ca8",
+      "date": "2026-12-08",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "title": "통계강의-1: T검정과",
+      "course": "의학연구 1",
+      "details": "분산분석(모수/비모수 분석)\n(담당교수: 신애선)",
+      "professor": "신애선",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-183e02c47ca8",
+      "date": "2026-12-08",
+      "startTime": "13:00",
+      "endTime": "13:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) T검정과 분산분석(모수/비모수 분석)\n(담당교수: 신애선)",
+      "professor": "신애선",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": null,
+    "after": {
+      "id": "official-d9967cccc507",
+      "date": "2026-12-08",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) T검정과 분산분석(모수/비모수 분석)\n(담당교수: 신애선)",
+      "professor": "신애선",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-02a7dd406111",
+      "date": "2026-12-08",
+      "startTime": "15:00",
+      "endTime": "16:50",
+      "title": "통계강의-2: 상관분석",
+      "course": "의학연구 1",
+      "details": "및 선형회귀분석\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-02a7dd406111",
+      "date": "2026-12-08",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 상관분석 및 선형회귀분석\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": null,
+    "after": {
+      "id": "official-d78607859062",
+      "date": "2026-12-08",
+      "startTime": "16:00",
+      "endTime": "16:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 상관분석 및 선형회귀분석\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-553ad326a280",
+      "date": "2026-12-09",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "title": "연구윤리 사례학습",
+      "course": "의학연구 1",
+      "details": "(담당교수: 박영수)",
+      "professor": "박영수",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-553ad326a280",
+      "date": "2026-12-09",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "연구윤리 사례학습",
+      "course": "의학연구 1",
+      "details": "(담당교수: 박영수)",
+      "professor": "박영수",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": null,
+    "after": {
+      "id": "official-e56709c0d2e2",
+      "date": "2026-12-09",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "title": "연구윤리 사례학습",
+      "course": "의학연구 1",
+      "details": "(담당교수: 박영수)",
+      "professor": "박영수",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-93677a83805d",
+      "date": "2026-12-09",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "title": "통계강의-3: 카이제곱 및",
+      "course": "의학연구 1",
+      "details": "피셔정확성검정, McNemar\n(담당교수: 민경복)",
+      "professor": "민경복",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-93677a83805d",
+      "date": "2026-12-09",
+      "startTime": "13:00",
+      "endTime": "13:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 카이제곱 및 피셔정확성검정, McNemar\n(담당교수: 민경복)",
+      "professor": "민경복",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": null,
+    "after": {
+      "id": "official-c3e5fad6a534",
+      "date": "2026-12-09",
+      "startTime": "14:00",
+      "endTime": "14:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 카이제곱 및 피셔정확성검정, McNemar\n(담당교수: 민경복)",
+      "professor": "민경복",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-66de68688713",
+      "date": "2026-12-09",
+      "startTime": "15:00",
+      "endTime": "16:50",
+      "title": "통계강의-4: 로짓회귀분석",
+      "course": "의학연구 1",
+      "details": "및 반복측정 자료분석\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-66de68688713",
+      "date": "2026-12-09",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 로짓회귀분석 및 반복측정 자료분석\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": null,
+    "after": {
+      "id": "official-65f703c56326",
+      "date": "2026-12-09",
+      "startTime": "16:00",
+      "endTime": "16:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 로짓회귀분석 및 반복측정 자료분석\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-6afdc5fa9cf0",
+      "date": "2026-12-10",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "title": "통계강의-5: 생존분석",
+      "course": "의학연구 1",
+      "details": "(09:00~10:50)\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    },
+    "after": {
+      "id": "official-6afdc5fa9cf0",
+      "date": "2026-12-10",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 생존분석\n(09:00~10:50)\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": null,
+    "after": {
+      "id": "official-71c296d2a35f",
+      "date": "2026-12-10",
+      "startTime": "10:00",
+      "endTime": "10:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 생존분석\n(09:00~10:50)\n(담당교수: 한서경)",
+      "professor": "한서경",
+      "category": "lecture",
+      "sourcePage": "20"
+    }
+  },
+  {
+    "before": {
+      "id": "official-f2752d3b09fd",
+      "date": "2026-12-15",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "통계강의-6: 연구대상수 산출",
+      "course": "의학연구 1",
+      "details": "(담당교수: 이동욱)",
+      "professor": "이동욱",
+      "category": "lecture",
+      "sourcePage": "21"
+    },
+    "after": {
+      "id": "official-f2752d3b09fd",
+      "date": "2026-12-15",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "title": "의학연구 1",
+      "course": "의학연구 1",
+      "details": "통계) 연구대상수 산출\n(담당교수: 이동욱)",
+      "professor": "이동욱",
+      "category": "lecture",
+      "sourcePage": "21"
+    }
+  }
+]

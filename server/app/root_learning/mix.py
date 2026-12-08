@@ -93,6 +93,17 @@ def select(doc, classes, tiers, chosen, unseen, ignore_schedule, prereqs=False, 
     return [t for t in doc['tasks'] if t['task_id'] in picked]
 
 
+def select_only(doc, classes, tiers, chosen, task_ids, prereqs=False, links=None):
+    """오답 풀기(2026-12-08-wrong-notes-redesign): 준 과제 ∩ 고른 중요도. 복습 주기는 보지 않는다. 판 문서의 과제 순서.
+    풀 수 없는 과제(분류에 없는 것)는 뺀다. 선행 문항 포함은 `select`와 같다."""
+    chosen = set(chosen)
+    picked = {t['task_id'] for t in doc['tasks'] if t['task_id'] in task_ids and t['task_id'] in classes
+              and tiers.get(t['task_id'], 'Core') in chosen}
+    if prereqs and picked:
+        picked |= _prerequisites(doc, classes, picked, links or {})
+    return [t for t in doc['tasks'] if t['task_id'] in picked]
+
+
 def _prerequisites(doc, classes, picked, links):
     """고른 과제에서 거슬러 올라가 닿는, 아직 익히지 않은(미열람·복습 대상) 선행 과제."""
     deps = _question_dependencies(doc)

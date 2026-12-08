@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { readPreference, savePreference } from "../preferences";
+import { readPreference, savePreference, subscribePreferences } from "../preferences";
 
 /**
  * 순서와 고정(핀)을 고르는 목록의 저장(2026-12-08-settings-hub). 좌측 메뉴와 강의 패널이 쓴다.
  *
  * 항목마다 두 키: `<prefix>-rank-<id>`(자리 "0"~"29")와 `<prefix>-pin-<id>`("1"/"0").
- * 짧은 글자 값만 쓰는 화면 설정 저장(preferences.ts)에 그대로 실린다 — 그쪽이 계정 저장이 되면 이것도 계정에 남는다.
+ * 짧은 글자 값만 쓰는 화면 설정 저장(preferences.ts)에 그대로 실려 계정에 남는다.
  * 저장값이 없는 항목은 기본 자리·기본 고정. 자리가 같으면 기본 순서가 먼저다.
  */
 export type OrderItem<T extends string> = { id: T; pinned: boolean };
@@ -54,9 +54,9 @@ const caches = new WeakMap<object, { sig: string; value: unknown }>();
 export function useOrder<T extends string>(spec: OrderSpec<T>): OrderState<T> {
   return useSyncExternalStore(
     listener => {
+      const stop = subscribePreferences(listener);
       window.addEventListener(EVENT, listener);
-      window.addEventListener("storage", listener);
-      return () => { window.removeEventListener(EVENT, listener); window.removeEventListener("storage", listener); };
+      return () => { stop(); window.removeEventListener(EVENT, listener); };
     },
     () => {
       const next = readOrder(spec);

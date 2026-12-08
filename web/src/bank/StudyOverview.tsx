@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { bankHref, lectureHref } from "../links";
 import { useMe } from "../useMe";
 import { useFlagPreference, usePreference } from "../preferences";
+import { Toggle } from "../Toggle";
 import type { LectureRef, PreviewSource, TimetableEvent } from "../types/lectures";
 import type { CardProgress } from "../types/mastery";
 import { StudyPlanBoard } from "../calendar/StudyPlanBoard";
@@ -306,11 +307,11 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
         <button type="button" aria-pressed={view === "order"} onClick={() => changeView("order")}>순서대로</button>
       </div>
       <span className="list-switches">
-        <button type="button" role="switch" className="list-optional" aria-checked={detailed}
-          title="카드 단계(미열람·인지·인출·저장)와 전체 카드 수를 같이 봅니다" onClick={() => setDetailed(!detailed)}>자세히<i aria-hidden="true" /></button>
-        {hasMainQuiz ? <button type="button" role="switch" className="list-optional" aria-checked={optional.exclude === true}
+        <Toggle className="list-optional" checked={detailed}
+          title="카드 단계(미열람·인지·인출·저장)와 전체 카드 수를 같이 봅니다" onChange={setDetailed}>자세히</Toggle>
+        {hasMainQuiz ? <Toggle className="list-optional" checked={optional.exclude === true}
           disabled={optional.exclude === null || optional.saving}
-          onClick={() => void optional.change(!optional.exclude)}>Optional 제외<i aria-hidden="true" /></button> : null}
+          onChange={next => void optional.change(next)}>Optional 제외</Toggle> : null}
       </span>
     </div>
 

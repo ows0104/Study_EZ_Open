@@ -75,7 +75,6 @@
 /* 표시 단계 없앰(2026-12-03-jokbo-no-rating): 「다음」 하나와, 오답노트에 있을 때만 빼기 단추. */
 .jokbo-dock .jokbo-put,.jokbo-dock .jokbo-drop{flex:0 1 300px}
 .jokbo-dock .jokbo-dock-star{flex:0 0 auto;height:auto;margin:0;padding:10px 16px;border-radius:12px;font-size:14px;background:var(--surface)}
-.jokbo-removed-note{font-size:12.5px;color:var(--ink-3)}
 .jokbo-rating.is-removed{border-style:dashed}
 .jokbo-rate:hover{filter:brightness(.97)}
 
@@ -113,24 +112,9 @@
 .jokbo-rating.is-fine[aria-checked="true"]{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
 
 /* ── 오답노트 ──────────────────────────────────────── */
-.jokbo-notes-count{font-variant-numeric:tabular-nums;color:var(--ink-3);font-weight:600}
-.main-quiz-learning .jokbo-notes-lectures{margin:6px 0 0}
-.main-quiz-learning .jokbo-notes-lectures button{height:32px;padding:0 13px;font-size:13px}
-.jokbo-notes-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 20px;padding-top:12px;border-top:1px dashed var(--line)}
-.jokbo-notes-bar .mq-focus{margin-top:0}
-.main-quiz-learning .jokbo-show-all{margin-left:auto;height:34px;padding:0 14px;font-size:13px}
-.jokbo-show-all[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:700}
-.jokbo-notes-missing,.jokbo-notes-empty{margin:0 0 12px;font-size:13.5px;color:var(--ink-3)}
-.jokbo-notes-group+.jokbo-notes-group{margin-top:30px}
-.jokbo-notes-group-head{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:16px;font-weight:700}
-.jokbo-notes-group-head a{color:var(--ink);text-decoration:none}
-.jokbo-notes-group-head a:hover{text-decoration:underline}
-.jokbo-notes-group-head span{color:var(--ink-3);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .jokbo-notes-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
 .jokbo-note{padding:24px 28px;border:1px solid var(--line);border-left:4px solid var(--line-strong);border-radius:14px;background:var(--surface)}
 .jokbo-note-wrong{color:var(--exam-ink);font-weight:600}
-.jokbo-note-actions{display:flex;gap:10px;align-items:center;margin-top:16px}
-.jokbo-note-actions .quiz-submit{min-height:34px}
 
 @media (max-width:640px){
   .jokbo-card.pq-card{padding:20px 16px 22px}
@@ -138,7 +122,6 @@
   .jokbo-options .bank-option{font-size:15.5px;padding:11px 13px;gap:10px}
   .jokbo-choice-note{margin-left:34px}
   .jokbo-kept-card,.jokbo-note{padding:18px 14px}
-  .main-quiz-learning .jokbo-show-all{margin-left:0}
 }
 
 /* 이어풀기(2026-12-01-jokbo-resume): 끝나지 않은 판이 있으면 「이어풀기」가 앞, 「시작」은 한 단계 낮춘다. */

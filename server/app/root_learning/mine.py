@@ -3,7 +3,8 @@
 둘 다 새 표 없이 append-only `root_event`에 남는다(내 중요도·Optional 제외와 같다).
 - kind='mine': 내 문제 하나의 저장·삭제. 같은 mine_id의 마지막 기록이 현재 값이다.
 - kind='memo': 문항 하나의 뒷면 메모. 문항마다 마지막 기록이 현재 값이고 빈 글은 지운 것이다.
-둘 다 판(revision)별이다. 새 판으로 옮기지 않는다(ID만으로 승계하지 않는 규칙).
+- kind='star': 문항 하나의 별표(2026-12-08-mq-star). 문항마다 마지막 기록이 현재 값이다. 오답노트 퀴즈 탭이 별표 문항도 싣는다.
+내 문제·메모는 판(revision)별이다. 새 판으로 옮기지 않는다(ID만으로 승계하지 않는 규칙).
 
 내 문제는 판 사본에 요청마다 덧붙인다(`overlay`). 캐시된 사본은 고치지 않는다. 덧붙인 사본은 계획·오늘 흐름·풀이에만
 넘기고, 학습률·카드 수·목표 요약은 원래 사본으로 센다 — 그래서 내 문제는 복습 일정은 받고 학습률에는 안 들어간다.
@@ -63,6 +64,24 @@ def memos(events, revision):
             out[p['question_id']] = p['text']
         else:
             out.pop(p['question_id'], None)
+    return out
+
+
+def stars(events, revision, carried=None):
+    """별표 붙은 question_id 집합(2026-12-08-mq-star). 이전 판의 것은 링크된 같은 지문에만 잇는다(오답노트 빼기와 같다)."""
+    carried = carried or {}
+    out = set()
+    rows = sorted((e for e in events if e['kind'] == 'star'),
+                  key=lambda e: (instant(e['at']), e['payload'].get('seq', 0), e['id']))
+    for event in rows:
+        p = event['payload']
+        qid = p['question_id'] if event['revision'] == revision else carried.get((event['revision'], p['question_id']))
+        if not qid:
+            continue
+        if p['starred']:
+            out.add(qid)
+        else:
+            out.discard(qid)
     return out
 
 

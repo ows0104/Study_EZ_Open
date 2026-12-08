@@ -371,7 +371,10 @@ def build(run_id: str, books: list[Book], slice_md: Path | None = None) -> dict:
                 hit = (book, *found)
                 break
         year_key = q["year"][2:] if q["year"].startswith(("19", "20")) else q["year"]
-        names = by_year.get(year_key) or []          # 교수표 칸이 비면 None — 추정하지 않고 미상
+        # 옛 판에서 온 문항은 **그 문항의 칸(`by`)**이 먼저다(`quizgen.jokbo.question_cell`과 같은 규칙, `[]`은 「모른다」).
+        # 섹션의 연도 칸만 보면 흡수된 강의의 문항이 섹션 교수로 찍힌다 — 의학연구 1 연구윤리 조각의 2019년
+        # Critical appraisal 19–22번(민경복)이 김옥주로 나왔다(2026-12-08).
+        names = q["by"] if q.get("by") is not None else (by_year.get(year_key) or [])   # 칸이 비면 추정하지 않고 미상
         who = "·".join([names] if isinstance(names, str) else names) or "교수 미상"
         status = answer_label(q) + (f" · 이의: {q['objection']}" if q.get("objection") else "")
         if not hit:

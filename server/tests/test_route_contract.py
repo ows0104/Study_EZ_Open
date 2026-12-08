@@ -60,6 +60,7 @@ def check_bank_schema_identity():
 # 2026-11-23 에 둘이 늘었다 — `GET …/card-review/count` 와 `GET …/bank-feedback/count`. 관리 화면이 뜰 때
 # 탭 이름 옆 숫자만 읽고 목록은 탭을 열 때 읽게 했다(신고 목록이 Main-Quiz 원본 82 MB를 읽어 화면 전체를 늦췄다).
 # 2026-12-03 에 둘이 늘었다 — `GET`·`PUT /api/me/shortcuts`. 풀이 화면 단축키를 계정마다 저장한다.
+# 2026-12-08 에 둘이 늘었다 — `GET`·`PATCH /api/me/preferences`. 화면 스위치 값을 계정마다 저장한다.
 # 2026-12-07 에 여덟이 늘었다 — 학번(`routes/cohorts.py`, docs/changes/2026-12-07-cohort-spaces).
 # 본인이 학번을 고르고(`GET /api/cohorts`, `PUT /api/me/cohort`), 관리 화면이 학번을 보고 열고
 # 이름·러너 토큰·자동 Main-Quiz를 다루며, 플랫폼 관리자가 운영자를 세운다(`PUT …/users/{user_id}/operator`).
@@ -87,6 +88,7 @@ DELETE /api/lectures/{subject}/{run_id}/bank/personal-questions/{question_id}
 DELETE /api/admin/lectures/{subject}/{run_id}/bank
 GET /api/me/study-hidden
 PATCH /api/me/study-hidden
+PATCH /api/me/preferences
 GET /api/me/notes
 POST /api/me/notes
 GET /api/me/notes/{note_id}
@@ -164,6 +166,7 @@ GET /api/me
 GET /api/me/preview-prompt
 GET /api/me/review-prompt
 GET /api/me/shortcuts
+GET /api/me/preferences
 GET /api/notices
 GET /api/spotter/admin/reports
 GET /api/spotter/admin/subjects/{subject}/manifest
@@ -282,6 +285,8 @@ PUT /api/admin/jokbo/figures/{name}"""
     # 2026-11-13: root-learning/optional — Optional 계산 제외(계정 단위, root_event kind='optional').
     # 2026-11-12: root-learning lectures/{subject}/{run_id}/focus — 오늘 학습 중요도 필터(root_event kind='focus').
     # 2026-11-09: root-learning questions/{question_id}/tier — 풀이 중 「내 중요도」(root_event kind='tier').
+    # 2026-12-08: root-learning wrong-notes — Main-Quiz 오답노트(마지막 평가 Again, 읽기 전용 계산)와 빼기·다시 담기(root_event kind='wrongnote', 표 추가 없음).
+    # 2026-12-08: root-learning questions/{question_id}/star — 복습 퀴즈 별표(root_event kind='star', 표 추가 없음). 오답노트 퀴즈 탭이 별표 문항도 싣는다.
     # 2026-11-08: root-learning questions/{question_id}/personal — 문제 수정·제보(기존 bank_personal_edit·bank_feedback 재사용).
     # 2026-11-08: root-learning sessions/{session_id}/prepare is a read-only look-ahead so answers draw at once.
     # 2026-11-07: root-learning sources/{source_id} streams the reference PDF for PDF.js (R2 has no CORS rule).
@@ -316,7 +321,10 @@ POST /api/root-learning/lectures/{subject}/{run_id}/mix-sessions
 GET /api/root-learning/optional
 PUT /api/root-learning/optional
 GET /api/root-learning/lectures/{subject}/{run_id}/questions
-GET /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/detail"""
+GET /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/detail
+GET /api/root-learning/wrong-notes
+PUT /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/wrong-note
+PUT /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/star"""
     want = sorted(line for line in (ROUTES + '\n' + connection_routes + '\n' + root_routes + '\n' + jokbo_routes).strip().split("\n") if line)
     got = current()
     missing = [r for r in want if r not in got]
