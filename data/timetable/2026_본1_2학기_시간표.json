@@ -3863,7 +3863,7 @@
     "endTime": "13:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) T검정과 분산분석(모수/비모수 분석)\n(담당교수: 신애선)",
+    "details": "통계) T검정과 분산분석(모수/비모수 분석) 1\n(담당교수: 신애선)",
     "professor": "신애선",
     "category": "lecture",
     "sourcePage": "20"
@@ -3875,7 +3875,7 @@
     "endTime": "14:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) T검정과 분산분석(모수/비모수 분석)\n(담당교수: 신애선)",
+    "details": "통계) T검정과 분산분석(모수/비모수 분석) 2\n(담당교수: 신애선)",
     "professor": "신애선",
     "category": "lecture",
     "sourcePage": "20"
@@ -3887,7 +3887,7 @@
     "endTime": "15:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) 상관분석 및 선형회귀분석\n(담당교수: 한서경)",
+    "details": "통계) 상관분석 및 선형회귀분석 1\n(담당교수: 한서경)",
     "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
@@ -3899,7 +3899,7 @@
     "endTime": "16:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) 상관분석 및 선형회귀분석\n(담당교수: 한서경)",
+    "details": "통계) 상관분석 및 선형회귀분석 2\n(담당교수: 한서경)",
     "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
@@ -3921,7 +3921,7 @@
     "date": "2026-12-09",
     "startTime": "10:00",
     "endTime": "10:50",
-    "title": "연구윤리 사례학습",
+    "title": "연구윤리 사례학습 1",
     "course": "의학연구 1",
     "details": "(담당교수: 박영수)",
     "professor": "박영수",
@@ -3933,7 +3933,7 @@
     "date": "2026-12-09",
     "startTime": "11:00",
     "endTime": "11:50",
-    "title": "연구윤리 사례학습",
+    "title": "연구윤리 사례학습 2",
     "course": "의학연구 1",
     "details": "(담당교수: 박영수)",
     "professor": "박영수",
@@ -3947,7 +3947,7 @@
     "endTime": "13:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) 카이제곱 및 피셔정확성검정, McNemar\n(담당교수: 민경복)",
+    "details": "통계) 카이제곱 및 피셔정확성검정, McNemar 1\n(담당교수: 민경복)",
     "professor": "민경복",
     "category": "lecture",
     "sourcePage": "20"
@@ -3959,7 +3959,7 @@
     "endTime": "14:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) 카이제곱 및 피셔정확성검정, McNemar\n(담당교수: 민경복)",
+    "details": "통계) 카이제곱 및 피셔정확성검정, McNemar 2\n(담당교수: 민경복)",
     "professor": "민경복",
     "category": "lecture",
     "sourcePage": "20"
@@ -3971,7 +3971,7 @@
     "endTime": "15:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) 로짓회귀분석 및 반복측정 자료분석\n(담당교수: 한서경)",
+    "details": "통계) 로짓회귀분석 및 반복측정 자료분석 1\n(담당교수: 한서경)",
     "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
@@ -3983,7 +3983,7 @@
     "endTime": "16:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) 로짓회귀분석 및 반복측정 자료분석\n(담당교수: 한서경)",
+    "details": "통계) 로짓회귀분석 및 반복측정 자료분석 2\n(담당교수: 한서경)",
     "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
@@ -3995,7 +3995,7 @@
     "endTime": "09:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) 생존분석\n(09:00~10:50)\n(담당교수: 한서경)",
+    "details": "통계) 생존분석 1\n(09:00~10:50)\n(담당교수: 한서경)",
     "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"
@@ -4007,7 +4007,7 @@
     "endTime": "10:50",
     "title": "의학연구 1",
     "course": "의학연구 1",
-    "details": "통계) 생존분석\n(09:00~10:50)\n(담당교수: 한서경)",
+    "details": "통계) 생존분석 2\n(09:00~10:50)\n(담당교수: 한서경)",
     "professor": "한서경",
     "category": "lecture",
     "sourcePage": "20"

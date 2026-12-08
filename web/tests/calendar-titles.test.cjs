@@ -107,7 +107,9 @@ test('의학연구 1: 2시간 통강은 1시간 칸 둘', () => {
     const second = at(date, next);
     assert.equal(first.endTime, `${start.slice(0, 2)}:50`);
     assert.ok(second, `${date} ${next}`);
-    assert.equal(entryTitle(second).title, entryTitle(first).title);
+    // 사용자 12-08 「1,2 이런식으로 구별은 해야할듯」 — 작년 필기 이름처럼 끝에 1·2.
+    assert.match(entryTitle(first).title, / 1$/);
+    assert.equal(entryTitle(second).title, entryTitle(first).title.replace(/ 1$/, ' 2'));
   }
   // 연구계획서 작성법은 작년·올해 모두 필기 하나라 2시간 칸 그대로다.
   assert.equal(at('2026-12-08', '10:00').endTime, '11:50');
@@ -125,7 +127,7 @@ test('의학연구 1: 연구설계·통계는 제목이 아니라 분야 줄', (
     ['연구설계', '사례군연구, 단면연구, 생태학적연구']);
   assert.deepEqual(
     [entryTitle(at('2026-12-08', '14:00')).subject, entryTitle(at('2026-12-08', '14:00')).title],
-    ['통계', 'T검정과 분산분석(모수/비모수 분석)']);
+    ['통계', 'T검정과 분산분석(모수/비모수 분석) 2']);
   assert.deepEqual(
     [entryTitle(at('2026-12-15', '09:00')).subject, entryTitle(at('2026-12-15', '09:00')).title],
     ['통계', '연구대상수 산출']);
