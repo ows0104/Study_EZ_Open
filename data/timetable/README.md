@@ -9,6 +9,18 @@ cd server
 .venv/Scripts/python.exe -m app.cli seed-timetable <경로>  # 다른 것을 먹일 때
 ```
 
+## 다른 학번의 시간표
+
+이 폴더 바로 아래의 파일은 첫 학번(본과 26학번) 것이다. 경로 없이 `seed-timetable`을 부르면 이름순 마지막 파일이 들어간다.
+다른 학번의 시간표는 `<키>/` 폴더에 둔다(`b25/2027_본2_1학기_시간표.json`). 넣을 때는 경로와 학번을 같이 준다.
+
+```bash
+.venv/Scripts/python.exe -m app.cli check-timetable ../data/timetable/b25/<파일>          # 읽어만 본다. DB는 그대로
+.venv/Scripts/python.exe -m app.cli seed-timetable ../data/timetable/b25/<파일> --cohort b25
+```
+
+`check-timetable`이 찍는 것과 보는 법은 [학번 열기](../../docs/cohorts.md#시간표-읽어-보기)에 있다.
+
 ## 어디서 오나
 
 **만드는 코드는 없다.** 학사 요람의 주별 시간표(이미지 PDF)를 사람이 옮겨 적는다.
