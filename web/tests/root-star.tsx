@@ -54,9 +54,8 @@ try {
   </main></MemoryRouter>);
 
   render(view("Q1", { starred: false })); await frame();
-  const bar = [...document.querySelectorAll(".quiz-bar button")].map(b => b.className);
-  check($(".quiz-bar .mq-star") && bar.indexOf(bar.find(c => c.includes("mq-star"))!) === bar.indexOf(bar.find(c => c.includes("quiz-submit"))!) - 1,
-    "답 보기 바로 왼쪽에 별표 단추");
+  check($(".mq-card > .mq-star") && $(".mq-card > .mq-star") === $(".mq-card")!.firstElementChild && !$(".quiz-bar .mq-star"),
+    "별표 단추는 문제 카드 안 맨 앞(오른쪽 위), 아래 막대에는 없다");
   check($(".mq-star")?.getAttribute("aria-pressed") === "false" && $(".mq-star")?.textContent?.includes("☆"), "처음은 꺼짐");
   check(!key("KeyQ", "q").defaultPrevented, "Q는 이제 별표가 아니다");
   check(key("Backquote", "`").defaultPrevented, "`를 삼킨다");
@@ -77,7 +76,7 @@ try {
 
   // 답 뒤에도 된다. 단추 클릭.
   render(view("Q3", { starred: true, answered: true })); await frame();
-  check($(".mq-star.is-on") && $(".quiz-bar .quiz-grade"), "답 화면: 평가 단추 옆에 켜진 별표");
+  check($(".mq-card > .mq-star.is-on") && $(".quiz-bar .quiz-grade"), "답 화면: 카드 안에 켜진 별표");
   $(".mq-star")!.click(); await frame(); await frame();
   check($(".mq-star")?.getAttribute("aria-pressed") === "false" && stars().at(-1)?.path.endsWith("/Q3/star") && stars().at(-1)?.body.starred === false, "답 뒤 단추로 끔");
   // 메모 입력 중의 `는 글자다.
@@ -101,7 +100,7 @@ try {
   check(!$(".mq-star") && !key("Backquote", "`").defaultPrevented, "옛 서버: 단추 없음, ` 무시");
   render(view("mine-1", { starred: false, mine: true })); await frame();
   check(!$(".mq-star"), "내 문제: 단추 없음");
-  // 답 화면 막대(되돌리기·별표·평가 넷·제외하기)가 화면 폭 안에 든다. 폰 폭(375)에서도 이 고정물을 돌린다.
+  // 답 화면 막대(되돌리기·평가 넷·제외하기)가 화면 폭 안에 든다. 폰 폭(375)에서도 이 고정물을 돌린다.
   render(view("Q1", { starred: true, answered: true })); await frame();
   const barBox = $(".quiz-bar")!.getBoundingClientRect();
   const over = [...document.querySelectorAll(".quiz-bar button")].filter(b => b.getBoundingClientRect().right > barBox.right + 1 || b.getBoundingClientRect().left < barBox.left - 1);

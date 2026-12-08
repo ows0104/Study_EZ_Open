@@ -404,8 +404,14 @@
 .mq-qmap-panel ul{list-style:none;margin:0;padding:0}.mq-qmap-panel li button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:4px 6px;border-radius:6px;cursor:pointer}
 .mq-qmap-panel li button:hover{background:var(--hover)}
 @media(max-width:760px){.mq-qmap-legend{padding-left:12px}.mq-qmap-panel{flex:none;max-width:none;max-height:45%;border-left:0;border-top:1px solid var(--line)}}
-/* 별표(2026-12-08-mq-star): 아래 막대의 답 보기·평가 단추 왼쪽. 족보 별표와 같은 노란 별. */
-.main-quiz-learning .quiz-bar .mq-star{display:inline-flex;align-items:center;justify-content:center;gap:4px}
-.main-quiz-learning .quiz-bar .mq-star>span:first-child{font-size:14px;line-height:1}
-.main-quiz-learning .quiz-bar .mq-star.is-on{border-color:#d9a400;color:var(--ink);font-weight:600}
-.main-quiz-learning .quiz-bar .mq-star.is-on>span:first-child{color:#d9a400}
+/* 별표(2026-12-08-mq-star): 문제 카드 안 오른쪽 위, 바로 위 중요도와 같은 오른쪽 선(2026-12-08-star-in-card). 족보 별표와 같은 노란 별.
+   카드 윗 여백을 단추 높이만큼 늘려 가운데 정렬한 발문 첫 줄과 겹치지 않게 한다. */
+.main-quiz-solve .mq-card.has-star{position:relative;padding-top:52px}
+.main-quiz-solve .mq-card>.mq-star{position:absolute;top:12px;right:14px;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;
+  border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:13px;cursor:pointer}
+.main-quiz-solve .mq-card>.mq-star:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+.main-quiz-solve .mq-card>.mq-star:disabled{opacity:.45;cursor:default}
+.main-quiz-solve .mq-card>.mq-star>span:first-child{font-size:15px;line-height:1}
+.main-quiz-solve .mq-card>.mq-star.is-on{border-color:#d9a400;color:var(--ink);font-weight:600}
+.main-quiz-solve .mq-card>.mq-star.is-on>span:first-child{color:#d9a400}
+@media(max-width:640px){.main-quiz-solve .mq-card.has-star{padding-top:46px}.main-quiz-solve .mq-card>.mq-star{top:8px;right:8px}}
