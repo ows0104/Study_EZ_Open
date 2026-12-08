@@ -122,6 +122,13 @@ test('끝난 줄: 오늘 떴던 줄이 남은 일에서 빠지면 취소선으�
   assert.notEqual(planHash('pre'), planHash('need'));
 });
 
+test('밀린 복습: 지난 수업인데 새 카드가 남은 강의만. 오늘 수업과 복습 날짜가 된 카드는 오늘 일', () => {
+  const { isLateReview } = modules()('today/plan');
+  assert.equal(isLateReview({ date: '2026-12-04', fresh: 22 }, '2026-12-06'), true);
+  assert.equal(isLateReview({ date: '2026-12-06', fresh: 34 }, '2026-12-06'), false);
+  assert.equal(isLateReview({ date: '2026-12-04', fresh: 0 }, '2026-12-06'), false);
+});
+
 test('날짜 글: 학습일 키와 수업 날짜', () => {
   const { dayLabel, lectureDay } = modules()('today/plan');
   assert.equal(dayLabel('2026-12-06'), '12월 6일 일요일');
