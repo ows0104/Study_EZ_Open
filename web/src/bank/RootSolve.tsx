@@ -168,6 +168,21 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       setEditNote('내 문제를 지웠습니다.');onMineChanged?.();
     }catch(cause){onError((cause as Error).message);}
   }
+  // 별표(2026-12-08-mq-star): 답 전·후 모두 Q나 아래 단추로. 서버 값(task.starred) 위에 이 화면에서 바꾼 것을 덮는다 —
+  // 미리 받은 다음 문항·되돌리기 화면이 옛 값을 들고 있어도 방금 바꾼 별표가 보이게. 옛 서버(starred 없음)·내 문제에는 그리지 않는다.
+  const [starOverride,setStarOverride]=useState<Record<string,boolean>>({});
+  const starQueue=useRef<Promise<unknown>>(Promise.resolve());
+  const starShown=!!(mineBase&&task&&task.starred!==undefined&&!mineQuestion);
+  const starred=!!task&&(starOverride[task.question.question_id]??!!task.starred);
+  function toggleStar(){
+    if(!task||!mineBase||!starShown)return;
+    const qid=task.question.question_id,next=!starred;
+    setStarOverride(prev=>({...prev,[qid]:next}));
+    starQueue.current=starQueue.current.then(()=>api(`${mineBase}/questions/${encodeURIComponent(qid)}/star`,
+      {method:'PUT',body:JSON.stringify({requestId:crypto.randomUUID(),starred:next})}))
+      .catch((cause:unknown)=>{setStarOverride(prev=>({...prev,[qid]:!next}));onError(`별표를 저장하지 못했습니다. ${(cause as Error).message}`);});
+    heading.current?.focus({preventScroll:true});
+  }
   /** 이 판에서 내 학습에서 뺀다(2026-11-12). Z로 되돌린다. */
   function exclude(){if(!disabled&&!advancing&&task&&!view.blocked?.includes('학습일'))onAction({kind:'exclude'});}
   function rate(selfRating:BankRating){if(!locked&&task?.answer)onAction({kind:'rate',selfRating});}
@@ -226,6 +241,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
         // 순서 맞추기: Backspace로 마지막 단계를 뺀다.
         case 'review.unplace':if(orderShown&&orderItems&&placed.length)act(()=>setPlaced(placed.slice(0,-1)));break;
         case 'review.clue':if(clue)act(toggleClue);break;
+        case 'review.star':if(starShown)act(toggleStar);break;
         // 제외는 Del(2026-12-03). 5는 선지 번호와 겹쳐서 4지선다에서 손이 미끄러지면 문제가 빠졌다.
         case 'review.exclude':act(exclude);break;
         case 'review.skip':if(!view.blocked?.includes('학습일'))act(()=>onAction({kind:'skip'}));break;
@@ -233,7 +249,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       }
     };
     window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);
-  },[locked,task,picked,placed,orderShown,orderItems,imagesReady,hiddenChoices,recallClosed,recallOpen,choices,choicesSeen,view.mapSeen,view.canUndo,view.blocked,timerOn,timer.togglePause,mcq,mode,recall,clue,clueOpen,bindings]);
+  },[locked,task,picked,placed,orderShown,orderItems,imagesReady,hiddenChoices,recallClosed,recallOpen,choices,choicesSeen,view.mapSeen,view.canUndo,view.blocked,timerOn,timer.togglePause,mcq,mode,recall,clue,clueOpen,bindings,starShown,starred]);
   // 지금 문항에서 쓸 수 있는 유형별 행동(단축키 지정 창이 먼저 보일 것).
   const keyKinds=[
     ...(recallClosed||recallOpen?['recall']:[]),
@@ -341,6 +357,10 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
     </div>}
     <div className="quiz-bar bank-solve-bar" aria-label="자기평가">
       <button className="quiz-undo" disabled={disabled||advancing||!view.canUndo} onClick={()=>onAction({kind:'undo'})} aria-keyshortcuts={ariaKeys(bindings['review.undo'])}>되돌리기 <Keys keys={bindings['review.undo']}/></button>
+      {/* 별표: 답 보기·평가 단추 바로 왼쪽(족보의 「다음」 왼쪽과 같은 자리). */}
+      {starShown&&<button type="button" className={`quiz-undo mq-star${starred?' is-on':''}`} aria-pressed={starred} disabled={disabled}
+        title={starred?'별표 떼기':'별표 — 별표한 문제는 오답노트 퀴즈 탭에 보입니다'} onClick={toggleStar}
+        aria-keyshortcuts={ariaKeys(bindings['review.star'])}><span aria-hidden="true">{starred?'★':'☆'}</span> 별표 <Keys keys={bindings['review.star']}/></button>}
       {task?.answer?RATINGS.map((rating,i)=><button key={rating} className={`quiz-grade is-${rating.toLowerCase()}`} disabled={locked}
         onClick={()=>rate(rating)} aria-keyshortcuts={ariaKeys(bindings[RATING_ACTIONS[i]])}><span className="quiz-grade-name">{rating}<Keys keys={bindings[RATING_ACTIONS[i]]}/></span></button>):
         hiddenChoices?<button className="quiz-submit" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.reveal'])}>선지 보기 <Keys keys={bindings['review.reveal']}/></button>:

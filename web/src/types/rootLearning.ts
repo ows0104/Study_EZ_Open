@@ -66,7 +66,9 @@ export type RootView = {sessionId:string; revision:string; version:number; day:s
   mineEnabled?:boolean;
   task:{id:string; question:BankQuestion; answer:RootAnswer|null; response:string|null; attempted:boolean|null; helped:boolean;
     /** 뒤 과제의 문항 선행이라 오늘 목록에 들어왔다(2026-11-16). 옛 서버는 보내지 않는다. */
-    prerequisite?:boolean}|null};
+    prerequisite?:boolean;
+    /** 별표(2026-12-08-mq-star). 옛 서버는 보내지 않는다(그때는 별표 단추를 그리지 않는다). */
+    starred?:boolean}|null};
 export type RootAnswer = BankAnswer&{reviewNotes?:{source:string;verdict:string;note:string;suggested_answer:string;
     /** 문항 검토가 정답에 남긴 지적(흠 표시 후 서비스, 2026-11-30). 접힌 기록이 아니라 「검토 의견」으로 바로 보인다. */
     opinion?:boolean}[];
@@ -79,7 +81,7 @@ export type RootAnswer = BankAnswer&{reviewNotes?:{source:string;verdict:string;
   memo?:string};
 /** Read-only look-ahead of one session position (GET …/prepare). Records nothing; display only until /events confirms. */
 export type RootFrame = {position:number; taskId:string; blocked:string|null;
-  task:{id:string; question:BankQuestion; answer:RootAnswer; helped:boolean; prerequisite?:boolean}|null};
+  task:{id:string; question:BankQuestion; answer:RootAnswer; helped:boolean; prerequisite?:boolean; starred?:boolean}|null};
 export type RootAction = {kind:'reveal'|'rate'|'skip'|'exclude'|'map'|'undo'; attempted?:boolean; response?:string; helped?:boolean;stimulusHashes?:string[];
   choicesShown?:boolean;
   grade?:'missed'|'partial'|'independent';selfRating?:BankRating};
@@ -105,10 +107,12 @@ export type RootListRow = {question:BankQuestion&{figures:number}; answer:BankAn
 export type RootQuestionList = {revision:string; title:string; editable:boolean;
   sources:{sourceId:string; exam:boolean; label:string}[]; questions:RootListRow[]};
 export type RootQuestionDetail = {question:BankQuestion; answer:RootAnswer};
-/** 오답노트 퀴즈 탭(`GET /api/root-learning/wrong-notes`, 2026-12-08-wrong-notes-redesign): 마지막 평가가 Again인 문항.
+/** 오답노트 퀴즈 탭(`GET /api/root-learning/wrong-notes`, 2026-12-08-wrong-notes-redesign): 마지막 평가가 Again인 문항과 별표 문항(2026-12-08-mq-star).
  *  앞면은 그림·선지 없이 가볍다. 카드가 보이면 상세(`…/questions/{id}/detail`)가 풀이 화면과 같은 앞면·답면을 준다. */
 export type RootWrongNote = {subject:string; runId:string; taskId:string; questionId:string; lastAt:string|null; wrongCount:number;
-  /** 퀴즈 별표는 별도 작업이다. 응답의 `stars`가 참일 때만 화면이 별표를 그린다. */
-  starred:boolean; question:BankQuestion&{figures:number}};
+  /** 별표(2026-12-08-mq-star). 응답의 `stars`가 참일 때만 화면이 별표를 그린다. */
+  starred:boolean;
+  /** 거짓 = 오답이 아니라 별표로만 담겼다(X 없음, 오답 풀기에 안 들어감). 옛 서버는 보내지 않는다(그때는 모두 오답). */
+  wrong?:boolean; question:BankQuestion&{figures:number}};
 export type RootWrongNotes = {lectures:{subject:string; runId:string; revision:string; title:string; date:string; count:number}[];
   items:RootWrongNote[]; stars:boolean};

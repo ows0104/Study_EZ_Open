@@ -3,6 +3,7 @@ import { api } from "../api";
 import { AnswerBody, QuestionBody } from "../bank/BankQuestion";
 import { MemoBox } from "../bank/MineQuestionDialog";
 import { mixHref } from "../bank/mixLinks";
+import { StarButton } from "../jokbo/itemNotes";
 import { mcqChoices, recallChoices, useQuizMode, type QuizMode } from "../bank/quizMode";
 import { useFlagPreference } from "../preferences";
 import { Toggle } from "../Toggle";
@@ -22,7 +23,9 @@ const JokboSlides = lazy(() => import("../bank/RootPdfSlides").then(m => ({ defa
  * 목록은 가볍다(그림·선지·답 없음). 카드가 화면 가까이 오면 그 문항의 상세를 받아 풀이 화면과 같은 앞면·답면을 그린다.
  * 객관식 스위치는 풀이 화면과 같은 설정이다: 켜면 선지가 있는 문항은 선지로, 끄면 「선지 보기」로 편다.
  * 근거 슬라이드는 답을 연 뒤에도 접혀 있고, 펼 때 그린다.
- * 별표: 퀴즈 별표는 별도 작업이다. 서버가 `stars`를 켜면 별표 단추·별표만이 보인다.
+ * 별표(2026-12-08-mq-star): 카드 머리줄 오른쪽 별표 단추로 켜고 끈다(풀이 화면의 Q와 같은 기록).
+ * 별표 문항은 오답이 아니어도 실린다(`wrong` 거짓) — 그 카드에는 X가 없고, 「퀴즈로 풀기」(오답 풀기)에도 들어가지 않는다.
+ * 별표를 떼도 카드는 이번 화면에 그대로 남고, 다음에 들어오면 없다(X로 뺀 것과 같다).
  */
 const TIER_LABEL: Record<BankTier, string> = { Essential: "Must-Know", Core: "Core", Important: "Important", Optional: "Optional" };
 const base = (n: { subject: string; runId: string }) => `/api/root-learning/lectures/${encodeURIComponent(n.subject)}/${encodeURIComponent(n.runId)}`;
@@ -33,7 +36,20 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [starPref, setStarOnly] = useFlagPreference(STAR_ONLY);
-  const starOnly = starPref && data.stars; // 퀴즈 별표가 생기기 전에는 걸러지지 않는다
+  const starOnly = starPref && data.stars; // 옛 서버(stars 거짓)에서는 걸러지지 않는다
+  // 이 화면에서 바꾼 별표(키 → 켜짐). 서버 값(note.starred) 위에 덮는다.
+  const [stars, setStars] = useState<Readonly<Record<string, boolean>>>({});
+  const starQueue = useRef<Record<string, Promise<unknown>>>({});
+  const isStarred = (n: RootWrongNote) => stars[noteKey(n)] ?? n.starred;
+  const star = (note: RootWrongNote) => {
+    const key = noteKey(note), next = !isStarred(note);
+    setError("");
+    setStars(prev => ({ ...prev, [key]: next }));
+    starQueue.current[key] = (starQueue.current[key] ?? Promise.resolve())
+      .then(() => api(`${base(note)}/questions/${encodeURIComponent(note.questionId)}/star`,
+        { method: "PUT", body: JSON.stringify({ requestId: crypto.randomUUID(), starred: next }) }))
+      .catch((cause: unknown) => { setStars(prev => ({ ...prev, [key]: !next })); setError((cause as Error).message); });
+  };
   const [showAll, setShowAll] = useState(false);
   const [mode, setMode] = useQuizMode();
   const [error, setError] = useState("");
@@ -53,8 +69,9 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
   };
 
   const inLecture = data.items.filter(n => !off.has(lectureKey(n)));
-  const shown = inLecture.filter(n => !starOnly || n.starred);
-  const left = shown.filter(n => !gone.has(noteKey(n)));
+  const shown = inLecture.filter(n => !starOnly || isStarred(n));
+  // 「퀴즈로 풀기」는 오답만 낸다(별표로만 담긴 문항은 세지 않는다).
+  const left = shown.filter(n => !gone.has(noteKey(n)) && n.wrong !== false);
   const solve = useMemo(() => {
     const keys = new Set(left.map(lectureKey));
     return `${mixHref(data.lectures.filter(l => keys.has(lectureKey(l))))}&wrong=1`;
@@ -71,7 +88,7 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
       {data.items.length ? (
         <div className="wn-bar">
           <LecturePicker lectures={lectures} off={off} onChange={setOff} />
-          {data.stars ? <StarOnlyToggle on={starOnly} count={inLecture.filter(n => n.starred).length} onChange={setStarOnly} /> : null}
+          {data.stars ? <StarOnlyToggle on={starOnly} count={inLecture.filter(isStarred).length} onChange={setStarOnly} /> : null}
           <Toggle checked={mode === "mcq"} onChange={on => setMode(on ? "mcq" : "recall")} className="wn-toggle">객관식</Toggle>
           <ShowAllButton on={showAll} onToggle={() => setShowAll(v => !v)} />
         </div>
@@ -87,6 +104,7 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
           <Group key={lectureKey(l)} label={l.title} count={rows.length}>
             {rows.map((n, i) => (
               <QuizCard key={noteKey(n)} note={n} index={first + i + 1} open={showAll} mode={mode} stars={data.stars}
+                starred={isStarred(n)} onStar={() => star(n)}
                 removed={gone.has(noteKey(n))} onRemove={() => confirm.ask(() => write(n, true))} onRestore={() => write(n, false)} />
             ))}
           </Group>
@@ -98,8 +116,8 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
   );
 }
 
-function QuizCard({ note, index, open, mode, stars, removed, onRemove, onRestore }: {
-  note: RootWrongNote; index: number; open: boolean; mode: QuizMode; stars: boolean;
+function QuizCard({ note, index, open, mode, stars, starred, onStar, removed, onRemove, onRestore }: {
+  note: RootWrongNote; index: number; open: boolean; mode: QuizMode; stars: boolean; starred: boolean; onStar: () => void;
   removed: boolean; onRemove: () => void; onRestore: () => void;
 }) {
   const [detail, setDetail] = useState<RootQuestionDetail | null>(null);
@@ -154,17 +172,17 @@ function QuizCard({ note, index, open, mode, stars, removed, onRemove, onRestore
     <div className="jokbo-meta">
       <span className="jokbo-note-index">{index}</span>
       <span className="wn-tier">{TIER_LABEL[q.tier] ?? q.tier}</span>
-      <span className="jokbo-note-wrong">틀림 {note.wrongCount}</span>
-      {/* 퀴즈 별표가 생기면 이 자리에 별표 단추(족보 카드와 같은 자리)가 온다. */}
-      {stars && !removed ? <span className={`jokbo-star${note.starred ? " is-on" : ""}`} aria-hidden="true"><span>{note.starred ? "★" : "☆"}</span></span> : null}
-      <RemoveButton removed={removed} onRemove={onRemove} onRestore={onRestore} />
+      {note.wrongCount ? <span className="jokbo-note-wrong">틀림 {note.wrongCount}</span> : null}
+      {/* 별표 단추는 족보 카드와 같은 자리. 별표로만 담긴 카드(오답 아님)에는 X가 없다 — 별표를 떼면 빠진다. */}
+      {stars && !removed ? <StarButton on={starred} onToggle={onStar} /> : null}
+      {note.wrong === false ? null : <RemoveButton removed={removed} onRemove={onRemove} onRestore={onRestore} />}
     </div>
   );
   if (removed) return <li ref={card} className="quiz-card bank-card jokbo-card jokbo-note is-gone">{head}<p className="wn-gone-stem">{note.question.question}</p></li>;
 
   const slides = (answer?.pdfSlides?.length ?? 0) + (answer?.jokboPdfSlides?.length ?? 0);
   return (
-    <li ref={card} className={`quiz-card bank-card jokbo-card jokbo-note${stars && note.starred ? " is-starred" : ""}`}>
+    <li ref={card} className={`quiz-card bank-card jokbo-card jokbo-note${stars && starred ? " is-starred" : ""}`}>
       {head}
       <QuestionBody question={q} answer={answer} picked={picked} onPick={pick} photoViewer
         showOptions={mcq ? true : recallSet ? choicesShown : true} showChoiceScore={false} markChoices

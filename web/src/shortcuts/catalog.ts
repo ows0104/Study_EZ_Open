@@ -70,6 +70,8 @@ export const ACTIONS: readonly ShortcutAction[] = [
   { id: 'review.pause', context: 'review', phases: BOTH, kind: 'common', label: '타이머 일시정지·재개', keys: ['Tab'] },
   { id: 'review.timer', context: 'review', phases: BOTH, kind: 'common', label: '타이머 켜기·끄기', keys: [] },
   { id: 'review.clue', context: 'review', phases: BOTH, kind: 'clue', label: '힌트 보기·접기', keys: ['H'] },
+  // 별표(2026-12-08-mq-star): 족보와 같은 키. 별표 문항은 오답노트 퀴즈 탭에 보인다.
+  { id: 'review.star', context: 'review', phases: BOTH, kind: 'common', label: '별표', keys: ['Q', 'Shift+Q'] },
   { id: 'review.photoPrev', context: 'review', phases: BOTH, kind: 'photos', label: '이전 사진', keys: ['ArrowLeft'] },
   { id: 'review.photoNext', context: 'review', phases: BOTH, kind: 'photos', label: '다음 사진', keys: ['ArrowRight'] },
 

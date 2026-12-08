@@ -126,6 +126,11 @@ def with_memo(answer, notes, q):
     return {**answer, 'memo': notes.get(q['question_id'], '')}
 
 
+def carried_of(doc):
+    """이전 판 (revision, question_id) → 지금 question_id. 가벼운 문서에만 있고 없으면 빈 것(별표는 이 판 것만)."""
+    return getattr(doc.document, 'carried_questions', None) or {}
+
+
 def overview_data(db, row, user, when):
     configured = policy.configured_policy()
     if configured is None:
@@ -521,6 +526,7 @@ def project_session(db, row, doc, user, when):
         reveal = row.state['reveals'].get(task['task_id'])
         out['task'] = {'id': task['task_id'], 'question': learner_front(doc, shown, db, user.id),
                        'answer': with_memo(revealed_answer(db, doc, shown), mine.memos(events, doc.revision), q) if reveal else None,
+                       'starred': q['question_id'] in mine.stars(events, doc.revision, carried_of(doc)),
                        'response': reveal['response'] if reveal else None,
                        'attempted': reveal['attempted'] if reveal else None,
                        'helped': row.state['mapSeen'] or (reveal['helped'] if reveal else prior_exposure(doc.document, task, q, row.state)),
@@ -876,6 +882,24 @@ def save_memo(subject: str, run_id: str, question_id: str, payload: Memo, user: 
     return store_mine(db, doc, user, payload.requestId, 'memo', data, {'memo': text}, now())
 
 
+class Star(Start):
+    starred: bool
+
+
+@router.put(BASE + '/questions/{question_id}/star')
+def save_star(subject: str, run_id: str, question_id: str, payload: Star, user: CurrentUser = Depends(require_approved_user),
+              db: Session = Depends(get_db)):
+    """별표를 붙이거나 뗀다(2026-12-08-mq-star). 별표 문항은 오답노트 퀴즈 탭에 보인다. 학습 기록·일정은 그대로다."""
+    request = {**payload.model_dump(), 'question_id': question_id}
+    if (done := replayed(db, user, payload.requestId, 'star', request)) is not None:
+        return done
+    doc = active(db, subject, run_id, user)
+    events = content.events_for(db, subject, run_id, user.id)
+    visible_question(db, doc, user.id, events, question_id)
+    data = {'_request': request, 'question_id': question_id, 'starred': payload.starred, 'seq': mine.next_seq(events, 'star')}
+    return store_mine(db, doc, user, payload.requestId, 'star', data, {'starred': payload.starred}, now())
+
+
 # ── Optional 계산 제외 (2026-11-13) ──────────────────────────────────────────
 # 계정 단위 토글. 켜면 사이트 전체의 Main-Quiz 학습률·카드 수·목표 요약에서 Optional 문항을 없는 것처럼 센다.
 # 문항·풀이·기록·계획은 그대로다. append-only root_event(kind='optional', subject·run_id 빈 값, 표 추가 없음).
@@ -1043,6 +1067,7 @@ def prepare(session_id: str, start: int | None = Query(None, ge=0), count: int =
     events = content.events_for(db, row.subject, row.run_id, user.id)
     mine_doc, available, problems = with_mine(db, doc, user.id, events)
     notes = mine.memos(events, doc.revision)
+    stars = mine.stars(events, doc.revision, carried_of(doc))
     generation = active_generation(db, doc)
     edits = personal_edits(db, doc, user.id)
     tiers = content.tiers_for(db, doc, user.id)
@@ -1054,6 +1079,7 @@ def prepare(session_id: str, start: int | None = Query(None, ge=0), count: int =
             shown = content.with_tier(with_personal(q, edits), tiers)
             frame['task'] = {'id': task['task_id'], 'question': learner_front(doc, shown, db, user.id),
                              'answer': with_memo(revealed_answer(db, doc, shown, generation), notes, q),
+                             'starred': q['question_id'] in stars,
                              'helped': row.state['mapSeen'] or prior_exposure(doc.document, task, q, row.state),
                              'prerequisite': is_prerequisite(task)}
         out['frames'].append(frame)
@@ -1431,10 +1457,10 @@ def wrong_note_list(user: CurrentUser = Depends(require_approved_user), db: Sess
     from app.root_learning import wrong_notes
     configured = policy.configured_policy()
     if configured is None or not content.globally_enabled():
-        return {'lectures': [], 'items': [], 'stars': False}
-    # 평가한 적 있는 강의만 본다. 강의 하나에 이벤트 조회 한 번이라, 열린 강의 전부를 돌지 않는다.
+        return {'lectures': [], 'items': [], 'stars': True}
+    # 평가하거나 별표를 붙인 적 있는 강의만 본다. 강의 하나에 이벤트 조회 한 번이라, 열린 강의 전부를 돌지 않는다.
     keys = sorted({(s, r) for s, r in db.execute(select(RootEvent.subject, RootEvent.run_id).where(
-        RootEvent.user_id == user.id, RootEvent.kind == 'rate').distinct()) if s and r})
+        RootEvent.user_id == user.id, RootEvent.kind.in_(('rate', 'star'))).distinct()) if s and r})
     docs = light.current_rows(db, content.published_for(db, keys, user))
     when, lectures, items = now(), [], []
     for key in keys:
@@ -1443,7 +1469,8 @@ def wrong_note_list(user: CurrentUser = Depends(require_approved_user), db: Sess
             continue
         try:
             events = content.events_for(db, *key, user.id)
-            found = [e for e in wrong_notes.entries(row.document, events, when, configured) if not e['removed']]
+            stars = mine.stars(events, row.revision, getattr(row.document, 'carried_questions', None))
+            found = [e for e in wrong_notes.entries(row.document, events, when, configured, stars) if not e['removed']]
             if not found:
                 continue
             edits, tiers = personal_edits(db, row, user.id), state.personal_tiers(row.document, events)
@@ -1456,8 +1483,8 @@ def wrong_note_list(user: CurrentUser = Depends(require_approved_user), db: Sess
                 q = content.with_tier(with_personal(q, edits), tiers)
                 mine_rows.append({'subject': row.subject, 'runId': row.run_id, 'taskId': entry['task_id'],
                                   'questionId': entry['question_id'], 'lastAt': entry['lastAt'], 'wrongCount': entry['wrongCount'],
-                                  # 퀴즈 별표는 별도 작업이다. 화면은 이 칸과 응답의 `stars`로 별표 단추를 켠다.
-                                  'starred': False,
+                                  # 별표(2026-12-08-mq-star). wrong 거짓 = 오답은 아니고 별표로만 담긴 문항(X 없음).
+                                  'starred': entry['question_id'] in stars, 'wrong': entry['wrong'],
                                   'question': {**content.front({**q, 'stimuli': []}), 'figures': len(q.get('stimuli') or [])}})
         except Exception:
             # 한 강의의 계산 실패가 목록 전체를 막지 않는다(catalog와 같다).
@@ -1472,7 +1499,7 @@ def wrong_note_list(user: CurrentUser = Depends(require_approved_user), db: Sess
                          'date': lecture.date.isoformat() if lecture else '', 'count': len(mine_rows)})
         items.extend(mine_rows)
     lectures.sort(key=lambda l: (l['date'], l['runId']))
-    return {'lectures': lectures, 'items': items, 'stars': False}
+    return {'lectures': lectures, 'items': items, 'stars': True}
 
 
 @router.put(BASE + '/questions/{question_id}/wrong-note')
