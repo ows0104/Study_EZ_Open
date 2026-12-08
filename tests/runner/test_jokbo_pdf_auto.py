@@ -150,3 +150,19 @@ def test_같은_조각으로_다시_만들면_바이트까지_같다(tmp_path):
     time.sleep(1.1)                                               # 시각이 파일에 들면 여기서 달라진다
     again = bank_sources.jokbo_attachment(tmp_path, SUBJECT, "261207_01", slice_md)
     assert again.read_bytes() == body
+
+
+def test_쪽_머리는_문항별_교수를_섹션_연도_칸보다_먼저_본다(tmp_path):
+    """옛 판에서 흡수된 문항(의학연구 1 연구윤리 조각의 2019 Critical appraisal, 민경복)이 섹션 칸(김옥주)으로 찍히던 것."""
+    import re
+    book = tmp_path / "2026" / "족보.pdf"
+    book.parent.mkdir()
+    _book(book)
+    slice_md = _cut(tmp_path, book)
+    data = json.loads(slice_md.with_suffix(".json").read_text(encoding="utf-8"))
+    data["questions"][1]["by"] = []                 # 옛 판 칸이 비었다 — 모른다
+    data["questions"][2]["by"] = ["이영희"]          # 섹션 24 칸은 김철수
+    slice_md.with_suffix(".json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    pdf = bank_sources.jokbo_attachment(tmp_path, SUBJECT, "261207_01", slice_md)
+    heads = [m.group(0) for page in fitz.open(pdf) for m in re.finditer(r"\d{4} \| [^|\n]+ \| \d+번", page.get_text())]
+    assert sorted(heads) == ["2024 | 이영희 | 1번", "2025 | 교수 미상 | 2번", "2025 | 홍길동 | 1번"]
