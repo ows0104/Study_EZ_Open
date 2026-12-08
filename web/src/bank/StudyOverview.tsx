@@ -22,8 +22,6 @@ import { rootRate, useRootSummaries } from "./useRootCatalog";
 import type { RootQuestionProgress } from "../types/rootLearning";
 import type { JokboSummary } from "../types/jokbo";
 import { api } from "../api";
-import { usePreviewLink } from "../bridge/previewBridge";
-import { saveLectureLink } from "../bridge/saveLectureLink";
 
 /** 강의(행)가 붙은 시간표 칸. 족보는 칸에 붙는다. */
 export const eventIdOf = (l: Pick<StudyLecture, "key" | "eventKey">) =>
@@ -178,8 +176,6 @@ export function StudyOverview({ events, onStart, adminActions, hiddenKeys = [], 
   onDeleteQuiz?: (lectures: StudyLecture[]) => void;
 }) {
   const isAdmin = Boolean(useMe()?.canManage);
-  // 이 화면에서 연 강의 패널로 만든 개인 대화 링크를 받아 저장한다. 확장은 대화를 만든 탭에만 밀어 준다(bridge/saveLectureLink.ts).
-  usePreviewLink(saveLectureLink);
   const navigate = useNavigate();
   const rows = useMemo(() => lectureRows(events), [events]);
   const hasMainQuiz = rows.some(l => l.mainQuiz);

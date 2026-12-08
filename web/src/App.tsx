@@ -10,6 +10,7 @@ import { CALENDAR_PATH, TODAY_PATH, readStartScreen, rootTarget } from "./today/
 import { StudyNav } from "./StudyNav";
 import { StudyChrome, isMainQuizPath } from "./shell/studyChrome";
 import { FloatingNotes } from "./notes/FloatingNotes";
+import { LinkReceiver } from "./bridge/LinkReceiver";
 import { NoteLecture } from "./notes/noteLecture";
 import { SETTINGS_PATH, setSettingsOpen, settingsState } from "./settings/layer";
 import type { Me } from "./types/account";
@@ -175,6 +176,8 @@ function Shell() {
       >
         <StudyChrome.Provider value={setQuizSolving}>
         <NoteLecture.Provider value={setNoteLecture}>
+        {/* 확장이 보내는 대화 링크는 어느 화면에서 만들었든 여기 한 곳에서 저장한다(2026-12-08-one-link-receiver). */}
+        <LinkReceiver />
         <div className="route-layer" hidden={onSettings}>
         <Suspense fallback={Loading}>
           {/* location을 늘 넘긴다 — 넘길 때와 안 넘길 때 react-router가 감싸는 모양이 달라 아래 화면이 새로 마운트된다. */}

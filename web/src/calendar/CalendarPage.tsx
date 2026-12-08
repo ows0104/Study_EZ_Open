@@ -1,9 +1,6 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api } from "../api";
-import { useBankLink } from "../bank/bankBridge";
-import { bumpPreviewVersion, usePreviewLink } from "../bridge/previewBridge";
-import { previewProviders, type PreviewProvider } from "../types/lectures";
+import { usePreviewVersion } from "../bridge/previewBridge";
 import { BlockPreviewBatch } from "./BlockPreviewBatch";
 import { CalendarGrid } from "./CalendarGrid";
 import { EventChip } from "./EventChip";
@@ -55,45 +52,15 @@ export function CalendarPage() {
   const setOpened = (value: CalendarEntry | null) => remember("event", value?.id ?? null);
   // 덱 모아받기 보기는 관리자에게도 없앴다(2026-11-07 사용자 지시). 강의 패널 「관리자」의 블럭 덱 받기는 남는다.
 
-  /**
-   * 확장이 만들어 준 예습 링크를 받아 저장한다. 종류에 따라 주인이 다르다.
-   *
-   *   chatgpt(`/c/`)       → 내 개인 링크. 누구나 저장된다
-   *   chatgpt_share(`/share/`) → 반 공통 기본 링크. **관리자만** 성공한다
-   *
-   * 공유는 기본 링크를 만들 때만 생기므로(확장이 개인 모드에서는 감시를 안 건다)
-   * 두 번째 갈래가 개인 예습으로 도는 일은 없다. 그래도 일반 사용자가 어쩌다
-   * 보내게 되면 403을 받고 조용히 지나간다 — 대화 자체는 이미 열렸으므로 그
-   * 사람에게는 아무것도 실패하지 않았다.
-   */
-  // Quiz Bank 답 본문도 같은 자리에서 받는다(관리자). 확장이 이 탭으로 밀어 준다.
-  useBankLink();
-  usePreviewLink(
-    useCallback(async ({ lectureId, kind, url }) => {
-      const [subject, runId] = lectureId.split("/");
-      if (!subject || !runId) return;
-      const path = `${encodeURIComponent(subject)}/${encodeURIComponent(runId)}`;
-      const shared = kind.endsWith("_share");
-      const review = kind.endsWith("_review");
-      const provider = (shared ? kind.slice(0, -6) : review ? kind.slice(0, -7) : kind) as PreviewProvider;
-      if (!previewProviders.includes(provider)) return;
-      if (shared) {
-        await api(`/api/admin/lectures/${path}/preview`, {
-          method: "PUT",
-          body: JSON.stringify({ provider, shareUrl: url }),
-        });
-      } else {
-        await api(`/api/lectures/${path}/${review ? "my-review" : "my-preview"}`, {
-          method: "PUT",
-          body: JSON.stringify({ provider, conversationUrl: url }),
-        });
-      }
-      // 칸의 점(marks)과 열려 있는 패널을 둘 다 갱신한다. 시간표만 다시 부르면
-      // 패널은 자기가 부른 강의 상세를 그대로 들고 있어서 안 바뀐다.
-      bumpPreviewVersion();
-      reload();
-    }, [reload]),
-  );
+  // 확장이 준 링크는 앱 셸이 한 곳에서 저장한다(bridge/LinkReceiver.tsx). 저장되면 칸의 점(marks)이 바뀌므로
+  // 시간표를 다시 부른다. 열린 패널은 스스로 강의 상세를 다시 읽는다.
+  const linkVersion = usePreviewVersion();
+  const seenLinkVersion = useRef(linkVersion);
+  useEffect(() => {
+    if (seenLinkVersion.current === linkVersion) return;
+    seenLinkVersion.current = linkVersion;
+    reload();
+  }, [linkVersion, reload]);
 
   const entries = useMemo(() => toCalendarEntries(events ?? []), [events]);
   const info = useMemo(() => displayInfo(events ?? []), [events]);

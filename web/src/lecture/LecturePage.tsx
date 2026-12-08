@@ -2,12 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, downloadSignedFile, openSignedFile } from "../api";
 import { notePreviewAction } from "../usage";
-import { useBankLink } from "../bank/bankBridge";
 import { BankPanel } from "../bank/BankPanel";
 import { ReviewAction } from "../calendar/ReviewAction";
-import { bumpPreviewVersion, usePreviewLink, usePreviewVersion, watchSharedLink } from "../bridge/previewBridge";
+import { usePreviewVersion, watchSharedLink } from "../bridge/previewBridge";
 import { legacyMainHref, quizHref } from "../links";
-import { previewProviderLabels, previewProviders, type LectureDetail, type LectureFile, type PreviewProvider } from "../types/lectures";
+import { previewProviderLabels, type LectureDetail, type LectureFile } from "../types/lectures";
 import { LectureCards } from "./LectureCards";
 import { Missed } from "./Missed";
 import { MainQuizMastery } from "./LectureMastery";
@@ -43,25 +42,7 @@ export function LecturePage() {
     return () => window.removeEventListener("focus", load);
   }, [load]);
 
-  // Quiz Bank 답 본문도 같은 자리에서 받는다(관리자). 확장이 이 탭으로 밀어 준다.
-  useBankLink();
-  usePreviewLink(
-    useCallback(async ({ lectureId, kind, url }) => {
-      const [linkSubject, linkRunId] = lectureId.split("/");
-      if (!linkSubject || !linkRunId) return;
-      const shared = kind.endsWith("_share");
-      const review = kind.endsWith("_review");
-      const provider = (shared ? kind.slice(0, -6) : review ? kind.slice(0, -7) : kind) as PreviewProvider;
-      if (!previewProviders.includes(provider)) return;
-      const path = `${encodeURIComponent(linkSubject)}/${encodeURIComponent(linkRunId)}`;
-      await api(shared ? `/api/admin/lectures/${path}/preview` : `/api/lectures/${path}/${review ? "my-review" : "my-preview"}`, {
-        method: "PUT",
-        body: JSON.stringify(shared ? { provider, shareUrl: url } : { provider, conversationUrl: url }),
-      });
-      bumpPreviewVersion();
-      load();
-    }, [load]),
-  );
+  // 확장이 준 링크는 앱 셸이 저장한다(bridge/LinkReceiver.tsx). 저장되면 위의 `version`이 바뀌어 다시 읽는다.
 
   useEffect(() => {
     if (detail) document.title = `${detail.title} · Study_EZ`;
