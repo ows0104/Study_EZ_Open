@@ -11,10 +11,11 @@ import type { ShortcutContext } from "../shortcuts/catalog";
  */
 export const SETTINGS_PATH = "/settings";
 
-export type SettingsTab = "general" | "sidebar" | "shortcuts";
+/** 설정을 열며 바로 보일 칸. 설정은 한 장에 칸을 나열한다(탭 없음). */
+export type SettingsSection = "start" | "sidebar" | "shortcuts" | "accent" | "account";
 export type SettingsState = {
   settingsFrom?: Location | null;
-  settingsTab?: SettingsTab;
+  settingsSection?: SettingsSection;
   /** 풀이 화면의 「단축키」 버튼이 여는 상황(예습·복습·족보)과 면. */
   settingsShortcut?: { context: ShortcutContext; phase: "front" | "back" };
 };
@@ -23,7 +24,7 @@ export const settingsState = (location: Location): SettingsState =>
   (location.state && typeof location.state === "object" ? (location.state as SettingsState) : {});
 
 /**
- * 설정으로 가는 이동. 이미 설정이면 같은 기록 자리에서 탭만 바꾼다 — 뒤로가기가 설정 안을 맴돌지 않게.
+ * 설정으로 가는 이동. 이미 설정이면 같은 기록 자리를 바꾼다 — 뒤로가기가 설정 안을 맴돌지 않게.
  */
 export function settingsTarget(location: Location, extra: Omit<SettingsState, "settingsFrom"> = {}) {
   const here = location.pathname === SETTINGS_PATH;

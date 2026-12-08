@@ -265,7 +265,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
           {/* 기록은 평가마다 저장된다. 이 버튼은 풀이를 멈추고 오늘 현황(시작 화면)으로 간다. */}
           <button disabled={disabled||advancing} onClick={onToday}>오늘 현황 보기</button>
           {/* 단축키는 설정에서 바꾼다(2026-12-08-settings-hub). 설정의 뒤로가기로 이 문항 그대로 돌아온다. */}
-          {task&&<button onClick={()=>openSettings({settingsTab:'shortcuts',settingsShortcut:{context:'review',phase:task.answer?'back':'front'}})}>단축키 지정</button>}
+          {task&&<button onClick={()=>openSettings({settingsSection:'shortcuts',settingsShortcut:{context:'review',phase:task.answer?'back':'front'}})}>단축키 지정</button>}
         </div>
       </details></span>}
   </header>;

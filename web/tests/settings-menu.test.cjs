@@ -52,3 +52,25 @@ test('저장·읽기: 모르는 이름과 겹친 이름은 버린다', () => {
   m.saveMenuPrefs(JSON.parse(store.get('studyez-sidebar-menu')));
   assert.deepEqual(JSON.parse(store.get('studyez-sidebar-menu')), { order: ['notes', 'today'], hidden: ['notices'] });
 });
+
+// 강의 패널 칸 순서(web/src/calendar/panelOrder.ts).
+const panel = load(path.join(__dirname, '../src/calendar/panelOrder.ts'), {
+  localStorage: { getItem: () => null, setItem() {} },
+  window: { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} },
+  Event: class {},
+});
+
+test('강의 패널: 저장값이 없으면 기본 순서, 모르는·겹친 이름은 버리고 빠진 칸은 끼운다', () => {
+  assert.deepEqual(plain(panel.cleanPanelOrder(null)), ['talk', 'prequiz', 'jokbo', 'review', 'reviewTalk', 'stats']);
+  assert.deepEqual(plain(panel.cleanPanelOrder(['jokbo', 'talk', 'x', 'jokbo', 'prequiz', 'review', 'reviewTalk', 'stats'])),
+    ['jokbo', 'talk', 'prequiz', 'review', 'reviewTalk', 'stats']);
+  // 저장값에 없는 칸(나중에 생긴 칸)은 기본 순서의 바로 앞 칸 뒤에.
+  assert.deepEqual(plain(panel.cleanPanelOrder(['stats', 'talk', 'prequiz', 'review', 'reviewTalk'])),
+    ['stats', 'talk', 'prequiz', 'jokbo', 'review', 'reviewTalk']);
+});
+
+test('강의 패널: 옮기기', () => {
+  const order = panel.cleanPanelOrder(null);
+  assert.deepEqual(plain(panel.movePanelBlock(order, 'jokbo', 0)), ['jokbo', 'talk', 'prequiz', 'review', 'reviewTalk', 'stats']);
+  assert.deepEqual(plain(panel.movePanelBlock(order, 'talk', 99)), ['prequiz', 'jokbo', 'review', 'reviewTalk', 'stats', 'talk']);
+});

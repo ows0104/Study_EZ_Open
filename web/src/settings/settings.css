@@ -1,10 +1,56 @@
-/* 설정(2026-12-08-settings-hub). 머리 · 탭 · 시작 화면 · 사이드바 메뉴 · 단축키 자판. 회색 부연 문구는 두지 않는다. */
+/* 설정(2026-12-08-settings-hub). 분류 제목 아래 낮은 줄 — 이름 왼쪽, 고르는 것 오른쪽(클로드 설정 꼴).
+   차례: 일반 · 사이드바 · 강의 패널 · 단축키 · 색 조합 · 계정. 회색 부연 문구는 두지 않는다. */
 
-.settings-page.is-wide { max-width: 1040px; }
+/* 줄은 읽기 좋은 폭, 단축키 자판만 넓게. */
+.settings-page { max-width: 1040px; }
+.set-group { max-width: 640px; margin-top: 28px; }
+.set-group.is-wide { max-width: none; }
+.set-group h2 { margin: 0 0 4px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.set-sub { margin: 12px 0 0; padding-bottom: 2px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
 
-.settings-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.settings-head h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
-.settings-email { margin-left: auto; color: var(--ink-2); font-size: 14px; }
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 44px; padding: 5px 0; border-bottom: 1px solid var(--line);
+}
+.set-group.is-wide > .set-row, .set-group.is-wide .kb-settings > .set-row { max-width: 640px; }
+.set-label { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 500; color: var(--ink); }
+.set-value { font-size: 14px; color: var(--ink-2); }
+.set-controls { display: flex; align-items: center; gap: 10px; }
+.set-error { margin: 6px 0 0; font-size: 13px; color: var(--bad); }
+.set-button {
+  min-height: 0; height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.set-button:hover:not(:disabled) { background: var(--hover); }
+.set-button:disabled { opacity: 0.45; cursor: default; }
+
+/* 순서를 바꾸는 줄(사이드바 메뉴·강의 패널 칸). */
+.set-row.is-order { min-height: 40px; padding: 2px 0; cursor: grab; }
+.set-row.is-order.is-dragging { opacity: 0.45; }
+.set-row.is-off .set-label { color: var(--ink-3); }
+.set-grip { width: 12px; color: var(--ink-3); font-size: 11px; letter-spacing: -3px; text-align: center; }
+.set-icon { display: inline-grid; place-items: center; color: var(--ink-2); }
+.set-icon svg { width: 16px; height: 16px; }
+.set-move { display: flex; gap: 0; }
+.set-move .icon-button { width: 28px; height: 28px; font-size: 13px; }
+.set-move .icon-button:disabled { opacity: 0.25; cursor: default; background: none; }
+
+/* 켜고 끄는 단추. */
+.set-switch {
+  appearance: none; position: relative; flex: none; box-sizing: border-box; width: 36px; height: 20px; min-height: 0; margin: 0;
+  padding: 0; border: 0; border-radius: 999px;
+  background: var(--line-strong); cursor: pointer; transition: background 0.15s;
+}
+.set-switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); transition: transform 0.15s;
+}
+.set-switch:checked { background: var(--accent); }
+.set-switch:checked::after { transform: translateX(16px); }
+.set-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.settings-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.settings-head h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
 .settings-back {
   flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; min-height: 0; padding: 0 12px 0 8px;
   border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink);
@@ -13,44 +59,31 @@
 .settings-back svg { width: 15px; height: 15px; }
 .settings-back:hover { background: var(--hover); }
 
-/* 나란한 고르기 단추(설정 탭·단축키 상황·면). */
-.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-3); }
+/* 나란한 고르기 단추(시작 화면·단축키 상황·면). */
+.seg { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 9px; background: var(--surface-3); }
 .seg button {
-  min-height: 0; height: 30px; padding: 0 14px; border: 0; border-radius: 8px; background: none;
+  min-height: 0; height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: none;
   color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .seg button:hover { color: var(--ink); }
-.seg button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-.settings-tabs { margin-bottom: 12px; }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 
-.start-screen-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.start-screen-list .accent-option { min-width: 120px; }
-
-/* ── 사이드바 메뉴 고정·순서 */
-.menu-prefs { margin: 0; padding: 0; list-style: none; max-width: 420px; }
-.menu-pref {
-  display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 4px;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+/* 색 조합: 두 색 견본만. 이름은 마우스를 올리면. */
+.swatches { display: flex; gap: 8px; }
+.swatch {
+  display: grid; grid-template-columns: 1fr 1fr; width: 26px; height: 26px; min-height: 0; padding: 0;
+  border: 0; border-radius: 50%; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1px var(--line);
 }
-.menu-pref + .menu-pref { margin-top: 6px; }
-.menu-pref.is-dragging { opacity: 0.5; }
-.menu-pref.is-unpinned .menu-pref-pin span { color: var(--ink-3); }
-.menu-pref-grip { width: 16px; color: var(--ink-3); font-size: 12px; letter-spacing: -3px; cursor: grab; text-align: center; }
-.menu-pref-pin { display: flex; flex: 1; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.menu-pref-pin input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.menu-pref-pin .nav-icon { display: inline-grid; place-items: center; color: var(--ink-2); }
-.menu-pref-move { display: flex; gap: 2px; }
-.menu-pref-move .icon-button { width: 28px; height: 28px; font-size: 14px; }
-.menu-pref-move .icon-button:disabled { opacity: 0.3; cursor: default; background: none; }
+.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+
+.cohort-picker-row { display: flex; align-items: center; gap: 8px; }
 
 /* ── 단축키 자판 */
-.kb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.kb-reset { margin-left: auto; font-size: 13px; }
 .kb-note { margin: 12px 0 0; font-size: 13px; color: var(--ink-2); }
 .kb-note.is-error { color: var(--bad); }
 
 .kb {
-  display: flex; gap: 14px; margin-top: 16px; padding: 12px; overflow-x: auto;
+  display: flex; gap: 14px; margin-top: 14px; padding: 12px; overflow-x: auto;
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2, var(--surface-3));
 }
 .kb-block { display: flex; flex-direction: column; gap: 5px; flex: 15 0 660px; min-width: 660px; }
@@ -76,9 +109,9 @@
 .kb.is-capturing .kb-key:not(.is-off):not(.is-gap):hover { border-color: var(--accent); }
 
 .kb-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 8px 28px; margin-top: 18px; }
-.kb-group h3 { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 700; }
+.kb-group h3 { margin: 0; padding: 6px 0 4px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--ink-2); }
 .kb-group ul { margin: 0; padding: 0; list-style: none; }
-.kb-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 2px 6px; border-radius: 8px; }
+.kb-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 1px 6px; border-radius: 8px; }
 .kb-action + .kb-action { border-top: 1px solid var(--line); border-radius: 0; }
 .kb-action.is-selected, .kb-action.is-taking { background: var(--accent-soft); border-radius: 8px; }
 .kb-action-name {
@@ -102,5 +135,4 @@
 
 @media (max-width: 720px) {
   .kb-actions { grid-template-columns: 1fr; }
-  .settings-email { margin-left: 0; width: 100%; }
 }

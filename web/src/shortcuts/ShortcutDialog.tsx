@@ -16,5 +16,5 @@ export function ShortcutButton({ context, phase, className = "pill-button", disa
 }) {
   const openSettings = useOpenSettings();
   return <button type="button" className={className} disabled={disabled}
-    onClick={() => openSettings({ settingsTab: "shortcuts", settingsShortcut: { context, phase } })}>단축키</button>;
+    onClick={() => openSettings({ settingsSection: "shortcuts", settingsShortcut: { context, phase } })}>단축키</button>;
 }

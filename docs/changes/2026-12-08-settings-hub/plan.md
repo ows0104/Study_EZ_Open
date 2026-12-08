@@ -7,7 +7,8 @@
 1. 겹층 — 새 `web/src/settings/layer.ts`, `web/src/App.tsx`, `web/src/styles/base.css`(`.route-layer` 두 줄), `web/src/bank/quizTimer.ts`.
 2. 들어오는 길 — `web/src/shell/Sidebar.tsx`(설정 메뉴, 고정·순서 반영, 계정 메뉴의 설정 뺌), `web/src/StudyNav.tsx`(설정),
    `web/src/shortcuts/ShortcutDialog.tsx`(「단축키」가 설정을 연다, 옛 창 삭제)·`shortcuts.css` 삭제, `web/src/bank/RootSolve.tsx`(「단축키 지정」).
-3. 설정 — `web/src/settings/SettingsPage.tsx`, 새 `ShortcutKeyboard.tsx`·`settings.css`, 새 `web/src/shell/menuPrefs.ts`.
+3. 설정 — `web/src/settings/SettingsPage.tsx`·`CohortPicker.tsx`(설정 줄 꼴), 새 `ShortcutKeyboard.tsx`·`settings.css`, 새 `web/src/shell/menuPrefs.ts`.
+   강의 패널 순서 — 새 `web/src/calendar/panelOrder.ts`, `calendar/EventPanel.tsx`(KeyActions 칸을 순서대로), `calendar/ReviewAction.tsx`(`sub`).
 4. 시작 화면 — `web/src/today/startScreen.ts`(강의 목록), `TodayPage.tsx`·`today.css`(맨 아래 고르기 삭제).
 5. 안내 — `web/src/notices/GuidePage.tsx`(설정 세 군데).
 6. 검사 — 새 `web/tests/settings-menu.test.cjs`, `web/tests/today.test.cjs`(강의 목록).

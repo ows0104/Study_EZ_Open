@@ -16,7 +16,11 @@ export async function moveToCohort(cohort: string): Promise<void> {
  * 학번은 본인이 바꾼다(2026-12-07 결정). 바꿔도 승인은 그대로이고, 앞 학번의 기록은 지워지지 않는다 —
  * 그 학번에서만 보일 뿐이다. 그래서 막는 경고는 두지 않고 한 줄로 알리기만 한다.
  */
-export function CohortPicker({ current, heading }: { current: Cohort | null; heading?: string }) {
+export function CohortPicker({ current, heading, row }: {
+  current: Cohort | null; heading?: string;
+  /** 설정의 한 줄(이름 왼쪽, 고르기 오른쪽). 부연 문장은 두지 않는다(2026-12-08-settings-hub). */
+  row?: boolean;
+}) {
   const [cohorts, setCohorts] = useState<Cohort[] | null>(null);
   const [chosen, setChosen] = useState(current?.id ?? "");
   const [busy, setBusy] = useState(false);
@@ -38,6 +42,22 @@ export function CohortPicker({ current, heading }: { current: Cohort | null; hea
       setBusy(false);
     }
   }
+
+  const control = (
+    <div className="cohort-picker-row">
+      <select aria-label="학번" value={chosen} disabled={busy} onChange={(event) => setChosen(event.target.value)}>
+        {current ? null : <option value="">학번을 고르세요</option>}
+        {cohorts.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+      </select>
+      <button type="button" disabled={busy || !chosen || chosen === current?.id} onClick={() => void save()}>
+        {current ? "학번 바꾸기" : "이 학번으로"}
+      </button>
+    </div>
+  );
+  if (row) return <>
+    <div className="set-row"><span className="set-label">학번</span>{control}</div>
+    {error ? <p className="set-error" role="alert">{error}</p> : null}
+  </>;
 
   return (
     <section className="settings-section cohort-picker">

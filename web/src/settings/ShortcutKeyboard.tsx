@@ -126,18 +126,25 @@ export function ShortcutKeyboard({ initial }: { initial?: { context: ShortcutCon
   const changed = actionsOf(context).some(a => a.id in overrides);
 
   return <div className="kb-settings">
-    <div className="kb-bar">
-      <div className="seg" role="tablist" aria-label="상황">
-        {CONTEXTS.map(id => <button key={id} type="button" role="tab" aria-selected={id === context}
+    <div className="set-row">
+      <span className="set-label">상황</span>
+      <div className="seg" role="radiogroup" aria-label="상황">
+        {CONTEXTS.map(id => <button key={id} type="button" role="radio" aria-checked={id === context}
           onClick={() => { setContext(id); setSelected(""); setCapturing(""); setNote(""); }}>{CONTEXT_LABEL[id]}</button>)}
       </div>
-      <div className="seg" role="tablist" aria-label="면">
-        {PHASES.map(id => <button key={id} type="button" role="tab" aria-selected={id === phase}
+    </div>
+    <div className="set-row">
+      <span className="set-label">면</span>
+      <div className="seg" role="radiogroup" aria-label="면">
+        {PHASES.map(id => <button key={id} type="button" role="radio" aria-checked={id === phase}
           onClick={() => { setPhase(id); setSelected(""); setCapturing(""); setNote(""); }}>{PHASE_LABEL[id]}</button>)}
       </div>
-      <button type="button" className="is-quiet kb-reset" disabled={locked || !changed}
+    </div>
+    <div className="set-row">
+      <span className="set-label">{CONTEXT_LABEL[context]} 단축키 전체</span>
+      <button type="button" className="set-button" disabled={locked || !changed}
         onClick={() => { if (window.confirm(`${CONTEXT_LABEL[context]} 단축키를 모두 기본값으로 돌릴까요?`)) void save(resetKeys(overrides, { context })); }}>
-        {CONTEXT_LABEL[context]} 전체 기본값</button>
+        기본값으로</button>
     </div>
 
     {!loaded ? <p className="kb-note" role="status">{waited
