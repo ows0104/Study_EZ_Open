@@ -93,3 +93,45 @@ test('EventChip이 그리는 글', () => {
   const genetics = entries.find(e => e.date === '2026-12-02' && e.startTime === '15:00');
   assert.equal(text(genetics), '15집단유전학');
 });
+
+// 의학연구 1 (2026-12-08 사용자: 「필기는 1시간 단위」, 「연구계획서 작성법…은 실습 강의가 아니야」,
+// 「연구 설계인지, 통계인지도 제목에 넣지 말고, 감염과 면역 1차에서 미생물학, 감염학 넣은 것처럼 아래에」).
+const research = entries.filter(e => e.course === '의학연구 1');
+const at = (date, start) => research.find(e => e.date === date && e.startTime === start);
+
+test('의학연구 1: 2시간 통강은 1시간 칸 둘', () => {
+  for (const [date, start] of [['2026-12-08', '13:00'], ['2026-12-08', '15:00'], ['2026-12-09', '10:00'],
+    ['2026-12-09', '13:00'], ['2026-12-09', '15:00'], ['2026-12-10', '09:00']]) {
+    const first = at(date, start);
+    const next = `${String(Number(start.slice(0, 2)) + 1).padStart(2, '0')}:00`;
+    const second = at(date, next);
+    assert.equal(first.endTime, `${start.slice(0, 2)}:50`);
+    assert.ok(second, `${date} ${next}`);
+    // 사용자 12-08 「1,2 이런식으로 구별은 해야할듯」 — 작년 필기 이름처럼 끝에 1·2.
+    assert.match(entryTitle(first).title, / 1$/);
+    assert.equal(entryTitle(second).title, entryTitle(first).title.replace(/ 1$/, ' 2'));
+  }
+  // 연구계획서 작성법은 작년·올해 모두 필기 하나라 2시간 칸 그대로다.
+  assert.equal(at('2026-12-08', '10:00').endTime, '11:50');
+});
+
+test('의학연구 1: 연구계획서 작성법은 강의, 실습 번호는 학생 주도 연구 실습부터', () => {
+  assert.equal(infos.get(at('2026-12-08', '10:00').id).kind, 'lecture');
+  assert.equal(infos.get(at('2026-12-10', '11:00').id).code, '실습 1');
+  assert.equal(infos.get(at('2026-12-17', '09:00').id).code, '실습 9');
+});
+
+test('의학연구 1: 연구설계·통계는 제목이 아니라 분야 줄', () => {
+  assert.deepEqual(
+    [entryTitle(at('2026-12-07', '10:00')).subject, entryTitle(at('2026-12-07', '10:00')).title],
+    ['연구설계', '사례군연구, 단면연구, 생태학적연구']);
+  assert.deepEqual(
+    [entryTitle(at('2026-12-08', '14:00')).subject, entryTitle(at('2026-12-08', '14:00')).title],
+    ['통계', 'T검정과 분산분석(모수/비모수 분석) 2']);
+  assert.deepEqual(
+    [entryTitle(at('2026-12-15', '09:00')).subject, entryTitle(at('2026-12-15', '09:00')).title],
+    ['통계', '연구대상수 산출']);
+  for (const entry of research) assert.doesNotMatch(shown(entry), /연구설계-|통계강의-/, `${entry.date} ${entry.startTime}`);
+  // 번호는 그대로 붙는다.
+  assert.match(shown(at('2026-12-07', '10:00')), /^\d+ 사례군연구/);
+});

@@ -13,7 +13,7 @@ import "../wrongnotes/wrong-notes.css";
 /**
  * 오답노트(좌측 메뉴). 2026-12-08 개편(docs/changes/2026-12-08-wrong-notes-redesign): 족보와 퀴즈(복습 퀴즈) 두 탭.
  *
- * 맨 위 같은 크기의 스위치로 하나씩 본다(마지막에 본 쪽을 이 기기에 기억). 그 아래 한 줄에 강의 체크 드롭다운·별표만·
+ * 맨 위 같은 크기의 스위치로 하나씩 본다(마지막에 본 쪽을 계정에 기억). 그 아래 한 줄에 강의 체크 드롭다운·별표만·
  * 전체 정답 보기가 있고, 목록은 강의별로 묶여 접힌다. 카드 오른쪽 위 X로 빼고(처음 한 번만 알림), 제목 줄의
  * 「퀴즈로 풀기」가 지금 걸러 보이는 오답을 진입 화면(교수·중요도·순서·모드 고르기)으로 넘긴다.
  * 탭의 내용은 `wrongnotes/JokboNotes.tsx`·`QuizNotes.tsx`.
@@ -33,7 +33,7 @@ function useLoad<T>(path: string): Loaded<T> {
 }
 
 export function WrongNotePage() {
-  const [source, setSource] = usePreference<Source>("studyez-wrongnote-source", "jokbo", SOURCES);
+  const [source, setSource] = usePreference<Source>("studyez:wrongnote-source", "jokbo", SOURCES);
   // 두 목록을 같이 받는다: 스위치의 수가 처음부터 둘 다 보인다. 한쪽을 못 읽어도 다른 쪽은 그대로 쓴다.
   const jokbo = useLoad<JokboNotesData>("/api/jokbo/wrong-notes");
   const quiz = useLoad<RootWrongNotes>("/api/root-learning/wrong-notes");

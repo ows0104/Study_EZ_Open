@@ -91,6 +91,58 @@ def main() -> None:
     with SessionLocal() as db:
         assert not cohorts.auto_main_quiz(db, "b2") and cohorts.auto_main_quiz(db, FIRST_COHORT)
     print("PASS: init-db가 옛 DB에 학번을 세우고(두 번 돌려도 같다), 학번 등록·토큰·자동 출제 스위치가 선다")
+    timetables()
+
+
+def timetables() -> None:
+    """새 학번의 시간표: 넣기 전에 읽어 보는 명령, 그리고 경로 없이 다른 학번에 넣지 못하게."""
+    import json
+    import sys
+
+    def slot(event_id, day, start, title, category="lecture", **more):
+        return {"id": event_id, "date": day, "startTime": start, "endTime": "", "title": title,
+                "details": "", "professor": "", "category": category, **more}
+
+    events = [
+        slot("a1", "2027-03-02", "09:00", "순환기학 1"),
+        slot("a2", "2027-03-03", "09:00", "순환기학 2"),
+        slot("a3", "2027-03-03", "13:30", "순환기학 실습 1", "practice"),
+        slot("a4", "2027-03-04", "09:00", "심전도 읽기"),                      # 회차 없는 제목 → 한 칸뿐인 과목
+        slot("a5", "2027-03-05", "09:00", "판막 질환", course="순환기학"),      # 과목을 직접 적은 칸
+        slot("a2", "2027-03-06", "09:00", "순환기학 3"),                       # 겹치는 id
+        slot("a6", "2027-03-20", "09:00", "순환기학 시험", "exam"),
+        slot("a7", "2027-03-09", "09:00", "자율학습", "selfstudy"),            # 모르는 종류
+        slot("", "2027-03-10", "09:00", "id 없는 칸"),
+        slot("a8", "3/11", "09:00", "날짜가 다른 모양"),
+    ]
+    report = "\n".join(cli.timetable_report(events))
+    assert "칸 8개 · 2027-03-02 ~ 2027-03-20" in report, report
+    assert "  4칸  순환기학\n" in report and "  1칸  순환기학 실습" in report and "  1칸  심전도 읽기" in report, report
+    assert "한 칸뿐인 과목 2개" in report and "모르는 종류 ['selfstudy']" in report, report
+    assert "시험 칸 1개" in report and "2027-03-20 순환기학 시험" in report, report
+    assert "정각에 시작하지 않는 칸 1개" in report and "겹치는 id 1개" in report and "읽지 못하는 칸 2개" in report, report
+    assert "시험이 없으면" in "\n".join(cli.timetable_report(events[:2]))
+
+    # 읽어 보기는 DB를 안 건드린다. 경로 없는 `--cohort`는 첫 학번 파일을 다른 학번에 넣는 길이라 막는다.
+    path = TMP / "b2.json"
+    path.write_text(json.dumps(events[:3], ensure_ascii=False), encoding="utf-8")
+    argv = sys.argv
+    try:
+        sys.argv = ["cli", "check-timetable", str(path)]
+        assert "읽어만 봤습니다" in said(cli.main)
+        with SessionLocal() as db:
+            assert db.scalar(text("select count(*) from timetable_event")) == 0
+        sys.argv = ["cli", "seed-timetable", "--cohort", "b2"]
+        assert "경로를 주세요" in refused(cli.main)
+        with SessionLocal() as db:
+            assert db.scalar(text("select count(*) from timetable_event")) == 0
+        sys.argv = ["cli", "seed-timetable", str(path), "--cohort", "b2"]
+        assert "시간표 3칸" in said(cli.main)
+        with SessionLocal() as db:
+            assert db.scalars(text("select id from timetable_event order by id")).all() == ["b2-a1", "b2-a2", "b2-a3"]
+    finally:
+        sys.argv = argv
+    print("PASS: 시간표 읽어 보기는 과목·시험·못 읽는 칸을 적고 DB를 안 건드리며, 다른 학번은 경로 없이 못 넣는다")
 
 
 if __name__ == "__main__":

@@ -7,8 +7,9 @@ import { PersonalQuestionDialog, type PersonalQuestionResult } from './PersonalQ
 import { MemoBox, MineQuestionDialog, type MineMode } from './MineQuestionDialog';
 import { RootSummaryPanel, cardLine } from './RootToday';
 import { Icon } from '../shell/icons';
-import { ANSWER_SECONDS, questionSeconds, readTimerOn, saveTimerOn, useQuizTimer } from './quizTimer';
-import { mcqChoices, recallChoices, readQuizMode, saveQuizMode, type QuizMode } from './quizMode';
+import { ANSWER_SECONDS, questionSeconds, useQuizTimer, useTimerOn } from './quizTimer';
+import { mcqChoices, recallChoices, useQuizMode } from './quizMode';
+import { Toggle } from '../Toggle';
 import { RootOrder } from './RootOrder';
 import { useLectureNameHidden } from './lectureNameHidden';
 import { ariaKeys, keyToken, matchAction } from '../shortcuts/catalog';
@@ -85,7 +86,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   const locked=disabled||advancing||!!view.blocked;
   const imagesReady=!task?.question.stimuli?.length||(imageState?.taskId===task.id&&imageState.ready);
   // 객관식 모드(2026-11-14): 선지가 있는 모든 문항을 처음부터 선지로 푼다. 정답 개수는 알리지 않고 여러 개를 고를 수 있다.
-  const [mode,setMode]=useState<QuizMode>(readQuizMode);
+  const [mode,setMode]=useQuizMode();
   // 순서형 나열(2026-11-18 ordering-screen)은 선지 대신 순서 맞추기. 객관식 모드는 처음부터, 주관식은 V로 편다.
   const orderItems=task?.question.order_items?.length?task.question.order_items:null;
   const mcq=mode==='mcq'&&task&&!orderItems?mcqChoices(task.question,task.answer):null;
@@ -171,17 +172,17 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   function exclude(){if(!disabled&&!advancing&&task&&!view.blocked?.includes('학습일'))onAction({kind:'exclude'});}
   function rate(selfRating:BankRating){if(!locked&&task?.answer)onAction({kind:'rate',selfRating});}
   // 문항 타이머(2026-11-11): 문제 0초 → 답 보기, 해설 40초 0초 → Again(사용자 선택).
-  const [timerOn,setTimerOn]=useState(readTimerOn);
+  const [timerOn,setTimerOn]=useTimerOn();
   const timer=useQuizTimer({
     phase:task&&!view.finished?`${task.id}:${task.answer?'answer':'question'}`:null,
     seconds:task?.answer?ANSWER_SECONDS:questionSeconds(mcq&&task?.question.format!=='ox'?'mcq':task?.question.format??'basic'),
     enabled:timerOn,running:!locked&&!editing&&!mineMode&&!memoEditing&&!keysOpen&&(!!task?.answer||imagesReady),
     onExpire:()=>{if(task?.answer)rate('Again');else reveal();},
   });
-  function toggleTimer(){const on=!timerOn;saveTimerOn(on);setTimerOn(on);heading.current?.focus({preventScroll:true});}
-  const [titleHidden,toggleTitleHidden]=useLectureNameHidden();
+  function toggleTimer(){setTimerOn(!timerOn);heading.current?.focus({preventScroll:true});}
+  const [titleHidden,setTitleHidden]=useLectureNameHidden();
   const hideTitle=hideableTitle&&titleHidden;
-  function toggleMode(){const next:QuizMode=mode==='mcq'?'recall':'mcq';saveQuizMode(next);setMode(next);setPicked(new Set());setPlaced([]);heading.current?.focus({preventScroll:true});}
+  function toggleMode(){setMode(mode==='mcq'?'recall':'mcq');setPicked(new Set());setPlaced([]);heading.current?.focus({preventScroll:true});}
   useEffect(()=>{
     const handler=(event:KeyboardEvent)=>{
       const target=event.target as HTMLElement;
@@ -248,16 +249,14 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       <button type="button" className="quiz-back" disabled={disabled||advancing} onClick={onToday}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>뒤로</button>
       <span className="mq-badge">복습 퀴즈</span>{title&&!hideTitle&&<span className="mq-solve-title">{title}</span>}</p>
     {!view.finished&&<span className="main-quiz-tools">
-      {hideableTitle&&<button type="button" role="switch" aria-checked={titleHidden} className="mq-timer-switch"
-        onClick={()=>{toggleTitleHidden();heading.current?.focus({preventScroll:true});}}>강의명 숨기기<i aria-hidden="true"/></button>}
+      {hideableTitle&&<Toggle checked={titleHidden} className="mq-timer-switch"
+        onChange={next=>{setTitleHidden(next);heading.current?.focus({preventScroll:true});}}>강의명 숨기기</Toggle>}
       <span className="mq-timer">
         {timerOn&&task&&<span role="timer" aria-label={`${timer.paused?'일시정지 · ':''}남은 시간 ${timer.left}초`}
           className={`mq-timer-left${timer.paused?' is-paused':''}${timer.left<=5?' is-low':''}`}>{timer.paused&&<i aria-hidden="true">멈춤</i>}{timer.left}초</span>}
-        <button type="button" role="switch" aria-checked={timerOn} className="mq-timer-switch"
-          onClick={toggleTimer}>타이머<i aria-hidden="true"/></button>
+        <Toggle checked={timerOn} className="mq-timer-switch" onChange={toggleTimer}>타이머</Toggle>
       </span>
-      <button type="button" role="switch" aria-checked={mode==='mcq'} className="mq-timer-switch mq-mode-switch"
-        disabled={!!task?.answer} onClick={toggleMode}>객관식<i aria-hidden="true"/></button>
+      <Toggle checked={mode==='mcq'} className="mq-timer-switch mq-mode-switch" disabled={!!task?.answer} onChange={toggleMode}>객관식</Toggle>
       {onMap&&<button className="pill-button" disabled={disabled||advancing} onClick={onMap}>문항 지도</button>}
       <details ref={menu} className="main-quiz-menu"><summary className="pill-button">더 보기</summary>
         <div className="mq-menu-pop" onClick={e=>{if((e.target as HTMLElement).closest('button'))menu.current?.removeAttribute('open');}}>

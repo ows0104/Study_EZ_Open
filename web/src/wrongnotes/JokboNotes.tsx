@@ -11,7 +11,8 @@ import { grade, needed, type Verdict } from "../jokbo/selection";
 import { keyToken, matchAction } from "../shortcuts/catalog";
 import { useShortcuts } from "../shortcuts/store";
 import type { JokboItemNote, JokboNoteEntry, JokboNotes as JokboNotesData } from "../types/jokbo";
-import { Group, LecturePicker, RemoveButton, ShowAllButton, SolveLink, StarOnlyChip, useHovered, useRemoveConfirm, type PickLecture } from "./parts";
+import { useFlagPreference } from "../preferences";
+import { Group, LecturePicker, RemoveButton, ShowAllButton, SolveLink, STAR_ONLY, StarOnlyToggle, useHovered, useRemoveConfirm, type PickLecture } from "./parts";
 
 /**
  * 오답노트 족보 탭(docs/changes/2026-12-08-wrong-notes-redesign).
@@ -39,7 +40,7 @@ export function JokboNotes({ data, switcher }: { data: JokboNotesData; switcher:
   // 별표 문항 수(오답노트에 없는 것 포함). 못 읽으면 이 화면의 별표만 센다.
   const [starredElsewhere, setStarredElsewhere] = useState(0);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
-  const [starOnly, setStarOnly] = useState(false);
+  const [starOnly, setStarOnly] = useFlagPreference(STAR_ONLY);
   const [showAll, setShowAll] = useState(false);
   const queue = useRef<Record<string, Promise<unknown>>>({});
   const confirm = useRemoveConfirm();
@@ -112,9 +113,8 @@ export function JokboNotes({ data, switcher }: { data: JokboNotesData; switcher:
   const solve = useMemo(() => {
     const params = new URLSearchParams({ wrong: "1" });
     if (off.size) for (const l of lectures) if (!off.has(l.id)) params.append("e", l.id);
-    if (starOnly) params.set("starred", "1");
-    return `${JOKBO_MIX_PATH}?${params.toString()}`;
-  }, [off, lectures, starOnly]);
+    return `${JOKBO_MIX_PATH}?${params.toString()}`; // 별표만은 계정 설정이라 시작 화면이 같은 값을 읽는다
+  }, [off, lectures]);
   const starCount = starredElsewhere + Object.values(stars).filter(Boolean).length;
 
   let index = 0;
@@ -132,7 +132,7 @@ export function JokboNotes({ data, switcher }: { data: JokboNotesData; switcher:
       {entries.length ? (
         <div className="wn-bar">
           <LecturePicker lectures={lectures} off={off} onChange={setOff} />
-          <StarOnlyChip on={starOnly} count={inLecture.filter(e => stars[e.item.id]).length} onToggle={() => setStarOnly(v => !v)} />
+          <StarOnlyToggle on={starOnly} count={inLecture.filter(e => stars[e.item.id]).length} onChange={setStarOnly} />
           <ShowAllButton on={showAll} onToggle={() => setShowAll(v => !v)} />
         </div>
       ) : null}

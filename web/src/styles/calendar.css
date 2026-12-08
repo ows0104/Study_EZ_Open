@@ -2370,19 +2370,19 @@ button.event-panel-note:hover {
 .rate-text { font-weight: 700; font-variant-numeric: tabular-nums; }
 .rate-text.is-band1 { color: #ef5f55; }
 .rate-text.is-band2 { color: #f29b1d; }
-.rate-text.is-band3 { color: #3d9be9; }
-.rate-text.is-band4 { color: #1fae7a; }
+.rate-text.is-band3 { color: #1fae7a; }
+.rate-text.is-band4 { color: #3d9be9; }
 .rate-text.is-closed { color: #b5b5b5; font-weight: 500; }
 
 /* 카드 단계: 미열람(위기) → 인지 → 인출 → 저장(안심). 강의 목록과 같은 색 */
 .stage-unseen { background: #f07167; }
 .stage-recognized { background: #f6b54d; }
-.stage-retrieving { background: #5aa9e6; }
-.stage-retained { background: #34a77f; }
+.stage-retrieving { background: #34a77f; }
+.stage-retained { background: #5aa9e6; }
 .stage-text-unseen { color: #ef5f55; }
 .stage-text-recognized { color: #f29b1d; }
-.stage-text-retrieving { color: #3d9be9; }
-.stage-text-retained { color: #1fae7a; }
+.stage-text-retrieving { color: #1fae7a; }
+.stage-text-retained { color: #3d9be9; }
 .stage-summary { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .stage-summary .stage-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-2); }
 .stage-summary .stage-legend > span { display: inline-flex; align-items: center; gap: 6px; }

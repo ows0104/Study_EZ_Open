@@ -1,36 +1,27 @@
 /**
  * 복습 퀴즈(Main-Quiz) 풀이 모드(2026-11-14 사용자 지시, docs/changes/2026-11-14-mcq-mode).
  * recall: 지금처럼 주관식. mcq: 선지가 있는 모든 문항을 객관식으로(정답 개수는 알리지 않고 고른 뒤 Space로 확인).
- * 이 기기 브라우저에만 보관하는 편의 설정이다. 못 읽으면 주관식으로 동작한다.
+ * 계정마다 남는 설정이다(2026-12-08-account-switches). 못 읽으면 주관식으로 동작한다.
  */
+import { usePreference } from '../preferences';
 import type { BankQuestion } from '../types/bank';
 import type { RootAnswer } from '../types/rootLearning';
 
 export type QuizMode = 'recall' | 'mcq';
 const KEY = 'studyez:main-quiz-mode';
 
-export function readQuizMode(): QuizMode {
-  try { return localStorage.getItem(KEY) === 'mcq' ? 'mcq' : 'recall'; } catch { return 'recall'; }
-}
-
-export function saveQuizMode(mode: QuizMode) {
-  try { localStorage.setItem(KEY, mode); } catch { /* 이번 화면에서는 고른 대로 동작한다. */ }
-}
+const MODES = ['recall', 'mcq'] as const;
+export const useQuizMode = () => usePreference<QuizMode>(KEY, 'recall', MODES);
 
 /**
  * 사진 반입 판의 문항 순서(2026-11-15 사용자 「처음할 때 랜덤으로 섞어서」, docs/changes/2026-11-15-photo-quiz-shuffle).
- * ordered: 판의 순서대로. random: 날마다 고정된 섞은 순서. 이 기기에 보관하는 편의 설정이고 못 읽으면 순서대로다.
+ * ordered: 판의 순서대로. random: 날마다 고정된 섞은 순서. 계정마다 남고 못 읽으면 순서대로다.
  */
 export type QuizOrder = 'ordered' | 'random';
 const ORDER_KEY = 'studyez:main-quiz-order';
 
-export function readQuizOrder(): QuizOrder {
-  try { return localStorage.getItem(ORDER_KEY) === 'random' ? 'random' : 'ordered'; } catch { return 'ordered'; }
-}
-
-export function saveQuizOrder(order: QuizOrder) {
-  try { localStorage.setItem(ORDER_KEY, order); } catch { /* 이번 시작에는 고른 대로 보낸다. */ }
-}
+const ORDERS = ['ordered', 'random'] as const;
+export const useQuizOrder = () => usePreference<QuizOrder>(ORDER_KEY, 'ordered', ORDERS);
 
 type Choice = { id: string; text: string };
 type Group = { label: string; ids: string[] };

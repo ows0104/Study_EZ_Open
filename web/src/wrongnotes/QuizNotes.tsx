@@ -3,10 +3,12 @@ import { api } from "../api";
 import { AnswerBody, QuestionBody } from "../bank/BankQuestion";
 import { MemoBox } from "../bank/MineQuestionDialog";
 import { mixHref } from "../bank/mixLinks";
-import { mcqChoices, readQuizMode, recallChoices, saveQuizMode, type QuizMode } from "../bank/quizMode";
+import { mcqChoices, recallChoices, useQuizMode, type QuizMode } from "../bank/quizMode";
+import { useFlagPreference } from "../preferences";
+import { Toggle } from "../Toggle";
 import type { BankTier } from "../types/bank";
 import type { RootAnswer, RootQuestionDetail, RootWrongNote, RootWrongNotes } from "../types/rootLearning";
-import { Group, LecturePicker, RemoveButton, ShowAllButton, SolveLink, StarOnlyChip, useRemoveConfirm, type PickLecture } from "./parts";
+import { Group, LecturePicker, RemoveButton, ShowAllButton, SolveLink, STAR_ONLY, StarOnlyToggle, useRemoveConfirm, type PickLecture } from "./parts";
 
 const PdfSlides = lazy(() => import("../bank/RootPdfSlides").then(m => ({ default: m.RootPdfSlides })));
 const JokboSlides = lazy(() => import("../bank/RootPdfSlides").then(m => ({ default: m.RootJokboSlides })));
@@ -30,9 +32,10 @@ const noteKey = (n: RootWrongNote) => `${lectureKey(n)}/${n.questionId}`;
 export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: ReactNode }) {
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
-  const [starOnly, setStarOnly] = useState(false);
+  const [starPref, setStarOnly] = useFlagPreference(STAR_ONLY);
+  const starOnly = starPref && data.stars; // 퀴즈 별표가 생기기 전에는 걸러지지 않는다
   const [showAll, setShowAll] = useState(false);
-  const [mode, setMode] = useState<QuizMode>(readQuizMode);
+  const [mode, setMode] = useQuizMode();
   const [error, setError] = useState("");
   const confirm = useRemoveConfirm();
   const lectures = useMemo<PickLecture[]>(() => data.lectures.map(l => ({ id: lectureKey(l), label: l.title, count: l.count })), [data]);
@@ -56,7 +59,6 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
     const keys = new Set(left.map(lectureKey));
     return `${mixHref(data.lectures.filter(l => keys.has(lectureKey(l))))}&wrong=1`;
   }, [left, data]);
-  const toggleMode = () => { const next: QuizMode = mode === "mcq" ? "recall" : "mcq"; saveQuizMode(next); setMode(next); };
 
   let index = 0;
   return (
@@ -69,8 +71,8 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
       {data.items.length ? (
         <div className="wn-bar">
           <LecturePicker lectures={lectures} off={off} onChange={setOff} />
-          {data.stars ? <StarOnlyChip on={starOnly} count={inLecture.filter(n => n.starred).length} onToggle={() => setStarOnly(v => !v)} /> : null}
-          <button type="button" role="switch" className="wn-switch" aria-checked={mode === "mcq"} onClick={toggleMode}>객관식<i aria-hidden="true" /></button>
+          {data.stars ? <StarOnlyToggle on={starOnly} count={inLecture.filter(n => n.starred).length} onChange={setStarOnly} /> : null}
+          <Toggle checked={mode === "mcq"} onChange={on => setMode(on ? "mcq" : "recall")} className="wn-toggle">객관식</Toggle>
           <ShowAllButton on={showAll} onToggle={() => setShowAll(v => !v)} />
         </div>
       ) : null}

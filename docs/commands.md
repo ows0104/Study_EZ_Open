@@ -132,7 +132,8 @@ powershell -File scripts/install-runner-desktop.ps1 -Runs D:2uns -Name "27학�
 | 학번 등록 | `cohort-add <키> <이름>` |
 | 러너 토큰 내기(값은 한 번만 보인다) | `cohort-token <키>` |
 | 자동 Main-Quiz 켜기·끄기 | `cohort-auto <키> on` / `off` |
-| 그 학번의 시간표 넣기 | `seed-timetable <파일> --cohort <키>` |
+| 시간표 파일 읽어만 보기(DB는 그대로) | `check-timetable <파일>` |
+| 그 학번의 시간표 넣기 | `seed-timetable <파일> --cohort <키>` (다른 학번은 파일 경로가 꼭 있어야 한다) |
 
 ### 러너 기계 준비물: PowerShell 7.7+
 

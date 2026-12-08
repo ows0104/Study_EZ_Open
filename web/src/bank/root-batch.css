@@ -19,8 +19,7 @@
 .mq-mix-expand svg{width:14px;height:14px;transition:transform .15s}
 .mq-mix-expand[aria-expanded="true"] svg{transform:rotate(180deg)}
 .mq-mix-checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}
-.mq-mix-checks label{display:inline-flex;align-items:center;gap:8px;min-height:34px;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer}
-.mq-mix-checks input{width:17px;height:17px;margin:0;accent-color:var(--accent)}
+.main-quiz-learning .mq-mix-checks .toggle{min-height:34px;padding:0;font-size:14px}
 .mq-mix-modes{display:flex;flex-wrap:wrap;gap:8px}
 .mq-mix-lane-range{flex-basis:100%;margin-top:2px}
 .mq-mix-lane-range .mq-range{max-width:480px}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BankFormat } from '../types/bank';
+import { useFlagPreference } from '../preferences';
 
 /**
  * 복습 퀴즈(Main-Quiz 풀이) 문항 타이머(2026-11-11 사용자 지시).
@@ -16,14 +17,8 @@ export function questionSeconds(format: BankFormat): number {
 
 const KEY = 'studyez:quiz-timer';
 
-/** 처음 상태는 켜짐. 저장소를 못 읽어도 켜짐으로 동작한다. */
-export function readTimerOn(): boolean {
-  try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; }
-}
-
-export function saveTimerOn(on: boolean) {
-  try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* 이번 화면에서는 고른 대로 동작한다. */ }
-}
+/** 타이머 스위치. 처음 상태는 켜짐이고 계정마다 남는다(2026-12-08-account-switches). */
+export const useTimerOn = () => useFlagPreference(KEY, true, 'on', 'off');
 
 /**
  * `phase`(문항·단계)가 바뀌거나 타이머를 다시 켜면 처음부터 센다.

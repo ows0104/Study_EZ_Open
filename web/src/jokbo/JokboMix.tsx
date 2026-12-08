@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useFlagPreference } from "../preferences";
+import { Toggle } from "../Toggle";
+import { STAR_ONLY } from "../wrongnotes/parts";
 import { api, ApiError } from "../api";
 import { Icon } from "../shell/icons";
 import type { JokboItem, JokboItemNote, JokboMark, JokboNotes, JokboResponse } from "../types/jokbo";
@@ -32,7 +35,7 @@ import "./jokbo.css";
  * 별표 문항만 낸다(교수 범위는 고르지 않는다). 판은 강의 모아풀기와 따로 저장하고(`STAR_RUN`), 회독으로 세지 않는다.
  *
  * 오답 풀기(2026-12-08-wrong-notes-redesign, `?wrong=1`): 오답노트의 「퀴즈로 풀기」가 연다. 오답노트에 있는 문항만 내고,
- * 오답노트에서 고른 강의(`e=`)·별표만(`starred=1`)이 그대로 넘어온다. 교수 범위·강의별·순서는 보통 모아풀기처럼 고른다.
+ * 오답노트에서 고른 강의(`e=`)가 넘어오고, 「별표만」은 오답노트와 같은 계정 설정이다. 교수 범위·강의별·순서는 보통 모아풀기처럼 고른다.
  * 판은 따로 저장하고(`WRONG_RUN`) 회독으로 세지 않는다.
  */
 
@@ -41,7 +44,7 @@ type Lane = { eventId: string; data?: JokboResponse; error?: string };
 export function JokboMixPage() {
   const [search] = useSearchParams();
   const eventIds = useMemo(() => readJokboMix(search), [search]);
-  if (search.get("wrong") === "1") return <WrongMix eventIds={eventIds} starOnly={search.get("starred") === "1"} />;
+  if (search.get("wrong") === "1") return <WrongMix eventIds={eventIds} />;
   if (search.get("starred") === "1") return <StarredMix />;
   return <Mix key={eventIds.join(",")} eventIds={eventIds} />;
 }
@@ -65,7 +68,7 @@ function StarredMix() {
 }
 
 /** 오답노트 문항을 읽어 그 강의들로 연다. `wanted`가 있으면 그 강의만. */
-function WrongMix({ eventIds: wanted, starOnly }: { eventIds: string[]; starOnly: boolean }) {
+function WrongMix({ eventIds: wanted }: { eventIds: string[] }) {
   const [entries, setEntries] = useState<JokboNotes["items"] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -80,16 +83,17 @@ function WrongMix({ eventIds: wanted, starOnly }: { eventIds: string[]; starOnly
   const only = useMemo(() => new Set(kept.map(e => mixKey(e.lecture.eventId, e.item.id))), [kept]);
   if (error) return <main className="main-quiz-learning jokbo-learning"><p className="notice is-error">{error}</p></main>;
   if (!entries) return <main className="main-quiz-learning jokbo-learning"><p className="event-panel-loading">불러오는 중…</p></main>;
-  return <Mix key={eventIds.join(",")} eventIds={eventIds} only={only} wrong starOnly={starOnly} />;
+  return <Mix key={eventIds.join(",")} eventIds={eventIds} only={only} wrong />;
 }
 
-function Mix({ eventIds, only, wrong = false, starOnly = false }: {
+function Mix({ eventIds, only, wrong = false }: {
   eventIds: string[]; only?: Set<string>;
   /** 오답 풀기: `only`가 오답노트 문항이고, 교수 범위·별표만을 그 안에서 고른다. */
-  wrong?: boolean; starOnly?: boolean;
+  wrong?: boolean;
 }) {
   const runKey = wrong ? WRONG_RUN : only ? STAR_RUN : MIX_RUN;
-  const [starsOnly, setStarsOnly] = useState(starOnly);
+  const [starPref, setStarsOnly] = useFlagPreference(STAR_ONLY);
+  const starsOnly = wrong && starPref;
   const navigate = useNavigate();
   const [lanes, setLanes] = useState<Lane[]>(() => eventIds.map(eventId => ({ eventId })));
   const [loading, setLoading] = useState(true);
@@ -262,7 +266,7 @@ function Mix({ eventIds, only, wrong = false, starOnly = false }: {
                   disabled={!live.length} onClick={() => setPerLecture(v => !v)}>강의별<Icon.chevronDown /></button>
               </div>}
               {wrong ? <div className="mq-mix-checks">
-                <label><input type="checkbox" checked={starsOnly} onChange={e => setStarsOnly(e.target.checked)} />별표만</label>
+                <Toggle checked={starsOnly} onChange={setStarsOnly}>별표만</Toggle>
               </div> : null}
               <div className="mq-mix-modes">
                 <div className="mq-mode" role="radiogroup" aria-label="문항 순서">

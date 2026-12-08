@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useFlagPreference } from "../preferences";
+import { Toggle } from "../Toggle";
 
 /**
  * 오답노트 두 탭(족보·퀴즈)이 같이 쓰는 조각(docs/changes/2026-12-08-wrong-notes-redesign).
@@ -80,21 +81,17 @@ export function LecturePicker({ lectures, off, onChange }: {
   );
 }
 
-/** 조작 줄의 「★ 별표만 N」. */
-export function StarOnlyChip({ on, count, onToggle }: { on: boolean; count: number; onToggle: () => void }) {
-  return (
-    <button type="button" className="wn-chip is-star" aria-pressed={on} onClick={onToggle}>
-      <span aria-hidden="true">★</span>별표만<b>{count}</b>
-    </button>
-  );
+/** 「별표만」은 계정에 남는 스위치다(족보·퀴즈 탭과 족보 오답 풀기 시작 화면이 같은 값). */
+export const STAR_ONLY = "studyez:wrongnote-star-only";
+
+/** 조작 줄의 「별표만 N」. 스위치는 공용 `<Toggle>` 하나다(web/CLAUDE.md, 2026-12-08). */
+export function StarOnlyToggle({ on, count, onChange }: { on: boolean; count: number; onChange: (next: boolean) => void }) {
+  return <Toggle checked={on} onChange={onChange} className="wn-toggle">별표만<b>{count}</b></Toggle>;
 }
 
+/** 스위치가 아니라 한 번의 행동이다: 모든 카드를 열거나 닫는다(다음에 들어오면 다시 가려져 있다). */
 export function ShowAllButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
-  return (
-    <button type="button" className="wn-all" aria-pressed={on} onClick={onToggle}>
-      {on ? "전체 정답 가리기" : "전체 정답 보기"}
-    </button>
-  );
+  return <button type="button" className="wn-all" onClick={onToggle}>{on ? "전체 정답 가리기" : "전체 정답 보기"}</button>;
 }
 
 /** 제목 줄 오른쪽의 「퀴즈로 풀기 N」. 지금 걸러 보이는(빼지 않은) 오답을 진입 화면으로 넘긴다. */
@@ -128,10 +125,10 @@ export function RemoveButton({ removed, onRemove, onRestore }: { removed: boolea
   );
 }
 
-const SEEN = "studyez-wrongnote-remove-seen";
+const SEEN = "studyez:wrongnote-remove-seen";
 
 /**
- * X를 처음 누를 때만 알림을 띄운다(이 기기에 기억). 그 뒤로는 바로 뺀다.
+ * X를 처음 누를 때만 알림을 띄운다(계정에 기억). 그 뒤로는 바로 뺀다.
  * `ask(run)`: 알림이 필요하면 띄우고 「제거」를 누르면 run, 아니면 바로 run.
  */
 export function useRemoveConfirm(): { ask: (run: () => void) => void; dialog: ReactNode } {

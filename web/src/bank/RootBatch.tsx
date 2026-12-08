@@ -11,7 +11,9 @@ import { warm } from './useRootFrames';
 import { moveAhead, skipAfter } from './rootPredict';
 import { RootSolve } from './RootSolve';
 import { cardLine } from './RootToday';
-import { readQuizMode, saveQuizMode, type QuizMode } from './quizMode';
+import { useQuizMode, type QuizMode } from './quizMode';
+import { useFlagPreference } from '../preferences';
+import { Toggle } from '../Toggle';
 import { readMix, type MixLecture } from './mixLinks';
 import { TierRange, tierSpan } from './TierRange';
 import './roots.css';
@@ -169,16 +171,17 @@ function Batch({account,lectures,wrong}:{account:string;lectures:MixLecture[];wr
   const [loading,setLoading]=useState(true);
   const [advancing,setAdvancing]=useState(false);
   const [error,setError]=useState('');
-  const [mode,setMode]=useState<QuizMode>(readQuizMode);
+  const [mode,setMode]=useQuizMode();
   // 시작 화면 선택지. 중요도는 강의마다 고르고, 처음에는 그 강의 화면에 저장한 중요도를 쓴다(2026-11-27-mix-lane-focus).
   // 여기서 바꾼 값은 저장하지 않는다 — 강의 화면의 오늘 학습 계획을 바꾸지 않게.
   const [laneTiers,setLaneTiers]=useState<Record<string,RootTierName[]>>({});
-  const [unseen,setUnseen]=useState(false);
-  const [ignoreSchedule,setIgnoreSchedule]=useState(false);
+  // 시작 화면 스위치는 계정마다 남는다(2026-12-08-account-switches).
+  const [unseen,setUnseen]=useFlagPreference('studyez:mix-unseen');
+  const [ignoreSchedule,setIgnoreSchedule]=useFlagPreference('studyez:mix-ignore-schedule');
   // 선행 문항 포함(2026-11-18-prereq-toggle): 서버가 고른 문항의 선행 문항을 중요도 밖에서도 더한다.
-  const [prereqs,setPrereqs]=useState(false);
+  const [prereqs,setPrereqs]=useFlagPreference('studyez:mix-prereqs');
   // 미열람 먼저(2026-12-02-mix-unseen-first): 미열람 문항 보기를 켰을 때만 보이고 보낸다.
-  const [unseenFirst,setUnseenFirst]=useState(false);
+  const [unseenFirst,setUnseenFirst]=useFlagPreference('studyez:mix-unseen-first');
   const [order,setOrder]=useState<RootMixOrder>('ordered');
   // 강의별 칩은 처음부터 펼친다(사용자 「중요도 필터를 강의별로 개별선택」).
   const [perLecture,setPerLecture]=useState(true);
@@ -403,15 +406,11 @@ function Batch({account,lectures,wrong}:{account:string;lectures:MixLecture[];wr
                 disabled={!live.length} onClick={()=>setPerLecture(v=>!v)}>강의별<Icon.chevronDown/></button>
             </div>
             <div className="mq-mix-checks">
-              {/* 오답 풀기는 오답 전부를 낸다: 복습 주기·미열람 체크가 없다. */}
-              {!wrong&&<label><input type="checkbox" checked={ignoreSchedule} disabled={advancing}
-                onChange={e=>setIgnoreSchedule(e.target.checked)}/>복습 주기 이전 문제도 보기</label>}
-              {!wrong&&<label><input type="checkbox" checked={unseen} disabled={advancing}
-                onChange={e=>setUnseen(e.target.checked)}/>미열람 문항 보기</label>}
-              {!wrong&&unseen&&<label><input type="checkbox" checked={unseenFirst} disabled={advancing}
-                onChange={e=>setUnseenFirst(e.target.checked)}/>미열람 먼저</label>}
-              <label><input type="checkbox" checked={prereqs} disabled={advancing}
-                onChange={e=>setPrereqs(e.target.checked)}/>선행 문항 포함</label>
+              {/* 오답 풀기는 오답 전부를 낸다: 복습 주기·미열람 스위치가 없다. */}
+              {!wrong&&<Toggle checked={ignoreSchedule} disabled={advancing} onChange={setIgnoreSchedule}>복습 주기 이전 문제도 보기</Toggle>}
+              {!wrong&&<Toggle checked={unseen} disabled={advancing} onChange={setUnseen}>미열람 문항 보기</Toggle>}
+              {!wrong&&unseen&&<Toggle checked={unseenFirst} disabled={advancing} onChange={setUnseenFirst}>미열람 먼저</Toggle>}
+              <Toggle checked={prereqs} disabled={advancing} onChange={setPrereqs}>선행 문항 포함</Toggle>
             </div>
             <div className="mq-mix-modes">
               <div className="mq-mode" role="radiogroup" aria-label="문항 순서">
@@ -422,7 +421,7 @@ function Batch({account,lectures,wrong}:{account:string;lectures:MixLecture[];wr
               <div className="mq-mode" role="radiogroup" aria-label="풀이 모드">
                 {([['recall','주관식'],['mcq','객관식']] as [QuizMode,string][]).map(([value,label])=>
                   <button key={value} type="button" role="radio" aria-checked={mode===value} className={mode===value?'is-on':''}
-                    disabled={advancing} onClick={()=>{saveQuizMode(value);setMode(value);}}>{label}</button>)}
+                    disabled={advancing} onClick={()=>setMode(value)}>{label}</button>)}
               </div>
             </div>
           </div>

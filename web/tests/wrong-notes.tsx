@@ -33,9 +33,7 @@ if (!new URLSearchParams(location.search).get("stay")) {
     root = null; rootMargin = ""; thresholds = [];
   } as unknown as typeof IntersectionObserver;
 }
-localStorage.removeItem("studyez-wrongnote-remove-seen");
-localStorage.removeItem("studyez-wrongnote-source");
-localStorage.removeItem("studyez:main-quiz-mode");
+for (const key of ["studyez:wrongnote-remove-seen", "studyez:wrongnote-source", "studyez:wrongnote-star-only", "studyez:main-quiz-mode", "studyez:prefs-dirty", "studyez:prefs-keys"]) localStorage.removeItem(key);
 
 const item = (id: string, n: number, stem: string): JokboItem => ({
   id, setId: "S", year: 2025, yearLabel: "2025", number: n, stem,
@@ -90,6 +88,8 @@ const detail = (id: string) => {
 };
 
 const calls: { method: string; path: string; body: any }[] = [];
+const prefs: Record<string, string> = {};
+const toggle = (where: string, label: string) => byText(`${where} button.toggle`, label);
 const sent = (method: string, tail: string) => calls.filter(c => c.method === method && c.path.endsWith(tail));
 window.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
   const url = new URL(String(input), location.origin);
@@ -98,6 +98,8 @@ window.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
   const body = init.body ? JSON.parse(String(init.body)) : null;
   calls.push({ method, path: path + url.search, body });
   const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { "Content-Type": "application/json" } });
+  // 계정 설정(스위치·보기 선택): 보낸 값을 기억한다.
+  if (path === "/api/me/preferences") { if (method === "PATCH") Object.assign(prefs, body.values); return json({ values: prefs }); }
   if (path === "/api/jokbo/wrong-notes") return json({ items: jokboItems, missing: 1 });
   if (path === "/api/root-learning/wrong-notes") return json(quizNotes);
   if (path === "/api/jokbo/notes") return json({ notes: url.searchParams.get("starred")
@@ -167,9 +169,9 @@ async function main() {
   check(!$(".wn-menu"), "밖을 누르면 닫힌다");
 
   // 별표만
-  await click($(".wn-chip.is-star"));
-  check($$(".jokbo-note").length === 1 && $(".wn-solve")?.getAttribute("href") === "/study/jokbo-mix?wrong=1&starred=1", "별표만 → 1장, 주소에 starred");
-  await click($(".wn-chip.is-star"));
+  await click(toggle(".wn-bar", "별표만"));
+  check($$(".jokbo-note").length === 1 && text(".wn-solve").includes("1") && localStorage.getItem("studyez:wrongnote-star-only") === "1", "별표만(공용 스위치) → 1장, 계정 설정으로 남는다");
+  await click(toggle(".wn-bar", "별표만"));
 
   // 별표 단추
   await click($$(".jokbo-note")[1].querySelector(".jokbo-star"));
@@ -202,8 +204,8 @@ async function main() {
   // ── 퀴즈 탭 ──
   await click($$(".wn-source button")[1]);
   await until(() => $$(".jokbo-note").length === 3 && sent("GET", "/Q1/detail").length);
-  check(localStorage.getItem("studyez-wrongnote-source") === "quiz", "마지막에 본 탭을 기억");
-  check(!$(".wn-chip.is-star") && $(".wn-switch")?.getAttribute("aria-checked") === "false", "퀴즈: 별표만 없음(별표 기능 전), 객관식 꺼짐");
+  check(localStorage.getItem("studyez:wrongnote-source") === "quiz", "마지막에 본 탭을 기억");
+  check(!toggle(".wn-bar", "별표만") && toggle(".wn-bar", "객관식")?.getAttribute("aria-checked") === "false", "퀴즈: 별표만 없음(별표 기능 전), 객관식 꺼짐");
   check($(".wn-solve")?.getAttribute("href") === "/study/mix?l=%EC%95%BD%EB%A6%AC%ED%95%99%2F261103_02&l=%EC%95%BD%EB%A6%AC%ED%95%99%2F261105_01&wrong=1", "퀴즈로 풀기 → 오답 풀기(강의 둘)");
   check($$(".jokbo-note")[0].querySelector(".wn-tier")?.textContent === "Must-Know" && text(".jokbo-note .jokbo-note-wrong") === "틀림 3", "중요도·틀린 횟수");
   await until(() => byText(".jokbo-note:first-child .wn-foot button", "선지 보기"));
@@ -218,9 +220,9 @@ async function main() {
   check(!$$(".jokbo-note")[1].querySelector("details.wn-evidence"), "근거가 없는 문항은 줄이 없다");
   check(!calls.some(c => c.path.includes("/sessions") || c.path.endsWith("/events")), "답을 봐도 학습 기록을 쓰지 않는다");
 
-  await click($(".wn-switch"));
-  check(localStorage.getItem("studyez:main-quiz-mode") === "mcq" && $(".wn-switch")?.getAttribute("aria-checked") === "true", "객관식 스위치는 풀이 화면과 같은 설정");
-  await click($(".wn-switch"));
+  await click(toggle(".wn-bar", "객관식"));
+  check(localStorage.getItem("studyez:main-quiz-mode") === "mcq" && toggle(".wn-bar", "객관식")?.getAttribute("aria-checked") === "true", "객관식 스위치는 풀이 화면과 같은 설정");
+  await click(toggle(".wn-bar", "객관식"));
 
   await click($$(".jokbo-note")[2].querySelector(".wn-x"));
   await until(() => sent("PUT", "/Q3/wrong-note").length);
@@ -232,13 +234,13 @@ async function main() {
 
   // ── 족보 오답 풀기 시작 화면 ──
   await click($$(".wn-source button")[0]);
-  await until(() => $(".wn-chip.is-star"));
+  await until(() => toggle(".wn-bar", "별표만"));
   await click($(".wn-solve"));
   await until(() => where.startsWith("/study/jokbo-mix") && $(".mq-start-button .mq-card-count")?.textContent === "3");
   check(text("h1").startsWith("족보 오답 풀기 · 2개 강의"), "족보 오답 풀기 시작 화면");
   check(text(".mq-start-button .mq-card-count") === "3", "오답노트 문항만(강의 문항 4개 중 3개)");
-  check(byText(".mq-focus button", "같은 교수만") && byText(".mq-mix-checks label", "별표만") && byText(".mq-mode button", "섞어풀기"), "교수·별표만·순서를 고른다");
-  await click($(".mq-mix-checks input"));
+  check(byText(".mq-focus button", "같은 교수만") && toggle(".mq-mix-checks", "별표만") && byText(".mq-mode button", "섞어풀기"), "교수·별표만·순서를 고른다");
+  await click(toggle(".mq-mix-checks", "별표만"));
   check(text(".mq-start-button .mq-card-count") === "1", "별표만 → 1");
   results.push("ALL PASSED"); show();
 }
