@@ -193,14 +193,19 @@ function TodayBody({ onRetry }: { onRetry: () => void }) {
         ) : null}
       </section>
 
+      {/* 두 단 사이의 손잡이: 펴져 있으면 >(오른쪽으로 접기), 접혀 있으면 <(펴기). 사용자 2026-12-09. */}
       {late.length ? (
-        <section className={`today-col is-late${lateClosed ? " is-closed" : ""}`} aria-label="밀린 할 일">
-          <button type="button" className="today-head today-late-head" aria-expanded={!lateClosed} onClick={() => setLateClosed(!lateClosed)}>
+        <button type="button" className={`today-split${lateClosed ? " is-closed" : ""}`} aria-expanded={!lateClosed}
+          aria-label={lateClosed ? "밀린 할 일 펼치기" : "밀린 할 일 접기"} title={lateClosed ? "밀린 할 일 펼치기" : "밀린 할 일 접기"}
+          onClick={() => setLateClosed(!lateClosed)}><span><Chevron /></span></button>
+      ) : null}
+      {late.length && !lateClosed ? (
+        <section className="today-col is-late" aria-label="밀린 할 일">
+          <header className="today-head today-late-head">
             <h2>밀린 할 일</h2>
             <span className="today-count" aria-label={`밀린 일 ${leftOf(late)}`}>{leftOf(late)}</span>
-            <span className={`today-chevron${lateClosed ? "" : " is-open"}`} aria-hidden="true"><Chevron /></span>
-          </button>
-          {lateClosed ? null : list(late)}
+          </header>
+          {list(late)}
         </section>
       ) : null}
     </div>
