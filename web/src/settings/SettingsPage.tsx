@@ -44,7 +44,7 @@ const SECTION_TAB: Record<SettingsSection, Tab> = { start: "general", accent: "g
  * 설정(2026-11 개편, 2026-12-08-settings-hub → 2026-12-08-settings-layout-fold).
  * 연 화면 위에 뜨는 창이다 — 왼쪽은 분류, 오른쪽은 고른 분류의 낮은 줄(이름 왼쪽, 고르는 것 오른쪽).
  * 사용자 2026-12-08 「설정 이런 식의 플로팅 탭으로 바꿔줄 수 있어?」(클로드 설정 창). 같은 날의 「탭으로 나누지 마」는 이 지시로 바뀌었다.
- * 분류: 일반(시작 화면·색 조합) │ 순서(사이드바·강의 패널) · 단축키 │ 계정, 맨 아래 초기화.
+ * 분류: 일반(시작 화면·색 조합·학번) │ 순서(사이드바·강의 패널) · 단축키 │ 계정, 맨 아래 초기화.
  * 로그아웃은 좌측 메뉴의 계정 칸에 있어 두지 않는다(사용자 같은 날). 회색 부연 문구는 두지 않는다.
  * 닫기(✕·Esc·바깥 누르기)는 방문 기록을 한 칸 되돌린다 — 아래 화면이 그대로 남아 있다(layer.ts). 바로 들어왔으면 시작 화면으로 간다.
  */
@@ -148,6 +148,8 @@ export function SettingsPage({ email, onSignOut, hasFrom }: { email: string; onS
                   ))}
                 </div>
               </Row>
+              {/* 학번이 둘 이상이면 고르기, 하나면 이름만(CohortPicker). */}
+              {me ? <CohortPicker current={me.cohort} row /> : null}
             </> : null}
             {tab === "order" ? <>
               <h2 className="set-heading">사이드바</h2>
@@ -158,8 +160,6 @@ export function SettingsPage({ email, onSignOut, hasFrom }: { email: string; onS
             {tab === "shortcuts" ? <ShortcutKeyboard initial={state.settingsShortcut} /> : null}
             {tab === "account" ? <>
               <Row label="이메일"><span className="set-value">{email}</span></Row>
-              {/* 학번이 둘 이상일 때만 선다(CohortPicker). */}
-              {me ? <CohortPicker current={me.cohort} row /> : null}
               <Row label="회원 탈퇴">
                 <button type="button" className="set-button is-danger" disabled={leaving} onClick={() => void leave()}>회원 탈퇴</button>
               </Row>

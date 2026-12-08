@@ -45,7 +45,7 @@ function detail(event: TimetableEvent): LectureDetail {
 window.fetch = async (input, init) => {
   const url = new URL(String(input), location.origin);
   let result: unknown;
-  if (url.pathname === "/api/me") result = { id: "test", email: "student@studyez.kr", isAdmin: false, canManage: false, isApproved: true };
+  if (url.pathname === "/api/me") result = { id: "test", email: "student@studyez.kr", isAdmin: false, canManage: false, isApproved: true, cohort: { id: "c1", label: "26학번" }, multiCohort: false };
   else if (url.pathname === "/api/timetable") {
     // 실제 서버처럼 가벼운 목록에는 학습 정보가 없다(강의 목록이 이어서 study-progress를 부른다).
     result = { events: url.searchParams.get("include_study") === "false" && location.search.includes("/study")
