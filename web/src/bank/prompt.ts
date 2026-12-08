@@ -25,7 +25,10 @@ const KIND_LABEL: Record<BankSource["kind"], string> = {
 type PromptLecture=Pick<LectureDetail,'title'|'runId'|'subject'|'bankExamDate'>;
 export function professorInformation(sources: BankSource[]) {
   const names = sources.filter(s => s.kind === 'notes_current').flatMap(s => {
-    const title = s.filename.normalize('NFC').replace(/^\[[^\]]+\]\s*/, '').split('_',1)[0];
+    // 마지막 `_필기자`만 뗀다. 강의 제목에도 `_`가 들어갈 수 있다(연구설계-1_사례군연구(이동욱)_필기자).
+    const stem = s.filename.normalize('NFC').replace(/^\[[^\]]+\]\s*/, '');
+    const cut = stem.lastIndexOf('_');
+    const title = cut < 0 ? stem : stem.slice(0, cut);
     return Array.from(title.matchAll(/\(([^()]*)\)/g)).flatMap(m => {
       const values = m[1].trim().split(/[·,/ㆍ\s]+/);
       return values.every(v => /^[가-힣]{2,4}$/.test(v)) ? values : [];

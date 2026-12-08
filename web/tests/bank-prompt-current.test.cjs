@@ -88,4 +88,7 @@ test('professor preparation uses explicit notes groups and never the note writer
  assert.match(s.professorInformation(source('[261007_01] 강의 (조정현)_황다현v1.pdf')),/조정현/);
  assert.match(s.professorInformation(source('[261105_07] 심내막염, 중추신경계감염_서윤성v1.pdf')),/미확인/);
  assert.ok(!s.professorInformation(source('[261105_07] 강의_서윤성v1.pdf')).includes('서윤성'));
+ // 강의 제목 안의 `_`에서 끊으면 교수 괄호를 놓친다(2026-12-08).
+ assert.match(s.professorInformation(source('[261207_02] 연구설계-1_사례군연구, 단면연구, 생태학적연구(이동욱)_이해인v1.pdf')),/이동욱/);
+ assert.ok(!s.professorInformation(source('[261001_01]약물대사_PK_김필기(허기영).pdf')).includes('허기영'));
 });
