@@ -258,11 +258,13 @@ def test_keyed_edition_attaches_by_events_file(tmp_path):
     _w(src / "data" / "lecture-map.json", {"lectures": []})
     _w(src / "webapp" / "public" / "pastexam-figures" / "index.json", {})
     _w(src / "data" / "events.json", {
-        "261130_08": {"eventId": "evI", "title": "유전양식(I) 멘델성", "group": False},
+        "261130_08": {"eventId": "evI", "title": "유전양식(I) 멘델성", "group": False, "also": ["evI2"]},
         "261202_02": {"eventId": "evII", "title": "유전양식(II) 비멘델성", "group": False},
         "261203_01": {"eventId": "evT", "title": "TBL 가계도", "group": True}})
     tt = tmp_path / "tt.json"
     _w(tt, [{"id": "evI", "date": "2026-11-30", "startTime": "16:00", "title": "유전질환의 유전양식(I)",
+             "details": "멘델성 유전질환\n박찬욱", "professor": "박찬욱"},
+            {"id": "evI2", "date": "2026-11-30", "startTime": "17:00", "title": "유전질환의 유전양식(I)",
              "details": "멘델성 유전질환\n박찬욱", "professor": "박찬욱"},
             {"id": "evII", "date": "2026-12-02", "startTime": "10:00", "title": "유전질환의 유전양식(II)",
              "details": "비멘델성 유전질환\n고정민", "professor": "고정민"},
@@ -291,6 +293,13 @@ def test_keyed_edition_attaches_by_events_file(tmp_path):
     assert [it["id"] for it in one["items"]] == ["rp_11_2025_1"]
     assert [it["id"] for it in two["items"]] == ["rp_11_2025_2"]
     assert (tbl["lecture"]["professorSource"], [s["kind"] for s in tbl["sections"]]) == ("none", ["unknown"])
+    # 2시간째 칸(also)에는 같은 문서를 그 칸 id로 둔다. 문항 id가 같아 기록을 함께 쓴다.
+    hour2 = json.loads((out / "evI2.json").read_text(encoding="utf-8"))
+    validate_lecture(hour2)
+    assert (hour2["lecture"]["eventId"], hour2["lecture"]["runId"], hour2["lecture"]["alsoOf"]) == ("evI2", "261130_09", "evI")
+    assert hour2["items"] == one["items"] and hour2["sections"] == one["sections"]
+    rows = {l["eventId"]: l for l in summary["lectures"]}
+    assert rows["evI2"]["file"] == "lectures/evI2.json" and rows["evI2"]["items"] == rows["evI"]["items"]
 
 
 def test_note_professor_skips_title_parentheses():
