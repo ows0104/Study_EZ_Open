@@ -58,7 +58,7 @@ export function ProfessorInfo({ value }: { value?: PreviewSource | null }) {
  * 교수 이름 옆 작은 표시(2026-11-05 사용자 지시).
  *   작년과 같은 교수 → 없음
  *   작년과 다르지만 보유한 최근 5년 자료에 같은 교수 필기가 있음 → 그 해 두 자리(「23」, 흐린 회색)
- *   최근 5년 담당 기록 없음(`newProfessor`) → 「N」(빨강)
+ *   최근 5년 담당 기록 없음(`newProfessor`) → 「New」(연한 빨간 글씨, 박스 없음 — 2026-12-08 사용자 「N이 무슨 의미인지 와닿지 않는다」)
  * 확인 필요(`needs_review`)라도 작년과 다르고 같은 교수 필기가 없으면 N이다. 자세한 근거는 칸의 title·패널이 말한다.
  */
 export function professorNote(values: (PreviewSource | null | undefined)[]): string | null {
@@ -81,7 +81,7 @@ export function ProfTag({ values }: { values: (PreviewSource | null | undefined)
   if (!note) return null;
   const isNew = note === "N";
   const text = isNew ? "작년과 다른 교수 · 보유한 최근 5년 자료에 담당 기록 없음" : `작년과 다른 교수 · 20${note}년에 담당`;
-  return <span className={`prof-tag${isNew ? " is-new" : ""}`} title={text} aria-label={text}>{note}</span>;
+  return <span className={`prof-tag${isNew ? " is-new" : ""}`} title={text} aria-label={text}>{isNew ? "New" : note}</span>;
 }
 
 /**

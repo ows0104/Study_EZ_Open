@@ -34,11 +34,11 @@ export function PanelGroup({
 }: {
   /** 앞 단계와 같은 묶음의 둘째 줄(예습 퀴즈·복습 대화). 번호를 새로 세지 않는다. */
   sub?: boolean;
-  /** 단계인가. 머리 앞에 번호 동그라미가 서고 단계끼리 세로선으로 이어진다(강의 패널, 2026-12-06 「플로우가 안 보여」). 번호는 CSS가 센다 — 족보가 없는 칸에서도 빈 번호가 안 생긴다. */
+  /** 단계인가(강의 패널). 번호·세로선은 없앴다(2026-12-08 사용자 「순서는 그대로 하되 숫자는 없애고」) — 순서는 줄 순서가 말한다. */
   step?: boolean;
   /** 언제 하는 단계인가 — 「수업 전」·「수업 후」·「시험 전」. */
   when?: string;
-  /** 끝난 단계. 번호 자리에 ✓가 선다. */
+  /** 끝난 단계. 이름 뒤에 흐린 ✓가 선다. */
   done?: boolean;
   /** 머리 오른쪽의 상태 한 줄(「20문제 중 8문제」·「끝」). 어디까지 했는지를 단추를 읽지 않고 안다(2026-12-06-panel-names-guide). */
   state?: ReactNode;
@@ -66,8 +66,8 @@ export function PanelGroup({
      칸을 닫을 때 같이 사라지고 다시 열면 접힌 채로 뜬다 - 여기서 바라는 그대로다. */
   const head = (
     <>
-      {step ? <i className="panel-step-num" aria-hidden="true">{done ? "✓" : ""}</i> : null}
       <span>{title}</span>
+      {step && done ? <span className="panel-step-done" aria-label="끝남">✓</span> : null}
       {when ? <span className="panel-step-when">{when}</span> : null}
       {next ? <em className="panel-group-next">다음</em> : null}
       {note ? <small>{note}</small> : null}

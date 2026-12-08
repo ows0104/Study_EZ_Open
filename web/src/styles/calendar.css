@@ -2420,38 +2420,19 @@ button.event-panel-note:hover {
 @media (max-width: 640px) { .app-shell:not(.is-bare) .calendar-main { height: calc(100dvh - 97px); } }
 .week-calendar, .month-calendar { --row-min: 40px; }
 
-/* 머리: 「감염과 면역 1차 1주차 D-13」 한 줄 + 오른쪽 끝 내일 예습·오늘 복습 */
+/* 머리: 「감염과 면역 1차 1주차 D-13」 한 줄 + 오른쪽 끝 「오늘」 */
 .calendar-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: nowrap; }
 .calendar-head h1 { display: flex; align-items: baseline; gap: 12px; min-width: 0; margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
 .calendar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-dday { flex: none; font-size: 26px; font-weight: 700; color: #e5534b; font-variant-numeric: tabular-nums; }
 .calendar-dday small { margin-right: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
-.today-board { flex: none; display: grid; grid-template-columns: repeat(2, minmax(118px, 190px)); gap: 10px; }
-.today-card {
-  display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 6px 14px 8px;
-  border-radius: 12px; border: 1px solid transparent;
-}
-.today-card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-/* C안(2026-11-11): 남은 양은 숫자, 한 양은 막대. 예습은 강의마다 한 칸, 복습은 이어진 막대. */
-.today-card-bar { display: flex; gap: 3px; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, currentColor 16%, transparent); }
-.today-card-bar.is-split { background: none; }
-.today-card-bar i { display: block; height: 100%; border-radius: 3px; }
-.today-card-bar.is-split i { flex: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
-.today-card-bar i.is-filled { background: currentColor; }
-.today-card-label { font-size: 14px; font-weight: 600; white-space: nowrap; }
-.today-card-solved { display: block; font-size: 12px; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
-.today-card b { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.today-card b small { font-size: 13px; font-weight: 600; margin-left: 2px; }
-.today-card.is-pre { background: var(--accent2-soft); border-color: var(--accent2-line); color: var(--accent2-ink); }
-.today-card.is-review { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); }
-/* 다 했으면 가라앉는다 — 남은 일이 있는 칸보다 눈에 덜 띈다. */
-.today-card.is-done { background: var(--surface); border-color: var(--line); color: var(--ink-3); }
+/* 오늘로 돌아오는 단추(2026-12-08 되살림). 이번 주를 보고 있으면 흐리게 쉰다. */
+.calendar-head .calendar-today { flex: none; margin-left: auto; height: 32px; padding: 0 14px; font-size: 13.5px; font-weight: 600; }
+.calendar-head .calendar-today:disabled { color: var(--ink-3); border-color: var(--line); background: var(--surface); cursor: default; }
 .calendar-page.is-split .calendar-head h1 { font-size: 24px; }
-.calendar-page.is-split .today-card b { font-size: 18px; }
 @media (max-width: 640px) {
   .calendar-head { flex-wrap: wrap; }
   .calendar-head h1 { font-size: 22px; }
-  .today-board { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 주 넘기기: 날짜 줄 양끝 */
@@ -2547,9 +2528,8 @@ button.event-panel-note:hover {
 .event-panel-actions > .panel-group .panel-action,
 .event-panel-actions > .panel-group .panel-action.is-key { box-sizing: border-box; height: 34px; }
 .event-panel-actions > .panel-group .panel-action-hit { height: 100%; min-height: 0; }
-/* 패널을 열어 좁아지면 제목을 지키고 오늘 카드는 오른쪽 아래 줄로 */
+/* 패널을 열어 좁아지면 제목을 지키고 「오늘」은 오른쪽 아래 줄로 */
 .calendar-page.is-split .calendar-head { flex-wrap: wrap; row-gap: 8px; }
-.calendar-page.is-split .today-board { margin-left: auto; }
 
 /* 강의록 회독(2026-11-10 2단계): 진한 회색 토막. 패널에서는 누르면 지운다(빨강), 끝에 +. */
 .readline i.rl-note { background: color-mix(in srgb, var(--ink-3) 70%, var(--surface)); box-shadow: none; }
@@ -2602,24 +2582,14 @@ button.event-panel-note:hover {
 .jokbo-split b { margin-left: 4px; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* ── 강의 패널의 단계(2026-12-06 사용자 「정보와 버튼이 너무 많고 플로우가 안 보여」) ──
- * ① 예습 → ② 복습 → ③ 족보를 번호와 세로선으로 잇는다. 단계마다 늘 보이는 것은 퀴즈 단추 하나와
- * 글자 링크뿐이고, 대화 만들기·설정은 `.step-tools` 안에 접힌다. 갈래 점은 번호가 대신한다. */
+ * 예습 → 족보 → 복습을 줄 순서로 잇는다(번호·세로선은 2026-12-08에 뺐다). 단계마다 늘 보이는 것은 퀴즈 단추 하나와
+ * 글자 링크뿐이고, 대화 만들기·설정은 `.step-tools` 안에 접힌다. */
 .event-panel-actions:has(> .panel-group.is-step) { border-top: 1px solid var(--line); padding-top: 4px; }
-.event-panel .panel-group.is-step { position: relative; margin: 0; padding: 14px 0 12px 36px; border-top: 0; }
+.event-panel .panel-group.is-step { position: relative; margin: 0; padding: 14px 0 12px; border-top: 0; }
 .event-panel .panel-group.is-step .panel-group-head { margin: 0 0 8px; padding: 0; min-height: 24px; gap: 8px; font-size: 14.5px; }
 .event-panel .panel-group.is-step .panel-group-head::before { content: none; }
-.panel-step-num {
-  position: absolute; left: 0; top: 14px; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px;
-  border: 1.5px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2);
-  font-size: 12px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums;
-}
-.panel-group.is-step.is-next .panel-step-num { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.panel-group.is-step.is-done .panel-step-num { border-color: var(--line); background: var(--surface-2); color: var(--ink-3); }
-/* 다음 번호 단계가 있을 때만 선을 내린다(① → ②). */
-.event-panel .panel-group.is-step:has(+ .panel-group.is-step)::before,
-.event-panel .panel-group.is-step:has(+ .step-class)::before {
-  content: ""; position: absolute; left: 11px; top: 42px; bottom: -10px; width: 2px; border-radius: 1px; background: var(--line);
-}
+/* 끝난 단계: 이름 뒤 흐린 ✓. 번호 동그라미·세로선은 없앴다(2026-12-08 사용자 「숫자는 없애고」). */
+.panel-step-done { color: var(--ink-3); font-size: 13px; font-weight: 600; }
 .panel-step-when { color: var(--ink-3); font-size: 12px; font-weight: 500; }
 .event-panel .panel-group.is-step.is-done .panel-group-head > span:first-of-type { color: var(--ink-2); }
 
@@ -2630,14 +2600,6 @@ button.event-panel-note:hover {
   text-decoration: none; white-space: nowrap; cursor: pointer;
 }
 .step-link:hover, .step-toggle:hover { color: var(--ink); text-decoration: underline; }
-/* 번호는 CSS가 센다. 끝난 단계는 ✓ 글자가 들어 있어 번호를 안 그린다. */
-.event-panel-actions { counter-reset: panel-step; }
-.event-panel .panel-group.is-step { counter-increment: panel-step; padding-bottom: 10px; }
-.panel-step-num:empty::before { content: counter(panel-step); }
-/* 수업: 단계 사이의 쉼표. 선은 이 줄을 지나 이어진다. */
-.step-class { position: relative; margin: 0; padding: 4px 0 4px 36px; color: var(--ink-3); font-size: 12px; font-weight: 600; }
-.step-class::before { content: ""; position: absolute; left: 11px; top: -10px; bottom: -14px; width: 2px; border-radius: 1px; background: var(--line); }
-.step-class span { padding: 2px 9px; border-radius: 999px; background: var(--surface-2); }
 .step-row > .chat-split, .step-row > .panel-action { margin: 0; }
 .step-row > .panel-steps { flex: 1 0 100%; margin: 6px 0 0; padding-left: 0; }
 .step-row > .panel-steps p { margin: 0; }
@@ -2652,25 +2614,14 @@ button.event-panel-note:hover {
 
 /* 한 단계가 한 줄: 왼쪽에 이름(아래 작은 글로 상태), 오른쪽에 단추 하나(2026-12-06 「필요없는 버튼, 정보 다 없애줘」).
    이름이 단추 글을 대신하므로 단추는 「읽기」·「풀기」만 적는다. 복습 대화처럼 넓은 것은 아래 줄로 내려간다. */
-.event-panel .panel-group.is-step { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 11px 0 11px 36px; }
+.event-panel .panel-group.is-step { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 11px 0; }
 .event-panel .panel-group.is-step .panel-group-head { flex-wrap: wrap; row-gap: 1px; margin: 0; }
 .event-panel .panel-group.is-step .panel-group-state { flex: 1 0 100%; margin-left: 0; white-space: normal; }
-.event-panel .panel-group.is-step .panel-step-num { top: 11px; }
-.event-panel .panel-group.is-step:has(+ .panel-group.is-step)::before,
-.event-panel .panel-group.is-step:has(+ .step-class)::before { top: 38px; bottom: -8px; }
-.step-class { padding: 2px 0 2px 36px; }
 
-/* 묶음 셋(2026-12-06 사용자): 1 예습 대화·예습 퀴즈 / (수업 점선) / 2 족보 / 3 복습 퀴즈·복습 대화.
-   둘째 줄은 번호를 새로 세지 않고, 수업은 가로 점선으로 긋는다. 세로선은 한 묶음 안에서만 잇는다. */
-.event-panel .panel-group.is-step.is-sub { counter-increment: none; padding-top: 4px; }
-.event-panel .panel-group.is-step.is-sub .panel-step-num { display: none; }
-.event-panel .panel-group.is-step::before { content: none !important; }
-.event-panel .panel-group.is-step:has(+ .panel-group.is-step.is-sub)::before {
-  content: "" !important; position: absolute; left: 11px; top: 39px; bottom: -32px; width: 2px; border-radius: 1px; background: var(--line);
-}
-.step-class { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 0; }
-.step-class::before, .step-class::after { content: ""; position: static; flex: 1; width: auto; height: 0; border-top: 1.5px dashed var(--line-strong); background: none; }
-.step-class span { padding: 0; background: none; }
+/* 묶음 셋(2026-12-06 사용자): 예습 대화·예습 퀴즈 / 족보 / 복습 퀴즈·복습 대화. 둘째 줄은 위 줄에 붙인다. */
+.event-panel .panel-group.is-step.is-sub { padding-top: 4px; }
+/* 묶음 사이 얇은 선(2026-12-08 사용자 「예습/족보/복습 간에 나누는 선이 없어서 구분이 잘 안 돼」). 묶음 안 둘째 줄(is-sub)은 위에 붙인다. */
+.event-panel .panel-group.is-step:not(.is-sub) ~ .panel-group.is-step:not(.is-sub) { border-top: 1px solid var(--line); }
 
 /* 복습 대화도 단추가 오른쪽이다(2026-12-06 사용자). 편집칸·설치 안내만 줄 아래로 내려간다. */
 .step-extras { grid-column: 1 / -1; }
@@ -2679,7 +2630,7 @@ button.event-panel-note:hover {
 
 /* 단계 줄의 단추는 한 벌이다(2026-12-06 사용자: 「버튼 색도 이상하고 크기도 제각각이야. 디자인은 이전 디자인을 참고해줘」).
    개편 전처럼 높이 34px에 갈래 색(예습 = 노랑, 복습 = 파랑, 족보 = 회색)의 옅은 바탕만 쓴다. 「다음」 단추를 채우거나 키우지 않는다 —
-   다음 단계는 번호 동그라미와 「다음」 표시가 말한다. 오른쪽 열이 한 줄로 서도록 폭도 맞춘다. */
+   다음 단계는 「다음」 표시가 말한다. 오른쪽 열이 한 줄로 서도록 폭도 맞춘다. */
 .step-row { justify-content: flex-end; }
 .step-row > .action-button,
 .step-row > .chat-split { box-sizing: border-box; min-width: 96px; height: 34px; margin: 0; }

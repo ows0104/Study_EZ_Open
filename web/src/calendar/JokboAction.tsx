@@ -36,7 +36,6 @@ export function JokboAction({ eventId, step }: {
   return (
     <section className={`panel-group is-jokbo${step ? " is-step" : ""}`}>
       <h3 className="panel-group-head">
-        {step ? <i className="panel-step-num" aria-hidden="true" /> : null}
         <span>족보</span>
         {summary.audience === "admin" ? <em className="jokbo-admin-tag">관리자만</em> : null}
         {step ? null : <span className="panel-group-state">{summary.items}문제</span>}

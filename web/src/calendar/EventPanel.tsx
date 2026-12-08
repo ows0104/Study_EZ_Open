@@ -45,7 +45,7 @@ import { useFlagPreference } from "../preferences";
  * 「어느 단계를 끝냈고 다음이 무엇인지 안 보인다 · 누를 것이 너무 많다」였다. 예습 → 복습 → 족보의 단추는 그대로 두고,
  * 회독·메모·카드 단계·강의록·덱은 「더 보기」로 접었다(열어 둔 사람은 이 기기에서 계속 열려 있다).
  *
- * **단계는 번호와 세로선으로 잇고, 단계마다 늘 보이는 단추는 하나다(같은 날 사용자 — 「정보와 버튼이 너무 많은데
+ * **단계마다 늘 보이는 단추는 하나다(번호·세로선·「수업」 줄은 2026-12-08에 뺐다)(같은 날 사용자 — 「정보와 버튼이 너무 많은데
  * 뭘 어떻게 해야할지 직관적이지 않고, 플로우가 안 보여」).** ① 예습(수업 전) → ② 복습(수업 후) → ③ 족보(시험 전).
  * 대화를 여는 것은 단추 옆 글자 링크, 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내·오류 제보는 「더 보기」 안이다.
  * 개념 지도 링크와 족보의 교수별 문제 수는 뺐다.
@@ -350,7 +350,7 @@ function KeyActions({
   }
 
   const preDone = Boolean(detail.prequiz && detail.prequiz.itemCount > 0 && detail.prequiz.answered >= detail.prequiz.itemCount);
-  // 상태 글(문제 수·카드 수)은 패널에서 뺐다(2026-12-06 사용자 「아래 회색 글씨들 다 필요없고」). 끝남은 번호 자리의 ✓, 할 일은 「다음」이 말한다.
+  // 상태 글(문제 수·카드 수)은 패널에서 뺐다(2026-12-06 사용자 「아래 회색 글씨들 다 필요없고」). 끝남은 이름 뒤의 ✓, 할 일은 「다음」이 말한다.
   const pre = detail.prequiz && detail.prequiz.itemCount > 0 ? detail.prequiz : null;
   const sharedUrl = detail.preview?.shareUrl;
   const myUrl = detail.myPreview?.conversationUrl;
@@ -368,8 +368,8 @@ function KeyActions({
   return (
     <div className="event-panel-actions">
       {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 어려우면 복습 대화. */}
-      {/* 묶음 셋(같은 날 사용자): 1 = 예습 대화·예습 퀴즈, (수업은 점선), 2 = 족보, 3 = 복습 퀴즈·복습 대화.
-          족보는 한때 맨 아래였다가 같은 날 「족보가 2번에 가도록 하자」로 수업 바로 뒤에 섰다. 족보가 없는 칸은 복습이 2번이 된다. */}
+      {/* 묶음 셋(같은 날 사용자): 예습 대화·예습 퀴즈 → 족보 → 복습 퀴즈·복습 대화. 번호와 「수업」 가로줄은 없앴다
+          (2026-12-08 사용자 「순서는 그대로 하되 숫자는 없애고 수업으로 나누는 가로줄도 없애줘」). */}
       <PanelGroup tone="preview" title="예습 대화" step done={preDone} next={next === "talk"}>
         <div className="step-row">
           {/* 공통 대화에서 이어 물으면 확장이 갈라진 대화를 내 대화로 저장한다. 저장돼 있으면 「읽기」가 그것을 연다
@@ -399,8 +399,6 @@ function KeyActions({
           )}
         </div>
       </PanelGroup>
-
-      <p className="step-class" role="separator"><span>수업</span></p>
 
       {jokbo}
 
