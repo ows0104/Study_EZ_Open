@@ -415,3 +415,8 @@
 .main-quiz-solve .mq-card>.mq-star.is-on{border-color:#d9a400;color:var(--ink);font-weight:600}
 .main-quiz-solve .mq-card>.mq-star.is-on>span:first-child{color:#d9a400}
 @media(max-width:640px){.main-quiz-solve .mq-card.has-star{padding-top:46px}.main-quiz-solve .mq-card>.mq-star{top:8px;right:8px}}
+/* 넓은 화면(900px 이상)은 아래 막대의 되돌리기와 Again(답 전에는 답 보기) 사이(2026-12-09-star-bar-pc). 되돌리기와 같은 틀에 노란 별. */
+.main-quiz-learning .quiz-bar .mq-star{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.main-quiz-learning .quiz-bar .mq-star>span:first-child{font-size:14px;line-height:1}
+.main-quiz-learning .quiz-bar .mq-star.is-on{border-color:#d9a400;color:var(--ink);font-weight:600}
+.main-quiz-learning .quiz-bar .mq-star.is-on>span:first-child{color:#d9a400}

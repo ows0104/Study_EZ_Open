@@ -1,6 +1,6 @@
 /**
  * 복습 퀴즈 별표(docs/changes/2026-12-08-mq-star). 가짜 API로 RootSolve만 띄운다.
- * 별표 단추는 답 보기 왼쪽에, `(자판 자리, 한글 입력 중도)·Shift+`로 켜고 끈다(2026-12-08 Q에서 바꿈), 저장(PUT …/star), 답 뒤에도 된다,
+ * 별표 단추는 넓은 화면은 아래 막대(되돌리기와 Again 사이), 좁은 화면은 카드 오른쪽 위에, `(자판 자리, 한글 입력 중도)·Shift+`로 켜고 끈다(2026-12-08 Q에서 바꿈), 저장(PUT …/star), 답 뒤에도 된다,
  * 메모 입력 중의 `는 별표가 아니다, 다른 문항으로 갔다 와도 방금 바꾼 값이 보인다, 옛 서버(starred 없음)·내 문제에는 단추가 없다,
  * 저장에 실패하면 되돌리고 알린다.
  */
@@ -54,8 +54,12 @@ try {
   </main></MemoryRouter>);
 
   render(view("Q1", { starred: false })); await frame();
-  check($(".mq-card > .mq-star") && $(".mq-card > .mq-star") === $(".mq-card")!.firstElementChild && !$(".quiz-bar .mq-star"),
-    "별표 단추는 문제 카드 안 맨 앞(오른쪽 위), 아래 막대에는 없다");
+  // 자리(2026-12-09-star-bar-pc): 900px 이상은 아래 막대의 되돌리기 바로 다음, 그보다 좁으면 문제 카드 안 맨 앞(오른쪽 위).
+  const wide = matchMedia("(min-width: 900px)").matches;
+  if (wide) check($(".quiz-bar .mq-star") && $(".quiz-bar .quiz-undo")!.nextElementSibling === $(".quiz-bar .mq-star") && !$(".mq-card > .mq-star"),
+    `넓은 화면(${innerWidth}px): 별표는 아래 막대의 되돌리기 바로 다음, 카드 안에는 없다`);
+  else check($(".mq-card > .mq-star") && $(".mq-card > .mq-star") === $(".mq-card")!.firstElementChild && !$(".quiz-bar .mq-star"),
+    `좁은 화면(${innerWidth}px): 별표는 문제 카드 안 맨 앞(오른쪽 위), 아래 막대에는 없다`);
   check($(".mq-star")?.getAttribute("aria-pressed") === "false" && $(".mq-star")?.textContent?.includes("☆"), "처음은 꺼짐");
   check(!key("KeyQ", "q").defaultPrevented, "Q는 이제 별표가 아니다");
   check(key("Backquote", "`").defaultPrevented, "`를 삼킨다");
@@ -76,7 +80,9 @@ try {
 
   // 답 뒤에도 된다. 단추 클릭.
   render(view("Q3", { starred: true, answered: true })); await frame();
-  check($(".mq-card > .mq-star.is-on") && $(".quiz-bar .quiz-grade"), "답 화면: 카드 안에 켜진 별표");
+  check($(".mq-star.is-on") && $(".quiz-bar .quiz-grade"), "답 화면: 켜진 별표");
+  if (wide) check($(".quiz-bar .quiz-undo")!.nextElementSibling === $(".quiz-bar .mq-star") && $(".quiz-bar .mq-star")!.nextElementSibling?.classList.contains("is-again"),
+    "답 화면 넓은 막대: 되돌리기 · 별표 · Again 순서");
   $(".mq-star")!.click(); await frame(); await frame();
   check($(".mq-star")?.getAttribute("aria-pressed") === "false" && stars().at(-1)?.path.endsWith("/Q3/star") && stars().at(-1)?.body.starred === false, "답 뒤 단추로 끔");
   // 메모 입력 중의 `는 글자다.
@@ -105,5 +111,12 @@ try {
   const barBox = $(".quiz-bar")!.getBoundingClientRect();
   const over = [...document.querySelectorAll(".quiz-bar button")].filter(b => b.getBoundingClientRect().right > barBox.right + 1 || b.getBoundingClientRect().left < barBox.left - 1);
   check(!over.length && barBox.right <= innerWidth + 1, `답 화면 막대가 폭(${innerWidth}px) 안에 든다`);
+  // 미리 받은 다음 문항으로 넘어가도 별표 값이 따라온다(2026-12-09-star-bar-pc: 새로고침 뒤 첫 문제만 별표가 보였다).
+  const { moveAhead } = await import("../src/bank/rootPredict");
+  const nextTask = { id: "t-Q2", question: question("Q2"), answer: null, helped: false, starred: true };
+  const moved = moveAhead(view("Q1", { starred: false }), p => p === 1 ? { position: 1, taskId: "t-Q2", blocked: null, task: nextTask } as never : undefined, new Set());
+  check(moved?.task?.starred === true, "미리 받은 다음 문항도 starred를 옮긴다");
+  render(moved!); await frame();
+  check($(".mq-star")?.getAttribute("aria-pressed") === "true", "미리 받은 다음 문항에서도 별표 단추가 보인다");
   results.push("ALL PASSED"); show();
 } catch (error) { results.push(`FAIL ${String((error as Error).message ?? error)}`); show(); }
