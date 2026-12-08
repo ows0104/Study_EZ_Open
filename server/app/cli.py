@@ -4,7 +4,8 @@
     python -m app.cli seed-timetable             data/timetable/의 최신 학기 파일
     python -m app.cli seed-timetable <경로>       다른 것을 먹일 때
     python -m app.cli seed-timetable <경로> --cohort <학번>
-                                                 그 학번의 시간표로 넣는다(없으면 첫 학번)
+                                                 그 학번의 시간표로 넣는다(없으면 첫 학번). 다른 학번은 경로가 꼭 있어야 한다
+    python -m app.cli check-timetable <경로>      시간표 JSON을 읽어만 본다(DB는 안 건드린다). 새 학번 시간표를 넣기 전에
     python -m app.cli cohort-list                학번과 러너 토큰 유무·자동 Main-Quiz
     python -m app.cli cohort-add <학번> <이름>    학번을 등록한다(이름은 화면에 보이는 것)
     python -m app.cli cohort-token <학번>         그 학번의 러너 토큰을 새로 낸다. 값은 이때 한 번만 보인다
@@ -323,6 +324,91 @@ def latest_timetable() -> Path:
 
 COHORT_ID = cohorts.COHORT_ID
 
+# 화면과 매칭이 아는 칸 종류. 여기 없는 값은 캘린더에 「그 밖」으로만 그려지고 강의가 안 붙는다.
+KNOWN_CATEGORIES = ("lecture", "practice", "exam", "holiday", "elective", "study")
+
+
+def timetable_report(events: list) -> list[str]:
+    """시간표 JSON을 `seed-timetable`이 읽는 눈으로 읽어 본 결과. DB를 건드리지 않는다.
+
+    새 학번의 시간표는 요람을 사람이 옮겨 적은 것이라 모양이 흔들린다. 넣고 나서 캘린더로 찾는 대신
+    넣기 전에 본다 — 과목이 어떻게 갈리는지(블럭 판정의 재료), 시험 칸, 못 읽는 칸, 겹치는 id.
+    """
+    names = professor_names([
+        (str(raw.get("details", "")), str(raw.get("professor", ""))) for raw in events if isinstance(raw, dict)
+    ])
+    ids: dict[str, int] = {}
+    days: list[str] = []
+    kinds: dict[str, int] = {}
+    courses: dict[str, dict] = {}
+    unreadable, mended, off_hour, exams = [], [], 0, []
+    for raw in events:
+        if not isinstance(raw, dict):
+            unreadable.append(str(raw)[:80])
+            continue
+        event_id = str(raw.get("id", "")).strip()
+        day, start = str(raw.get("date", "")).strip(), str(raw.get("startTime", "")).strip()
+        try:
+            Date.fromisoformat(day)
+        except ValueError:
+            day = ""
+        if not event_id or not day or not start:
+            unreadable.append(json.dumps(raw, ensure_ascii=False)[:80])
+            continue
+        ids[event_id] = ids.get(event_id, 0) + 1
+        days.append(day)
+        kind = str(raw.get("category", "lecture")).strip() or "lecture"
+        kinds[kind] = kinds.get(kind, 0) + 1
+        title = nfc(str(raw.get("title", "")))
+        details = unicodedata.normalize("NFC", str(raw.get("details", "")))
+        given = nfc(str(raw.get("professor", "")))
+        if strip_lead_topic(details, given, names) != given:
+            mended.append(f"{day} {start} {title}")
+        off_hour += slot_from_time(start) is None
+        if kind == "exam":
+            exams.append(f"{day} {title}")
+        if kind in ("lecture", "practice"):
+            course = nfc(str(raw.get("course", "")).strip()) or course_from_title(title)
+            found = courses.setdefault(course, {"count": 0, "first": day, "last": day})
+            found["count"] += 1
+            found["first"], found["last"] = min(found["first"], day), max(found["last"], day)
+
+    lines = [f"칸 {len(days)}개" + (f" · {min(days)} ~ {max(days)}" if days else "")]
+    lines.append("종류: " + ", ".join(f"{kind} {count}" for kind, count in sorted(kinds.items(), key=lambda item: -item[1])))
+    strange = sorted(kind for kind in kinds if kind not in KNOWN_CATEGORIES)
+    if strange:
+        lines.append(f"⚠ 모르는 종류 {strange} — 캘린더에 「그 밖」으로만 그려지고 강의가 안 붙는다. 아는 종류: {', '.join(KNOWN_CATEGORIES)}")
+    lines.append(f"과목(강의·실습 칸의 제목에서 회차를 뗀 것) {len(courses)}개 — 러너는 이 이름으로 블럭을 가르고 자료 폴더와 잇는다:")
+    for course, found in sorted(courses.items(), key=lambda item: item[1]["first"]):
+        lines.append(f"  {found['first']} ~ {found['last']}  {found['count']:>3}칸  {course}")
+    lone = [course for course, found in courses.items() if found["count"] == 1]
+    if lone:
+        lines.append(f"⚠ 한 칸뿐인 과목 {len(lone)}개 — 제목이 회차 없이 강의 이름이면 칸마다 다른 과목이 된다. "
+                     "그런 블럭은 칸에 `course`를 적는다(data/timetable/README.md).")
+    lines.append(f"시험 칸 {len(exams)}개" + (":" if exams else " — ⚠ 시험이 없으면 D-day와 학습 계획이 안 선다."))
+    lines += [f"  {line}" for line in exams]
+    if off_hour:
+        lines.append(f"정각에 시작하지 않는 칸 {off_hour}개 — 교시가 비지만 캘린더에는 시각으로 그려진다.")
+    doubled = sorted(event_id for event_id, count in ids.items() if count > 1)
+    if doubled:
+        lines.append(f"⚠ 겹치는 id {len(doubled)}개 — 뒤의 칸이 앞의 칸을 덮어쓴다: {', '.join(doubled[:8])}")
+    if mended:
+        lines.append(f"담당 칸에서 소제목을 뗄 칸 {len(mended)}개(요람과 대조할 것):")
+        lines += [f"  {line}" for line in mended]
+    if unreadable:
+        lines.append(f"⚠ 읽지 못하는 칸 {len(unreadable)}개(id·date·startTime 중 빠졌거나 날짜가 YYYY-MM-DD가 아니다):")
+        lines += [f"  {line}" for line in unreadable[:20]]
+    return lines
+
+
+def check_timetable(path: Path) -> None:
+    events = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(events, list):
+        raise SystemExit("시간표 JSON은 배열이어야 합니다.")
+    print(f"{path.name} — 읽어만 봤습니다(DB는 그대로).")
+    for line in timetable_report(events):
+        print(line)
+
 
 def seed_timetable(path: Path, cohort: str = FIRST_COHORT) -> None:
     """시간표 JSON → 그 학번의 `timetable_event`.
@@ -627,7 +713,12 @@ def main() -> None:
                 raise SystemExit("--cohort 뒤에 학번을 주세요.")
             cohort = rest[at + 1]
             del rest[at:at + 2]
+        if not rest and cohort != FIRST_COHORT:
+            # 경로를 안 주면 data/timetable/의 최신 파일 = 첫 학번의 시간표다. 그것이 다른 학번에 들어가면 안 된다.
+            raise SystemExit(f"학번 '{cohort}'의 시간표 파일 경로를 주세요. 경로 없이 넣는 것은 첫 학번뿐입니다.")
         seed_timetable(Path(rest[0]) if rest else latest_timetable(), cohort)
+    elif command == "check-timetable" and len(sys.argv) == 3:
+        check_timetable(Path(sys.argv[2]))
     elif command == "cohort-list":
         cohort_list()
     elif command == "cohort-add" and len(sys.argv) == 4:
