@@ -540,7 +540,8 @@ def add_jokbo_round(
 # ─────────────────────────────────────────────── 이어풀기(2026-12-02-jokbo-run-sync)
 
 # starred: 별표만 모아풀기(2026-12-03-jokbo-memo-star)의 판.
-RUN_SLOT = re.compile(r"^(mix|starred|event:[A-Za-z0-9_-]{1,64})$")
+# wrong: 오답 풀기(2026-12-08-wrong-notes-redesign)의 판 — 오답노트 문항만 모아 푼다.
+RUN_SLOT = re.compile(r"^(mix|starred|wrong|event:[A-Za-z0-9_-]{1,64})$")
 RUN_MAX_BYTES = 256 * 1024
 RUN_MAX_ITEMS = 5000
 

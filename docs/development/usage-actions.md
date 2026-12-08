@@ -20,7 +20,7 @@
 rcreate(개인 복습 대화 만들기), rmine(개인 복습 링크 열기). screate·rcreate·rmine은 2026-11-18부터 쌓인다.
 create는 2026-12-06에 예습 개인 대화 만들기 버튼을 빼서 새로 쌓이지 않는다(옛 기록은 그대로). 개인 예습 대화는 이제 공통 대화에서 이어 물은 대화를 확장이 저장한 것이고, 이어 묻기 자체는 서버가 모른다.
 `root_event`는 start·reveal(시도)·rate·undo·tier·generation·generated·skip·exclude·mine·memo·map_view를 센다.
-publication(러너 게시)·focus·optional(과목 설정, 강의 없음)·map(풀이 중 지도 펼침)은 세지 않는다.
+publication(러너 게시)·focus·optional(과목 설정, 강의 없음)·map(풀이 중 지도 펼침)·wrongnote(오답노트에서 빼기·다시 담기, 2026-12-08)는 세지 않는다.
 
 서버에 쓰이지만 아직 이용현황에 없는 사용자 행동: 족보 회독 시작(`jokbo_round`), 족보 내 메모·별표(`jokbo_note`, 2026-12-03), 플로팅 노트(`user_note`),
 Quiz Bank 내 문제·중요도·보류(은행 상태 JSON), 예습·복습 프롬프트 수정, 풀이 단축키 지정(`user_shortcuts`, 2026-12-03), 숨긴 강의(`study_hidden_lecture`),
