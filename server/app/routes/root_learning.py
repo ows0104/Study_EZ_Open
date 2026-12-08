@@ -1467,7 +1467,8 @@ def wrong_note_list(user: CurrentUser = Depends(require_approved_user), db: Sess
             continue
         lecture = db.get(Lecture, key)
         lectures.append({'subject': row.subject, 'runId': row.run_id, 'revision': row.revision,
-                         'title': lecture.title if lecture else row.document['title'],
+                         # 판 문서의 제목: 오답 풀기 시작 화면·풀이 화면(모아풀기)과 같은 이름으로 보인다.
+                         'title': row.document['title'],
                          'date': lecture.date.isoformat() if lecture else '', 'count': len(mine_rows)})
         items.extend(mine_rows)
     lectures.sort(key=lambda l: (l['date'], l['runId']))

@@ -47,7 +47,7 @@ assert action(client, sid, 'g2', 'rate', grade='independent').status_code == 200
 got = notes()
 assert [(i['taskId'], i['questionId'], i['wrongCount'], i['starred']) for i in got['items']] == [
     (first['task_id'], first['question_id'], 1, False)], got
-assert [(l['count'], l['title']) for l in got['lectures']] == [(1, 'Synthetic lecture')], got   # 시간표 강의 제목
+assert [(l['count'], l['title']) for l in got['lectures']] == [(1, 'Synthetic root lecture')], got   # 판 문서 제목(모아풀기 시작 화면과 같다)
 item = got['items'][0]
 assert item['question']['question_id'] == first['question_id'] and not item['question'].get('stimuli') and item['question']['figures'] == 0
 assert 'answer' not in item and 'answer' not in item['question']   # 답은 상세가 준다
