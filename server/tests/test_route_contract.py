@@ -285,6 +285,7 @@ PUT /api/admin/jokbo/figures/{name}"""
     # 2026-11-13: root-learning/optional — Optional 계산 제외(계정 단위, root_event kind='optional').
     # 2026-11-12: root-learning lectures/{subject}/{run_id}/focus — 오늘 학습 중요도 필터(root_event kind='focus').
     # 2026-11-09: root-learning questions/{question_id}/tier — 풀이 중 「내 중요도」(root_event kind='tier').
+    # 2026-12-08: root-learning wrong-notes — Main-Quiz 오답노트(마지막 평가 Again, 읽기 전용 계산)와 빼기·다시 담기(root_event kind='wrongnote', 표 추가 없음).
     # 2026-11-08: root-learning questions/{question_id}/personal — 문제 수정·제보(기존 bank_personal_edit·bank_feedback 재사용).
     # 2026-11-08: root-learning sessions/{session_id}/prepare is a read-only look-ahead so answers draw at once.
     # 2026-11-07: root-learning sources/{source_id} streams the reference PDF for PDF.js (R2 has no CORS rule).
@@ -319,7 +320,9 @@ POST /api/root-learning/lectures/{subject}/{run_id}/mix-sessions
 GET /api/root-learning/optional
 PUT /api/root-learning/optional
 GET /api/root-learning/lectures/{subject}/{run_id}/questions
-GET /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/detail"""
+GET /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/detail
+GET /api/root-learning/wrong-notes
+PUT /api/root-learning/lectures/{subject}/{run_id}/questions/{question_id}/wrong-note"""
     want = sorted(line for line in (ROUTES + '\n' + connection_routes + '\n' + root_routes + '\n' + jokbo_routes).strip().split("\n") if line)
     got = current()
     missing = [r for r in want if r not in got]

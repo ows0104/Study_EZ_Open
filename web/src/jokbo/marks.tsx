@@ -97,17 +97,3 @@ export function useMarkWriter(split: (key: string) => { eventId: string; itemId:
 
   return { bands, setBands, answered, rate, unanswer };
 }
-
-/** 오답노트 카드 아래: 빼기 ↔ 다시 담기(들어올 때의 표시로). 2026-12-03까지는 모르겠음·주의·괜찮음 세 버튼이었다. */
-export function KeepButton({ band, entered, onChange }: { band: JokboBand | null; entered: Shown; onChange: (next: Shown) => void }) {
-  const kept = shownBand(band) !== null;
-  return (
-    <div className="jokbo-ratings">
-      <button type="button" className={`jokbo-rating${kept ? "" : " is-removed"}`} aria-pressed={kept}
-        onClick={() => onChange(kept ? null : entered)}>
-        {kept ? "오답노트에서 빼기" : "다시 담기"}
-      </button>
-      {kept ? null : <span className="jokbo-removed-note">뺌 · 다음에 들어오면 목록에서 사라집니다</span>}
-    </div>
-  );
-}

@@ -28,7 +28,9 @@ export type RootFocus={tiers:RootTierName[]; counts:Record<RootTierName,number>;
 /** 모아풀기 시작 화면(2026-11-18-mix-options). 미열람·복습 대상·나중 — 강의 목록 칸과 같은 단위. */
 export type RootMixKind='unseen'|'due'|'later';
 export type RootMixOrder='ordered'|'random';
-export type RootMixOptions={tiers:RootTierName[]; unseen:boolean; ignoreSchedule:boolean; order:RootMixOrder; prereqs?:boolean; unseenFirst?:boolean};
+export type RootMixOptions={tiers:RootTierName[]; unseen:boolean; ignoreSchedule:boolean; order:RootMixOrder; prereqs?:boolean; unseenFirst?:boolean;
+  /** 오답 풀기(2026-12-08-wrong-notes-redesign): 오답노트 문항만. 서버가 저장한 회차 조건에는 unseen·ignoreSchedule이 없다. */
+  wrong?:boolean};
 /** 모아풀기 회차의 묶음(2026-11-19-mix-urgency-order): 앞 due칸은 복습 대상, 다음 unseen칸은 미열람, 나머지는 복습 주기 이전.
  *  urgency는 그 나머지 칸마다 급함 값(작을수록 급함). 옛 회차는 없다. */
 export type RootMixPhases={due:number; unseen:number; urgency:number[];
@@ -37,6 +39,8 @@ export type RootMixPhases={due:number; unseen:number; urgency:number[];
 export type RootMixInfo={revision:string; title:string; counts:Record<RootTierName,Record<RootMixKind,number>>;
   /** 이 강의에 저장한 오늘 학습 중요도(2026-11-27-mix-lane-focus). 시작 화면 강의별 기본값. 고른 적 없으면 null, 옛 서버는 없다. */
   focus?:RootTierName[]|null;
+  /** 중요도마다 지금 오답노트에 있는 과제 수(오답 풀기 시작 화면). 옛 서버는 없다. */
+  wrong?:Record<RootTierName,number>;
   /** 오늘 안 끝난 모아풀기 회차. 같은 조건으로 시작하면 이어 푼다. */
   open:{sessionId:string; options:RootMixOptions; left:number; phases?:RootMixPhases}[];
   /** 오늘 다 푼 모아풀기 회차. 새로고침 전에 끝낸 강의를 마침 화면에 남긴다. 옛 서버는 보내지 않는다. */
@@ -101,3 +105,10 @@ export type RootListRow = {question:BankQuestion&{figures:number}; answer:BankAn
 export type RootQuestionList = {revision:string; title:string; editable:boolean;
   sources:{sourceId:string; exam:boolean; label:string}[]; questions:RootListRow[]};
 export type RootQuestionDetail = {question:BankQuestion; answer:RootAnswer};
+/** 오답노트 퀴즈 탭(`GET /api/root-learning/wrong-notes`, 2026-12-08-wrong-notes-redesign): 마지막 평가가 Again인 문항.
+ *  앞면은 그림·선지 없이 가볍다. 카드가 보이면 상세(`…/questions/{id}/detail`)가 풀이 화면과 같은 앞면·답면을 준다. */
+export type RootWrongNote = {subject:string; runId:string; taskId:string; questionId:string; lastAt:string|null; wrongCount:number;
+  /** 퀴즈 별표는 별도 작업이다. 응답의 `stars`가 참일 때만 화면이 별표를 그린다. */
+  starred:boolean; question:BankQuestion&{figures:number}};
+export type RootWrongNotes = {lectures:{subject:string; runId:string; revision:string; title:string; date:string; count:number}[];
+  items:RootWrongNote[]; stars:boolean};
