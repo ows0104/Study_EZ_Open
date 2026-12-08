@@ -14,7 +14,6 @@ import { RootMap } from './RootMap';
 import { QuestionMap } from './QuestionMap';
 import { RootSolve } from './RootSolve';
 import { RootGenerationPanel } from './RootGenerationPanel';
-import { useBankLink } from './bankBridge';
 import './roots.css';
 import './main-quiz.css';
 import { lectureHref } from '../links';
@@ -32,7 +31,6 @@ export function RootEntry({subject,runId}:{subject:string;runId:string}) {
 }
 
 export function RootLearningPage() {
-  useBankLink();
   const {subject='',runId=''}=useParams();
   const {session}=useAuth();
   const account=session?.user.id??session?.user.email??'';

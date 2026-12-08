@@ -10,10 +10,7 @@ import { bumpPreviewVersion } from "./previewBridge";
  *   chatgpt_review            → 내 개인 복습 링크(`my-review`)
  *   chatgpt_share(`/share/`)  → 반 공통 기본 링크. **관리자만** 성공한다
  *
- * 확장은 링크를 **대화를 만든 그 탭**에만 밀어 준다(bridge/background.js `deliverPending`).
- * 그래서 강의 패널을 여는 화면은 모두 `usePreviewLink(saveLectureLink)`를 걸어야 한다 —
- * 강의 목록(`/study`)에는 이것이 없어서, 거기서 만든 복습 대화 링크가 저장되지 않고
- * 확장의 대기 목록에만 남았다(2026-12-08-study-list-review-link).
+ * 받는 곳은 앱 셸의 `LinkReceiver` 하나다. 화면마다 따로 받지 않는다(2026-12-08-one-link-receiver).
  *
  * 저장이 끝나면 열린 강의 패널이 강의 상세를 다시 부르도록 알린다.
  */

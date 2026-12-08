@@ -56,11 +56,24 @@ test('malformed lecture ids and unknown providers save nothing', async () => {
   assert.equal(bumped(), 0);
 });
 
-test('every page that opens the lecture panel listens for extension links', () => {
-  // 확장은 링크를 대화를 만든 탭에만 민다. 패널을 여는 화면에 받는 곳이 없으면 저장되지 않는다.
-  for (const file of ['web/src/bank/StudyOverview.tsx', 'web/src/calendar/CalendarPage.tsx', 'web/src/lecture/LecturePage.tsx']) {
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
-    assert.match(source, /usePreviewLink\(/, file);
-  }
-  assert.match(fs.readFileSync(path.join(root, 'web/src/bank/StudyOverview.tsx'), 'utf8'), /usePreviewLink\(saveLectureLink\)/);
+function sourcesUnder(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sourcesUnder(full);
+    return /\.(ts|tsx)$/.test(entry.name) ? [full] : [];
+  });
+}
+
+test('extension links are received in exactly one place, mounted by the app shell', () => {
+  // 확장은 링크를 대화를 만든 탭에만 민다. 받는 곳이 화면마다 있으면 빠진 화면(예전 강의 목록)에서 저장이 안 되고,
+  // 둘이 동시에 마운트되면 같은 링크를 두 번 저장한다(2026-12-08-one-link-receiver).
+  const src = path.join(root, 'web/src');
+  const callers = sourcesUnder(src)
+    .filter(file => /\b(usePreviewLink|useBankLink)\(/.test(fs.readFileSync(file, 'utf8').replace(/export function \w+\(/g, '')))
+    .map(file => path.relative(src, file).split(path.sep).join('/'));
+  assert.deepEqual(callers, ['bridge/LinkReceiver.tsx']);
+  const receiver = fs.readFileSync(path.join(src, 'bridge/LinkReceiver.tsx'), 'utf8');
+  assert.match(receiver, /usePreviewLink\(saveLectureLink\)/);
+  assert.match(receiver, /useBankLink\(\)/);
+  assert.match(fs.readFileSync(path.join(src, 'App.tsx'), 'utf8'), /<LinkReceiver \/>/);
 });
