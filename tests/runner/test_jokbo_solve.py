@@ -158,6 +158,9 @@ def test_fixes_correct_answer_choices_figures_and_move(env):
     assert "pe_2022_18_003" not in {it["id"] for it in doc18["items"]}
     moved = {it["id"]: it for it in _lecture(root, "ev25")["items"]}["pe_2022_18_003"]
     assert moved["movedFrom"] == "pes_b_18"
+    # 옮겨 간 강의(25)의 세트에는 2022 구획이 없다 — 문항 자신의 교수(김동현)로 가른다(미상이 아니다)
+    sec = next(x for x in _lecture(root, "ev25")["sections"] if "pe_2022_18_003" in x["itemIds"])
+    assert sec["kind"] == "other" and sec["professors"] == ["김동현"]
 
 
 def test_duplicates_merge_and_variants_group():

@@ -664,6 +664,10 @@ def build(amgi: Path, root: Path, timetable: Path, notes_dir: Path | None = None
                 it["movedFrom"] = s["id"]
                 for key in dest:
                     profs = year_professors(sets_of_lecture.get(key, []), it["yearLabel"])
+                    # 옮겨 간 강의의 세트에 그 해 구획이 없으면 문항 자신의 교수(원천 세트 구획)를 쓴다. 안 그러면 알고 있는
+                    # 교수가 「미상」으로 떨어진다 — 의학연구 1 2019 13~15번(박병주)이 연구설계-5 칸에서 그랬다(2026-12-08).
+                    if profs is None:
+                        profs = item_professors(s, it["id"])
                     per_lecture.setdefault(key, []).append((it, profs or []))
                     placed += 1
                 continue
