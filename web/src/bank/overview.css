@@ -36,12 +36,12 @@
 /* 카드 단계: 코랄 → 살구 → 하늘 → 초록(막대/글자) */
 .stage-unseen { background: #f07167; }
 .stage-recognized { background: #f6b54d; }
-.stage-retrieving { background: #5aa9e6; }
-.stage-retained { background: #34a77f; }
+.stage-retrieving { background: #34a77f; }
+.stage-retained { background: #5aa9e6; }
 .stage-text-unseen { color: #ef5f55; }
 .stage-text-recognized { color: #f29b1d; }
-.stage-text-retrieving { color: #3d9be9; }
-.stage-text-retained { color: #1fae7a; }
+.stage-text-retrieving { color: #1fae7a; }
+.stage-text-retained { color: #3d9be9; }
 .stage-card { border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px; margin-bottom: 18px; }
 .stage-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; font-size: 14px; color: var(--ink-2); }
 .stage-legend span { display: inline-flex; align-items: center; gap: 8px; }
@@ -79,8 +79,8 @@
 .rate-text { font-weight: 700; }
 .rate-text.is-band1 { color: #ef5f55; }
 .rate-text.is-band2 { color: #f29b1d; }
-.rate-text.is-band3 { color: #3d9be9; }
-.rate-text.is-band4 { color: #1fae7a; }
+.rate-text.is-band3 { color: #1fae7a; }
+.rate-text.is-band4 { color: #3d9be9; }
 .rate-text.is-closed { color: #b5b5b5; font-weight: 500; }
 /* 아직 복습이 열리지 않은 강의: 위기 색을 쓰지 않는다 */
 .list-row.is-closed .is-num, .list-row.is-closed .is-num .is-zero { color: #b5b5b5; }
