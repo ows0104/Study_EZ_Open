@@ -230,6 +230,18 @@ def manual_professors(root: Path, cut: Path) -> None:
         print(f"손으로 옮긴 세트 교수 칸: {path.stem} {filled}문항")
 
 
+# 2시간 강의의 둘째 칸(확정 시간표 2026.11.12에서 따로 선 칸) → 첫 칸의 세트 키. 같은 족보 문서를 둘째 칸에도 둔다.
+# 연구윤리는 강의(1시간째) 뒤 사례학습 1·2가 같은 교수의 이어지는 두 시간이다(사용자 12-08 「2시간째 칸에도 붙여줘」).
+ALSO = {
+    "261208_05": ["official-d9967cccc507"],
+    "261208_07": ["official-d78607859062"],
+    "261209_01": ["official-553ad326a280", "official-e56709c0d2e2"],
+    "261209_05": ["official-c3e5fad6a534"],
+    "261209_07": ["official-65f703c56326"],
+    "261210_01": ["official-71c296d2a35f"],
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--cut" not in argv:
@@ -255,8 +267,10 @@ def main(argv: list[str] | None = None) -> int:
     # 「연구계획서 작성법…」 칸은 시간표 분류가 실습이지만 한 교수가 하는 강의다(분반 아님).
     path = base.MATERIALS / "jokbo-solve" / "source" / "data" / "events.json"
     events = json.loads(path.read_text(encoding="utf-8"))
-    for ev in events.values():
+    for key, ev in events.items():
         ev["group"] = False
+        if ALSO.get(key):
+            ev["also"] = ALSO[key]
     path.write_text(json.dumps(events, ensure_ascii=False, indent=1), encoding="utf-8")
     return code
 

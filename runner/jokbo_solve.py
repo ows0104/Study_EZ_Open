@@ -129,7 +129,8 @@ def timetable_events(path: Path, keyed: Path | None = None) -> dict[str, dict]:
     값에 `title`(강의 제목)·`group`(TBL처럼 분반이라 올해 교수가 하나로 서지 않는 칸)."""
     if keyed is not None and keyed.exists():
         by_id = {e["id"]: e for e in read_json(path)}
-        return {key: {**by_id[v["eventId"]], "_title": v.get("title"), "_group": bool(v.get("group"))}
+        return {key: {**by_id[v["eventId"]], "_title": v.get("title"), "_group": bool(v.get("group")),
+                      "_also": [by_id[e] for e in v.get("also", [])]}
                 for key, v in read_json(keyed).items()}
     out = {}
     for e in read_json(path):
@@ -710,9 +711,7 @@ def build(amgi: Path, root: Path, timetable: Path, notes_dir: Path | None = None
         for it in ordered:
             used_figs.update(f["file"] for f in it.get("figures", []))
         count = {k: sum(len(s["itemIds"]) for s in sections if s["kind"] == k) for k in ("same", "other", "unknown")}
-        index.append({
-            **lec,
-            "file": f"lectures/{lec['eventId']}.json",
+        row = {
             "items": len(ordered), **{f"{k}Items": v for k, v in count.items()},
             "explained": sum(1 for it in ordered if it["explanation"]),
             "merged": sum(len(it.get("mergedFrom", [])) for it in ordered),
@@ -721,7 +720,16 @@ def build(amgi: Path, root: Path, timetable: Path, notes_dir: Path | None = None
             "doubts": sum(1 for it in ordered if (it["explanation"] or {}).get("answerCheck") == "doubt"),
             "figures": sum(len(it.get("figures", [])) for it in ordered),
             "sharedSets": shared,
-        })
+        }
+        index.append({**lec, "file": f"lectures/{lec['eventId']}.json", **row})
+        # 한 강의가 시간표에서 두 칸(1시간째·2시간째)이면 둘째 칸에도 같은 문서를 둔다. 문항 id가 같아
+        # 풀이 기록·오답노트는 두 칸이 함께 쓴다. 서버가 lecture.eventId와 경로를 맞춰 보므로 그 칸만 바꾼다(2026-12-08).
+        for ev in events[key].get("_also", []):
+            alt = {**lec, "eventId": ev["id"], "runId": event_run_id(ev), "date": ev["date"], "alsoOf": lec["eventId"]}
+            alt_doc = {**doc, "lecture": alt}
+            validate_lecture(alt_doc)
+            write_json(out / "lectures" / f"{ev['id']}.json", alt_doc)
+            index.append({**alt, "file": f"lectures/{ev['id']}.json", **row})
 
     (out / "figures").mkdir()
     for name in sorted(used_figs):
