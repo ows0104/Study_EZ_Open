@@ -14,10 +14,9 @@ import { categoryLabel, studyDayKey, type CalendarEntry } from "./entries";
 import { entryTitle, fullCode, type DisplayInfo } from "./kinds";
 import { ReviewMeter } from "./ChipLearning";
 import { rootRate } from "../bank/useRootCatalog";
-import { DeckSlot } from "./DeckSlot";
-import { cardsHash } from "../lecture/LectureCards";
+import { DeckMakeButton } from "./DeckSlot";
 import { fileSize, PanelGroup } from "./panelShared";
-import { PreviewAction } from "./PreviewAction";
+import { PreviewMakeButton } from "./PreviewAction";
 import { ReviewAction } from "./ReviewAction";
 import { JokboAction } from "./JokboAction";
 import { LectureMemo, ReadEditor } from "./ReadEditor";
@@ -52,9 +51,9 @@ import { panelLayout, usePanelPrefs, type PanelLeaf, type PanelRun } from "./pan
  * **순서는 사용자가 정한 학습 순서다(같은 날):** 예습 대화 → 예습 퀴즈 → 수업 → 복습 퀴즈 → 어려우면 복습 대화 → 족보(처음엔 족보가 복습 앞이었고 같은 날 맨 아래로 내렸다).
  * 브리지 설치 안내는 그것이 필요한 단계(복습 대화 만들기)에만 선다 — 앞의 네 단계는 브리지 없이 된다.
  *
- * **관리자 일은 접어서 맨 위에, 강의 정보는 「더 보기」 안에 접어서(2026-12-08-admin-panel-tidy).** 관리자 묶음은
- * 예습 대화 만들기 · 예습 퀴즈 만들기 · 복습 퀴즈 만들기(v6·학생 공개 기본) 셋이다. 덱 받기는 모두 뺐다.
- * 강의 정보(교수·필기·일시·과목·필기자·강의 화면)는 학생에게도 「더 보기」 아래 「강의 정보」로 선다.
+ * **관리자의 만들기는 그 단계 줄의 단추 오른쪽에 선다(2026-12-08-panel-make-buttons).** 같은 날 맨 위에 접었던 「관리자」 묶음은
+ * 없앴다 — 예습 대화 「읽기」·예습 퀴즈 「풀기」·복습 퀴즈 「풀기」 옆의 「만들기」(복습 퀴즈는 v6·학생 공개). 덱 받기는 모두 없다.
+ * 「더 보기」에는 예습 대화 만들기·고치기가 없다(학생도). 강의 정보는 기본으로 「더 보기」 밖 본문에 접혀 선다(학생 포함).
  */
 export function EventPanel({
   entry,
@@ -138,9 +137,6 @@ export function EventPanel({
         ) : null}
 
         {error ? <p className="notice is-error">{error}</p> : null}
-
-        {/* 관리자만: 만들기 셋을 접어서 맨 위에(2026-12-08 사용자 「관리자가 할 수 있는 걸 접어서 맨 위에 두기」). */}
-        {isAdmin && lecture && detail ? <AdminTools lecture={lecture} detail={detail} /> : null}
 
         {lecture ? (
           detail ? (
@@ -242,50 +238,6 @@ function useLectureStudy(lecture: LectureRef): Study | null {
   return study;
 }
 
-/**
- * 「카드 고치기」 — 강의 화면의 「카드 검토」 절로 곧장 간다. **관리자에게만 선다**
- * (`cardReview` 가 관리자 응답에만 있다).
- *
- * 2026-09-23 관리자 지시 — 「사이드 패널에서도 고치기로 넘어갈 수 있게 해줘.」
- * 고치는 화면을 패널 안에 들이지 않은 이유는 폭이다 — 질문·답·해설 세 칸을 여러
- * 줄로 고치는 일이라 패널 폭에서는 한 카드도 한눈에 안 들어온다. 강의 화면 전체
- * 보기와 같은 길(새 탭)로 가서 캘린더는 그대로 남는다.
- *
- * **검토 표시된 카드가 있는 갈래에만 선다**(같은 날 관리자 — 「카드 검토할때
- * 검토표시된것만 확인하고 고치려고 하는 거였어」). 안 본 것이 있으면 경고색이다.
- */
-function CardFixLinks({
-  lecture,
-  counts,
-}: {
-  lecture: LectureRef;
-  counts: LectureDetail["cardReview"];
-}) {
-  const kinds = (["pre", "main"] as const).filter((kind) => (counts?.[kind]?.flagged ?? 0) > 0);
-  if (!counts || !kinds.length) return null;
-  return (
-    <div className="card-fix-links">
-      {kinds.map((kind) => {
-        const count = counts[kind]!;
-        return (
-          <a
-            key={kind}
-            className={`card-fix-link${count.open ? " is-flagged" : ""}`}
-            href={lectureHref(lecture) + cardsHash(kind)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {kind === "pre" ? "예습" : "복습"} 카드 고치기
-            <small>
-              검토 표시 {count.flagged}장{count.open ? ` · 안 봄 ${count.open}장` : " · 다 봤음"}
-            </small>
-          </a>
-        );
-      })}
-    </div>
-  );
-}
-
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="event-panel-fact">
@@ -328,9 +280,9 @@ function KeyActions({
   jokbo?: React.ReactNode;
   /** 본인 족보 회독 수(시간표 칸 단위). 회독 줄 뒤에 족보 색 토막으로. */
   jokboRounds?: number;
-  /** 관리자면 예습 대화 도구가 맨 위 관리자 묶음에 있으므로 「더 보기」에 다시 두지 않는다. */
+  /** 관리자면 예습 대화·예습 퀴즈·복습 퀴즈 줄에 「만들기」가 붙는다. */
   admin?: boolean;
-  /** 「더 보기」 안 「강의 정보」 접기. 시간표 칸 값(일시·과목·교시명)을 쓰므로 바깥에서 만든다. */
+  /** 「강의 정보」 접기. 시간표 칸 값(일시·과목·교시명)을 쓰므로 바깥에서 만든다. */
   info?: React.ReactNode;
 }) {
   const base = `/api/lectures/${encodeURIComponent(lecture.subject)}/${encodeURIComponent(lecture.runId)}`;
@@ -382,6 +334,7 @@ function KeyActions({
             ) : (
               <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">↗ 읽기</span>
             )}
+            {admin ? <PreviewMakeButton lecture={lecture} detail={detail} base={base} onError={setError} /> : null}
           </div>
         </PanelGroup>
       );
@@ -393,6 +346,11 @@ function KeyActions({
             ) : (
               <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">▶ 풀기</span>
             )}
+            {admin ? (
+              <DeckMakeButton kind="pre" label="예습 퀴즈" lecture={lecture}
+                made={Boolean(detail.prequiz || detail.files.some((file) => file.kind === "pre_apkg"))}
+                blocked={sharedUrl ? undefined : { short: "링크 대기", why: "예습 대화 링크를 먼저 저장하세요. 예습 퀴즈는 그 대화로 만듭니다." }} />
+            ) : null}
           </div>
         </PanelGroup>
       );
@@ -406,6 +364,7 @@ function KeyActions({
             ) : (
               <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 풀기</span>
             )}
+            {admin ? <RootGenerationPanel subject={lecture.subject} runId={lecture.runId} onPublished={bumpPreviewVersion} compact /> : null}
           </div>
         </PanelGroup>
       );
@@ -447,11 +406,10 @@ function KeyActions({
           </div>
         </section>
       ) : null;
-      // 강의 정보(강의록·교수·일시·필기자·강의 화면) 접기(2026-12-08 사용자 「강의 정보는 따로 구별하여 더보기 아래에 접어서」). 바깥에서 만든다.
+      // 강의 정보(강의록·교수·일시·필기자·강의 화면) 접기. 기본은 「더 보기」 밖 본문(2026-12-08 사용자 「강의 정보는 더보기 밖으로 빼줘」).
       case "info": return info ?? null;
-      // 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 단계 줄에는 여는 링크만 있다.
-      // 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 관리자는 맨 위 관리자 묶음에서 보므로 여기 두지 않는다.
-      case "tools": return admin ? null : <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />;
+      // 「예습 대화 도구」 칸(대화 만들기·고치기)은 없앴다(같은 날 「학생 계정에서도 더보기에서 예습 대화 만들기 고치기 없애줘」).
+      // 공통 대화 만들기는 관리자의 예습 대화 줄 단추, 공통 링크 고치기는 관리 화면 강의 탭에 있다. 개인 링크는 확장이 저장한다.
       case "feedback": return (
         <div className="event-panel-foot">
           <span />
@@ -554,47 +512,6 @@ function LectureInfo({
       </dl>
       <Link className="event-panel-more" to={lectureHref(lecture)}>강의 화면 전체 보기 →</Link>
       {error ? <p className="notice is-error">{error}</p> : null}
-    </details>
-  );
-}
-
-/**
- * 관리자 묶음 — 패널 맨 위에 접어 둔다(2026-12-08 사용자 「관리자가 할 수 있는 걸 접어서 맨 위에 두기」).
- * 만들기 셋: 예습 대화 · 예습 퀴즈 · 복습 퀴즈. 덱 받기(강의 덱·블럭 덱·기존 Anki 덱)는 모두 뺐다(같은 날 「덱 받기는 이제 모두 없애기」).
- * 복습 퀴즈는 v6·학생 공개로만 요청한다(`RootGenerationPanel`). 카드 고치기는 검토 표시가 있을 때만 선다.
- * 학생 화면에는 통째로 없다. 열고 닫은 것은 이 기기에 남는다.
- */
-function AdminTools({ lecture, detail }: { lecture: LectureRef; detail: LectureDetail }) {
-  const base = `/api/lectures/${encodeURIComponent(lecture.subject)}/${encodeURIComponent(lecture.runId)}`;
-  const [open, setOpen] = useFlagPreference("studyez-panel-admin-open");
-  const [error, setError] = useState("");
-  return (
-    <details className="event-panel-admin" open={open}>
-      <summary onClick={event => { event.preventDefault(); setOpen(!open); }}>관리자</summary>
-      {open ? (
-        <div className="event-panel-admin-body">
-          <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />
-          <div className="step-tools">
-            <h4>예습 퀴즈 만들기</h4>
-            <DeckSlot
-              kind="pre"
-              label="예습 퀴즈"
-              file={detail.files.find((file) => file.kind === "pre_apkg")}
-              lecture={lecture}
-              onDownload={() => {}}
-              makeOnly
-              blocked={
-                detail.preview?.shareUrl
-                  ? undefined
-                  : { short: "예습 링크 대기", why: "예습 대화 링크를 먼저 저장하세요. 예습 퀴즈는 그 대화로 만듭니다." }
-              }
-            />
-          </div>
-          <RootGenerationPanel subject={lecture.subject} runId={lecture.runId} onPublished={bumpPreviewVersion} />
-          <CardFixLinks lecture={lecture} counts={detail.cardReview} />
-          {error ? <p className="notice is-error">{error}</p> : null}
-        </div>
-      ) : null}
     </details>
   );
 }

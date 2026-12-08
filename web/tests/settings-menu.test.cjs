@@ -80,19 +80,20 @@ test('메뉴: 망가진 저장값은 기본 자리', () => {
   assert.equal(prefs.pinned.notes, true);
 });
 
-test('강의 패널: 기본은 예습·족보·복습·학습률이 본문, 나머지는 더 보기', () => {
+test('강의 패널: 기본은 예습·족보·복습·학습률·강의 정보가 본문, 나머지는 더 보기', () => {
   const layout = panel.panelLayout(panel.readPanelPrefs());
   assert.deepEqual(plain(layout.body), [
     { top: 'pre', leaves: ['talk', 'prequiz'] },
     { top: 'jokbo', leaves: ['jokbo'] },
     { top: 'post', leaves: ['review', 'reviewTalk'] },
     { top: 'stats', leaves: ['stats'] },
+    { top: 'info', leaves: ['info'] },
   ]);
-  assert.deepEqual(plain(layout.more.map(run => run.top)), ['reads', 'memo', 'cards', 'info', 'tools', 'feedback']);
+  assert.deepEqual(plain(layout.more.map(run => run.top)), ['reads', 'memo', 'cards', 'feedback']);
 });
 
 test('강의 패널: 묶음째 옮기고, 묶음 안에서만 칸을 바꾼다', () => {
-  panel.savePanelTop(['jokbo', 'post', 'pre', 'stats', 'reads', 'memo', 'cards', 'info', 'tools', 'feedback']);
+  panel.savePanelTop(['jokbo', 'post', 'pre', 'stats', 'reads', 'memo', 'cards', 'info', 'feedback']);
   panel.savePanelChildren('pre', ['prequiz', 'talk']);
   const layout = panel.panelLayout(panel.readPanelPrefs());
   assert.deepEqual(plain(layout.body), [
@@ -100,6 +101,7 @@ test('강의 패널: 묶음째 옮기고, 묶음 안에서만 칸을 바꾼다',
     { top: 'post', leaves: ['review', 'reviewTalk'] },
     { top: 'pre', leaves: ['prequiz', 'talk'] },
     { top: 'stats', leaves: ['stats'] },
+    { top: 'info', leaves: ['info'] },
   ]);
 });
 
@@ -108,11 +110,11 @@ test('강의 패널: 고정을 풀면 더 보기로, 묶음을 풀면 묶음 칸
   panel.pinPanelTop('pre', false);
   panel.pinPanelTop('memo', true);
   const layout = panel.panelLayout(panel.readPanelPrefs());
-  assert.deepEqual(plain(layout.body.map(run => run.leaves)), [['jokbo'], ['review'], ['stats'], ['memo']]);
+  assert.deepEqual(plain(layout.body.map(run => run.leaves)), [['jokbo'], ['review'], ['stats'], ['memo'], ['info']]);
   assert.deepEqual(plain(layout.more.slice(0, 2)), [
     { top: 'pre', leaves: ['talk', 'prequiz'] },
     { top: 'post', leaves: ['reviewTalk'] },
   ]);
   panel.resetPanelPrefs();
-  assert.equal(panel.panelLayout(panel.readPanelPrefs()).body.length, 4);
+  assert.equal(panel.panelLayout(panel.readPanelPrefs()).body.length, 5);
 });

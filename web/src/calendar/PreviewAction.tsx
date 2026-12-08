@@ -595,3 +595,67 @@ function LinkEditor({
     </div>
   );
 }
+
+/**
+ * 강의 패널 「예습 대화」 줄의 관리자 「만들기」(2026-12-08 사용자 「관리자 세션 그냥 없애고 예습 대화 읽기 버튼 오른쪽에 만들기 버튼」).
+ * 위 `PreviewAction`의 공통 대화 만들기와 같은 일이다 — 확장이 저장된 기본 프롬프트로 새 대화를 열고 필기를 첨부한다.
+ * 이미 공통 대화가 있으면 「다시 만들기」이고 바꾸기 전에 묻는다. 못 만드는 사정(필기 없음·브리지 없음)은 흐린 단추의 title이 말한다.
+ */
+export function PreviewMakeButton({
+  lecture,
+  detail,
+  base,
+  onError,
+}: {
+  lecture: LectureRef;
+  detail: LectureDetail;
+  base: string;
+  onError: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const notesPrev = detail.files.find((file) => file.kind === "notes_prev");
+  const exists = Boolean(detail.preview?.shareUrl);
+  const why = !notesPrev ? "예습 필기가 아직 없습니다"
+    : detail.previewSource?.attachmentNeedsReview ? "선택한 예습 필기가 아직 준비되지 않았습니다"
+      : !extensionInstalled() ? "예습 대화를 만들려면 브리지(크롬 확장)를 설치하세요"
+        : !extensionCompatible() ? "브리지를 새 판으로 업데이트하세요" : "";
+
+  async function start() {
+    setBusy(true);
+    notePreviewAction(base, "screate");
+    try {
+      const template = await readSharedPreviewPrompt();
+      const files = await previewFiles(base, detail);
+      await requestPreview({
+        requestId: `${lecture.runId}-${performance.now()}`,
+        lectureId: `${lecture.subject}/${lecture.runId}`,
+        provider: detail.preview?.provider || "chatgpt",
+        mode: "shared",
+        prompt: renderPreviewPrompt(template, detail),
+        files,
+        autoSend: extensionCompatible(AUTO_SEND_MIN_VERSION),
+      });
+    } catch (cause) {
+      onError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="step-make" disabled={busy || Boolean(why)} title={why || (exists ? "공통 대화 다시 만들기 (관리자)" : "공통 대화 만들기 (관리자)")}
+        onClick={() => (exists ? setAsking(true) : void start())}>
+        {busy ? "여는 중…" : exists ? "다시 만들기" : "만들기"}
+      </button>
+      {asking ? (
+        <RemakeConfirm
+          message="모두가 보는 링크가 새 대화로 바뀝니다. 옛 링크는 기존 AI 서비스에 그대로 남지만 여기서는 안 보입니다."
+          onConfirm={() => { setAsking(false); void start(); }}
+          onCancel={() => setAsking(false)}
+        />
+      ) : null}
+    </>
+  );
+}
