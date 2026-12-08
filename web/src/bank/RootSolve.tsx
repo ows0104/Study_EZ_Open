@@ -169,7 +169,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       setEditNote('내 문제를 지웠습니다.');onMineChanged?.();
     }catch(cause){onError((cause as Error).message);}
   }
-  // 별표(2026-12-08-mq-star): 답 전·후 모두 Q나 아래 단추로. 서버 값(task.starred) 위에 이 화면에서 바꾼 것을 덮는다 —
+  // 별표(2026-12-08-mq-star): 답 전·후 모두 `(기본, 설정에서 바꿈)나 아래 단추로. 서버 값(task.starred) 위에 이 화면에서 바꾼 것을 덮는다 —
   // 미리 받은 다음 문항·되돌리기 화면이 옛 값을 들고 있어도 방금 바꾼 별표가 보이게. 옛 서버(starred 없음)·내 문제에는 그리지 않는다.
   const [starOverride,setStarOverride]=useState<Record<string,boolean>>({});
   const starQueue=useRef<Promise<unknown>>(Promise.resolve());

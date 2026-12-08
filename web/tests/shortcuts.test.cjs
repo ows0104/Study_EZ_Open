@@ -210,3 +210,16 @@ test('다른 행동의 키는 묻고, 바꾸기면 그 행동에서 빼고 준�
     assert.ok(owners.length <= 1);
   }
 });
+
+test('별표 기본 키는 `(2026-12-08), 한글 입력 중에도 같은 자리', () => {
+  const b = sc.resolveBindings({});
+  for (const context of ['review', 'jokbo']) {
+    assert.deepEqual(plain(b[`${context}.star`]), ['`', 'Shift+`']);
+    for (const phase of ['front', 'back']) {
+      assert.equal(sc.matchAction(b, context, phase, sc.keyToken({ code: 'Backquote', key: '`' })), `${context}.star`);
+      assert.equal(sc.matchAction(b, context, phase, sc.keyToken({ code: 'Backquote', key: 'Process' })), `${context}.star`);
+      assert.equal(sc.matchAction(b, context, phase, sc.keyToken({ code: 'Backquote', key: '~', shiftKey: true })), `${context}.star`);
+      assert.notEqual(sc.matchAction(b, context, phase, sc.keyToken({ code: 'KeyQ', key: 'q' })), `${context}.star`);
+    }
+  }
+});
