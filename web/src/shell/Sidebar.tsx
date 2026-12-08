@@ -68,7 +68,7 @@ export function Sidebar({ email, cohort, isAdmin, unseenNotice, onSignOut }: {
   const location = useLocation();
   const groups = MENU_GROUPS.map(group => ({
     ...group,
-    items: orderedGroup(prefs, group.id).filter(id => !prefs.hidden.includes(id)).map(id => menuItem(id, unseenNotice)),
+    items: orderedGroup(prefs, group.id).filter(id => prefs.pinned[id]).map(id => menuItem(id, unseenNotice)),
   })).filter(group => group.items.length);
   const onSettings = location.pathname === SETTINGS_PATH;
   const initials = (email.split("@")[0] || "?").slice(0, 2);

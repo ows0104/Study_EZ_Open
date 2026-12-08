@@ -1,64 +1,74 @@
-import { useSyncExternalStore } from "react";
+import { readOrder, resetOrder, savePin, saveOrder, useOrder, type OrderSpec, type OrderState } from "../settings/orderPrefs";
 
 /**
- * 강의 패널(캘린더·강의 목록에서 여는 오른쪽 패널) 칸 순서(2026-12-08-settings-hub, 사용자 「캘린더/강의 목록 페이지의
- * 사이드 패널 순서도 설정에서 바꿀 수 있게」). 설정에서 고르고 이 기기에 남는다.
+ * 강의 패널(캘린더·강의 목록에서 여는 오른쪽 패널) 칸 순서와 고정(2026-12-08-settings-hub).
  *
- * 번호는 CSS가 화면 순서대로 센다. 「수업」 구분선은 예습 두 칸 가운데 뒤에 오는 칸 바로 다음에 선다.
- * 예습 퀴즈는 예습 대화 바로 뒤일 때만, 복습 대화는 복습 퀴즈 바로 뒤일 때만 앞 칸과 한 번호를 쓴다.
+ * 묶음 차례를 바꾸고, 예습(예습 대화·예습 퀴즈)·복습(복습 퀴즈·복습 대화)은 묶음 안에서만 순서를 바꾼다
+ * (사용자 「예습 퀴즈랑 예습 대화는 붙어있긴 해야」). 고정한 칸은 패널 본문에, 고정을 푼 칸은 「더 보기」 안에 선다.
+ * 묶음을 풀면 그 안의 칸도 모두 「더 보기」로 간다. 아무 칸도 사라지지는 않는다.
+ * 저장은 settings/orderPrefs.ts — 칸마다 자리·고정 키 하나씩.
  */
-export type PanelBlock = "talk" | "prequiz" | "jokbo" | "review" | "reviewTalk" | "stats";
+export type PanelTop = "pre" | "jokbo" | "post" | "stats" | "reads" | "memo" | "cards" | "notes" | "decks" | "tools" | "feedback";
+export type PanelChild = "talk" | "prequiz" | "review" | "reviewTalk";
+export type PanelLeaf = Exclude<PanelTop, "pre" | "post"> | PanelChild;
 
-export const PANEL_DEFAULT: PanelBlock[] = ["talk", "prequiz", "jokbo", "review", "reviewTalk", "stats"];
-export const PANEL_LABEL: Record<PanelBlock, string> = {
-  talk: "예습 대화", prequiz: "예습 퀴즈", jokbo: "족보", review: "복습 퀴즈", reviewTalk: "복습 대화", stats: "학습률",
+export const PANEL_LABEL: Record<PanelTop | PanelChild, string> = {
+  pre: "예습", talk: "예습 대화", prequiz: "예습 퀴즈",
+  jokbo: "족보",
+  post: "복습", review: "복습 퀴즈", reviewTalk: "복습 대화",
+  stats: "학습률", reads: "회독", memo: "메모", cards: "카드", notes: "강의록", decks: "덱 다운로드", tools: "예습 대화 도구", feedback: "오류 제보",
 };
 
-const KEY = "studyez-panel-order";
-const EVENT = "studyez-panel-order";
-const ALL = new Set<string>(PANEL_DEFAULT);
+const PREFIX = "studyez-panel";
+export const PANEL_TOP: OrderSpec<PanelTop> = {
+  prefix: PREFIX,
+  items: [
+    { id: "pre", pinned: true }, { id: "jokbo", pinned: true }, { id: "post", pinned: true }, { id: "stats", pinned: true },
+    { id: "reads", pinned: false }, { id: "memo", pinned: false }, { id: "cards", pinned: false }, { id: "notes", pinned: false },
+    { id: "decks", pinned: false }, { id: "tools", pinned: false }, { id: "feedback", pinned: false },
+  ],
+};
+export const PANEL_CHILDREN: Partial<Record<PanelTop, OrderSpec<PanelChild>>> = {
+  pre: { prefix: PREFIX, items: [{ id: "talk", pinned: true }, { id: "prequiz", pinned: true }] },
+  post: { prefix: PREFIX, items: [{ id: "review", pinned: true }, { id: "reviewTalk", pinned: true }] },
+};
+const NO_CHILDREN: OrderSpec<PanelChild> = { prefix: PREFIX, items: [] };
 
-/** 저장값을 정리한다: 모르는 이름·겹친 이름은 버리고, 빠진 칸은 기본 순서에서 바로 앞 칸 뒤에 끼운다. */
-export function cleanPanelOrder(value: unknown): PanelBlock[] {
-  const saved = Array.isArray(value) ? [...new Set(value.filter((id): id is PanelBlock => typeof id === "string" && ALL.has(id)))] : [];
-  const out = [...saved];
-  PANEL_DEFAULT.forEach((id, i) => {
-    if (out.includes(id)) return;
-    const before = PANEL_DEFAULT.slice(0, i).reverse().find(prev => out.includes(prev));
-    out.splice(before ? out.indexOf(before) + 1 : 0, 0, id);
-  });
-  return out;
+export type PanelPrefs = { top: OrderState<PanelTop>; pre: OrderState<PanelChild>; post: OrderState<PanelChild> };
+
+export function usePanelPrefs(): PanelPrefs {
+  return { top: useOrder(PANEL_TOP), pre: useOrder(PANEL_CHILDREN.pre!), post: useOrder(PANEL_CHILDREN.post!) };
+}
+export function readPanelPrefs(): PanelPrefs {
+  return { top: readOrder(PANEL_TOP), pre: readOrder(PANEL_CHILDREN.pre!), post: readOrder(PANEL_CHILDREN.post!) };
+}
+export const childSpec = (top: PanelTop) => PANEL_CHILDREN[top] ?? NO_CHILDREN;
+export const savePanelTop = (order: PanelTop[]) => saveOrder(PANEL_TOP, order);
+export const savePanelChildren = (top: PanelTop, order: PanelChild[]) => saveOrder(childSpec(top), order);
+export const pinPanelTop = (id: PanelTop, pinned: boolean) => savePin(PANEL_TOP, id, pinned);
+export const pinPanelChild = (top: PanelTop, id: PanelChild, pinned: boolean) => savePin(childSpec(top), id, pinned);
+export function resetPanelPrefs() {
+  resetOrder(PANEL_TOP);
+  for (const spec of Object.values(PANEL_CHILDREN)) resetOrder(spec!);
 }
 
-let cache: { raw: string | null; value: PanelBlock[] } | null = null;
-function read(): PanelBlock[] {
-  let raw: string | null = null;
-  try { raw = localStorage.getItem(KEY); } catch { /* 기본 순서 */ }
-  if (cache && cache.raw === raw) return cache.value;
-  let parsed: unknown = null;
-  try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
-  cache = { raw, value: cleanPanelOrder(parsed) };
-  return cache.value;
-}
+/** 패널에 그릴 차례. 줄마다 칸 이름과, 앞 칸과 한 번호를 쓰는지(같은 묶음의 둘째 칸). */
+export type PanelRun = { top: PanelTop; leaves: PanelLeaf[] };
+export type PanelLayout = { body: PanelRun[]; more: PanelRun[] };
 
-export function savePanelOrder(next: PanelBlock[]) {
-  try { localStorage.setItem(KEY, JSON.stringify(cleanPanelOrder(next))); } catch { /* 이번 화면에서는 기본 순서 */ }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-export function movePanelBlock(order: PanelBlock[], id: PanelBlock, to: number): PanelBlock[] {
-  const list = order.filter(other => other !== id);
-  list.splice(Math.max(0, Math.min(to, list.length)), 0, id);
-  return list;
-}
-
-export function usePanelOrder(): PanelBlock[] {
-  return useSyncExternalStore(
-    listener => {
-      window.addEventListener(EVENT, listener);
-      window.addEventListener("storage", listener);
-      return () => { window.removeEventListener(EVENT, listener); window.removeEventListener("storage", listener); };
-    },
-    read,
-  );
+export function panelLayout(prefs: PanelPrefs): PanelLayout {
+  const body: PanelRun[] = [];
+  const more: PanelRun[] = [];
+  for (const top of prefs.top.order) {
+    const kids = top === "pre" ? prefs.pre : top === "post" ? prefs.post : null;
+    if (!kids) {
+      (prefs.top.pinned[top] ? body : more).push({ top, leaves: [top as PanelLeaf] });
+      continue;
+    }
+    const shown = prefs.top.pinned[top] ? kids.order.filter(id => kids.pinned[id]) : [];
+    const folded = kids.order.filter(id => !shown.includes(id));
+    if (shown.length) body.push({ top, leaves: shown });
+    if (folded.length) more.push({ top, leaves: folded });
+  }
+  return { body, more };
 }

@@ -1,76 +1,115 @@
-// 좌측 메뉴 고정·순서(web/src/shell/menuPrefs.ts, 2026-12-08-settings-hub).  node --test web/tests/settings-menu.test.cjs
-const { test } = require('node:test');
+// 좌측 메뉴·강의 패널의 순서와 고정(web/src/settings/orderPrefs.ts, shell/menuPrefs.ts, calendar/panelOrder.ts,
+// 2026-12-08-settings-hub).  node --test web/tests/settings-menu.test.cjs
+const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function load(file, globals = {}) {
+const store = new Map();
+const globals = {
+  localStorage: {
+    getItem: key => store.get(key) ?? null,
+    setItem: (key, value) => { store.set(key, String(value)); },
+    removeItem: key => { store.delete(key); },
+  },
+  window: { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} },
+  Event: class {},
+};
+const loaded = new Map();
+function load(file) {
+  if (loaded.has(file)) return loaded.get(file);
   const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const context = vm.createContext({ exports: {}, require: () => ({ useSyncExternalStore: () => null }), ...globals });
-  vm.runInContext(js, context);
-  return context.exports;
+  const exports = {};
+  loaded.set(file, exports);
+  const require = name => {
+    if (name === 'react') return { useSyncExternalStore: () => null, useState: () => [], useCallback: f => f };
+    return load(path.join(path.dirname(file), `${name}.ts`));
+  };
+  vm.runInContext(js, vm.createContext({ exports, require, ...globals }));
+  return exports;
 }
 const plain = (x) => JSON.parse(JSON.stringify(x));
-const store = new Map();
-const m = load(path.join(__dirname, '../src/shell/menuPrefs.ts'), {
-  localStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => { store.set(key, value); } },
-  window: { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} },
-  Event: class {},
-});
-const empty = { order: [], hidden: [] };
+const m = load(path.join(__dirname, '../src/shell/menuPrefs.ts'));
+const panel = load(path.join(__dirname, '../src/calendar/panelOrder.ts'));
+beforeEach(() => store.clear());
 
-test('저장값이 없으면 기본 순서', () => {
-  assert.deepEqual(plain(m.orderedGroup(empty, 'study')), ['today', 'calendar', 'study', 'wrong-notes', 'notes']);
-  assert.deepEqual(plain(m.orderedGroup(empty, 'community')), ['notices']);
+test('메뉴: 저장값이 없으면 기본 순서·모두 고정', () => {
+  const prefs = m.readMenuPrefs();
+  assert.deepEqual(plain(m.orderedGroup(prefs, 'study')), ['today', 'calendar', 'study', 'wrong-notes', 'notes']);
+  assert.deepEqual(plain(m.orderedGroup(prefs, 'community')), ['notices']);
+  assert.ok(Object.values(prefs.pinned).every(Boolean));
 });
 
-test('묶음 안에서만 옮기고, 다른 묶음 순서는 그대로', () => {
-  const moved = m.moveMenu(empty, 'study', 'wrong-notes', 0);
-  assert.deepEqual(plain(m.orderedGroup(moved, 'study')), ['wrong-notes', 'today', 'calendar', 'study', 'notes']);
-  assert.deepEqual(plain(m.orderedGroup(moved, 'community')), ['notices']);
-  const last = m.moveMenu(moved, 'study', 'wrong-notes', 99);
-  assert.deepEqual(plain(m.orderedGroup(last, 'study')), ['today', 'calendar', 'study', 'notes', 'wrong-notes']);
+test('메뉴: 묶음 안 순서를 저장하면 다른 묶음 자리는 그대로', () => {
+  m.saveGroupOrder(m.readMenuPrefs(), 'study', ['wrong-notes', 'today', 'calendar', 'study', 'notes']);
+  const prefs = m.readMenuPrefs();
+  assert.deepEqual(plain(m.orderedGroup(prefs, 'study')), ['wrong-notes', 'today', 'calendar', 'study', 'notes']);
+  assert.deepEqual(plain(m.orderedGroup(prefs, 'community')), ['notices']);
+  // 짧은 글자 값만 저장한다(계정 저장 형식과 같음).
+  for (const [key, value] of store) {
+    assert.match(key, /^[A-Za-z][A-Za-z0-9:._-]{0,63}$/);
+    assert.match(value, /^[A-Za-z0-9:._-]{1,64}$/);
+  }
 });
 
-test('저장값에 없는 새 메뉴는 기본 순서에서 바로 앞 메뉴 뒤에 끼운다', () => {
-  const prefs = { order: ['calendar', 'today', 'notes'], hidden: [] };
-  assert.deepEqual(plain(m.orderedGroup(prefs, 'study')), ['calendar', 'study', 'wrong-notes', 'today', 'notes']);
+test('메뉴: 고정 풀기·다시 고정·초기화', () => {
+  m.pinMenu('notes', false);
+  assert.equal(m.readMenuPrefs().pinned.notes, false);
+  m.pinMenu('notes', true);
+  assert.equal(m.readMenuPrefs().pinned.notes, true);
+  m.pinMenu('today', false);
+  m.saveGroupOrder(m.readMenuPrefs(), 'study', ['notes', 'today', 'calendar', 'study', 'wrong-notes']);
+  m.resetMenuPrefs();
+  const prefs = m.readMenuPrefs();
+  assert.deepEqual(plain(m.orderedGroup(prefs, 'study')), ['today', 'calendar', 'study', 'wrong-notes', 'notes']);
+  assert.equal(prefs.pinned.today, true);
 });
 
-test('고정 해제·다시 고정', () => {
-  const off = m.pinMenu(empty, 'notes', false);
-  assert.deepEqual(plain(off.hidden), ['notes']);
-  assert.deepEqual(plain(m.pinMenu(off, 'notes', true).hidden), []);
+test('메뉴: 망가진 저장값은 기본 자리', () => {
+  store.set('studyez-menu-rank-today', 'x');
+  store.set('studyez-menu-pin-notes', 'maybe');
+  const prefs = m.readMenuPrefs();
+  assert.deepEqual(plain(m.orderedGroup(prefs, 'study')), ['today', 'calendar', 'study', 'wrong-notes', 'notes']);
+  assert.equal(prefs.pinned.notes, true);
 });
 
-test('저장·읽기: 모르는 이름과 겹친 이름은 버린다', () => {
-  store.set('studyez-sidebar-menu', JSON.stringify({ order: ['notes', 'nope', 'notes', 'today'], hidden: ['x', 'notices'] }));
-  m.saveMenuPrefs(JSON.parse(store.get('studyez-sidebar-menu')));
-  assert.deepEqual(JSON.parse(store.get('studyez-sidebar-menu')), { order: ['notes', 'today'], hidden: ['notices'] });
+test('강의 패널: 기본은 예습·족보·복습·학습률이 본문, 나머지는 더 보기', () => {
+  const layout = panel.panelLayout(panel.readPanelPrefs());
+  assert.deepEqual(plain(layout.body), [
+    { top: 'pre', leaves: ['talk', 'prequiz'] },
+    { top: 'jokbo', leaves: ['jokbo'] },
+    { top: 'post', leaves: ['review', 'reviewTalk'] },
+    { top: 'stats', leaves: ['stats'] },
+  ]);
+  assert.deepEqual(plain(layout.more.map(run => run.top)), ['reads', 'memo', 'cards', 'notes', 'decks', 'tools', 'feedback']);
 });
 
-// 강의 패널 칸 순서(web/src/calendar/panelOrder.ts).
-const panel = load(path.join(__dirname, '../src/calendar/panelOrder.ts'), {
-  localStorage: { getItem: () => null, setItem() {} },
-  window: { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} },
-  Event: class {},
+test('강의 패널: 묶음째 옮기고, 묶음 안에서만 칸을 바꾼다', () => {
+  panel.savePanelTop(['jokbo', 'post', 'pre', 'stats', 'reads', 'memo', 'cards', 'notes', 'decks', 'tools', 'feedback']);
+  panel.savePanelChildren('pre', ['prequiz', 'talk']);
+  const layout = panel.panelLayout(panel.readPanelPrefs());
+  assert.deepEqual(plain(layout.body), [
+    { top: 'jokbo', leaves: ['jokbo'] },
+    { top: 'post', leaves: ['review', 'reviewTalk'] },
+    { top: 'pre', leaves: ['prequiz', 'talk'] },
+    { top: 'stats', leaves: ['stats'] },
+  ]);
 });
 
-test('강의 패널: 저장값이 없으면 기본 순서, 모르는·겹친 이름은 버리고 빠진 칸은 끼운다', () => {
-  assert.deepEqual(plain(panel.cleanPanelOrder(null)), ['talk', 'prequiz', 'jokbo', 'review', 'reviewTalk', 'stats']);
-  assert.deepEqual(plain(panel.cleanPanelOrder(['jokbo', 'talk', 'x', 'jokbo', 'prequiz', 'review', 'reviewTalk', 'stats'])),
-    ['jokbo', 'talk', 'prequiz', 'review', 'reviewTalk', 'stats']);
-  // 저장값에 없는 칸(나중에 생긴 칸)은 기본 순서의 바로 앞 칸 뒤에.
-  assert.deepEqual(plain(panel.cleanPanelOrder(['stats', 'talk', 'prequiz', 'review', 'reviewTalk'])),
-    ['stats', 'talk', 'prequiz', 'jokbo', 'review', 'reviewTalk']);
-});
-
-test('강의 패널: 옮기기', () => {
-  const order = panel.cleanPanelOrder(null);
-  assert.deepEqual(plain(panel.movePanelBlock(order, 'jokbo', 0)), ['jokbo', 'talk', 'prequiz', 'review', 'reviewTalk', 'stats']);
-  assert.deepEqual(plain(panel.movePanelBlock(order, 'talk', 99)), ['prequiz', 'jokbo', 'review', 'reviewTalk', 'stats', 'talk']);
+test('강의 패널: 고정을 풀면 더 보기로, 묶음을 풀면 묶음 칸 모두 더 보기로', () => {
+  panel.pinPanelChild('post', 'reviewTalk', false);
+  panel.pinPanelTop('pre', false);
+  panel.pinPanelTop('memo', true);
+  const layout = panel.panelLayout(panel.readPanelPrefs());
+  assert.deepEqual(plain(layout.body.map(run => run.leaves)), [['jokbo'], ['review'], ['stats'], ['memo']]);
+  assert.deepEqual(plain(layout.more.slice(0, 2)), [
+    { top: 'pre', leaves: ['talk', 'prequiz'] },
+    { top: 'post', leaves: ['reviewTalk'] },
+  ]);
+  panel.resetPanelPrefs();
+  assert.equal(panel.panelLayout(panel.readPanelPrefs()).body.length, 4);
 });

@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ACCENTS, loadAccent, saveAccent, type AccentId } from "../theme";
 import { useStartScreen, type StartScreen } from "../today/startScreen";
 import { useMe } from "../useMe";
 import { menuIcon } from "../shell/Sidebar";
-import { MENU_GROUPS, MENU_LABEL, moveMenu, orderedGroup, pinMenu, saveMenuPrefs, useMenuPrefs, type MenuGroup, type MenuId } from "../shell/menuPrefs";
-import { movePanelBlock, PANEL_LABEL, savePanelOrder, usePanelOrder } from "../calendar/panelOrder";
+import { MENU_GROUPS, MENU_LABEL, orderedGroup, pinMenu, resetMenuPrefs, saveGroupOrder, useMenuPrefs, type MenuGroup, type MenuPrefs } from "../shell/menuPrefs";
+import {
+  PANEL_LABEL, pinPanelChild, pinPanelTop, resetPanelPrefs, savePanelChildren, savePanelTop, usePanelPrefs,
+  type PanelChild, type PanelTop,
+} from "../calendar/panelOrder";
+import type { OrderState } from "./orderPrefs";
+import { saveShortcuts } from "../shortcuts/store";
+import { Grip, PinButton, useSortable } from "./Sortable";
 import { CohortPicker } from "./CohortPicker";
 import { settingsState } from "./layer";
 import { ShortcutKeyboard } from "./ShortcutKeyboard";
@@ -31,6 +37,20 @@ export function SettingsPage({ email, onSignOut, hasFrom }: { email: string; onS
   const [start, setStart] = useStartScreen();
   const me = useMe();
   const shortcuts = useRef<HTMLElement>(null);
+  const [resetError, setResetError] = useState("");
+
+  // 모든 설정을 처음 값으로(사용자 2026-12-08 「초기화를 누르면 기본 설정 그대로」). 학번·로그인은 설정값이 아니라 그대로 둔다.
+  async function resetAll() {
+    if (!window.confirm("설정을 모두 기본값으로 돌릴까요?")) return;
+    setResetError("");
+    setStart("today");
+    resetMenuPrefs();
+    resetPanelPrefs();
+    setAccent(ACCENTS[0].id);
+    saveAccent(ACCENTS[0].id);
+    try { await saveShortcuts({}); }
+    catch (cause) { setResetError(`단축키를 되돌리지 못했습니다. ${(cause as Error).message}`); }
+  }
 
   useEffect(() => {
     const previous = document.title;
@@ -50,7 +70,9 @@ export function SettingsPage({ email, onSignOut, hasFrom }: { email: string; onS
           뒤로
         </button>
         <h1>설정</h1>
+        <button type="button" className="set-button settings-reset" onClick={() => void resetAll()}>초기화</button>
       </header>
+      {resetError ? <p className="set-error" role="alert">{resetError}</p> : null}
 
       <Group title="일반">
         <Row label="시작 화면">
@@ -104,80 +126,59 @@ function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return <div className="set-row"><span className="set-label">{label}</span>{children}</div>;
 }
 
-/** 위·아래로 옮기는 단추 둘. */
-function MoveButtons({ name, index, count, onMove }: { name: string; index: number; count: number; onMove: (to: number) => void }) {
-  return <span className="set-move">
-    <button type="button" className="icon-button" disabled={index === 0} aria-label={`${name} 위로`} onClick={() => onMove(index - 1)}>↑</button>
-    <button type="button" className="icon-button" disabled={index === count - 1} aria-label={`${name} 아래로`} onClick={() => onMove(index + 1)}>↓</button>
-  </span>;
-}
-
-/** 끌어서 옮기기. 줄 위·아래 절반 어디에 놓았는지로 자리를 정한다. */
-function useDragOrder<T extends string>(items: T[], move: (id: T, to: number) => void) {
-  const [dragging, setDragging] = useState<T | null>(null);
-  const props = (id: T, index: number) => ({
-    draggable: true,
-    onDragStart: (event: DragEvent<HTMLElement>) => { event.dataTransfer.effectAllowed = "move"; setDragging(id); },
-    onDragEnd: () => setDragging(null),
-    onDragOver: (event: DragEvent<HTMLElement>) => { if (dragging && items.includes(dragging)) event.preventDefault(); },
-    onDrop: (event: DragEvent<HTMLElement>) => {
-      if (!dragging || !items.includes(dragging)) return;
-      event.preventDefault();
-      const box = event.currentTarget.getBoundingClientRect();
-      const from = items.indexOf(dragging);
-      let to = index + (event.clientY > box.top + box.height / 2 ? 1 : 0);
-      if (from < to) to -= 1;
-      if (to !== from) move(dragging, to);
-    },
-  });
-  return { dragging, props };
-}
-
 /** 좌측 메뉴에 고정할 메뉴와 순서. 바꾸면 왼쪽 메뉴가 바로 따라 바뀐다. */
 function SidebarMenus() {
   const prefs = useMenuPrefs();
   return <>{MENU_GROUPS.map(group => <MenuGroupRows key={group.id} group={group.id} label={group.label} prefs={prefs} />)}</>;
 }
 
-function MenuGroupRows({ group, label, prefs }: { group: MenuGroup; label: string; prefs: ReturnType<typeof useMenuPrefs> }) {
+function MenuGroupRows({ group, label, prefs }: { group: MenuGroup; label: string; prefs: MenuPrefs }) {
   const items = orderedGroup(prefs, group);
-  const move = (id: MenuId, to: number) => saveMenuPrefs(moveMenu(prefs, group, id, to));
-  const drag = useDragOrder(items, move);
+  const sort = useSortable(items, next => saveGroupOrder(prefs, group, next));
   return <>
     <h3 className="set-sub">{label}</h3>
-    {items.map((id, index) => {
-      const pinned = !prefs.hidden.includes(id);
+    <div className="set-list">{items.map(id => {
       const IconOf = menuIcon(id);
-      return <div key={id} className={`set-row is-order${pinned ? "" : " is-off"}${drag.dragging === id ? " is-dragging" : ""}`} {...drag.props(id, index)}>
+      return <div key={id} ref={sort.itemRef(id)} style={sort.itemStyle(id)}
+        className={`set-row is-order${prefs.pinned[id] ? "" : " is-off"}${sort.dragging === id ? " is-dragging" : ""}`}>
         <span className="set-label">
-          <span className="set-grip" aria-hidden="true">⋮⋮</span>
+          <Grip {...sort.handle(id, MENU_LABEL[id])} />
           <span className="set-icon"><IconOf /></span>
           {MENU_LABEL[id]}
         </span>
-        <span className="set-controls">
-          <MoveButtons name={MENU_LABEL[id]} index={index} count={items.length} onMove={to => move(id, to)} />
-          <input type="checkbox" role="switch" className="set-switch" checked={pinned} aria-label={`${MENU_LABEL[id]} 고정`}
-            onChange={event => saveMenuPrefs(pinMenu(prefs, id, event.target.checked))} />
-        </span>
+        <PinButton name={MENU_LABEL[id]} pinned={prefs.pinned[id]} onChange={on => pinMenu(id, on)} />
       </div>;
-    })}
+    })}</div>
   </>;
 }
 
-/** 강의 패널(캘린더·강의 목록의 오른쪽 패널) 칸 순서. 번호는 패널이 순서대로 다시 센다. */
+/**
+ * 강의 패널(캘린더·강의 목록의 오른쪽 패널) 칸. 묶음째 옮기고, 예습·복습 안의 두 칸은 그 안에서만 옮긴다.
+ * 고정한 칸은 패널 본문, 푼 칸은 「더 보기」 안. 번호는 패널이 순서대로 다시 센다.
+ */
 function PanelBlocks() {
-  const order = usePanelOrder();
-  const move = (id: (typeof order)[number], to: number) => savePanelOrder(movePanelBlock(order, id, to));
-  const drag = useDragOrder(order, move);
-  return <>{order.map((id, index) => (
-    <div key={id} className={`set-row is-order${drag.dragging === id ? " is-dragging" : ""}`} {...drag.props(id, index)}>
-      <span className="set-label">
-        <span className="set-grip" aria-hidden="true">⋮⋮</span>
-        {PANEL_LABEL[id]}
-      </span>
-      <span className="set-controls">
-        <MoveButtons name={PANEL_LABEL[id]} index={index} count={order.length} onMove={to => move(id, to)} />
-      </span>
+  const prefs = usePanelPrefs();
+  const sort = useSortable(prefs.top.order, savePanelTop);
+  return <div className="set-list">{prefs.top.order.map(id => {
+    const kids = id === "pre" ? prefs.pre : id === "post" ? prefs.post : null;
+    const on = prefs.top.pinned[id];
+    return <div key={id} ref={sort.itemRef(id)} style={sort.itemStyle(id)} className={`set-block${sort.dragging === id ? " is-dragging" : ""}`}>
+      <div className={`set-row is-order${on ? "" : " is-off"}`}>
+        <span className="set-label"><Grip {...sort.handle(id, PANEL_LABEL[id])} />{PANEL_LABEL[id]}</span>
+        <PinButton name={PANEL_LABEL[id]} pinned={on} onChange={next => pinPanelTop(id, next)} />
+      </div>
+      {kids ? <PanelChildren top={id} state={kids} groupOn={on} /> : null}
+    </div>;
+  })}</div>;
+}
+
+function PanelChildren({ top, state, groupOn }: { top: PanelTop; state: OrderState<PanelChild>; groupOn: boolean }) {
+  const sort = useSortable(state.order, next => savePanelChildren(top, next));
+  return <div className="set-list set-children">{state.order.map(id => (
+    <div key={id} ref={sort.itemRef(id)} style={sort.itemStyle(id)}
+      className={`set-row is-order${groupOn && state.pinned[id] ? "" : " is-off"}${sort.dragging === id ? " is-dragging" : ""}`}>
+      <span className="set-label"><Grip {...sort.handle(id, PANEL_LABEL[id])} />{PANEL_LABEL[id]}</span>
+      <PinButton name={PANEL_LABEL[id]} pinned={state.pinned[id]} onChange={next => pinPanelChild(top, id, next)} />
     </div>
-  ))}</>;
+  ))}</div>;
 }
