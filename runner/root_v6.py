@@ -622,7 +622,8 @@ class Run:
                     'kind': 'exam' if s['kind'] == 'jokbo' else 'notes', 'page_count': s['page_count']} for s in self.info['sources']]
         built = v6.assemble(subject=self.packet['subject'], run_id=self.packet['runId'], title=self.packet['title'], revision=self.packet['revision'],
                             sources=sources, scope=self.info['scope'], questions=questions, items=self.items, stimuli=self.stimuli(questions),
-                            marked=self.marked, exam_date=self.packet.get('examDate'), cover=self.cover, marks=self.marks, lines=self.lines)
+                            marked=self.marked, exam_date=self.packet.get('examDate'), cover=self.cover, marks=self.marks, lines=self.lines,
+                            no_own=True)
         document = built['document']
         table = built['table']['questions']
         from collections import Counter
@@ -631,7 +632,8 @@ class Run:
             'pipelineVersion': v6.POLICY, 'inputHash': self.packet['inputHash'], 'model': codex.model_name(self.model),
             'stages': [{'name': name, **self.stages.get(name, {'status': 'not_run'})} for name in ('author', 'fill', 'check', 'choices', 'review')],
             'v6': {'questions': questions, 'examItems': self.items, 'marked': self.marked, 'order': built['order'], 'skippedPrerequisites': built['skipped'],
-                   'authored': len(base), 'filled': len(new), 'cover': self.cover, 'coverBasis': v6.COVER_BASIS, 'choices': chosen,
+                   'authored': len(base), 'filled': len(new), 'cover': self.cover, 'coverBasis': v6.COVER_BASIS,
+                   'emphasisBasis': v6.NO_OWN_EMPHASIS, 'choices': chosen,
                    'reviews': reviews if reviews is not None else [], 'medicalReviewed': reviews is not None,
                    'markedParagraph': bool(self.paragraph), 'writerMarks': self.marks, 'writerLines': self.lines},
             'questionImportance': {k: {'tier': r['tier'], 'score': r['score'], 'rule': r['rule'], 'basis': r['basis']} for k, r in table.items()},

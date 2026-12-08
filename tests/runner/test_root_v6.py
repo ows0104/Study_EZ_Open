@@ -121,9 +121,11 @@ def test_the_cover_written_by_the_fill_reaches_the_tiers_and_the_server_check(tm
     result, p, out = run(tmp_path, Model(answers={'fill': (cover, 'cover.json')}), p)
     v = result['manifest']['v6']
     assert v['coverBasis'] == v6.COVER_BASIS and v['cover']['exam'] == cover['exam'] and v['cover']['others'] == []
+    assert v['emphasisBasis'] == v6.NO_OWN_EMPHASIS
     table = result['manifest']['questionImportance']
     assert table['Q003']['basis'] == [] and [b['kind'] for b in table['Q004']['basis']] == ['professor_remark']
-    assert table['Q004']['tier'] == 'Important' and table['Q004']['basis'][0]['quote'] == '기억하세요'
+    # no-own-emphasis/1: 족보가 없는 편이라 교수의 말이 1.5점(Core)이다.
+    assert (table['Q004']['tier'], table['Q004']['score']) == ('Core', 1.5) and table['Q004']['basis'][0]['quote'] == '기억하세요'
     assert validate_result(result, p) is result['document']
 
 

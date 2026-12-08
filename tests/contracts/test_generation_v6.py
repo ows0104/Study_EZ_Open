@@ -246,6 +246,42 @@ def test_cover_links_count_as_basis_only_when_the_cover_is_given():
     assert [x['score'] for x in v6.tiers(asked, none_own, carry=False).values()] == [2.0, 4.0, 0.0, 0.0, 4.0]   # cover 없이는 앞선 계산(전부 올해 것처럼)
 
 
+def test_a_lecture_without_this_years_professor_counts_emphasis_more():
+    """no-own-emphasis/1 (docs/changes/2026-12-08-v6-no-jokbo-emphasis): 올해 교수 족보 문항이 없는 편에서만
+    교수의 말 1.5·슬라이드 강조 1.5·「중요」 도장 1점(도장 0.5 + 0.5)."""
+    other = {'S2:2020-나-7': ITEMS['S2:2020-나-7']}                                     # 다른 교수 족보뿐
+    qs = [q(1, page=5, emphasis=(('professor_remark', 5),)), q(2, page=6, emphasis=(('slide_emphasis', 6),)),
+          q(3, page=7), q(4, page=8), q(5, page=9), q(6, page=10), q(7, page=11)]
+    marks = [{'id': 'M01', 'stamp': 'A', 'label': '중     요', 'page': 7, 'box': [0, 0, 0.1, 0.1]},
+             {'id': 'M02', 'stamp': 'B', 'label': '족보!', 'page': 8, 'box': [0, 0, 0.1, 0.1]}]
+    cover = {'marks': [{'id': 'M01', 'what': '중요 도장이 붙은 내용', 'asked_by': ['Q003']},
+                       {'id': 'M02', 'what': '족보 도장이 붙은 내용', 'asked_by': ['Q004']}]}
+    before = v6.tiers(qs, other, carry=False, cover=cover, marks=marks)
+    after = v6.tiers(qs, other, carry=False, cover=cover, marks=marks, no_own=True)
+    assert [before[f'Q00{n}']['score'] for n in (1, 2, 3, 4)] == [1.0, 1.0, 0.5, 0.5]
+    assert [after[f'Q00{n}']['score'] for n in (1, 2, 3, 4)] == [1.5, 1.5, 1.0, 0.5]   # 「족보」 도장은 그대로
+    assert [after[f'Q00{n}']['tier'] for n in (1, 2, 3)] == ['Core', 'Core', 'Important']
+    assert sorted(b['kind'] for b in after['Q003']['basis']) == ['important_stamp', 'writer_stamp']
+    assert v6.tiers(qs, {}, carry=False, cover=cover, marks=marks, no_own=True) == after   # 족보가 아예 없는 편도 같다
+    # 올해 교수 문항이 있는 편·족집게형 강의·cover 없이 조립한 결과는 앞선 계산 그대로다.
+    assert v6.tiers(qs, ITEMS, carry=False, cover=cover, marks=marks, no_own=True) == v6.tiers(qs, ITEMS, carry=False, cover=cover, marks=marks)
+    marked = {'pages': [{'source_id': 'S1', 'pages': [5, 6, 7]}], 'instruction': {'quote': '별표만'}}
+    assert v6.tiers(qs, other, marked, carry=False, cover=cover, marks=marks, no_own=True) == v6.tiers(qs, other, marked, carry=False, cover=cover, marks=marks)
+    assert v6.tiers(qs, other, carry=False, no_own=True) == v6.tiers(qs, other, carry=False)
+    # 슬라이드 강조가 흔한 편(30% 넘게)은 0점 그대로다.
+    common = [q(n, page=n, emphasis=(('slide_emphasis', n),)) for n in range(1, 4)] + [q(4, page=4)]
+    assert v6.tiers(common, other, carry=False, cover={}, no_own=True)['Q001']['score'] == 0.0
+    # 서버는 결과의 emphasisBasis가 있을 때만 이렇게 다시 조립해 대조한다.
+    built = v6.assemble(subject='과목', run_id='260101_01', title='합성 강의', revision='auto-' + '0' * 32, sources=SOURCES, scope='S1은 필기다.',
+                        questions=qs, items=other, cover=cover, marks=marks, no_own=True)
+    result = result_of(built, qs)
+    result['manifest']['v6'].update(examItems=other, cover=cover, writerMarks=marks, coverBasis=v6.COVER_BASIS, emphasisBasis=v6.NO_OWN_EMPHASIS)
+    assert v6.validate_result(result, PACKET) is result['document']
+    for change in ({'emphasisBasis': None}, {'emphasisBasis': 'no-own-emphasis/9'}, {'coverBasis': None}):
+        with pytest.raises(ValueError):
+            v6.validate_result({**result, 'manifest': {**result['manifest'], 'v6': {**result['manifest']['v6'], **change}}}, PACKET)
+
+
 def test_server_reassembles_with_the_cover_only_when_the_result_says_so():
     qs = questions()
     plain = result_of(build(qs), qs)
