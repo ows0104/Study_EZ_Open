@@ -210,6 +210,8 @@ async function main() {
   check(localStorage.getItem("studyez:wrongnote-source") === "quiz", "마지막에 본 탭을 기억");
   check(toggle(".wn-bar", "별표만")?.textContent?.includes("2") && toggle(".wn-bar", "객관식")?.getAttribute("aria-checked") === "false", "퀴즈: 별표만 2(오답+별표, 별표만), 객관식 꺼짐");
   check(text(".wn-solve").includes("3"), "퀴즈로 풀기 수는 오답만(별표로만 담긴 문항 빼고)");
+  check($(".jokbo-star-link")?.getAttribute("href") === "/study/mix?l=%EC%95%BD%EB%A6%AC%ED%95%99%2F261103_02&l=%EC%95%BD%EB%A6%AC%ED%95%99%2F261105_01&starred=1"
+    && text(".jokbo-star-link").includes("2"), "퀴즈 별표 모아풀기 → 별표 문항이 있는 강의 둘, 수 2");
   const starOnly = $$(".jokbo-note")[3];
   check(starOnly.classList.contains("is-starred") && !starOnly.querySelector(".wn-x") && !starOnly.querySelector(".jokbo-note-wrong")
     && starOnly.querySelector(".jokbo-star.is-on"), "별표로만 담긴 카드: 노란 띠·켜진 별표, X·틀림 없음");

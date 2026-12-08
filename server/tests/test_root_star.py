@@ -80,4 +80,27 @@ assert [(i['questionId'], i['starred'], i['wrong']) for i in got] == [(first['qu
 # 둘째(Good)에 별표를 붙였다 떼면 목록에 없다.
 assert star(second['question_id'], 's6', True).status_code == 200 and star(second['question_id'], 's7', False).status_code == 200
 assert [i['questionId'] for i in notes()['items']] == [first['question_id']]
+
+# ── 별표 모아풀기: 별표 문항만, 복습 주기와 상관없이. 오답 풀기·보통 모아풀기와 따로 잇는다. ──
+overview = client.get(BASE + '/mix').json()
+assert sum(overview['starred'].values()) == 0, overview['starred']
+assert begin('st0', starred=True).status_code == 409                    # 별표가 없으면 열 것이 없다
+assert star(second['question_id'], 's8', True).status_code == 200       # Good으로 푼(복습 주기 전) 문항
+assert star(third['question_id'], 's9', True).status_code == 200        # 아직 안 푼 문항
+counts = client.get(BASE + '/mix').json()['starred']
+assert sum(counts.values()) == 2, counts
+r = begin('st1', starred=True); assert r.status_code == 200, r.text
+star_sid = r.json()['sessionId']
+assert sorted(t['question_id'] for t in tasks(star_sid)) == sorted([second['question_id'], third['question_id']]), tasks(star_sid)  # 묶음 순서는 보통 모아풀기와 같다
+assert star_sid != sid and begin('st2', starred=True).json()['sessionId'] == star_sid   # 같은 조건은 잇는다
+assert begin('st3', starred=True, tiers=['Optional']).status_code == 409             # 중요도는 그대로 거른다
+# 오답이자 별표인 문항만: 첫 문항은 오답이지만 별표가 없고, 별표 문항은 오답이 아니다 → 없음.
+assert begin('st4', starred=True, wrong=True).status_code == 409
+assert star(first['question_id'], 's10', True).status_code == 200
+r = begin('st5', starred=True, wrong=True); assert r.status_code == 200, r.text
+assert [t['question_id'] for t in tasks(r.json()['sessionId'])] == [first['question_id']]
+# 별표 모아풀기에서 한 평가는 보통 풀이와 같이 기록되고, 별표는 그대로다.
+assert action(client, star_sid, 'sr1', 'reveal', attempted=True, response='z').status_code == 200
+assert action(client, star_sid, 'sg1', 'rate', grade='independent').status_code == 200
+assert second['question_id'] in {i['questionId'] for i in notes()['items'] if i['starred']}
 print('root star ok')

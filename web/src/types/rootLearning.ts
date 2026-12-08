@@ -30,7 +30,9 @@ export type RootMixKind='unseen'|'due'|'later';
 export type RootMixOrder='ordered'|'random';
 export type RootMixOptions={tiers:RootTierName[]; unseen:boolean; ignoreSchedule:boolean; order:RootMixOrder; prereqs?:boolean; unseenFirst?:boolean;
   /** 오답 풀기(2026-12-08-wrong-notes-redesign): 오답노트 문항만. 서버가 저장한 회차 조건에는 unseen·ignoreSchedule이 없다. */
-  wrong?:boolean};
+  wrong?:boolean;
+  /** 별표 모아풀기(2026-12-08-mq-star): 별표 문항만. wrong과 같이면 둘 다인 문항만. */
+  starred?:boolean};
 /** 모아풀기 회차의 묶음(2026-11-19-mix-urgency-order): 앞 due칸은 복습 대상, 다음 unseen칸은 미열람, 나머지는 복습 주기 이전.
  *  urgency는 그 나머지 칸마다 급함 값(작을수록 급함). 옛 회차는 없다. */
 export type RootMixPhases={due:number; unseen:number; urgency:number[];
@@ -41,6 +43,8 @@ export type RootMixInfo={revision:string; title:string; counts:Record<RootTierNa
   focus?:RootTierName[]|null;
   /** 중요도마다 지금 오답노트에 있는 과제 수(오답 풀기 시작 화면). 옛 서버는 없다. */
   wrong?:Record<RootTierName,number>;
+  /** 중요도마다 별표 붙은 과제 수(2026-12-08-mq-star). 옛 서버는 보내지 않는다. */
+  starred?:Record<RootTierName,number>;
   /** 오늘 안 끝난 모아풀기 회차. 같은 조건으로 시작하면 이어 푼다. */
   open:{sessionId:string; options:RootMixOptions; left:number; phases?:RootMixPhases}[];
   /** 오늘 다 푼 모아풀기 회차. 새로고침 전에 끝낸 강의를 마침 화면에 남긴다. 옛 서버는 보내지 않는다. */

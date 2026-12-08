@@ -1288,6 +1288,15 @@ class MixStart(Start):
     # 오답 풀기(2026-12-08-wrong-notes-redesign): 지금 오답노트에 있는 문항만, 복습 주기와 상관없이.
     # 고른 중요도는 그대로 거른다. unseen·ignoreSchedule은 뜻이 없다(오답은 본 문항이고 주기를 보지 않는다).
     wrong: bool = False
+    # 별표 모아풀기(2026-12-08-mq-star): 별표 붙은 문항만, 복습 주기와 상관없이(오답 풀기와 같은 방식).
+    # wrong과 같이 주면 둘 다인 문항만. unseen·ignoreSchedule은 뜻이 없다.
+    starred: bool = False
+
+
+def starred_tasks(row, events):
+    """별표 붙은 문항의 과제 ID들(2026-12-08-mq-star). 한 문항의 과제(방향)가 여럿이면 전부."""
+    stars = mine.stars(events, row.revision, getattr(row.document, 'carried_questions', None))
+    return {t['task_id'] for t in row.document['tasks'] if t['question_id'] in stars}
 
 
 def mix_inputs(db, row, user, when):
@@ -1328,14 +1337,21 @@ def mix_overview(subject: str, run_id: str, user: CurrentUser = Depends(require_
     configured, classes, tiers, _ = mix_inputs(db, row, user, when)
     sessions = mix_sessions(db, row, user, when, configured)
     from app.root_learning import wrong_notes
+    events = content.events_for(db, row.subject, row.run_id, user.id)
     wrong = dict.fromkeys(policy.TIERS, 0)
-    for entry in wrong_notes.entries(row.document, content.events_for(db, row.subject, row.run_id, user.id), when, configured):
+    for entry in wrong_notes.entries(row.document, events, when, configured):
         if not entry['removed'] and entry['task_id'] in classes:
             wrong[tiers.get(entry['task_id'], 'Core')] += 1
+    starred = dict.fromkeys(policy.TIERS, 0)
+    for task_id in starred_tasks(row, events):
+        if task_id in classes:
+            starred[tiers.get(task_id, 'Core')] += 1
     # closed: 오늘 다 푼 모아풀기 회차. 새로고침 전에 끝낸 강의도 마침 화면에 결과로 남긴다(#219 e198b5c8와 같은 뜻).
     return {'revision': row.revision, 'title': row.document['title'], 'counts': mix.counts(classes, tiers),
             # wrong: 중요도마다 지금 오답노트에 있는 과제 수(2026-12-08-wrong-notes-redesign, 오답 풀기 시작 화면).
             'wrong': wrong,
+            # starred: 중요도마다 별표 붙은 과제 수(2026-12-08-mq-star, 별표 모아풀기 시작 화면).
+            'starred': starred,
             # focus: 이 강의에 저장한 오늘 학습 중요도. 시작 화면의 강의별 기본값이다(2026-11-27-mix-lane-focus). 고른 적 없으면 null.
             'focus': content.saved_focus(db, row.subject, row.run_id, user.id),
             # phases: 복습 대상·미열람·복습 주기 이전 묶음(2026-11-19-mix-urgency-order). 옛 회차는 없다.
@@ -1360,6 +1376,8 @@ def mix_start(subject: str, run_id: str, payload: MixStart, user: CurrentUser = 
         request.pop('unseenFirst')
     if not request['wrong']:
         request.pop('wrong')
+    if not request['starred']:
+        request.pop('starred')
     previous = db.get(RootEvent, (user.id, payload.requestId))
     if previous:
         if (previous.kind, previous.subject, previous.run_id, previous.payload.get('_request')) != ('start', subject, run_id, request):
@@ -1371,23 +1389,30 @@ def mix_start(subject: str, run_id: str, payload: MixStart, user: CurrentUser = 
                'ignoreSchedule': payload.ignoreSchedule, 'order': payload.order}
     if payload.prereqs:
         options['prereqs'] = True  # 끈 회차는 예전 조건 그대로라 열린 회차를 잇는다.
-    unseen_first = payload.unseen and payload.unseenFirst and not payload.wrong
+    only = payload.wrong or payload.starred
+    unseen_first = payload.unseen and payload.unseenFirst and not only
     if unseen_first:
         options['unseenFirst'] = True  # 미열람을 안 보면 순서가 같아 예전 조건 그대로다.
-    if payload.wrong:
-        # 오답 풀기 회차는 보통 모아풀기 회차와 따로 잇는다. 주기·미열람 체크는 조건에 넣지 않는다.
-        options = {'tiers': options['tiers'], 'order': payload.order, 'wrong': True,
+    if only:
+        # 오답 풀기·별표 모아풀기 회차는 보통 모아풀기 회차와 따로 잇는다. 주기·미열람 체크는 조건에 넣지 않는다.
+        options = {'tiers': options['tiers'], 'order': payload.order,
+                   **({'wrong': True} if payload.wrong else {}), **({'starred': True} if payload.starred else {}),
                    **({'prereqs': True} if payload.prereqs else {})}
     day = policy.study_day(when, configured).isoformat()
     # 같은 학습일·같은 조건의 안 끝난 회차는 그대로 잇는다(R6).
     session = next((s for s in open_mix_sessions(db, row, user, when, configured) if s.state['mix'] == options), None)
     if session is None:
         links = content.existence_links(db, row) if payload.prereqs else None
-        if payload.wrong:
+        if only:
             from app.root_learning import wrong_notes
             events = content.events_for(db, subject, run_id, user.id)
-            wrong = {e['task_id'] for e in wrong_notes.entries(row.document, events, when, configured) if not e['removed']}
-            tasks = mix.select_only(row.document, classes, tiers, options['tiers'], wrong, prereqs=payload.prereqs, links=links)
+            chosen = None
+            if payload.wrong:
+                chosen = {e['task_id'] for e in wrong_notes.entries(row.document, events, when, configured) if not e['removed']}
+            if payload.starred:
+                marked = starred_tasks(row, events)
+                chosen = marked if chosen is None else chosen & marked
+            tasks = mix.select_only(row.document, classes, tiers, options['tiers'], chosen, prereqs=payload.prereqs, links=links)
         else:
             tasks = mix.select(row.document, classes, tiers, options['tiers'], payload.unseen, payload.ignoreSchedule,
                                prereqs=payload.prereqs, links=links)
