@@ -15,16 +15,17 @@ const DAY = 86_400_000;
 const day = (offset: number) => studyDayKey(Date.now() + offset * DAY);
 
 type Row = { offset: number; start: string; title: string; detail: string; professor: string; category?: TimetableEvent["category"];
-  main?: boolean; fresh?: number; due?: number; prequiz?: [number, number]; conversation?: boolean; jokbo?: boolean };
+  main?: boolean; fresh?: number; due?: number; prequiz?: [number, number]; conversation?: boolean; jokbo?: boolean;
+  /** 학습률(%)과 같은 교수 족보 3문제 중 푼 수(2026-12-08-today-planner). */ rate?: number; jokboSeen?: number };
 const rows: Row[] = scene === "new" ? [
   { offset: 0, start: "09:00", title: "의학연구 1 1", detail: "서론: 연구방법론 총론", professor: "신애선" },
   { offset: 0, start: "10:00", title: "의학연구 1 2", detail: "연구설계-1: 사례군연구, 단면연구", professor: "이동욱" },
   { offset: 1, start: "09:00", title: "의학연구 1 3", detail: "연구설계-2: 환자대조군 연구", professor: "이동욱" },
   { offset: 5, start: "09:00", title: "의학연구 1 시험", detail: "", professor: "", category: "exam" },
 ] : [
-  { offset: -2, start: "09:00", title: "의학연구 1 1", detail: "연구설계-1: 사례군연구, 단면연구", professor: "이동욱", main: true, due: scene === "done" ? 0 : 21, jokbo: true },
-  { offset: -2, start: "10:00", title: "의학연구 1 2", detail: "연구설계-2: 환자대조군 연구", professor: "이동욱", main: true, due: scene === "done" ? 0 : 14, jokbo: true },
-  { offset: -1, start: "09:00", title: "의학연구 1 3", detail: "연구설계-3: 코호트연구", professor: "박수경", main: true, due: scene === "done" ? 0 : 13, jokbo: true },
+  { offset: -2, start: "09:00", title: "의학연구 1 1", detail: "연구설계-1: 사례군연구, 단면연구", professor: "이동욱", main: true, due: scene === "done" ? 0 : 21, jokbo: true, rate: 62, jokboSeen: scene === "done" ? 3 : 0 },
+  { offset: -2, start: "10:00", title: "의학연구 1 2", detail: "연구설계-2: 환자대조군 연구", professor: "이동욱", main: true, due: scene === "done" ? 0 : 14, jokbo: true, rate: 48, jokboSeen: 3 },
+  { offset: -1, start: "09:00", title: "의학연구 1 3", detail: "연구설계-3: 코호트연구", professor: "박수경", main: true, due: 0, jokbo: true, rate: scene === "done" ? 55 : 18, jokboSeen: scene === "done" ? 3 : 1 },
   { offset: 0, start: "09:00", title: "의학연구 1 4", detail: "통계강의-3: 카이제곱 및 피셔정확성검정, McNemar", professor: "민경복", main: true, fresh: scene === "done" ? 0 : 34, due: 0 },
   { offset: 0, start: "10:00", title: "의학연구 1 5", detail: "통계강의-4: 로짓회귀분석 및 반복측정 자료분석", professor: "한서경", main: true, fresh: scene === "done" ? 0 : 28, due: scene === "done" ? 0 : 5 },
   { offset: 0, start: "11:00", title: "의학연구 1 6", detail: "연구윤리 사례학습", professor: "박영수" },
@@ -36,6 +37,7 @@ const rows: Row[] = scene === "new" ? [
 ];
 const catalog: unknown[] = [];
 const jokbo: string[] = [];
+const jokboSeen = new Map<string, number>();
 const events: TimetableEvent[] = rows.map((row, i) => {
   const id = `e${i}`;
   const lecture = row.category === "exam" ? null : { subject: "의학연구 1", runId: `r${i}`, title: row.detail, professors: [row.professor],
@@ -43,8 +45,8 @@ const events: TimetableEvent[] = rows.map((row, i) => {
     prequizProgress: row.prequiz ? { answered: row.prequiz[0], total: row.prequiz[1] } : null,
     marks: { notesPrev: false, preview: Boolean(row.conversation), prequiz: Boolean(row.prequiz), notesCurrent: false, quiz: false, mainQuiz: Boolean(row.main) } };
   if (row.main) catalog.push({ subject: "의학연구 1", runId: `r${i}`, revision: "fixture", title: row.detail, policyReady: true, plan: null, sessionId: null,
-    summary: null, questionProgress: { total: 80, unseen: row.fresh ?? 0, recognized: 10, retrieving: 30, retained: 6, reviewDue: row.due ?? 0, newToday: row.fresh ?? 0 } });
-  if (row.jokbo) jokbo.push(id);
+    summary: row.rate === undefined ? null : { score: row.rate }, questionProgress: { total: 80, unseen: row.fresh ?? 0, recognized: 10, retrieving: 30, retained: 6, reviewDue: row.due ?? 0, newToday: row.fresh ?? 0 } });
+  if (row.jokbo) { jokbo.push(id); jokboSeen.set(id, row.jokboSeen ?? 0); }
   return { id, date: day(row.offset), startTime: row.start, endTime: "", title: row.title, details: row.detail, professor: row.professor,
     category: row.category ?? "lecture", course: "의학연구 1", slot: i, lectures: lecture ? [lecture] : [], jokboRounds: 0 };
 });
@@ -68,7 +70,7 @@ window.fetch = async function (input: RequestInfo | URL, init?: RequestInit) {
     return json({ bindings: shortcutBindings });
   }
   if (url.pathname === "/api/notices") return json([]);
-  if (url.pathname === "/api/jokbo/summaries") return json({ summaries: jokbo.map(eventId => ({ eventId, audience: "all", items: 10, sameItems: 3, otherItems: 7, unknownItems: 0 })) });
+  if (url.pathname === "/api/jokbo/summaries") return json({ summaries: jokbo.map(eventId => ({ eventId, audience: "all", items: 10, sameItems: 3, otherItems: 7, unknownItems: 0, sameSeen: jokboSeen.get(eventId) ?? 0 })) });
   // 강의 패널(2026-12-06-panel-names-guide): 캘린더에서 칸을 눌렀을 때 받는 것들.
   const lectureAt = (subject: string, runId: string) => events.find(e => e.lectures.some(l => l.subject === subject && l.runId === runId));
   const parts = url.pathname.split("/").map(decodeURIComponent);

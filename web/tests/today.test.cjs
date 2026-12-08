@@ -87,6 +87,41 @@ test('오늘 복습 줄: 카드 수를 하나도 못 받으면 0장이 아니라
   assert.deepEqual([none.opened, none.failed], [0, false]);
 });
 
+test('미열람 족보: 오늘 전 강의 중 같은 교수 문제에 안 본 것이 남은 강의만', () => {
+  const { jokboRows } = modules()('today/plan');
+  const row = (id, date) => ({ key: `s/${id}`, eventKey: `event:${id}`, title: id, date, professor: '갑' });
+  const lectures = [row('a', '2026-12-04'), row('b', '2026-12-04'), row('c', '2026-12-05'), row('d', '2026-12-05'), row('today', '2026-12-06'),
+    { key: 's/x', title: 'x', date: '2026-12-04' }];
+  const summaries = new Map([['a', { sameItems: 10, sameSeen: 4 }], ['b', { sameItems: 5, sameSeen: 5 }],
+    ['c', { sameItems: 0 }], ['today', { sameItems: 7, sameSeen: 0 }]]);   // c: 다른 교수 족보뿐, d: 족보 없음
+  const got = jokboRows(lectures, summaries, '2026-12-06', id => `/jokbo/${id}`);
+  assert.deepEqual(plain(got.map(r => [r.id, r.count, r.unit, r.to, r.professor])), [['jokbo:a', '6', '문제', '/jokbo/a', '갑']]);
+  // 옛 서버(푼 수 없음)는 같은 교수 문제 전부를 안 본 것으로 센다.
+  assert.equal(jokboRows([row('a', '2026-12-04')], new Map([['a', { sameItems: 3 }]]), '2026-12-06', id => id)[0].count, '3');
+});
+
+test('복습 필요: 학습률이 빨강(25% 미만)인 열린 강의, 오늘 복습퀴즈에 있는 강의는 뺀다', () => {
+  const { needRows } = modules()('today/plan');
+  const row = (id, extra = {}) => ({ key: `s/${id}`, subject: 's', runId: id, title: id, date: '2026-12-04', mainQuiz: true, ...extra });
+  const lectures = [row('low'), row('edge'), row('busy'), row('none'), row('closed', { mainQuiz: false })];
+  const rates = new Map([['s/low', 18.4], ['s/edge', 25], ['s/busy', 3], ['s/none', null], ['s/closed', 0]]);
+  const got = needRows(lectures, rates, new Set(['s/busy']), l => `/mainquiz/${l.runId}`);
+  assert.deepEqual(plain(got.map(r => [r.id, r.count, r.unit, r.to])), [['need:s/low', '18%', '학습률', '/mainquiz/low']]);
+});
+
+test('끝난 줄: 오늘 떴던 줄이 남은 일에서 빠지면 취소선으로 남고, 값을 못 받은 묶음은 그리지 않는다', () => {
+  const { mergeDay, planHash } = modules()('today/plan');
+  const item = (id, group, count) => ({ id, group, title: id, professor: '', count, unit: '카드', to: '/', done: false });
+  const first = mergeDay([], [item('r1', 'review', '34'), item('r2', 'review', '5'), item('j1', 'jokbo', '9')], new Set(['review', 'jokbo', 'need']));
+  assert.deepEqual(plain(first.items.map(i => [i.id, i.done])), [['r1', false], ['r2', false], ['j1', false]]);
+  // r1을 다 풀었고 r2는 줄었고 r3이 새로 생겼다. 족보는 아직 못 받았다.
+  const later = mergeDay(first.save, [item('r2', 'review', '2'), item('r3', 'review', '7')], new Set(['review', 'need']));
+  assert.deepEqual(plain(later.items.map(i => [i.id, i.count, i.done])), [['r1', '34', true], ['r2', '2', false], ['r3', '7', false]]);
+  assert.deepEqual(plain(later.save.map(i => i.id)), ['r1', 'r2', 'j1', 'r3']);
+  assert.match(planHash('review:의학연구 1/261204_03'), /^[a-z0-9]{1,8}$/);
+  assert.notEqual(planHash('pre'), planHash('need'));
+});
+
 test('날짜 글: 학습일 키와 수업 날짜', () => {
   const { dayLabel, lectureDay } = modules()('today/plan');
   assert.equal(dayLabel('2026-12-06'), '12월 6일 일요일');

@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-08-today-planner",
+  "title": "「오늘」 플래너형 개편: 묶음 넷·강의 하위 항목·완료 취소선·계획 빼기",
+  "area": "site",
+  "created_at": "2026-12-08T13:15:29.099374+00:00",
+  "required_checks": [
+    "web",
+    "server"
+  ],
+  "approvals": {},
+  "checks": [],
+  "review": null,
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-08T13:15:29.099374+00:00"
+}

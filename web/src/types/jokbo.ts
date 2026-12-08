@@ -74,6 +74,8 @@ export type JokboSummary = {
   sameItems: number;
   otherItems: number;
   unknownItems: number;
+  /** 같은 교수 문제 중 내가 한 번이라도 푼 수. 여러 칸 요약(`/jokbo/summaries`)에만 온다(2026-12-08-today-planner). */
+  sameSeen?: number;
 };
 
 export type JokboResponse = JokboSummary & { uploadedAt?: string; doc: JokboDoc };
