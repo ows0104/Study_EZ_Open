@@ -17,6 +17,14 @@ import { Keys } from '../shortcuts/ShortcutDialog';
 import { useOpenSettings } from '../settings/layer';
 import { useShortcuts } from '../shortcuts/store';
 
+/** 별표 자리(2026-12-09-star-bar-pc): 넓은 화면은 아래 막대(되돌리기와 Again 사이), 좁은 화면은 문제 카드 오른쪽 위. */
+const STAR_IN_BAR='(min-width: 900px)';
+function useStarInBar(){
+  const [wide,setWide]=useState(()=>typeof matchMedia==='function'&&matchMedia(STAR_IN_BAR).matches);
+  useEffect(()=>{const m=matchMedia(STAR_IN_BAR),f=()=>setWide(m.matches);f();m.addEventListener('change',f);return()=>m.removeEventListener('change',f);},[]);
+  return wide;
+}
+
 const PdfSlides = lazy(() => import('./RootPdfSlides').then(m => ({default:m.RootPdfSlides})));
 const JokboSlides = lazy(() => import('./RootPdfSlides').then(m => ({default:m.RootJokboSlides})));
 
@@ -174,6 +182,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   const [starOverride,setStarOverride]=useState<Record<string,boolean>>({});
   const starQueue=useRef<Promise<unknown>>(Promise.resolve());
   const starShown=!!(mineBase&&task&&task.starred!==undefined&&!mineQuestion);
+  const starInBar=useStarInBar();
   const starred=!!task&&(starOverride[task.question.question_id]??!!task.starred);
   function toggleStar(){
     if(!task||!mineBase||!starShown)return;
@@ -184,6 +193,9 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       .catch((cause:unknown)=>{setStarOverride(prev=>({...prev,[qid]:!next}));onError(`별표를 저장하지 못했습니다. ${(cause as Error).message}`);});
     heading.current?.focus({preventScroll:true});
   }
+  const starButton=(className:string)=><button type="button" className={`${className}${starred?' is-on':''}`} aria-pressed={starred} disabled={disabled}
+    title={starred?'별표 떼기':'별표 — 별표한 문제는 오답노트 퀴즈 탭에 보입니다'} onClick={toggleStar}
+    aria-keyshortcuts={ariaKeys(bindings['review.star'])}><span aria-hidden="true">{starred?'★':'☆'}</span> 별표 <Keys keys={bindings['review.star']}/></button>;
   /** 이 판에서 내 학습에서 뺀다(2026-11-12). Z로 되돌린다. */
   function exclude(){if(!disabled&&!advancing&&task&&!view.blocked?.includes('학습일'))onAction({kind:'exclude'});}
   function rate(selfRating:BankRating){if(!locked&&task?.answer)onAction({kind:'rate',selfRating});}
@@ -322,11 +334,9 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       }}/>}
     {advancing&&<p className="bank-note" role="status">불러오는 중…</p>}
     {/* 카드 안 형제의 key는 서로 달라야 한다 — 같으면 React가 앞 문항 본문을 지우지 못해 다음 문항 위에 남는다(2026-12-01). */}
-    {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}${starShown?' has-star':''}`}>
-      {/* 별표: 문제 카드 안 오른쪽 위, 중요도 바로 아래(2026-12-08-star-in-card 사용자 「문제 박스 안 오른쪽 위에, 중요도 아래쯤」). */}
-      {starShown&&<button type="button" className={`mq-star${starred?' is-on':''}`} aria-pressed={starred} disabled={disabled}
-        title={starred?'별표 떼기':'별표 — 별표한 문제는 오답노트 퀴즈 탭에 보입니다'} onClick={toggleStar}
-        aria-keyshortcuts={ariaKeys(bindings['review.star'])}><span aria-hidden="true">{starred?'★':'☆'}</span> 별표 <Keys keys={bindings['review.star']}/></button>}
+    {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}${starShown&&!starInBar?' has-star':''}`}>
+      {/* 별표: 좁은 화면은 문제 카드 안 오른쪽 위, 중요도 바로 아래(2026-12-08-star-in-card 사용자 「문제 박스 안 오른쪽 위에, 중요도 아래쯤」). */}
+      {starShown&&!starInBar&&starButton('mq-star')}
       <QuestionBody key={`question:${task.id}`} question={task.question} answer={task.answer} picked={picked}
       onStimuliReady={ready=>setImageState({taskId:task.id,ready})} photoViewer onPick={pick} disabled={locked}
       showOptions={mcq?true:recall?choices||!!task.answer&&choicesSeen:!hiddenChoices} showChoiceScore={false} markChoices
@@ -355,6 +365,8 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
     </div>}
     <div className="quiz-bar bank-solve-bar" aria-label="자기평가">
       <button className="quiz-undo" disabled={disabled||advancing||!view.canUndo} onClick={()=>onAction({kind:'undo'})} aria-keyshortcuts={ariaKeys(bindings['review.undo'])}>되돌리기 <Keys keys={bindings['review.undo']}/></button>
+      {/* 넓은 화면: 되돌리기와 Again(답 전에는 답 보기) 사이(2026-12-09-star-bar-pc 사용자 「pc 버전에서 … 되돌리기와 again 사이로」). */}
+      {starShown&&starInBar&&starButton('quiz-undo mq-star')}
       {task?.answer?RATINGS.map((rating,i)=><button key={rating} className={`quiz-grade is-${rating.toLowerCase()}`} disabled={locked}
         onClick={()=>rate(rating)} aria-keyshortcuts={ariaKeys(bindings[RATING_ACTIONS[i]])}><span className="quiz-grade-name">{rating}<Keys keys={bindings[RATING_ACTIONS[i]]}/></span></button>):
         hiddenChoices?<button className="quiz-submit" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.reveal'])}>선지 보기 <Keys keys={bindings['review.reveal']}/></button>:

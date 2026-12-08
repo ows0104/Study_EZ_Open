@@ -18,7 +18,9 @@ export function moveAhead(current: RootView, frame: (position: number) => RootFr
     // 막힌 과제(제외 등)는 서버가 건너뛸 수 있다 — 서버 기록을 받아 그린다.
     if (next.blocked) return null;
     return { ...moved, position, task: next.task ? { id: next.task.id, question: next.task.question, answer: null, response: null,
-      attempted: null, helped: current.mapSeen || next.task.helped, prerequisite: next.task.prerequisite } : null };
+      attempted: null, helped: current.mapSeen || next.task.helped, prerequisite: next.task.prerequisite,
+      // 별표 값도 옮긴다 — 빠지면 RootSolve가 「옛 서버」로 보고 단추를 숨긴다(2026-12-09-star-bar-pc: 새로고침 뒤 첫 문제만 별표).
+      starred: next.task.starred } : null };
   }
   return { ...moved, position: current.count, finished: true, task: null };
 }
