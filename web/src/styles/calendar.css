@@ -2355,7 +2355,6 @@ button.event-panel-note:hover {
 .panel-more > summary small { color: var(--ink-3); font-size: 12px; font-weight: 400; }
 .panel-more > summary em { margin-left: auto; color: var(--accent-ink); font-size: 12px; font-style: normal; }
 .panel-more > .panel-stats:first-of-type { border-top: 0; padding-top: 2px; }
-.panel-more > .deck-links { margin: 0 0 12px; }
 .panel-stats { display: flex; flex-direction: column; gap: 4px; padding: 14px 0 12px; border-top: 1px solid var(--line); }
 .panel-stats h3 { margin: 0 0 6px; font-size: 13.5px; font-weight: 700; }
 .stat-row { display: flex; align-items: center; gap: 12px; min-height: 34px; }
@@ -2397,17 +2396,26 @@ button.event-panel-note:hover {
 .deck-links button { flex: none; min-height: 0; padding: 2px 6px; border: 0; border-radius: 6px; background: none; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; cursor: pointer; }
 .event-panel-foot > .ghost-button { flex: none; white-space: nowrap; }
 /* 정보: 예습·복습에 쓰는 강의록 파일명. 강의명만 줄이고 판(v3)은 남긴다 */
-.panel-info .stat-row { min-height: 26px; }
-.notes-name { display: flex; gap: 4px; flex: 1; min-width: 0; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.notes-name-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.notes-name-version { flex: none; font-weight: 600; color: var(--ink); }
 .deck-links button:hover { background: var(--hover); }
 .ghost-button { min-height: 0; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font-size: 13px; color: var(--ink-2); cursor: pointer; }
 .ghost-button:hover { background: var(--hover); color: var(--ink); }
 
-.event-panel-admin { margin-top: 16px; padding-top: 10px; border-top: 1px dashed var(--line-strong); }
-.event-panel-admin > summary { cursor: pointer; font-size: 12.5px; color: var(--ink-3); padding: 4px 0; }
-.event-panel-admin-body { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+/* 관리자 묶음은 제목 바로 아래, 접어서(2026-12-08-admin-panel-tidy). 학습 단계와 점선 한 줄로 가른다. */
+.event-panel-admin { margin: 6px 0 12px; padding-bottom: 6px; border-bottom: 1px dashed var(--line-strong); }
+.event-panel-admin > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-size: 12.5px; font-weight: 600; color: var(--ink-3); padding: 4px 0; }
+.event-panel-admin > summary::-webkit-details-marker { display: none; }
+.event-panel-admin > summary::before { content: "▸"; font-size: 11px; }
+.event-panel-admin[open] > summary::before { content: "▾"; }
+.event-panel-admin-body { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 6px; }
+.event-panel-admin-body > .step-tools { margin-top: 0; }
+.event-panel-admin-body > .root-generation { margin: 0; padding: 10px 10px 4px; border: 0; border-radius: 10px; background: var(--surface-2); }
+.event-panel-admin-body > .root-generation h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+.event-panel-admin-body > .root-generation .root-generation-action { margin: 0 0 6px; }
+.event-panel-admin-body > .root-generation label { margin: 6px 0; font-size: 13px; }
+/* 「더 보기」 안의 강의 정보 접기 — 학생에게도 선다. */
+.panel-info-fold { margin: 0 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.panel-info-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 2px 0 6px; }
+.panel-info-fold .event-panel-notes { margin-top: 2px; }
 .preview-source-notice { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); border: 1px solid var(--warn-line); font-size: 12.5px; color: var(--warn); }
 .preview-source-notice p { margin: 0; }
 .preview-source-notice p + p { margin-top: 4px; }

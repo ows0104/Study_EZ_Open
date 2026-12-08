@@ -35,18 +35,21 @@ test('startup loads metadata first; learning follows for the visible range; bund
     await page.waitForFunction(() => window.calendarTest.requests.filter(r => r.includes('include_cards=false')).length === 2);
     assert.match((await requests()).filter(learning)[1], /start=2026-10-19&end=2026-10-23/);
     await page.evaluate(() => window.calendarTest.release());
-    // 2026-11-07: 캘린더 머리의 「덱 모아받기 보기」는 관리자에게도 없앴다. 블럭 덱은 패널 「관리자」에서만 펼칠 때 부른다.
+    // 2026-11-07: 캘린더 머리의 「덱 모아받기 보기」는 관리자에게도 없앴다. 2026-12-08: 패널의 블럭 덱 받기도 없앴다.
     assert.equal(await page.getByRole('button', { name: /덱 모아받기/ }).count(), 0);
     await page.getByRole('button', { name: '이전', exact: true }).click();
     await page.getByRole('button', { name: /시간표 강의 0/ }).click();
     await page.getByRole('heading', { name: '시간표 강의 0', exact: true }).waitFor();
-    // 관리 도구·강의 화면 링크는 패널 아래 「관리자」 접힘 안에 있다.
+    // 2026-12-08: 관리 도구는 패널 맨 위 「관리자」 접힘 안(만들기 셋), 강의 정보는 「더 보기」 안 「강의 정보」 접힘 안이다.
     await page.getByText('관리자', { exact: true }).click();
-    await page.getByRole('link', { name: '강의 화면 전체 보기 →', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '복습 퀴즈 만들기', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '예습 퀴즈 만들기', exact: true }).waitFor();
     assert((await requests()).some(r => r === '/api/lectures/subject/run-0'));
+    await page.getByText('더 보기', { exact: true }).click();
+    await page.getByText('강의 정보', { exact: true }).click();
+    await page.getByRole('link', { name: '강의 화면 전체 보기 →', exact: true }).waitFor();
+    assert.equal(await page.getByText(/덱 받기|덱 다운로드/).count(), 0);
     assert.equal((await requests()).filter(r => r.startsWith('/api/bundles/decks')).length, 0);
-    await page.getByText('subject 블럭 덱 받기', { exact: true }).click();
-    await page.waitForFunction(() => window.calendarTest.requests.includes('/api/bundles/decks?subject=subject'));
     await page.getByRole('button', { name: '닫기', exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
