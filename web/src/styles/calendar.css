@@ -2620,6 +2620,8 @@ button.event-panel-note:hover {
 
 /* 묶음 셋(2026-12-06 사용자): 예습 대화·예습 퀴즈 / 족보 / 복습 퀴즈·복습 대화. 둘째 줄은 위 줄에 붙인다. */
 .event-panel .panel-group.is-step.is-sub { padding-top: 4px; }
+/* 묶음 사이 얇은 선(2026-12-08 사용자 「예습/족보/복습 간에 나누는 선이 없어서 구분이 잘 안 돼」). 묶음 안 둘째 줄(is-sub)은 위에 붙인다. */
+.event-panel .panel-group.is-step:not(.is-sub) ~ .panel-group.is-step:not(.is-sub) { border-top: 1px solid var(--line); }
 
 /* 복습 대화도 단추가 오른쪽이다(2026-12-06 사용자). 편집칸·설치 안내만 줄 아래로 내려간다. */
 .step-extras { grid-column: 1 / -1; }
