@@ -36,6 +36,10 @@
 .today-page button.today-task-toggle:hover { background: transparent; }
 .today-chevron { display: inline-flex; flex: none; width: 14px; color: var(--ink-2); transition: transform .15s; }
 .today-chevron.is-open { transform: rotate(90deg); }
+/* 강의 줄 화살표는 누르는 곳이다. 손가락에 맞게 누르는 자리를 넓힌다. */
+.today-chevron.is-link { align-items: center; justify-content: center; width: 30px; height: 34px; margin: 0 -8px; border-radius: var(--r-1); }
+button.today-chevron.is-link { min-height: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.today-page .today-chevron.is-link:hover { background: var(--surface-3); color: var(--ink); }
 
 /* 강의: 한 단 들이고 조금 작게. 숫자·단위·화살표는 모든 줄이 같은 세로줄에 선다. */
 .today-subs { margin-top: 8px; padding-left: 49px; }

@@ -130,7 +130,8 @@ function TodayBody({ onRetry }: { onRetry: () => void }) {
                   <span className="today-title">{group.title}</span>
                 </button>
                 <button type="button" className="today-remove" aria-label={`${group.title} 빼기`} title="빼기" onClick={() => setRemoved(group.id, true)}><Icon.x /></button>
-                <span className={`today-chevron${open ? " is-open" : ""}`} aria-hidden="true"><Chevron /></span>
+                <button type="button" className={`today-chevron is-link${open ? " is-open" : ""}`} aria-label={`${group.title} ${open ? "접기" : "펼치기"}`}
+                  onClick={() => flip(group.id)}><Chevron /></button>
               </div>
               {open ? (
                 <ul className="today-subs">
@@ -143,7 +144,9 @@ function TodayBody({ onRetry }: { onRetry: () => void }) {
                         <span className="today-num"><b>{item.count}</b><i>{item.unit}</i></span>
                       </Link>
                       <button type="button" className="today-remove" aria-label={`${item.title} 빼기`} title="빼기" onClick={() => setRemoved(item.id, true)}><Icon.x /></button>
-                      <span className="today-chevron" aria-hidden="true">{item.done ? null : <Chevron />}</span>
+                      {/* 화살표도 줄과 같은 곳으로 간다(사용자 2026-12-09 「화살표를 눌러서 진입이 되게」). 끝난 줄은 자리만 남긴다. */}
+                      {item.done ? <span className="today-chevron" aria-hidden="true" />
+                        : <Link className="today-chevron is-link" to={item.to} aria-label={`${item.title} 열기`}><Chevron /></Link>}
                     </li>
                   ))}
                 </ul>
