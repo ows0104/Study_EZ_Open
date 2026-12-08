@@ -73,7 +73,7 @@ STATE_NAME = "pre_queue_state.json"
 # 한 편이 어디까지 왔는가.
 READY = "ready"        # prep·preview.md까지 섰다. 이제 /prequiz
 DONE = "done"          # 이 대화로 만든 문항이 이미 있다
-STALE = "stale"        # 덱은 있는데 다른 대화로 만든 것이다. 다시 만든다
+STALE = "stale"        # 사람이 「다시 만들기」를 눌렀다. 이미 있는 것을 버리고 다시 만든다
 BLOCKED = "blocked"    # 세우지 못했다. 사람이 봐야 한다
 
 
@@ -366,14 +366,16 @@ def prepare(targets: list[Target], runs_dir: Path, *, force: bool = False) -> li
             target.state = STALE if built else READY
             target.notes.append("다시 만들라고 눌렀다 — 중간 산출물을 버리고 처음부터 만든다"
                                 if built else "다시 만들라고 눌렀다 — 아직 만든 것은 없다")
+        # **재료가 바뀌었다고 저절로 다시 만들지 않는다**(2026-12-08 사용자 「러너에서 재료가 바뀌었다고 해서 무조건 다시
+        # 돌지 않게」, docs/changes/2026-12-08-no-auto-remake). 적어 두기만 하고 `DONE`이다 — 강의 패널의 「다시 만들기」가
+        # 색을 띠고, 다시 만들지는 관리자가 누른다(그 길이 위의 `force`다).
         elif built and target.occupancy == NEWER:
-            target.state = STALE
-            target.notes.append("작년 필기가 새 판으로 갈렸다 — 다시 만든다")
+            target.state = DONE
+            target.notes.append("작년 필기가 새 판으로 갈렸다 — 저절로 다시 만들지 않는다. 다시 만들려면 강의 패널의 「다시 만들기」")
         elif built and (standing != target.link.share_url
                         or (built_url and built_url != target.link.share_url)):
-            target.state = STALE
-            target.force = True
-            target.notes.append("퀴즈를 만든 예습 대화가 바뀌었다 — 처음부터 다시 만든다")
+            target.state = DONE
+            target.notes.append("퀴즈를 만든 예습 대화가 바뀌었다 — 저절로 다시 만들지 않는다. 다시 만들려면 강의 패널의 「다시 만들기」")
         elif built:
             target.state = DONE
         else:

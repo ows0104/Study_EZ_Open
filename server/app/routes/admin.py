@@ -524,14 +524,30 @@ def put_preview(
     # **링크가 바뀐 것만 일감이 된다.** 러너의 `publish`가 쓸기마다 같은 주소를
     # 되밀어 올리므로(산출물 중 예습 링크만 방향이 반대다), 저장 자체를 신호로
     # 삼으면 10분마다 같은 편이 큐에 선다.
+    #
+    # **이미 만든 예습 퀴즈는 링크가 바뀌어도 저절로 다시 만들지 않는다**(2026-12-08 사용자 「러너에서 재료가 바뀌었다고 해서
+    # 무조건 다시 돌지 않게」, docs/changes/2026-12-08-no-auto-remake). 그 편은 강의 패널의 「다시 만들기」가 색을 띠고
+    # (`prequiz_jobs._link_changed`), 다시 만들지는 관리자가 정한다. 처음 붙은 링크는 지금처럼 자동으로 만든다.
     queued = None
     if preview.share_url and preview.share_url != before:
         bind_new_preview(lecture)
-        queued = job_row(ensure_auto_job(
-            db, lecture.subject, lecture.run_id, "pre", "예습 링크가 저장됐다"))
+        if not _prequiz_made(db, lecture):
+            queued = job_row(ensure_auto_job(
+                db, lecture.subject, lecture.run_id, "pre", "예습 링크가 저장됐다"))
     db.commit()
     return {"shareUrl": preview.share_url, "hasConversationUrl": bool(preview.conversation_url),
             "queued": queued}
+
+
+def _prequiz_made(db: Session, lecture: Lecture) -> bool:
+    """이 강의의 예습 퀴즈가 이미 있나 — 웹 문항, 올린 덱, 다 만든 일감 중 하나라도."""
+    key = (lecture.subject, lecture.run_id)
+    return any(db.scalars(query.limit(1)).first() is not None for query in (
+        select(PreItem.item_id).where(PreItem.subject == key[0], PreItem.run_id == key[1]),
+        select(Asset.id).where(Asset.subject == key[0], Asset.run_id == key[1], Asset.kind == "pre_apkg"),
+        select(PrequizJob.id).where(PrequizJob.subject == key[0], PrequizJob.run_id == key[1],
+                                    PrequizJob.kind == "pre", PrequizJob.state == "done"),
+    ))
 
 
 @router.get("/previews")

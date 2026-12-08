@@ -599,9 +599,9 @@ def sync_previews(args, subjects: list[str], runs_dir: Path, api: str) -> set[tu
     되돌린다.** 야간은 스크립트가 `prequeue`를 앞에 세워 막고 있었는데, 그러면
     손으로 `publish`·`done`을 부르는 길이 그대로 열려 있다. 그래서 여기로 옮겼다.
 
-    맞춘 뒤에도 **덱은 옛 대화로 만든 것일 수 있다.** 그 편의 이름을 돌려주면
-    `publish`가 Pre-Quiz만 미룬다(`publish.hold_pre`). 안 그러면 새 링크와 옛
-    문항이 함께 나가서, 학생이 읽고 온 대화와 문항이 어긋난다.
+    맞춘 뒤에도 **덱은 옛 대화로 만든 것일 수 있다.** 2026-12-08부터 그것만으로는 다시 만들지 않는다
+    (docs/changes/2026-12-08-no-auto-remake) — 이미 올라간 문항은 그대로 두고, 강의 패널의 「다시 만들기」가 색을 띤다.
+    돌려주는 것은 사람이 「다시 만들기」를 누른 편이다. `publish`는 새로 만들 때까지 그 편의 Pre-Quiz만 미룬다(`publish.hold_pre`).
 
     실패해도 올리기는 계속 간다 — 예습 링크 하나 때문에 강의록이 밀리면 안 된다.
     """
@@ -625,7 +625,7 @@ def sync_previews(args, subjects: list[str], runs_dir: Path, api: str) -> set[tu
     stale = {(t.link.subject, t.prev_run_id)
              for t in targets if t.state == prequeue.STALE and t.prev_run_id}
     print(f"  예습 링크 {len(targets)}개 · 새로 받은 대화 {len(fetched)}개"
-          + (f" · 덱이 옛 대화로 만들어진 편 {len(stale)}개" if stale else ""))
+          + (f" · 다시 만들라고 누른 편 {len(stale)}개" if stale else ""))
     return stale
 
 
@@ -766,7 +766,8 @@ def report_publish(args) -> int:
 
     for plan in plans:
         if plan.prev_run_id and (plan.subject, plan.prev_run_id) in stale:
-            publish.hold_pre(plan, "예습 링크가 바뀌었다 — 덱은 옛 대화로 만든 것이다")
+            # 2026-12-08부터 STALE은 사람이 「다시 만들기」를 누른 편뿐이다(docs/changes/2026-12-08-no-auto-remake).
+            publish.hold_pre(plan, "다시 만들라고 눌렀다 — 새로 만들 때까지 옛 덱을 다시 올리지 않는다")
 
     held = [p for p in plans if p.blocking]
     print(f"  과목 {len(subjects)}개 · 강의 {len(plans)}편"
