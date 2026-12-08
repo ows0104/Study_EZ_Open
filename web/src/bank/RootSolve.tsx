@@ -322,7 +322,12 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
       }}/>}
     {advancing&&<p className="bank-note" role="status">불러오는 중…</p>}
     {/* 카드 안 형제의 key는 서로 달라야 한다 — 같으면 React가 앞 문항 본문을 지우지 못해 다음 문항 위에 남는다(2026-12-01). */}
-    {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}`}><QuestionBody key={`question:${task.id}`} question={task.question} answer={task.answer} picked={picked}
+    {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}${starShown?' has-star':''}`}>
+      {/* 별표: 문제 카드 안 오른쪽 위, 중요도 바로 아래(2026-12-08-star-in-card 사용자 「문제 박스 안 오른쪽 위에, 중요도 아래쯤」). */}
+      {starShown&&<button type="button" className={`mq-star${starred?' is-on':''}`} aria-pressed={starred} disabled={disabled}
+        title={starred?'별표 떼기':'별표 — 별표한 문제는 오답노트 퀴즈 탭에 보입니다'} onClick={toggleStar}
+        aria-keyshortcuts={ariaKeys(bindings['review.star'])}><span aria-hidden="true">{starred?'★':'☆'}</span> 별표 <Keys keys={bindings['review.star']}/></button>}
+      <QuestionBody key={`question:${task.id}`} question={task.question} answer={task.answer} picked={picked}
       onStimuliReady={ready=>setImageState({taskId:task.id,ready})} photoViewer onPick={pick} disabled={locked}
       showOptions={mcq?true:recall?choices||!!task.answer&&choicesSeen:!hiddenChoices} showChoiceScore={false} markChoices
       recallChoices={mcq?.choices??recall??undefined} choiceCorrectIds={mcq?mcq.correct:recallSet?.correct} choiceHint={!mcq}
@@ -350,10 +355,6 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
     </div>}
     <div className="quiz-bar bank-solve-bar" aria-label="자기평가">
       <button className="quiz-undo" disabled={disabled||advancing||!view.canUndo} onClick={()=>onAction({kind:'undo'})} aria-keyshortcuts={ariaKeys(bindings['review.undo'])}>되돌리기 <Keys keys={bindings['review.undo']}/></button>
-      {/* 별표: 답 보기·평가 단추 바로 왼쪽(족보의 「다음」 왼쪽과 같은 자리). */}
-      {starShown&&<button type="button" className={`quiz-undo mq-star${starred?' is-on':''}`} aria-pressed={starred} disabled={disabled}
-        title={starred?'별표 떼기':'별표 — 별표한 문제는 오답노트 퀴즈 탭에 보입니다'} onClick={toggleStar}
-        aria-keyshortcuts={ariaKeys(bindings['review.star'])}><span aria-hidden="true">{starred?'★':'☆'}</span> 별표 <Keys keys={bindings['review.star']}/></button>}
       {task?.answer?RATINGS.map((rating,i)=><button key={rating} className={`quiz-grade is-${rating.toLowerCase()}`} disabled={locked}
         onClick={()=>rate(rating)} aria-keyshortcuts={ariaKeys(bindings[RATING_ACTIONS[i]])}><span className="quiz-grade-name">{rating}<Keys keys={bindings[RATING_ACTIONS[i]]}/></span></button>):
         hiddenChoices?<button className="quiz-submit" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.reveal'])}>선지 보기 <Keys keys={bindings['review.reveal']}/></button>:
