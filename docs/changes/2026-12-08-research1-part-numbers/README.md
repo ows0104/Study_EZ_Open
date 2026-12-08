@@ -30,4 +30,5 @@
 
 ## 반영 기록
 
-(운영·러너 사본 반영 뒤 적는다.)
+2026-12-08 KST, 사용자 「Yes, apply」 뒤: 운영 DB·러너 사본(`server/local_test_data/studyez.db`) 모두 `was: origin` → 12칸 적용,
+재실행 `changed_events: 0`. 영수증·러너 사본 백업 `runs/_development/2026-12-08-research1-part-numbers/`.
