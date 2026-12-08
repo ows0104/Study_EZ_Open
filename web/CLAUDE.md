@@ -47,6 +47,9 @@ Quiz Bank의 `BankStudy.tsx`는 진입점이고 시작·풀이·문항 표시를
   서버 계산을 바꾸는 스위치(Optional 제외·오늘 학습의 선행 문항)는 그 기능의 계정별 API 값을 `<Toggle>`에 넘긴다. 모양은 `styles/base.css`의 `.toggle`만 쓴다.
   스위치가 아닌 것: 목록에서 여러 개를 고르는 체크, 한 번의 제출에 딸린 확인·양식 값, 문항 내용 편집. 여럿 중 하나를 고르는 보기 선택도 `usePreference`로 계정에 남긴다.
   `tests/toggles.test.cjs`가 `role="switch"`를 직접 그린 화면을 막는다. 설계: `docs/changes/2026-12-08-account-switches/`.
+- **화면 배율(2026-12-08)**: 화면 가로가 1700 CSS px보다 좁은 노트북은 `src/uiScale.ts`가 `<html>`에 zoom을 걸어 1700 화면과 같은 비율로 줄인다.
+  그래서 CSS에서 화면 전체 높이·폭은 `100vh`·`100dvh`·`100vw` 대신 `var(--full-h)`·`var(--full-dh)`·`var(--full-w)`를 쓰고,
+  `getBoundingClientRect`·`clientX` 값을 style 길이(left·top·height·translate)로 넣을 때는 `toCssPx()`로 바꾼다. 설계: `docs/changes/2026-12-08-viewport-scale/`.
 - 버튼·단축키·화면 이름을 바꾸면 `src/notices/GuidePage.tsx`도 확인한다.
 - 예습(Pre-Quiz)·Main-Quiz·족보 풀이의 단축키는 사용자가 바꾼다(2026-12-03). 키를 코드에 직접 비교하지 않고 `src/shortcuts/catalog.ts`의 행동으로 받는다.
   행동을 더하면 그 표에 한 줄(같은 상황·같은 Phase의 기본 키가 겹치면 `tests/shortcuts.test.cjs`가 막는다)과 화면의 갈래를 같이 더한다.

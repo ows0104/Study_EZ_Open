@@ -24,6 +24,12 @@
  * 표면만 바뀌면 섞인 결과가 같이 따라온다. */
 
 :root {
+  /* 화면 전체 배율(uiScale.ts). <html>에 zoom을 걸면 vh·vw 길이도 같이 줄어
+     화면 끝까지 차지 않는다. var(--full-h)·var(--full-dh)·var(--full-w) 대신 아래 셋을 쓴다. */
+  --ui-zoom: 1;
+  --full-h: calc(100vh / var(--ui-zoom));
+  --full-dh: calc(100dvh / var(--ui-zoom));
+  --full-w: calc(100vw / var(--ui-zoom));
   /* 표면은 세 층이다. 바닥 < 카드 < 눌린 것. */
   /* 2026-11 개편: 흰 바탕 + 회색 강조. 회색은 강조색을 빼고 봐도 흐리지 않게 한 단계 진하다. */
   --bg: #ffffff;
@@ -1800,7 +1806,7 @@ button.resource.is-download:hover:not(:disabled)::after {
 /* ------------------------------------------------ 개인정보처리방침 (공개 경로) */
 
 .policy-page {
-  min-height: 100vh;
+  min-height: var(--full-h);
   padding: 28px 20px 72px;
   background: var(--canvas);
 }
@@ -2895,7 +2901,7 @@ button.notice-title:hover:not(:disabled) {
   flex-direction: column;
   gap: 4px;
   min-width: 200px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(var(--full-w) - 32px);
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--r-2);
@@ -3159,8 +3165,8 @@ button.notice-title:hover:not(:disabled) {
 .bank-question-actions [role="status"] { color: var(--ink-3); }
 
 .bank-feedback-dialog {
-  width: min(640px, calc(100vw - 28px));
-  max-height: calc(100dvh - 32px);
+  width: min(640px, calc(var(--full-w) - 28px));
+  max-height: calc(var(--full-dh) - 32px);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 24px;
@@ -3656,7 +3662,7 @@ button.notice-title:hover:not(:disabled) {
 
 /* ───────── 앱 틀: 좌측 메뉴 ───────── */
 
-.app-shell { display: flex; min-height: 100vh; }
+.app-shell { display: flex; min-height: var(--full-h); }
 .app-shell.is-bare { display: block; }
 .app-column { flex: 1; min-width: 0; }
 .app-shell:not(.is-bare) .app-main { margin: 0; max-width: none; padding: 28px 36px 40px; }
@@ -3664,7 +3670,7 @@ button.notice-title:hover:not(:disabled) {
 
 .sidebar {
   --side-w: 236px;
-  position: sticky; top: 0; height: 100vh; width: var(--side-w); flex: none; z-index: 30;
+  position: sticky; top: 0; height: var(--full-h); width: var(--side-w); flex: none; z-index: 30;
   display: flex; flex-direction: column; gap: 4px; padding: 12px 10px;
   background: var(--side); border-right: 1px solid var(--line); transition: width 0.18s ease;
 }

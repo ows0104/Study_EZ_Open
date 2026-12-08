@@ -47,7 +47,7 @@
 .calendar-main {
   display: flex;
   min-width: 0;
-  height: calc(100dvh - 110px);
+  height: calc(var(--full-dh) - 110px);
   gap: 12px;
   flex-direction: column;
 }
@@ -781,7 +781,7 @@
   top: 66px;
   width: var(--panel-w);
   /* 캘린더와 같은 높이 예산을 쓴다. 더 길면 패널 때문에 페이지가 스크롤된다. */
-  max-height: calc(100dvh - 110px);
+  max-height: calc(var(--full-dh) - 110px);
   padding: 16px 18px 22px;
   overflow-y: auto;
   border: 1px solid var(--line);
@@ -2434,9 +2434,9 @@ button.event-panel-note:hover {
 /* ───────── 2026-11-07 사용자 지시 반영 ───────── */
 
 /* 화면 한 장에 들어가게(스크롤 없음). 좌측 메뉴로 바뀌어 위쪽 머리줄(52px)이 없다: 위아래 여백 28+40만 뺀다. */
-.app-shell:not(.is-bare) .calendar-main { height: calc(100dvh - 68px); }
-@media (max-width: 900px) { .app-shell:not(.is-bare) .calendar-main { height: calc(100dvh - 52px); } }
-@media (max-width: 640px) { .app-shell:not(.is-bare) .calendar-main { height: calc(100dvh - 97px); } }
+.app-shell:not(.is-bare) .calendar-main { height: calc(var(--full-dh) - 68px); }
+@media (max-width: 900px) { .app-shell:not(.is-bare) .calendar-main { height: calc(var(--full-dh) - 52px); } }
+@media (max-width: 640px) { .app-shell:not(.is-bare) .calendar-main { height: calc(var(--full-dh) - 97px); } }
 .week-calendar, .month-calendar { --row-min: 40px; }
 
 /* 머리: 「감염과 면역 1차 1주차 D-13」 한 줄 + 오른쪽 끝 「오늘」 */

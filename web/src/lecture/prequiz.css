@@ -4,7 +4,7 @@
 
 .prequiz-page { max-width: 1100px; margin: 0 auto; }
 .prequiz-learning { display: flex; flex-direction: column; text-align: left; }
-.prequiz-learning.quiz { min-height: calc(100vh - 68px); text-align: left; }
+.prequiz-learning.quiz { min-height: calc(var(--full-h) - 68px); text-align: left; }
 
 /* 머리줄 */
 .pq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
@@ -105,9 +105,9 @@
 .pq-done .prequiz-review-report { position: absolute; top: 18px; right: 20px; height: 28px; padding: 0 11px; font-size: 12px; }
 .pq-done .prequiz-review-card h4 { padding-right: 90px; }
 
-@media (max-width: 900px) { .prequiz-learning.quiz { min-height: calc(100vh - 52px); } }
+@media (max-width: 900px) { .prequiz-learning.quiz { min-height: calc(var(--full-h) - 52px); } }
 @media (max-width: 640px) {
-  .prequiz-learning.quiz { min-height: calc(100vh - 100px); }
+  .prequiz-learning.quiz { min-height: calc(var(--full-h) - 100px); }
   .pq-head { align-items: flex-start; }
   .pq-title { font-size: 14px; }
   .pq-progress { flex-wrap: wrap; gap: 8px 12px; }
