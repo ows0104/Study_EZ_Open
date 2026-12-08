@@ -24,9 +24,14 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pi
   // 그림 서명 주소가 만료되면 새 주소로(2026-12-01-jokbo-resume). 오답노트처럼 context가 없으면 받은 주소 그대로.
   const fix = useFigureFix();
   const x = item.explanation;
+  // 선지 없는 서술·계산 문항은 「주관식」(2026-12-08). 채점은 안 하지만 답안지 답이 없는 게 아니다 —
+  // 답은 answerText, 없으면 해설 첫 줄(「답안지 답: …」 또는 「답안지에 답이 없다.」)이 말한다.
+  const subjective = item.choices.length === 0 && item.answerStatus === "missing";
   const word = verdict === "correct" ? "맞음" : verdict === "wrong" ? "틀림"
+    : subjective && (revealed || verdict === "ungraded") ? "주관식"
     : verdict === "ungraded" || (revealed && item.answerStatus === "missing") ? "답안지에 답 없음" : null;
   const key = item.answerStatus === "all-correct" ? "전원 정답"
+    : subjective ? (item.answerText ? `답안지 답 ${item.answerText}` : "")
     : item.answerStatus === "missing" ? (x?.proposedAnswers?.length ? `추정 ${x.proposedAnswers.join(", ")}` : "")
     : `정답 ${item.answers.join(item.answerMode === "all_of" ? " + " : " 또는 ")}`;
   return (

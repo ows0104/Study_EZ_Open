@@ -7,7 +7,8 @@
 (`explanation`)은 우리가 만든 것이다. 해설이 답안지 답에 의문을 달아도 `answers`를
 바꾸지 않는다 — `explanation.answerCheck = "doubt"`와 `caution`으로 드러낸다.
 답안지에 답이 없는 문항은 `answerStatus = "missing"`이고 채점하지 않는다. 해설이
-추정한 답은 `explanation.proposedAnswers`에만 둔다.
+추정한 답은 `explanation.proposedAnswers`에만 둔다. 선지 없는 주관식(서술·계산)도
+`missing`이고, 답안지 답 글이 있으면 `answerText`에 둔다(2026-12-08).
 
 표준 라이브러리만 쓴다. DB·서버·모델 호출에 의존하지 않는다.
 """
@@ -104,6 +105,10 @@ def _validate_item(item: Any, where: str) -> None:
     _need(status in ANSWER_STATUSES, where, "answerStatus")
     _need(status == answer_status(answers, mode, all_correct), where,
           f"answerStatus {status}가 answers·answerMode·allCorrect와 다름")
+    # 주관식(선지 없는 서술·계산)의 답안지 답 글. 채점하지 않으니 answerStatus는 missing 그대로다.
+    text = item.get("answerText")
+    _need(text is None or (isinstance(text, str) and text.strip() != "" and n == 0 and status == "missing"),
+          where, "answerText는 선지 없는 채점 제외 문항의 비지 않은 글")
     _need(item.get("verification") in VERIFICATIONS, where, "verification")
     if item.get("originalAnswers") is not None:
         # 정답표를 고쳤으면 원래 답과 근거가 함께 남아야 한다.
