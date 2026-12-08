@@ -41,6 +41,12 @@ Quiz Bank의 `BankStudy.tsx`는 진입점이고 시작·풀이·문항 표시를
 - 학습 현황의 기본 블록은 한국 시간의 시간표·마지막 시험 종료를 기준으로 `src/bank/studyBlocks.ts`에서 고른다. 퀴즈 준비 여부는 전환 조건이 아니다. 토요일은 이전 금요일의 주, 일요일은 다음 월요일의 주다(2026-11-01 사용자 재확인). 같은 기본 블록 안의 수동 선택은 유지하고 기본 블록이 바뀌면 자동 전환한다.
 - 학생이 보는 이름은 **예습 퀴즈 · 복습 퀴즈 · 족보 퀴즈**다(2026-12-06). 코드·주소·API의 Pre-Quiz·Main-Quiz는 그대로 두고,
   학생 화면의 글에만 이 이름을 쓴다. 진척 숫자는 학습률 하나를 앞에 두고 나머지는 「자세히」·「더 보기」 뒤에 둔다.
+- **스위치(2026-12-08 사용자 지시, 앞으로 만드는 모든 스위치에 적용)**: 켜짐/꺼짐은 전부 공용 `<Toggle>`(`src/Toggle.tsx`) 하나로 그리고, 값은 계정마다 저장한다.
+  체크박스·눌린 모양 버튼·자체 스위치로 따로 만들지 않고, `useState`만 쓰거나 localStorage에 직접 저장하지 않는다.
+  화면이 정하는 값은 `useFlagPreference("studyez:<화면>-<이름>")`(`src/preferences.ts` — 서버 `/api/me/preferences`에 계정별 저장, 이 브라우저에는 사본)로 받는다.
+  서버 계산을 바꾸는 스위치(Optional 제외·오늘 학습의 선행 문항)는 그 기능의 계정별 API 값을 `<Toggle>`에 넘긴다. 모양은 `styles/base.css`의 `.toggle`만 쓴다.
+  스위치가 아닌 것: 목록에서 여러 개를 고르는 체크, 한 번의 제출에 딸린 확인·양식 값, 문항 내용 편집. 여럿 중 하나를 고르는 보기 선택도 `usePreference`로 계정에 남긴다.
+  `tests/toggles.test.cjs`가 `role="switch"`를 직접 그린 화면을 막는다. 설계: `docs/changes/2026-12-08-account-switches/`.
 - 버튼·단축키·화면 이름을 바꾸면 `src/notices/GuidePage.tsx`도 확인한다.
 - 예습(Pre-Quiz)·Main-Quiz·족보 풀이의 단축키는 사용자가 바꾼다(2026-12-03). 키를 코드에 직접 비교하지 않고 `src/shortcuts/catalog.ts`의 행동으로 받는다.
   행동을 더하면 그 표에 한 줄(같은 상황·같은 Phase의 기본 키가 겹치면 `tests/shortcuts.test.cjs`가 막는다)과 화면의 갈래를 같이 더한다.

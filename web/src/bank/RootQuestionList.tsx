@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
+import { useFlagPreference } from '../preferences';
+import { Toggle } from '../Toggle';
 import { bankHref, lectureHref } from '../links';
 import type { BankTier } from '../types/bank';
 import type { RootListPage, RootListRow, RootQuestionDetail, RootQuestionList } from '../types/rootLearning';
@@ -37,8 +39,8 @@ function QuestionList({subject,runId}:{subject:string;runId:string}) {
   const [search,setSearch] = useState('');
   const [format,setFormat] = useState('all');
   const [tier,setTier] = useState('all');
-  const [mineOnly,setMineOnly] = useState(false);
-  const [hideAnswers,setHideAnswers] = useState(false);
+  const [mineOnly,setMineOnly] = useFlagPreference('studyez:questions-mine-only');
+  const [hideAnswers,setHideAnswers] = useFlagPreference('studyez:questions-hide-answers');
   useEffect(() => {
     const controller = new AbortController();
     setError('');
@@ -83,8 +85,8 @@ function QuestionList({subject,runId}:{subject:string;runId:string}) {
             <option value="all">전체</option>{formats.map(f => <option key={f} value={f}>{FORMATS[f]??f}</option>)}</select></label>
           <label>중요도 <select value={tier} onChange={e => setTier(e.target.value)}>
             <option value="all">전체</option>{TIER_ORDER.slice(0,-1).map(t => <option key={t} value={t}>{TIERS[t]} 이상</option>)}</select></label>
-          <label><input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)}/>내가 고친 문항만</label>
-          <label><input type="checkbox" checked={hideAnswers} onChange={e => setHideAnswers(e.target.checked)}/>정답 가리기</label>
+          <Toggle checked={mineOnly} onChange={setMineOnly}>내가 고친 문항만</Toggle>
+          <Toggle checked={hideAnswers} onChange={setHideAnswers}>정답 가리기</Toggle>
           <span role="status">{rows.length} / {list.questions.length}문항</span>
         </div>
         <div className="catalog-cards">

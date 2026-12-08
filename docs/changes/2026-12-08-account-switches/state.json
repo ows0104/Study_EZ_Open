@@ -1,0 +1,46 @@
+{
+  "id": "2026-12-08-account-switches",
+  "title": "모든 스위치를 공용 토글로·값은 계정별 저장",
+  "area": "site",
+  "created_at": "2026-12-08T04:41:56.521395+00:00",
+  "required_checks": [
+    "web",
+    "server"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-12-08T04:43:46.902154+00:00",
+      "evidence": "사용자(2026-12-08 채팅): 「미열람 문항 먼저 보기/자세히 보기 등등 모든 스위치의 값이 저장이 안 되는 경우가 많은 거 같아. 그냥 웹사이트의 모든 스위치는 전부 토글로 만들고 개인별로 값을 저장해줘. 앞으로 만드는 다른 모든 스위치에도 적용해달라고 지시사항을 남겨줘.」",
+      "scope": "server: user_preferences 표 모델·GET/PATCH /api/me/preferences·테스트·경로 계약. web: preferences.ts 서버 저장, 새 Toggle.tsx, 스위치가 있는 화면의 마크업·CSS, 검사. docs: web/CLAUDE.md 규칙·deployment.md·usage-actions.md·map.md·create_table.py. 운영 표 생성과 master 병합은 별도 확인",
+      "evidence_version": 2,
+      "source_hash": "577f4d10ee89d079efc415876c8a026891ab55e13bd3cf6cfa2ec2e2870d6b09",
+      "plan_hash": "47b717c883a0e23a342840112aa777ee5492c73b124e541bbe11a82fce971339",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "release_hash": "eb00ef6ee5cff2c068fd8feef68afc645c4f325d055883dffd5ec50041c47a6a"
+    }
+  },
+  "checks": [],
+  "review": null,
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-08T04:44:02.561293+00:00"
+}
