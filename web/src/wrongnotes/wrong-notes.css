@@ -91,7 +91,7 @@
 .wn-evidence-body{margin-top:10px}
 
 /* 처음 X를 누를 때 한 번 뜨는 알림. */
-.wn-dialog{width:min(360px,calc(100vw - 40px));padding:22px 22px 18px;border:0;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-3)}
+.wn-dialog{width:min(360px,calc(var(--full-w) - 40px));padding:22px 22px 18px;border:0;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-3)}
 .wn-dialog::backdrop{background:rgb(16 18 29 / 38%)}
 .wn-dialog h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
 .wn-dialog div{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
@@ -100,7 +100,7 @@
 
 @media (max-width:640px){
   .main-quiz-learning.wn .wn-source button{height:48px;font-size:15px}.wn-source button b{font-size:18px}
-  .wn-menu{width:min(320px,calc(100vw - 32px))}
+  .wn-menu{width:min(320px,calc(var(--full-w) - 32px))}
   .wn-head-actions{width:100%}.wn-head-actions>*{flex:1 1 auto;justify-content:center}
   .wn .jokbo-star-label{display:none}
 }

@@ -3,6 +3,7 @@ import type { RootMapData, RootSummary } from '../types/rootLearning';
 import { useFlagPreference } from '../preferences';
 import { Toggle } from '../Toggle';
 import { ancestors, buildTree, contentRelations, lanes, lanesPerRow, questionsOf, STATUS_LABEL, type Status, type TreeNode } from './rootMapTree';
+import { toCssPx } from "../uiScale";
 
 /*
  * 개념 지도 — 가지 보기(2026-11-09).
@@ -162,7 +163,7 @@ export function RootMap({map,summary,title='강의 전체',onBack,backTo='questi
   // The frame fills what is left of the window below it; re-fit whenever the frame or the map changes size.
   useLayoutEffect(()=>{
     const place=()=>{const f=frame.current;if(!f)return;
-      setFrameH(Math.max(MIN_FRAME,Math.floor(innerHeight-(f.getBoundingClientRect().top+scrollY))));};
+      setFrameH(Math.max(MIN_FRAME,Math.floor(toCssPx(innerHeight-(f.getBoundingClientRect().top+scrollY)))));};
     place();addEventListener('resize',place);return()=>removeEventListener('resize',place);
   },[]);
   useEffect(()=>{
@@ -199,7 +200,7 @@ export function RootMap({map,summary,title='강의 전체',onBack,backTo='questi
   useEffect(()=>{
     const el=stage.current;if(!el||narrow)return;
     const wheel=(e:WheelEvent)=>{e.preventDefault();const r=el.getBoundingClientRect();
-      zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0018)),e.clientX-r.left,e.clientY-r.top);};
+      zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0018)),toCssPx(e.clientX-r.left),toCssPx(e.clientY-r.top));};
     el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[narrow]);
@@ -213,11 +214,11 @@ export function RootMap({map,summary,title='강의 전체',onBack,backTo='questi
     const d=drag.current;if(!d.pointers.has(e.pointerId))return;
     d.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(d.pinch&&d.pointers.size===2){const [a,b]=[...d.pointers.values()],r=stage.current!.getBoundingClientRect();
-      zoomAt(d.pinch.k*Math.hypot(a.x-b.x,a.y-b.y)/d.pinch.d/viewRef.current.k,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);d.moved=99;return;}
+      zoomAt(d.pinch.k*Math.hypot(a.x-b.x,a.y-b.y)/d.pinch.d/viewRef.current.k,toCssPx((a.x+b.x)/2-r.left),toCssPx((a.y+b.y)/2-r.top));d.moved=99;return;}
     if(!d.start||!d.origin)return;
     const dx=e.clientX-d.origin.x,dy=e.clientY-d.origin.y;d.moved=Math.max(d.moved,Math.hypot(dx,dy));
     if(d.moved>4){if(!stage.current!.hasPointerCapture(e.pointerId))stage.current!.setPointerCapture(e.pointerId);
-      moved.current=true;cancelAnimationFrame(anim.current);setView({...d.start,x:d.start.x+dx,y:d.start.y+dy});}
+      moved.current=true;cancelAnimationFrame(anim.current);setView({...d.start,x:d.start.x+toCssPx(dx),y:d.start.y+toCssPx(dy)});}
   }
   function pointerUp(e:ReactPointerEvent){const d=drag.current;d.pointers.delete(e.pointerId);if(!d.pointers.size){d.start=undefined;d.pinch=undefined;}}
   useEffect(()=>{

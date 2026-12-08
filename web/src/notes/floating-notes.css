@@ -12,7 +12,7 @@
 
 .notes-layout.note-float {
   position: fixed; right: 20px; bottom: 80px; z-index: 60;
-  width: min(440px, calc(100vw - 40px)); height: min(640px, calc(100dvh - 110px)); min-height: 0;
+  width: min(440px, calc(var(--full-w) - 40px)); height: min(640px, calc(var(--full-dh) - 110px)); min-height: 0;
   display: flex; flex-direction: column;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-3); overflow: hidden;
 }
@@ -36,7 +36,7 @@
 
 /* 풀이 화면 아래의 답·평가 줄(.quiz-bar, .pq-dock, 화면 아래 16px)을 가리지 않게 그 위로 올린다. */
 body:has(.quiz-bar, .pq-dock) .note-fab { bottom: 104px; }
-body:has(.quiz-bar, .pq-dock) .notes-layout.note-float { bottom: 164px; height: min(640px, calc(100dvh - 194px)); }
+body:has(.quiz-bar, .pq-dock) .notes-layout.note-float { bottom: 164px; height: min(640px, calc(var(--full-dh) - 194px)); }
 
 /* 창은 좁다: 편집기 여백과 제목 크기를 줄인다(블록 손잡이 자리 52px는 남긴다). */
 .notes-layout.note-float .nb-editor { padding: 18px 18px 120px 56px; }
