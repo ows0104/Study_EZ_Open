@@ -108,3 +108,76 @@ export function dayLabel(dateKey: string): string {
   const date = new Date(`${dateKey}T12:00:00`);
   return `${date.getMonth() + 1}월 ${date.getDate()}일 ${WEEKDAYS[date.getDay()]}요일`;
 }
+
+/* ───────── 플래너형 「오늘」(2026-12-08-today-planner) ───────── */
+
+export type PlanGroupId = "pre" | "review" | "jokbo" | "need";
+/** 묶음 순서와 이름. 날짜 말(내일·오늘)은 붙이지 않는다(사용자 2026-12-08). */
+export const PLAN_GROUPS: { id: PlanGroupId; title: string }[] = [
+  { id: "pre", title: "예습" }, { id: "review", title: "복습퀴즈" }, { id: "jokbo", title: "미열람 족보" }, { id: "need", title: "복습 필요" },
+];
+
+/** 강의 한 줄. `count`·`unit`은 오른쪽 숫자 배지와 단위, `to`는 줄을 누르면 가는 곳(풀던 자리에서 이어진다). */
+export type PlanItem = { id: string; group: PlanGroupId; title: string; professor: string; count: string; unit: string; to: string; done: boolean };
+
+/** 학습률이 이 값보다 낮으면 빨강(강의 목록 `rateBand`의 첫 구간)이고 「복습 필요」에 뜬다. */
+export const NEED_RATE = 25;
+
+export type JokboCount = { sameItems: number; sameSeen?: number };
+export type JokboLecture = { key: string; eventKey?: string; title: string; date: string; professor?: string };
+
+/**
+ * 「미열람 족보」 줄. 오늘 전에 수업한 강의 중 **올해 같은 교수가 낸 문제**에 안 본 것이 남은 강의만 뜬다.
+ * 다른 교수 족보는 안 풀어도 뜨지 않는다(사용자 2026-12-08). 숫자는 같은 교수 문제 중 안 본 수.
+ */
+export function jokboRows(lectures: JokboLecture[], summaries: Map<string, JokboCount>, todayKey: string, href: (eventId: string) => string): PlanItem[] {
+  const rows: PlanItem[] = [];
+  const seen = new Set<string>();
+  for (const lecture of lectures) {
+    if (!lecture.eventKey || lecture.date >= todayKey) continue;
+    const eventId = lecture.eventKey.slice("event:".length);
+    const summary = summaries.get(eventId);
+    if (!summary || seen.has(eventId)) continue;
+    seen.add(eventId);
+    const left = summary.sameItems - Math.min(summary.sameItems, summary.sameSeen ?? 0);
+    if (left <= 0) continue;
+    rows.push({ id: `jokbo:${eventId}`, group: "jokbo", title: lecture.title, professor: lecture.professor ?? "",
+      count: String(left), unit: "문제", to: href(eventId), done: false });
+  }
+  return rows;
+}
+
+export type NeedLecture = ReviewLecture & { professor?: string };
+
+/** 「복습 필요」 줄. 학습률이 빨강인 열린 강의. 오늘 복습퀴즈에 이미 있는 강의(`skip`)는 같은 일을 두 번 적지 않는다. */
+export function needRows(lectures: NeedLecture[], rates: Map<string, number | null>, skip: Set<string>, href: (lecture: NeedLecture) => string): PlanItem[] {
+  const rows: PlanItem[] = [];
+  for (const lecture of lectures) {
+    if (!lecture.mainQuiz || skip.has(lecture.key)) continue;
+    const rate = rates.get(lecture.key);
+    if (rate === null || rate === undefined || rate >= NEED_RATE) continue;
+    rows.push({ id: `need:${lecture.key}`, group: "need", title: lecture.title, professor: lecture.professor ?? "",
+      count: `${Math.round(rate)}%`, unit: "학습률", to: href(lecture), done: false });
+  }
+  return rows;
+}
+
+/**
+ * 오늘 한 번이라도 떴던 줄을 기억해 끝난 줄을 취소선으로 남긴다. 서버는 「남은 일」만 알려 주고 끝낸 일은 목록에서 사라지기 때문이다.
+ * `saved`는 오늘 지금까지 뜬 줄(처음 본 모습), `pending`은 지금 남은 줄, `ready`는 값을 다 받은 묶음.
+ * 값을 못 받은 묶음은 그리지 않는다 — 불러오는 동안 남은 줄이 끝난 것처럼 보이면 안 된다.
+ */
+export function mergeDay(saved: PlanItem[], pending: PlanItem[], ready: Set<PlanGroupId>): { items: PlanItem[]; save: PlanItem[] } {
+  const now = new Map(pending.map(item => [item.id, item]));
+  const known = new Set(saved.map(item => item.id));
+  const save = [...saved, ...pending.filter(item => !known.has(item.id))];
+  const items = save.filter(item => ready.has(item.group)).map(item => now.get(item.id) ?? { ...item, done: true });
+  return { items, save };
+}
+
+/** 계정 설정 키에 쓸 짧은 이름. 강의 키에는 한글·빗금이 있어 그대로는 키가 못 된다. */
+export function planHash(id: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i += 1) { h ^= id.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}

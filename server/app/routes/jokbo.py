@@ -122,10 +122,21 @@ def jokbo_summaries(payload: SummariesIn, user: CurrentUser = Depends(require_ap
     storage_or_503()
     with ThreadPoolExecutor(max_workers=8) as pool:
         stored = list(pool.map(_load_cached, ids))
+    shown = [doc for doc in stored if doc is not None and (doc.get("audience") == "all" or user.manages)]
+    # 「오늘」의 미열람 족보(2026-12-08-today-planner): 같은 교수 문제 중 이 사람이 한 번이라도 푼 수.
+    same = {doc["doc"]["lecture"]["eventId"]: {i for s in doc["doc"]["sections"] if s["kind"] == "same" for i in s["itemIds"]}
+            for doc in shown}
+    seen: dict[str, int] = {}
+    if same:
+        rows = db.execute(select(JokboMark.event_id, JokboMark.item_id).where(
+            JokboMark.user_id == user.id, JokboMark.event_id.in_(list(same)), JokboMark.answered_at.is_not(None)))
+        for event_id, item_id in rows:
+            if item_id in same.get(event_id, ()):
+                seen[event_id] = seen.get(event_id, 0) + 1
     out = []
-    for doc in stored:
-        if doc is not None and (doc.get("audience") == "all" or user.manages):
-            out.append(summary_of(doc))
+    for doc in shown:
+        summary = summary_of(doc)
+        out.append({**summary, "sameSeen": seen.get(summary["eventId"], 0)})
     return {"summaries": out}
 
 

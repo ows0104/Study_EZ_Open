@@ -1,71 +1,95 @@
-/* 「오늘」(2026-12-06-today-home). 글 읽는 폭 하나, 한 줄에 단추 하나. */
-.today-page { max-width: 760px; }
-.today-exam { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 600; }
-.today-exam b { margin-left: 6px; color: var(--exam); font-size: 20px; font-variant-numeric: tabular-nums; }
+/* 「오늘」: 플래너형 할 일 목록(2026-12-08-today-planner).
+   흰 바탕 · 얇은 구분선 · 작은 네모 체크 칸 · 작은 숫자 배지 · 오른쪽 화살표. 그 밖의 장식은 두지 않는다.
+   색은 묶음마다 하나(예습 주황 · 복습퀴즈 파랑 · 미열람 족보 초록 · 복습 필요 빨강)를 체크 칸과 숫자 배지에만 쓴다. */
+.today-page { max-width: 680px; padding: 8px 4px 0; }
 
-.today-flow {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 8px; padding: 10px 12px;
-  border-radius: var(--r-2); background: var(--surface-2); color: var(--ink-3); font-size: 13px;
+.today-head { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; }
+.today-head h1 { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.today-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 46px; height: 46px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--r-2); font-size: 30px; font-weight: 500; font-variant-numeric: tabular-nums;
 }
-.today-flow span { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 600; }
-.today-flow i { font-style: normal; }
-.today-flow small { margin-left: 4px; font-size: 13px; }
-.today-flow-close { margin-left: auto; min-height: 26px; padding: 0 6px; }
+.today-exam { margin: 0 0 0 auto; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.today-exam b { margin-left: 6px; color: var(--exam); font-variant-numeric: tabular-nums; }
 
-.today-alldone { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--accent-ink); font-weight: 600; }
+.today-list, .today-subs { margin: 0; padding: 0; list-style: none; }
+.today-list { border-top: 1px solid var(--line); }
+.today-task { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.today-task.is-pre { --tone: var(--accent2); }
+.today-task.is-review { --tone: var(--accent); }
+.today-task.is-jokbo { --tone: var(--ok); }
+.today-task.is-need { --tone: var(--exam); }
 
-.today-step { margin-top: 26px; }
-.today-step h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; font-size: 16px; font-weight: 700; }
-.today-step h2 small { color: var(--ink-3); font-size: 13px; font-weight: 500; }
-.today-step-number {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px;
-  border-radius: 50%; background: var(--surface-3); color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums;
+/* 체크 칸: 작고 얇은 네모. 끝나면 묶음 색으로 찬다. 누르는 것이 아니라 기록에서 온다. */
+.today-box {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 15px; height: 15px;
+  border: 1.5px solid color-mix(in srgb, var(--tone) 55%, var(--surface)); border-radius: 3px; background: var(--surface); color: transparent;
 }
-.today-rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.today-row {
-  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
-  border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface);
-}
-.today-row.is-next { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.today-row-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.today-row-text b { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
-.today-row-text b small { margin-left: 8px; color: var(--ink-3); font-size: 13px; font-weight: 500; white-space: nowrap; }
-.today-row-text span { color: var(--ink-3); font-size: 13px; }
-.today-row-actions { display: flex; flex: none; gap: 6px; }
-.today-row-text a { color: var(--accent-ink); }
-.today-row.is-done { border-color: var(--line-soft); background: transparent; }
-.today-row.is-done .today-row-text b { color: var(--ink-3); font-weight: 500; }
-.today-row-check { display: inline-flex; flex: none; color: var(--accent-ink); }
-.today-row-state { flex: none; color: var(--ink-3); font-size: 13px; }
+.today-box svg { width: 10px; height: 10px; stroke-width: 2.6; }
+.today-task.is-done > .today-task-row .today-box, .today-sub.is-done > .today-box { border-color: var(--tone); background: var(--tone); color: var(--on-accent); }
 
-/* 줄의 단추. 다음 할 일 하나만 채운다. */
-.today-go {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 34px; padding: 0 14px;
-  border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface);
-  color: var(--ink-2); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+.today-task-row { display: flex; align-items: center; gap: 12px; padding: 0 12px 0 20px; }
+.today-task-toggle {
+  display: flex; align-items: center; justify-content: flex-start; gap: 14px; flex: 1; min-width: 0; min-height: 26px; padding: 0;
+  border: 0; background: transparent; color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
 }
-.today-go:hover { border-color: var(--line-strong); background: var(--surface-2); color: var(--ink); }
-.today-go.is-next, .today-go.is-next:hover { border-color: transparent; background: var(--accent); color: var(--on-accent); }
-.today-go.is-next:hover { background: var(--accent-ink); }
+.today-page button.today-task-toggle:hover { background: transparent; }
+.today-chevron { display: inline-flex; flex: none; width: 14px; color: var(--ink-2); transition: transform .15s; }
+.today-chevron.is-open { transform: rotate(90deg); }
 
-.today-empty { padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r-2); color: var(--ink-3); font-size: 13px; }
-.today-note { margin: 8px 0 0; color: var(--ink-3); font-size: 13px; }
-
-.today-foot {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
-  margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px;
+/* 강의: 한 단 들이고 조금 작게. 숫자·단위·화살표는 모든 줄이 같은 세로줄에 선다. */
+.today-subs { margin-top: 8px; padding-left: 49px; }
+.today-sub { display: flex; align-items: center; gap: 12px; min-height: 34px; padding-right: 12px; }
+.today-sub-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 34px; color: inherit; text-decoration: none; }
+.today-sub .today-title { color: var(--ink); font-size: 13.5px; overflow-wrap: anywhere; }
+.today-sub-link:hover .today-title { color: var(--accent-ink); }
+.today-prof { flex: 1; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.today-num { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--ink-2); font-size: 11px; font-weight: 700; }
+.today-num b {
+  display: inline-block; min-width: 18px; padding: 1px 6px; border-radius: 3px;
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface)); color: color-mix(in srgb, var(--tone) 72%, var(--ink));
+  font-size: 11px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
 }
-.today-foot a { color: var(--accent-ink); text-decoration: none; }
-.today-foot b { color: var(--ink); }
-.today-foot button { min-height: 26px; padding: 0 6px; color: var(--accent-ink); }
+.today-num i { width: 40px; font-style: normal; }
+
+/* 완료: 취소선. 왼쪽에서 오른쪽으로 그어진다. */
+.today-title { background: linear-gradient(currentColor, currentColor) no-repeat 0 52% / 0 1px; transition: background-size .3s ease-out, color .2s; }
+.today-sub.is-done .today-title, .today-task.is-done > .today-task-row .today-title { background-size: 100% 1px; color: var(--ink-3); }
+.today-sub.is-done .today-sub-link:hover .today-title { color: var(--ink-3); }
+.today-sub.is-done .today-prof, .today-sub.is-done .today-num { opacity: .55; }
+.today-sub.is-done .today-num b { background: var(--surface-3); color: var(--ink-3); }
+
+/* 빼기: 줄에 올렸을 때만 보인다(터치 화면에서는 늘 보인다). */
+.today-remove {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; min-height: 0; padding: 0;
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--ink-3); opacity: 0; cursor: pointer;
+}
+.today-remove svg { width: 12px; height: 12px; }
+.today-task-row:hover > .today-remove, .today-sub:hover > .today-remove, .today-remove:focus-visible { opacity: 1; }
+.today-remove:hover { background: var(--surface-3); color: var(--ink); }
+@media (hover: none) { .today-remove { opacity: 1; } }
+
+/* 뺀 계획: 목록 아래 한 줄. 펼치면 다시 넣을 수 있다. */
+.today-removed { padding: 10px 0; }
+.today-removed-head {
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 30px; padding: 0 12px 0 20px;
+  border: 0; background: transparent; color: var(--ink-3); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.today-page button.today-removed-head:hover { background: transparent; color: var(--ink-2); }
+.today-removed-head b { padding: 1px 6px; border-radius: 3px; background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.today-removed-head .today-chevron { margin-left: auto; color: var(--ink-3); }
+.today-removed ul { margin: 4px 0 0; padding: 0 12px 0 49px; list-style: none; }
+.today-removed li { display: flex; align-items: center; gap: 12px; min-height: 34px; }
+.today-removed li .today-title { color: var(--ink-3); font-size: 13.5px; }
+.today-restore { flex: none; min-height: 24px; padding: 0 10px; font-size: 11.5px; font-weight: 600; }
 
 @media (max-width: 560px) {
-  .today-row { flex-wrap: wrap; }
-  .today-row-text { flex-basis: calc(100% - 40px); }
-  .today-go { width: 100%; }
-  .today-row-text b small { display: block; margin: 2px 0 0; }
-  .today-row-actions { width: 100%; }
-  .today-row-actions .today-go { flex: 1; width: auto; }
-  .today-row.is-done { flex-wrap: nowrap; }
-  .today-row.is-done .today-row-text { flex-basis: 0; }
+  .today-head { gap: 12px; flex-wrap: wrap; }
+  .today-head h1 { font-size: 30px; }
+  .today-count { min-width: 38px; height: 38px; font-size: 22px; }
+  .today-task-row { padding: 0 6px 0 4px; }
+  .today-subs, .today-removed ul { padding-left: 33px; }
+  .today-sub { padding-right: 6px; }
+  .today-sub-link { flex-wrap: wrap; gap: 2px 10px; padding: 5px 0; }
+  .today-sub .today-title { flex-basis: 100%; }
 }
