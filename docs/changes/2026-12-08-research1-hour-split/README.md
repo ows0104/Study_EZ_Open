@@ -56,4 +56,12 @@
 
 ## 반영 기록
 
-(운영·러너 사본 반영 뒤 적는다.)
+2026-12-08 KST, 사용자 「Yes, apply」 뒤:
+
+- 운영 DB: `was: origin` → 19칸 적용(새 6 · 바뀐 13), 붙인 강의 0. 재실행 `changed_events: 0`, `was: target`.
+- 러너 사본 `server/local_test_data/studyez.db`(러너 설치본 `.runtime/main-quiz-*`이 같은 파일): 같은 결과.
+  반영 전 백업 `runs/_development/2026-12-08-research1-hour-split/runner-copy-before.db`.
+- 영수증 `runs/_development/2026-12-08-research1-hour-split/production.json`·`runner-copy.json`.
+- 메인 폴더의 살아 있는 `runs/_pairs/의학연구 1.json`·`runs/_materials/의학연구 1/pins.json`을 이 판으로 바꿨다.
+
+반영 시점에 통계-1·2(12-08 오후)의 뒤 시간 필기는 아직 안 올라왔다. 올라오면 서버가 새 뒤 칸에 바로 붙인다.
