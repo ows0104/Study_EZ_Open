@@ -2,13 +2,25 @@
    흰 바탕 · 얇은 구분선 · 작은 네모 체크 칸 · 작은 숫자 배지 · 오른쪽 화살표. 그 밖의 장식은 두지 않는다.
    색은 묶음마다 하나(예습 주황 · 복습퀴즈 파랑 · 미열람 족보 초록 · 복습 필요 빨강)를 체크 칸과 숫자 배지에만 쓴다. */
 .today-page { max-width: 680px; padding: 8px 4px 0; }
+/* 밀린 일이 있으면 2단: 왼쪽 오늘 할 일, 오른쪽 밀린 할 일(2026-12-09). 밀린 단을 접으면 머리 한 줄만 남는다. */
+.today-page.has-late { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 56px; max-width: 1400px; align-items: start; }
+.today-col { min-width: 0; }
 
-.today-head { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; }
-.today-head h1 { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.today-head { display: flex; align-items: center; gap: 18px; min-height: 46px; margin-bottom: 26px; }
+.today-head h1, .today-head h2 { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
 .today-count {
   display: inline-flex; align-items: center; justify-content: center; min-width: 46px; height: 46px; padding: 0 10px;
   border: 1px solid var(--line); border-radius: var(--r-2); font-size: 30px; font-weight: 500; font-variant-numeric: tabular-nums;
 }
+/* 밀린 할 일 머리: 오늘보다 조용하게. 머리 전체가 접기 단추다. */
+.today-page button.today-late-head {
+  justify-content: flex-start; width: 100%; padding: 0 12px 0 0; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer;
+}
+.today-page button.today-late-head:hover { background: transparent; color: var(--ink); }
+.today-late-head h2 { font-size: 26px; font-weight: 650; }
+.today-late-head .today-count { min-width: 34px; height: 34px; font-size: 20px; }
+.today-late-head .today-chevron { margin-left: auto; }
+.today-col.is-late.is-closed .today-late-head { margin-bottom: 0; }
 .today-exam { margin: 0 0 0 auto; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .today-exam b { margin-left: 6px; color: var(--exam); font-variant-numeric: tabular-nums; }
 
@@ -87,7 +99,11 @@ button.today-chevron.is-link { min-height: 0; padding: 0; border: 0; background:
 .today-removed li .today-title { color: var(--ink-3); font-size: 13.5px; }
 .today-restore { flex: none; min-height: 24px; padding: 0 10px; font-size: 11.5px; font-weight: 600; }
 
+@media (max-width: 1100px) {
+  .today-page.has-late { grid-template-columns: minmax(0, 1fr); gap: 36px 0; max-width: 680px; }
+}
 @media (max-width: 560px) {
+  .today-late-head h2 { font-size: 22px; }
   .today-head { gap: 12px; flex-wrap: wrap; }
   .today-head h1 { font-size: 30px; }
   .today-count { min-width: 38px; height: 38px; font-size: 22px; }

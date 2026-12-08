@@ -24,7 +24,7 @@ const rows: Row[] = scene === "new" ? [
   { offset: 5, start: "09:00", title: "의학연구 1 시험", detail: "", professor: "", category: "exam" },
 ] : [
   { offset: -2, start: "09:00", title: "의학연구 1 1", detail: "연구설계-1: 사례군연구, 단면연구", professor: "이동욱", main: true, due: scene === "done" ? 0 : 21, jokbo: true, rate: 62, jokboSeen: scene === "done" ? 3 : 0 },
-  { offset: -2, start: "10:00", title: "의학연구 1 2", detail: "연구설계-2: 환자대조군 연구", professor: "이동욱", main: true, due: scene === "done" ? 0 : 14, jokbo: true, rate: 48, jokboSeen: 3 },
+  { offset: -2, start: "10:00", title: "의학연구 1 2", detail: "연구설계-2: 환자대조군 연구", professor: "이동욱", main: true, fresh: scene === "done" ? 0 : 22, due: scene === "done" ? 0 : 14, jokbo: true, rate: 48, jokboSeen: 3 },  // 지난 수업의 새 카드: 밀린 복습
   { offset: -1, start: "09:00", title: "의학연구 1 3", detail: "연구설계-3: 코호트연구", professor: "박수경", main: true, due: 0, jokbo: true, rate: scene === "done" ? 55 : 18, jokboSeen: scene === "done" ? 3 : 1 },
   { offset: 0, start: "09:00", title: "의학연구 1 4", detail: "통계강의-3: 카이제곱 및 피셔정확성검정, McNemar", professor: "민경복", main: true, fresh: scene === "done" ? 0 : 34, due: 0 },
   { offset: 0, start: "10:00", title: "의학연구 1 5", detail: "통계강의-4: 로짓회귀분석 및 반복측정 자료분석", professor: "한서경", main: true, fresh: scene === "done" ? 0 : 28, due: scene === "done" ? 0 : 5 },

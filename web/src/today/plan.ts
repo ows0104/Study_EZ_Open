@@ -118,7 +118,12 @@ export const PLAN_GROUPS: { id: PlanGroupId; title: string }[] = [
 ];
 
 /** 강의 한 줄. `count`·`unit`은 오른쪽 숫자 배지와 단위, `to`는 줄을 누르면 가는 곳(풀던 자리에서 이어진다). */
-export type PlanItem = { id: string; group: PlanGroupId; title: string; professor: string; count: string; unit: string; to: string; done: boolean };
+export type PlanItem = { id: string; group: PlanGroupId; title: string; professor: string; count: string; unit: string; to: string; done: boolean
+  /** 밀린 일(2026-12-09): 오른쪽 「밀린 할 일」 단에 선다. 복습퀴즈는 지난 수업인데 새 카드가 남은 강의, 미열람 족보·복습 필요는 전부. */
+  late?: boolean };
+
+/** 지난 수업인데 아직 안 본 새 카드가 남았으면 밀린 복습이다. 오늘 수업의 새 카드와 복습 날짜가 된 카드만 남은 강의는 오늘 일이다. */
+export const isLateReview = (row: { date: string; fresh: number }, todayKey: string) => row.fresh > 0 && row.date < todayKey;
 
 /** 학습률이 이 값보다 낮으면 빨강(강의 목록 `rateBand`의 첫 구간)이고 「복습 필요」에 뜬다. */
 export const NEED_RATE = 25;
