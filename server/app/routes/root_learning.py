@@ -1301,8 +1301,15 @@ def mix_overview(subject: str, run_id: str, user: CurrentUser = Depends(require_
     when = now()
     configured, classes, tiers, _ = mix_inputs(db, row, user, when)
     sessions = mix_sessions(db, row, user, when, configured)
+    from app.root_learning import wrong_notes
+    wrong = dict.fromkeys(policy.TIERS, 0)
+    for entry in wrong_notes.entries(row.document, content.events_for(db, row.subject, row.run_id, user.id), when, configured):
+        if not entry['removed'] and entry['task_id'] in classes:
+            wrong[tiers.get(entry['task_id'], 'Core')] += 1
     # closed: 오늘 다 푼 모아풀기 회차. 새로고침 전에 끝낸 강의도 마침 화면에 결과로 남긴다(#219 e198b5c8와 같은 뜻).
     return {'revision': row.revision, 'title': row.document['title'], 'counts': mix.counts(classes, tiers),
+            # wrong: 중요도마다 지금 오답노트에 있는 과제 수(2026-12-08-wrong-notes-redesign, 오답 풀기 시작 화면).
+            'wrong': wrong,
             # focus: 이 강의에 저장한 오늘 학습 중요도. 시작 화면의 강의별 기본값이다(2026-11-27-mix-lane-focus). 고른 적 없으면 null.
             'focus': content.saved_focus(db, row.subject, row.run_id, user.id),
             # phases: 복습 대상·미열람·복습 주기 이전 묶음(2026-11-19-mix-urgency-order). 옛 회차는 없다.

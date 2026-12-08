@@ -1,0 +1,114 @@
+/* 오답노트 개편(docs/changes/2026-12-08-wrong-notes-redesign). 족보·퀴즈 두 탭이 같이 쓴다.
+   색·반경·그림자는 사이트 토큰만 쓴다. 카드 본문은 jokbo.css(족보)·base.css(퀴즈 문항)의 것 그대로다. */
+
+.main-quiz-learning.wn .wn-head{margin-bottom:0;align-items:center}
+.wn-head-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.main-quiz-learning.wn .wn-solve{min-height:42px;padding:0 18px;font-size:14.5px;text-decoration:none}
+.main-quiz-learning.wn .jokbo-star-link{min-height:0;height:42px;padding:0 16px;color:var(--ink);font-size:14px;font-weight:600}
+.jokbo-star-link b{font-variant-numeric:tabular-nums}
+
+/* 출처 스위치: 같은 폭·같은 높이. 고르지 않은 쪽도 이름과 수가 같은 크기로 보인다. */
+.wn-source{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:16px 0 0;border-radius:14px;background:var(--surface-2)}
+.main-quiz-learning.wn .wn-source button{display:flex;align-items:center;justify-content:center;gap:10px;height:54px;min-height:0;padding:0 16px;line-height:1;
+  border:0;border-radius:10px;background:none;color:var(--ink-2);font:inherit;font-size:16px;font-weight:600;cursor:pointer;opacity:1}
+.wn-source button b{font-size:21px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.main-quiz-learning.wn .wn-source button:hover{background:color-mix(in srgb,var(--surface) 55%,transparent)}
+.main-quiz-learning.wn .wn-source button[aria-checked="true"]{background:var(--surface);color:var(--ink);font-weight:700;box-shadow:var(--shadow-1),0 0 0 1px var(--line)}
+
+/* 조작 한 줄. 스크롤해도 위에 붙는다. */
+.wn-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:10px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.wn-pick-wrap{position:relative}
+.main-quiz-learning.wn .wn-pick,.main-quiz-learning.wn .wn-chip,.main-quiz-learning.wn .wn-all{display:inline-flex;align-items:center;gap:7px;height:34px;min-height:0;padding:0 13px;
+  border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;opacity:1}
+.main-quiz-learning.wn .wn-pick{max-width:300px;color:var(--ink)}
+.wn-pick>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wn-pick svg{width:14px;height:14px;flex:none;color:var(--ink-3)}
+.wn-pick b,.wn-chip b{font-weight:700;font-variant-numeric:tabular-nums}
+.wn-pick b{color:var(--ink-3)}
+.main-quiz-learning.wn .wn-pick.is-set{border-color:var(--ink);box-shadow:inset 0 0 0 .5px var(--ink)}
+.wn-chip.is-star>span{color:var(--line-strong);font-size:14px;line-height:1}
+.main-quiz-learning.wn .wn-chip.is-star[aria-pressed="true"]{border-color:#d9a400;color:var(--ink);background:color-mix(in srgb,#d9a400 8%,var(--surface))}
+.wn-chip.is-star[aria-pressed="true"]>span{color:#d9a400}
+.main-quiz-learning.wn .wn-all{margin-left:auto}
+.main-quiz-learning.wn .wn-all[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:700}
+/* 객관식 스위치: 풀이 화면의 것과 같은 설정(quizMode). */
+.main-quiz-learning.wn .wn-switch{display:inline-flex;align-items:center;gap:7px;height:34px;min-height:0;padding:0 6px;border:0;background:none;color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;opacity:1}
+.wn-switch i{position:relative;width:28px;height:16px;border-radius:8px;background:var(--line-strong);transition:background .15s}
+.wn-switch i::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--surface);transition:transform .15s}
+.wn-switch[aria-checked="true"]{color:var(--ink)}
+.wn-switch[aria-checked="true"] i{background:var(--accent)}
+.wn-switch[aria-checked="true"] i::after{transform:translateX(12px)}
+
+.wn-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:6;width:320px;max-height:360px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-3)}
+.main-quiz-learning.wn .wn-menu button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:0;height:36px;padding:0 10px;border:0;border-radius:8px;background:none;
+  color:var(--ink-2);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;opacity:1}
+.main-quiz-learning.wn .wn-menu button:hover{background:var(--hover)}
+.wn-menu button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wn-menu button b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-3)}
+.wn-menu button i{position:relative;flex:none;width:16px;height:16px;border-radius:5px;border:1.5px solid var(--chip-line);background:var(--surface)}
+.wn-menu button[aria-checked="true"] i,.wn-menu button[aria-checked="mixed"] i{border-color:var(--ink);background:var(--ink)}
+.wn-menu button[aria-checked="true"] i::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid var(--bg);border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+.wn-menu button[aria-checked="mixed"] i::after{content:"";position:absolute;left:3px;right:3px;top:5.5px;height:2px;border-radius:1px;background:var(--bg)}
+.main-quiz-learning.wn .wn-menu button[aria-checked="true"]{color:var(--ink)}
+.main-quiz-learning.wn .wn-menu button.is-all{font-weight:700;color:var(--ink)}
+.wn-menu hr{margin:6px 4px;border:0;border-top:1px solid var(--line-soft)}
+
+/* 강의 묶음 */
+.wn-group{margin-top:22px}
+.wn-group-head{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.main-quiz-learning.wn .wn-group-head button{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex:1;min-width:0;min-height:0;height:36px;margin-left:-6px;padding:0 6px;border:0;border-radius:8px;background:none;
+  color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:left;cursor:pointer;opacity:1}
+.main-quiz-learning.wn .wn-group-head button:hover{background:var(--hover)}
+.wn-group-head button svg{width:14px;height:14px;flex:none;color:var(--ink-3);transition:transform .12s}
+.wn-group-head button[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.wn-group-head button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wn-group-head button b{font-size:13px;font-weight:600;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.wn-group.is-shut{margin-top:6px}
+.wn-group.is-shut .wn-group-head{margin-bottom:0}
+.wn-note-line{margin:22px 0 0;font-size:13.5px;color:var(--ink-3)}
+
+/* 카드: 왼쪽 띠는 별표만 색을 가진다. 머리줄 오른쪽 끝에 별표 + X. */
+.wn .jokbo-note{border-left-color:var(--line-strong)}
+.wn .jokbo-note.is-starred{border-left-color:#d9a400}
+.main-quiz-learning.wn .jokbo-star{min-height:0;opacity:1}
+.main-quiz-learning.wn .wn-x{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;min-height:0;margin:-6px -8px -6px auto;padding:0;
+  border:0;border-radius:8px;background:none;color:var(--ink-3);cursor:pointer;opacity:1}
+.main-quiz-learning.wn .jokbo-star+.wn-x{margin-left:4px}
+.main-quiz-learning.wn .wn-x:hover{background:var(--hover);color:var(--ink)}
+.wn-x svg{width:16px;height:16px}
+.main-quiz-learning.wn .wn-undo{min-height:0;height:26px;margin:-4px 0 -4px auto;padding:0 11px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);
+  color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;opacity:1}
+.wn-tier{padding:2px 9px;border-radius:999px;border:1px solid var(--line-strong);font-size:12px;font-weight:600;color:var(--ink-2)}
+/* 뺀 카드는 한 줄로 접힌다 — 자리는 남고 조용해진다. */
+.wn .jokbo-note.is-gone{padding-top:14px;padding-bottom:14px}
+.wn .jokbo-note.is-gone .jokbo-meta{margin-bottom:6px}
+.wn-gone-stem{margin:0;font-size:14.5px;line-height:1.5;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wn-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px dashed var(--line)}
+.wn-foot .quiz-submit{min-height:34px}
+.wn .jokbo-note .quiz-stem{margin:0}
+.wn .jokbo-note .bank-options{margin-top:20px}
+
+/* 근거 슬라이드: 답을 연 뒤에도 접혀 있다. 펼 때 불러온다. */
+.wn-evidence{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+.wn-evidence>summary{display:inline-flex;align-items:center;gap:6px;height:30px;margin-left:-6px;padding:0 8px 0 6px;border-radius:8px;list-style:none;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink-2)}
+.wn-evidence>summary::-webkit-details-marker{display:none}
+.wn-evidence>summary:hover{background:var(--hover);color:var(--ink)}
+.wn-evidence>summary svg{width:14px;height:14px;color:var(--ink-3);transform:rotate(-90deg);transition:transform .12s}
+.wn-evidence[open]>summary svg{transform:none}
+.wn-evidence>summary b{font-weight:600;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.wn-evidence-body{margin-top:10px}
+
+/* 처음 X를 누를 때 한 번 뜨는 알림. */
+.wn-dialog{width:min(360px,calc(100vw - 40px));padding:22px 22px 18px;border:0;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-3)}
+.wn-dialog::backdrop{background:rgb(16 18 29 / 38%)}
+.wn-dialog h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.wn-dialog div{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.wn-dialog button{min-height:0;height:36px;padding:0 16px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.wn-dialog button.is-go{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+
+@media (max-width:640px){
+  .main-quiz-learning.wn .wn-source button{height:48px;font-size:15px}.wn-source button b{font-size:18px}
+  .wn-menu{width:min(320px,calc(100vw - 32px))}
+  .wn-head-actions{width:100%}.wn-head-actions>*{flex:1 1 auto;justify-content:center}
+  .wn .jokbo-star-label{display:none}
+}

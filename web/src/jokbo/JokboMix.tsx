@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { Icon } from "../shell/icons";
-import type { JokboItem, JokboItemNote, JokboMark, JokboResponse } from "../types/jokbo";
+import type { JokboItem, JokboItemNote, JokboMark, JokboNotes, JokboResponse } from "../types/jokbo";
 import { jokboMixHref, readJokboMix } from "../bank/mixLinks";
 import { useNoteLecture } from "../notes/noteLecture";
 import { noteKeys, useItemNotes } from "./itemNotes";
-import { useMarkWriter } from "./marks";
+import { shownBand, useMarkWriter } from "./marks";
 import { JokboSolve, lectureTitle, ResumeButton, type RunProgress } from "./JokboPage";
 import { useRunHistory } from "./runHistory";
 import { FigureProvider, useFreshFigures } from "./figures";
-import { dropRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, saveRun, STAR_RUN, syncRun, toSaved, type Restored } from "./resume";
+import { dropRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, saveRun, STAR_RUN, syncRun, toSaved, WRONG_RUN, type Restored } from "./resume";
 import "./runSync";
 import { professorsOf, type JokboScope } from "./selection";
 import { canSame, laneItems, mixKey, shuffle, splitKey, spread, tagItems, type MixOrder } from "./mixOrder";
@@ -30,6 +30,10 @@ import "./jokbo.css";
  *
  * 별표만 모아풀기(2026-12-03-jokbo-memo-star, `?starred=1`): 강의를 고르지 않는다. 별표가 붙은 문항의 강의를 모두 받아
  * 별표 문항만 낸다(교수 범위는 고르지 않는다). 판은 강의 모아풀기와 따로 저장하고(`STAR_RUN`), 회독으로 세지 않는다.
+ *
+ * 오답 풀기(2026-12-08-wrong-notes-redesign, `?wrong=1`): 오답노트의 「퀴즈로 풀기」가 연다. 오답노트에 있는 문항만 내고,
+ * 오답노트에서 고른 강의(`e=`)·별표만(`starred=1`)이 그대로 넘어온다. 교수 범위·강의별·순서는 보통 모아풀기처럼 고른다.
+ * 판은 따로 저장하고(`WRONG_RUN`) 회독으로 세지 않는다.
  */
 
 type Lane = { eventId: string; data?: JokboResponse; error?: string };
@@ -37,6 +41,7 @@ type Lane = { eventId: string; data?: JokboResponse; error?: string };
 export function JokboMixPage() {
   const [search] = useSearchParams();
   const eventIds = useMemo(() => readJokboMix(search), [search]);
+  if (search.get("wrong") === "1") return <WrongMix eventIds={eventIds} starOnly={search.get("starred") === "1"} />;
   if (search.get("starred") === "1") return <StarredMix />;
   return <Mix key={eventIds.join(",")} eventIds={eventIds} />;
 }
@@ -59,8 +64,32 @@ function StarredMix() {
   return <Mix eventIds={eventIds} only={only} />;
 }
 
-function Mix({ eventIds, only }: { eventIds: string[]; only?: Set<string> }) {
-  const runKey = only ? STAR_RUN : MIX_RUN;
+/** 오답노트 문항을 읽어 그 강의들로 연다. `wanted`가 있으면 그 강의만. */
+function WrongMix({ eventIds: wanted, starOnly }: { eventIds: string[]; starOnly: boolean }) {
+  const [entries, setEntries] = useState<JokboNotes["items"] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    api<JokboNotes>("/api/jokbo/wrong-notes")
+      .then(got => { if (alive) setEntries(got.items.filter(e => shownBand(e.mark.band) !== null)); })
+      .catch((cause: unknown) => { if (alive) setError((cause as Error).message); });
+    return () => { alive = false; };
+  }, []);
+  const kept = useMemo(() => (entries ?? []).filter(e => !wanted.length || wanted.includes(e.lecture.eventId)), [entries, wanted]);
+  const eventIds = useMemo(() => [...new Set(kept.map(e => e.lecture.eventId))], [kept]);
+  const only = useMemo(() => new Set(kept.map(e => mixKey(e.lecture.eventId, e.item.id))), [kept]);
+  if (error) return <main className="main-quiz-learning jokbo-learning"><p className="notice is-error">{error}</p></main>;
+  if (!entries) return <main className="main-quiz-learning jokbo-learning"><p className="event-panel-loading">불러오는 중…</p></main>;
+  return <Mix key={eventIds.join(",")} eventIds={eventIds} only={only} wrong starOnly={starOnly} />;
+}
+
+function Mix({ eventIds, only, wrong = false, starOnly = false }: {
+  eventIds: string[]; only?: Set<string>;
+  /** 오답 풀기: `only`가 오답노트 문항이고, 교수 범위·별표만을 그 안에서 고른다. */
+  wrong?: boolean; starOnly?: boolean;
+}) {
+  const runKey = wrong ? WRONG_RUN : only ? STAR_RUN : MIX_RUN;
+  const [starsOnly, setStarsOnly] = useState(starOnly);
   const navigate = useNavigate();
   const [lanes, setLanes] = useState<Lane[]>(() => eventIds.map(eventId => ({ eventId })));
   const [loading, setLoading] = useState(true);
@@ -87,7 +116,7 @@ function Mix({ eventIds, only }: { eventIds: string[]; only?: Set<string> }) {
     api<JokboResponse>(`/api/jokbo/events/${encodeURIComponent(id)}`).then(got => got.doc).catch(() => null)))
     .then(docs => docs.flatMap(d => d?.items ?? [])), [eventIds]));
 
-  const name = only ? "별표 모아풀기" : "족보 모아풀기";
+  const name = wrong ? "족보 오답 풀기" : only ? "별표 모아풀기" : "족보 모아풀기";
   useEffect(() => { document.title = `${name} · Study_EZ`; }, [name]);
   const [solving, setSolving] = useState<string | null>(null);
   // 플로팅 노트의 「＋강의명」: 지금 푸는 문항의 강의(강의 하나 족보·복습 퀴즈와 같게).
@@ -115,12 +144,15 @@ function Mix({ eventIds, only }: { eventIds: string[]; only?: Set<string> }) {
   const live = lanes.filter((l): l is Lane & { data: JokboResponse } => Boolean(l.data));
   // 같은 교수 문항이 없는 강의도 「같은 교수만」이면 0문항이다(다른 교수 문항으로 채우지 않는다).
   // 고른 강의 어디에도 같은 교수 문항이 없을 때만 처음부터 「다른 교수까지」.
-  const fallback: JokboScope = live.some(l => canSame(l.data.doc)) ? "same" : "more";
+  // 오답 풀기는 처음부터 오답 전부(「다른 교수까지」)다.
+  const fallback: JokboScope = !wrong && live.some(l => canSame(l.data.doc)) ? "same" : "more";
   const scopeOf = (l: Lane & { data: JokboResponse }): JokboScope => scopes[l.eventId] ?? fallback;
   // 2026-11-24 「5시간 안에 푼 문제 빼기」 제거(사용자 지시): 고른 범위 전부를 낸다.
-  const itemsOf = (l: Lane & { data: JokboResponse }, scope = scopeOf(l)) => (only
-    ? l.data.doc.items.filter(it => noteKeys(it).some(id => only.has(mixKey(l.eventId, id))))
-    : laneItems(l.data.doc, scope));
+  const inOnly = (l: Lane, it: JokboItem) => noteKeys(it).some(id => only?.has(mixKey(l.eventId, id)));
+  const isStarred = (l: Lane, it: JokboItem) => noteKeys(it).some(id => notes.stars[mixKey(l.eventId, id)]);
+  const itemsOf = (l: Lane & { data: JokboResponse }, scope = scopeOf(l), stars = starsOnly) => (wrong
+    ? laneItems(l.data.doc, scope).filter(it => inOnly(l, it) && (!stars || isStarred(l, it)))
+    : only ? l.data.doc.items.filter(it => inOnly(l, it)) : laneItems(l.data.doc, scope));
   const total = live.reduce((n, l) => n + itemsOf(l).length, 0);
   const choosable = live.filter(l => canSame(l.data.doc));
   const sameOn = live.filter(l => scopeOf(l) === "same").length;
@@ -214,12 +246,12 @@ function Mix({ eventIds, only }: { eventIds: string[]; only?: Set<string> }) {
           </p>
           <h1>{name} · {eventIds.length}개 강의</h1>
         </div></header>
-        {!eventIds.length ? (only
+        {!eventIds.length ? (wrong ? <p className="notice">비어 있음</p> : only
           ? <p className="notice">별표한 문제가 없습니다. 족보를 풀다가 <kbd>`</kbd> 또는 <kbd>~</kbd>(숫자 1 왼쪽 키)를 누르면 그 문제에 별표가 붙습니다.</p>
           : <p className="notice">고른 강의가 없습니다. <Link to="/study">강의 목록</Link>에서 강의를 체크하세요.</p>) : <>
           <section className="mq-today mq-mix-options jokbo-scope" aria-label="족보 모아풀기 시작">
             <div className="mq-today-text">
-              {only ? null : <div className="mq-mix-tiers">
+              {only && !wrong ? null : <div className="mq-mix-tiers">
                 <div className="mq-focus" role="group" aria-label="교수">
                   {chip("same", "같은 교수만", live.reduce((n, l) => n + itemsOf(l, "same").length, 0), state("same"),
                     loading || !choosable.length, () => setEverywhere("same"))}
@@ -229,6 +261,9 @@ function Mix({ eventIds, only }: { eventIds: string[]; only?: Set<string> }) {
                 <button type="button" className="mq-mix-expand" aria-expanded={perLecture} aria-controls="jokbo-mix-lectures"
                   disabled={!live.length} onClick={() => setPerLecture(v => !v)}>강의별<Icon.chevronDown /></button>
               </div>}
+              {wrong ? <div className="mq-mix-checks">
+                <label><input type="checkbox" checked={starsOnly} onChange={e => setStarsOnly(e.target.checked)} />별표만</label>
+              </div> : null}
               <div className="mq-mix-modes">
                 <div className="mq-mode" role="radiogroup" aria-label="문항 순서">
                   {([["spread", "모아풀기"], ["shuffle", "섞어풀기"]] as [MixOrder, string][]).map(([value, label]) =>
@@ -251,7 +286,7 @@ function Mix({ eventIds, only }: { eventIds: string[]; only?: Set<string> }) {
               return <li key={l.eventId} className={l.error || !n ? "is-off" : undefined}>
                 <span className="mq-mix-title">{doc ? lectureTitle(doc) : l.eventId}</span>
                 <span className="mq-mix-count">{loading ? "…" : l.error ?? `${count(n)}문항`}</span>
-                {!only && perLecture && l.data && doc ? <div className="mq-focus mq-mix-lane-tiers" role="group" aria-label={`${lectureTitle(doc)} 교수`}>
+                {(!only || wrong) && perLecture && l.data && doc ? <div className="mq-focus mq-mix-lane-tiers" role="group" aria-label={`${lectureTitle(doc)} 교수`}>
                   {(["same", "more"] as JokboScope[]).map(scope => {
                     const lane = l as Lane & { data: JokboResponse };
                     return chip(scope, scope === "same" ? "같은 교수만" : "다른 교수까지",
