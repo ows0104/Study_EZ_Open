@@ -13,7 +13,9 @@ import { MyLinkEditor } from "./MyLinkEditor";
 import { notePreviewAction } from "../usage";
 
 /** 올해 강의록으로 복습한다. 예습 대화와 문제은행에서 독립된 개인 대화다. */
-export function ReviewAction({ lecture, detail, base, onError, trailing, open, state, next, setup = true, compact = false, toolsOnly = false }: {
+export function ReviewAction({ lecture, detail, base, onError, trailing, open, state, next, setup = true, compact = false, toolsOnly = false, sub = true }: {
+  /** 강의 패널에서 복습 퀴즈 바로 뒤일 때 그 번호를 같이 쓴다(칸 순서는 설정에서 바뀐다, calendar/panelOrder.ts). */
+  sub?: boolean;
   /** 참이면 단계 줄 없이 대화 도구만 그린다 — 강의 패널의 「더 보기」 안. */
   toolsOnly?: boolean;
   /** 강의 패널의 단계 꼴. 퀴즈 단추와 글자 링크만 늘 보이고 대화 만들기·설정은 접힌다(`PreviewAction`과 같다). */
@@ -126,7 +128,7 @@ export function ReviewAction({ lecture, detail, base, onError, trailing, open, s
     /* 강의 패널의 마지막 단계 — 「어려우면 복습 대화도 추가」(2026-12-06 사용자의 학습 순서). 만드는 데 브리지가 필요한
        단계는 여기뿐이라 설치 안내도 여기 선다. */
     return (
-      <PanelGroup tone="review" title="복습 대화" step sub state={state} next={next}>
+      <PanelGroup tone="review" title="복습 대화" step sub={sub} state={state} next={next}>
         <div className="step-row">{control}</div>
         {/* 편집칸과 브리지 설치 안내는 줄 아래에 폭 전체로. */}
         <div className="step-extras">{extras}</div>

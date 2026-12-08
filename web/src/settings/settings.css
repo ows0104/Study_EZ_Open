@@ -1,0 +1,144 @@
+/* 설정(2026-12-08-settings-hub). 분류 제목 아래 낮은 줄 — 이름 왼쪽, 고르는 것 오른쪽(클로드 설정 꼴).
+   차례: 일반 · 사이드바 · 강의 패널 · 단축키 · 색 조합 · 계정. 회색 부연 문구는 두지 않는다. */
+
+/* 줄은 읽기 좋은 폭, 단축키 자판만 넓게. */
+.settings-page { max-width: 760px; }
+.set-group { margin-top: 28px; }
+.set-group h2 { margin: 0 0 4px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.set-sub { margin: 12px 0 0; padding-bottom: 2px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 44px; padding: 5px 0; border-bottom: 1px solid var(--line);
+}
+.set-label { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 500; color: var(--ink); }
+.set-value { font-size: 14px; color: var(--ink-2); }
+.set-controls { display: flex; align-items: center; gap: 10px; }
+.set-error { margin: 6px 0 0; font-size: 13px; color: var(--bad); }
+.set-button {
+  min-height: 0; height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.set-button:hover:not(:disabled) { background: var(--hover); }
+.set-button:disabled { opacity: 0.45; cursor: default; }
+
+/* 순서를 바꾸는 줄(사이드바 메뉴·강의 패널 칸). 왼쪽 손잡이로 끌고, 오른쪽 핀으로 고정한다. */
+.set-list { position: relative; }
+.set-row.is-order { min-height: 40px; padding: 2px 0; }
+.set-row.is-off .set-label { color: var(--ink-3); }
+.set-block, .set-list > .set-row { background: var(--surface); }
+.set-block.is-dragging, .set-row.is-dragging { box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); border-radius: 8px; }
+.set-children { padding-left: 30px; }
+.set-grip {
+  display: inline-grid; place-items: center; flex: none; width: 24px; height: 28px; min-height: 0; margin-left: -4px; padding: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: grab; touch-action: none;
+}
+.set-grip svg { width: 16px; height: 16px; }
+.set-grip:hover { background: var(--hover); color: var(--ink-2); }
+.set-grip:active { cursor: grabbing; }
+.set-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.set-icon { display: inline-grid; place-items: center; color: var(--ink-2); }
+.set-icon svg { width: 16px; height: 16px; }
+.set-pin {
+  display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; min-height: 0; padding: 0;
+  border: 0; border-radius: 8px; background: none; color: var(--ink-3); cursor: pointer;
+}
+.set-pin svg { width: 14px; height: 14px; transform: rotate(45deg); }
+.set-pin:hover { background: var(--hover); color: var(--ink-2); }
+.set-pin.is-on { color: var(--ink); }
+.set-pin:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.settings-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.settings-head h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
+.settings-back {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; min-height: 0; padding: 0 12px 0 8px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.settings-back svg { width: 15px; height: 15px; }
+.settings-reset { margin-left: auto; }
+.settings-back:hover { background: var(--hover); }
+
+/* 나란한 고르기 단추(시작 화면·단축키 상황·면). */
+.seg { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 9px; background: var(--surface-3); }
+.seg button {
+  min-height: 0; height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: none;
+  color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+
+/* 색 조합: 두 색 견본만. 이름은 마우스를 올리면. */
+.swatches { display: flex; gap: 8px; }
+.swatch {
+  display: grid; grid-template-columns: 1fr 1fr; width: 26px; height: 26px; min-height: 0; padding: 0;
+  border: 0; border-radius: 50%; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1px var(--line);
+}
+.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+
+.cohort-picker-row { display: flex; align-items: center; gap: 8px; }
+
+/* ── 단축키 자판 */
+.kb-note { margin: 12px 0 0; font-size: 13px; color: var(--ink-2); }
+.kb-note.is-error { color: var(--bad); }
+
+.kb {
+  margin-top: 14px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2, var(--surface-3));
+}
+.kb-block { display: flex; flex-direction: column; gap: 4px; }
+.kb-row { display: flex; gap: 4px; }
+.kb-key {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px;
+  flex-basis: 0; min-width: 0; height: 50px; min-height: 0; padding: 4px 5px;
+  border: 1px solid var(--line-strong); border-bottom-width: 3px; border-radius: 7px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: default; overflow: hidden;
+}
+.kb-key.is-gap { visibility: hidden; border: 0; }
+.kb-key.is-off { background: transparent; color: var(--ink-3); }
+.kb-key:disabled { opacity: 1; }
+.kb-cap { font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.kb-use {
+  max-width: 100%; font-size: 10.5px; font-weight: 600; line-height: 1.2; color: var(--accent-ink);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere;
+}
+.kb-key.is-bound { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); cursor: pointer; }
+.kb-key.is-focus { box-shadow: 0 0 0 2px var(--accent); }
+.kb.is-capturing .kb-key:not(.is-off):not(.is-gap) { cursor: pointer; }
+.kb.is-capturing .kb-key:not(.is-off):not(.is-gap):hover { border-color: var(--accent); }
+
+.kb-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 8px 24px; margin-top: 18px; }
+.kb-group h3 { margin: 0; padding: 6px 0 4px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.kb-group ul { margin: 0; padding: 0; list-style: none; }
+.kb-action { padding: 1px 6px; border-radius: 8px; }
+.kb-action + .kb-action { border-top: 1px solid var(--line); border-radius: 0; }
+.kb-action.is-selected, .kb-action.is-taking { background: var(--accent-soft); border-radius: 8px; }
+.kb-action.is-clash { box-shadow: inset 0 0 0 2px var(--bad); border-radius: 8px; }
+.kb-action-main { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+.kb-action-name {
+  min-height: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px;
+  text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.kb-action-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+.kb-chip { display: inline-flex; align-items: center; border-radius: 6px; }
+.kb-chip-key, .kb-chip-x {
+  min-height: 0; padding: 2px 3px; border: 1px solid transparent; border-radius: 6px; background: none;
+  color: var(--ink); font: inherit; font-size: 12px; cursor: pointer;
+}
+.kb-chip-key:hover:not(:disabled) { border-color: var(--accent); }
+.kb-chip-x { padding: 2px 4px; color: var(--ink-3); }
+.kb-chip-x:hover:not(:disabled) { color: var(--bad); }
+.kb-chip.is-taking .kb-chip-key { border-color: var(--accent); background: var(--surface); }
+.kb-wait { padding: 0 4px; color: var(--accent-ink); font-weight: 600; }
+.kb-empty { display: inline-block; min-width: 34px; padding: 1px 6px; border: 1px dashed var(--line-strong); border-radius: 4px; color: var(--ink-3); }
+.kb-actions kbd {
+  display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px;
+  border-radius: 4px; color: var(--ink); background: var(--surface); font-family: inherit; font-size: 12px; text-align: center;
+}
+.kb-default { min-height: 0; padding: 3px 8px; font-size: 12px; }
+.kb-clash { display: flex; align-items: center; gap: 8px; padding: 2px 0 8px; font-size: 13px; color: var(--ink); }
+.kb-clash > span { flex: 1; }
+
+@media (max-width: 720px) {
+  .kb-actions { grid-template-columns: 1fr; }
+}

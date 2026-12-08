@@ -136,6 +136,8 @@ function subscribe(listener: () => void) {
   void loadPreferences();
   return () => { listeners.delete(listener); };
 }
+/** 값이 바뀌면(누름·서버 값 도착·다른 탭) 부른다. 여러 키를 한꺼번에 읽는 화면(settings/orderPrefs.ts)이 쓴다. */
+export const subscribePreferences = subscribe;
 
 if (typeof window !== "undefined") {
   // 다른 탭에서 누른 값.

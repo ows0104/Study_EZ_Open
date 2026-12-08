@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BankFormat } from '../types/bank';
+import { useSettingsOpen } from '../settings/layer';
 import { useFlagPreference } from '../preferences';
 
 /**
@@ -22,7 +23,7 @@ export const useTimerOn = () => useFlagPreference(KEY, true, 'on', 'off');
 
 /**
  * `phase`(문항·단계)가 바뀌거나 타이머를 다시 켜면 처음부터 센다.
- * 꺼짐·일시정지·`running=false`·브라우저 탭 숨김 동안에는 흐르지 않는다.
+ * 꺼짐·일시정지·`running=false`·브라우저 탭 숨김·설정이 떠 있는 동안에는 흐르지 않는다.
  * 0초에 `onExpire`를 단계마다 한 번만 부른다.
  */
 export function useQuizTimer({ phase, seconds, enabled, running, onExpire }: {
@@ -47,7 +48,8 @@ export function useQuizTimer({ phase, seconds, enabled, running, onExpire }: {
     setPaused(false); setLeftMs(seconds * 1000);
   }, [phase, enabled, seconds]);
 
-  const flowing = !!phase && enabled && running && !paused && !hidden;
+  const settingsOpen = useSettingsOpen();
+  const flowing = !!phase && enabled && running && !paused && !hidden && !settingsOpen;
   useEffect(() => {
     if (!flowing) return;
     const from = Date.now() - used.current;

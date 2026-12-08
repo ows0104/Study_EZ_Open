@@ -13,7 +13,8 @@ import { Toggle } from '../Toggle';
 import { RootOrder } from './RootOrder';
 import { useLectureNameHidden } from './lectureNameHidden';
 import { ariaKeys, keyToken, matchAction } from '../shortcuts/catalog';
-import { Keys, ShortcutDialog } from '../shortcuts/ShortcutDialog';
+import { Keys } from '../shortcuts/ShortcutDialog';
+import { useOpenSettings } from '../settings/layer';
 import { useShortcuts } from '../shortcuts/store';
 
 const PdfSlides = lazy(() => import('./RootPdfSlides').then(m => ({default:m.RootPdfSlides})));
@@ -76,7 +77,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   const [mineMode,setMineMode]=useState<MineMode|null>(null);
   const [memoEditing,setMemoEditing]=useState(false);
   // 단축키 지정 창(2026-12-03 custom-shortcuts): 열려 있는 동안 타이머를 멈춘다.
-  const [keysOpen,setKeysOpen]=useState(false);
+  const openSettings=useOpenSettings();
   const {bindings}=useShortcuts();
   const mineQuestion=!!task?.question.personalAdded;
   const mineTools=!!(mineBase&&view.mineEnabled&&task);
@@ -191,7 +192,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   const timer=useQuizTimer({
     phase:task&&!view.finished?`${task.id}:${task.answer?'answer':'question'}`:null,
     seconds:task?.answer?ANSWER_SECONDS:questionSeconds(mcq&&task?.question.format!=='ox'?'mcq':task?.question.format??'basic'),
-    enabled:timerOn,running:!locked&&!editing&&!mineMode&&!memoEditing&&!keysOpen&&(!!task?.answer||imagesReady),
+    enabled:timerOn,running:!locked&&!editing&&!mineMode&&!memoEditing&&(!!task?.answer||imagesReady),
     onExpire:()=>{if(task?.answer)rate('Again');else reveal();},
   });
   function toggleTimer(){setTimerOn(!timerOn);heading.current?.focus({preventScroll:true});}
@@ -250,14 +251,6 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
     };
     window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);
   },[locked,task,picked,placed,orderShown,orderItems,imagesReady,hiddenChoices,recallClosed,recallOpen,choices,choicesSeen,view.mapSeen,view.canUndo,view.blocked,timerOn,timer.togglePause,mcq,mode,recall,clue,clueOpen,bindings,starShown,starred]);
-  // 지금 문항에서 쓸 수 있는 유형별 행동(단축키 지정 창이 먼저 보일 것).
-  const keyKinds=[
-    ...(recallClosed||recallOpen?['recall']:[]),
-    ...(task&&!task.answer&&(orderShown||!!mcq||!!recall&&choices||!recall&&!hiddenChoices&&!!task.question.options.length)?['choices']:[]),
-    ...(orderShown&&!task?.answer?['order']:[]),
-    ...(clue?['clue']:[]),
-    ...((task?.question.stimuli?.length??0)>1?['photos']:[]),
-  ];
   const done=Math.min(view.position,view.count);
   const head=<header className="mq-solve-head">
     <p className="mq-kicker">
@@ -286,7 +279,8 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
           {mineTools&&mineQuestion&&<button disabled={disabled||advancing} onClick={()=>void removeMine()}>내 문제 지우기</button>}
           {/* 기록은 평가마다 저장된다. 이 버튼은 풀이를 멈추고 오늘 현황(시작 화면)으로 간다. */}
           <button disabled={disabled||advancing} onClick={onToday}>오늘 현황 보기</button>
-          {task&&<button onClick={()=>setKeysOpen(true)} aria-haspopup="dialog">단축키 지정</button>}
+          {/* 단축키는 설정에서 바꾼다(2026-12-08-settings-hub). 설정의 뒤로가기로 이 문항 그대로 돌아온다. */}
+          {task&&<button onClick={()=>openSettings({settingsSection:'shortcuts',settingsShortcut:{context:'review',phase:task.answer?'back':'front'}})}>단축키 지정</button>}
         </div>
       </details></span>}
   </header>;
@@ -326,7 +320,6 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
         setEditing(false);onEdited?.(result);
         setEditNote(reset?'원본으로 되돌렸습니다.':(result.highlighted?'강조 제보를 보냈습니다.':'관리자에게 전달했습니다.')+(result.question.personalEdited?' 내 수정본을 저장했습니다.':''));
       }}/>}
-    {keysOpen&&task&&<ShortcutDialog context="review" phase={task.answer?'back':'front'} kinds={keyKinds} onClose={()=>{setKeysOpen(false);heading.current?.focus({preventScroll:true});}}/>}
     {advancing&&<p className="bank-note" role="status">불러오는 중…</p>}
     {/* 카드 안 형제의 key는 서로 달라야 한다 — 같으면 React가 앞 문항 본문을 지우지 못해 다음 문항 위에 남는다(2026-12-01). */}
     {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}`}><QuestionBody key={`question:${task.id}`} question={task.question} answer={task.answer} picked={picked}

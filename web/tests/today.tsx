@@ -52,13 +52,21 @@ if (scene === "mid") localStorage.setItem("jokbo-run:mix", JSON.stringify({ v: 1
   results: Array.from({ length: 11 }, (_, i) => ({ id: `e0~${i}`, verdict: "correct", picked: [0], band: null })), shown: false, full: true, at: Date.now() }));
 else localStorage.removeItem("jokbo-run:mix");
 
-window.fetch = async input => {
+let shortcutBindings: unknown = {};
+window.fetch = async function (input: RequestInfo | URL, init?: RequestInit) {
   const url = new URL(String(input instanceof Request ? input.url : input), location.origin);
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   if (url.pathname === "/api/me") return json({ id: "today-fixture", email: "student@example.com", isAdmin: false, canManage: false, isApproved: true });
   if (url.pathname === "/api/timetable") return json({ events });
   if (url.pathname === "/api/root-learning") return scene === "fail" ? json({ detail: "fixture" }, 500) : json({ lectures: catalog });
   if (url.pathname === "/api/me/study-hidden") return json({ keys: [] });
+  // 단축키(설정의 자판): 이 화면 동안만 기억한다.
+  if (url.pathname === "/api/me/shortcuts") {
+    const req = input instanceof Request ? input : null;
+    const body = init?.body ?? (req ? await req.text() : null);
+    if ((init?.method ?? req?.method) === "PUT" && body) shortcutBindings = JSON.parse(String(body)).bindings ?? {};
+    return json({ bindings: shortcutBindings });
+  }
   if (url.pathname === "/api/notices") return json([]);
   if (url.pathname === "/api/jokbo/summaries") return json({ summaries: jokbo.map(eventId => ({ eventId, audience: "all", items: 10, sameItems: 3, otherItems: 7, unknownItems: 0 })) });
   // 강의 패널(2026-12-06-panel-names-guide): 캘린더에서 칸을 눌렀을 때 받는 것들.

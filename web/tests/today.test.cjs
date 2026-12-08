@@ -20,8 +20,11 @@ function modules(globals = {}) {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
     vm.runInNewContext(output, {
-      exports, Date, Intl, console, URLSearchParams, ...globals,
-      require: id => id.endsWith('.css') ? {} : id.startsWith('.') ? load(path.resolve(path.dirname(file), id)) : webRequire(id),
+      exports, Date, Intl, console, URLSearchParams, setTimeout: () => 0, ...globals,
+      // 화면 설정 저장(preferences.ts)이 계정 저장을 부르는 곳은 비운다 — 계산만 본다.
+      require: id => id.endsWith('.css') ? {} : id === './api' ? { api: () => new Promise(() => {}), ApiError: class extends Error {} }
+        : id === './supabase' ? { auth: null }
+        : id.startsWith('.') ? load(path.resolve(path.dirname(file), id)) : webRequire(id),
     }, { filename: file });
     return exports;
   }
@@ -105,4 +108,8 @@ test('시작 화면: 기본은 오늘, 고르면 그 화면, 옛 캘린더 주�
   assert.equal(rootTarget('?event=x', 'today'), '/calendar?event=x');
   assert.equal(rootTarget('?utm=1', 'today'), '/today');
   assert.equal(startPath('calendar'), '/calendar');
+  // 강의 목록도 시작 화면으로 고를 수 있다(2026-12-08-settings-hub).
+  store.set('studyez-start-screen', 'study');
+  assert.equal(rootTarget('', readStartScreen()), '/study');
+  assert.equal(rootTarget('?date=2026-11-29', readStartScreen()), '/calendar?date=2026-11-29');
 });

@@ -15,7 +15,7 @@ import { useFlagPreference } from "../preferences";
 import { Icon } from "../shell/icons";
 import type { JokboSummary } from "../types/jokbo";
 import { dayLabel, lectureDay, previewRows, reviewPlan } from "./plan";
-import { CALENDAR_PATH, useStartScreen } from "./startScreen";
+import { CALENDAR_PATH } from "./startScreen";
 import "./today.css";
 
 /**
@@ -45,7 +45,6 @@ function TodayBody({ onRetry }: { onRetry: () => void }) {
   // 목록은 미리 띄운 시간표를 받고, 오늘·내일 칸만 학습 집계(예습 진행)를 덧붙인다.
   const { events, error, learningError, reload } = useCalendarTimetable(todayKey, tomorrowKey, true);
   const [flowClosed, closeFlow] = useFlagPreference("studyez-today-flow-closed");
-  const [start, setStart] = useStartScreen();
 
   useEffect(() => {
     const previous = document.title;
@@ -171,12 +170,6 @@ function TodayBody({ onRetry }: { onRetry: () => void }) {
 
       <footer className="today-foot">
         <Link to={CALENDAR_PATH}>이번 주 시간표 보기</Link>
-        <span>
-          시작 화면 <b>{start === "today" ? "오늘" : "캘린더"}</b>{" · "}
-          <button type="button" className="is-quiet" onClick={() => setStart(start === "today" ? "calendar" : "today")}>
-            {start === "today" ? "캘린더로 바꾸기" : "오늘로 바꾸기"}
-          </button>
-        </span>
       </footer>
     </div>
   );

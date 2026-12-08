@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-08-settings-hub",
+  "title": "설정 개편 1차: 설정 메뉴·사이드바 고정·자판 단축키·시작 화면·뒤로가기",
+  "area": "site",
+  "created_at": "2026-12-08T04:24:37.474643+00:00",
+  "required_checks": [
+    "web"
+  ],
+  "approvals": {},
+  "checks": [],
+  "review": null,
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-08T04:24:37.474697+00:00"
+}

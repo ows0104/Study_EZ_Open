@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMainQuizEntry } from "../bank/useMainQuizEntry";
 import { RootGenerationPanel } from "../bank/RootGenerationPanel";
 import { api, openSignedFile } from "../api";
@@ -24,6 +24,7 @@ import { LectureMemo, ReadEditor } from "./ReadEditor";
 import { PreviewSourceNotice, ProfessorInfo, ProfTag, previewNotesLabel } from "./ProfessorInfo";
 import { useOptionalVersion } from "../bank/optionalExclusion";
 import { useFlagPreference } from "../preferences";
+import { panelLayout, usePanelPrefs, type PanelLeaf, type PanelRun } from "./panelOrder";
 
 /**
  * 칸 하나를 눌렀을 때 옆에 서는 패널.
@@ -356,101 +357,131 @@ function KeyActions({
     : opened && fresh + due > 0 ? "review" : null;
   const [moreOpen, setMoreOpen] = useFlagPreference("studyez-panel-more-open");
 
-  return (
-    <div className="event-panel-actions">
-      {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 수업 → 족보 → 복습 퀴즈 → 어려우면 복습 대화. */}
-      {/* 묶음 셋(같은 날 사용자): 예습 대화·예습 퀴즈 → 족보 → 복습 퀴즈·복습 대화. 번호와 「수업」 가로줄은 없앴다
-          (2026-12-08 사용자 「순서는 그대로 하되 숫자는 없애고 수업으로 나누는 가로줄도 없애줘」). */}
-      <PanelGroup tone="preview" title="예습 대화" step done={preDone} next={next === "talk"}>
-        <div className="step-row">
-          {/* 공통 대화에서 이어 물으면 확장이 갈라진 대화를 내 대화로 저장한다. 저장돼 있으면 「읽기」가 그것을 연다
-              (2026-12-06 사용자 「이어서 질문한 게 남게… 다시 누르면 볼 수 있도록」). 원본은 「더 보기」의 공통 대화 칸에서 연다
-              (같은 날 「공통대화 버튼을 빼줘」 — 줄에는 「읽기」 하나만). 내 대화에서 이어 물으면 새 갈래가 안 생겨 저장된 대화가 덮이지 않는다. */}
-          {myUrl ? (
-            <a className={`action-button is-quiz is-pre${next === "talk" ? " is-next" : ""}`} href={myUrl} title={myUrl} target="_blank" rel="noreferrer"
-              onClick={() => notePreviewAction(base, "mine")}>
-              ↗ 읽기
-            </a>
-          ) : sharedUrl ? (
-            <a className={`action-button is-quiz is-pre${next === "talk" ? " is-next" : ""}`} href={sharedUrl} target="_blank" rel="noreferrer"
-              onClick={() => { watchSharedLink(`${lecture.subject}/${lecture.runId}`, detail.preview!.provider, sharedUrl); notePreviewAction(base, "share"); }}>
-              ↗ 읽기
-            </a>
-          ) : (
-            <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">↗ 읽기</span>
-          )}
-        </div>
-      </PanelGroup>
-      <PanelGroup tone="pre" title="예습 퀴즈" step sub next={next === "pre"}>
-        <div className="step-row">
-          {detail.prequiz ? (
-            <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 풀기</Link>
-          ) : (
-            <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">▶ 풀기</span>
-          )}
-        </div>
-      </PanelGroup>
-
-      {jokbo}
-
-      <PanelGroup tone="review" title="복습 퀴즈" step next={next === "review"}
-        done={Boolean(opened && questions && fresh + due === 0)}>
-        <div className="step-row">
-          {opened ? (
-            <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 풀기</Link>
-          ) : (
-            <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 풀기</span>
-          )}
-        </div>
-      </PanelGroup>
-      {/* 개념 지도 링크는 패널에서 뺐다(2026-12-06 사용자 「개념지도도 일단 없애줘」). 화면(/map)은 그대로 있다. */}
-      <ReviewAction lecture={lecture} detail={detail} base={base} onError={setError} compact />
-
-      {/* 진척 숫자는 학습률 하나만 늘 보인다. 나머지는 「더 보기」 안이다. */}
-      <section className="panel-stats" aria-label="학습률">
-        <div className="stat-row">
-          <span className="stat-label">학습률</span>
-          <span className="stat-rate">
-            <b className={`rate-text ${rateBand(rate)}`}>{rate === null ? "0%" : `${rate}%`}</b>
-            <ReviewMeter score={rate} />
-          </span>
-        </div>
-      </section>
-
-      <details className="panel-more" open={moreOpen}>
-        <summary onClick={event => { event.preventDefault(); setMoreOpen(!moreOpen); }}>
-          <span>더 보기</span>
-          <small>회독 · 메모 · 강의 정보</small>
-          {detail.myMemo && !moreOpen ? <em>메모 있음</em> : null}
-        </summary>
-        <section className="panel-stats" aria-label="기록">
+  // 강의 패널 칸 차례·고정(설정, calendar/panelOrder.ts). 고정한 칸은 본문에, 푼 칸은 「더 보기」 안에 같은 차례로 선다.
+  // 묶음(예습·복습)의 둘째 칸은 앞 칸에 붙는다(is-sub). 묶음 사이 얇은 선은 CSS.
+  const layout = panelLayout(usePanelPrefs());
+  const memoFolded = layout.more.some(run => run.leaves.includes("memo"));
+  const leaf = (id: PanelLeaf, sub: boolean): ReactNode => {
+    switch (id) {
+      case "talk": return (
+        <PanelGroup tone="preview" title="예습 대화" step sub={sub} done={preDone} next={next === "talk"}>
+          <div className="step-row">
+            {/* 공통 대화에서 이어 물으면 확장이 갈라진 대화를 내 대화로 저장한다. 저장돼 있으면 「읽기」가 그것을 연다
+                (2026-12-06 사용자 「이어서 질문한 게 남게… 다시 누르면 볼 수 있도록」). 원본은 「예습 대화 도구」 칸에서 연다
+                (같은 날 「공통대화 버튼을 빼줘」 — 줄에는 「읽기」 하나만). 내 대화에서 이어 물으면 새 갈래가 안 생겨 저장된 대화가 덮이지 않는다. */}
+            {myUrl ? (
+              <a className={`action-button is-quiz is-pre${next === "talk" ? " is-next" : ""}`} href={myUrl} title={myUrl} target="_blank" rel="noreferrer"
+                onClick={() => notePreviewAction(base, "mine")}>
+                ↗ 읽기
+              </a>
+            ) : sharedUrl ? (
+              <a className={`action-button is-quiz is-pre${next === "talk" ? " is-next" : ""}`} href={sharedUrl} target="_blank" rel="noreferrer"
+                onClick={() => { watchSharedLink(`${lecture.subject}/${lecture.runId}`, detail.preview!.provider, sharedUrl); notePreviewAction(base, "share"); }}>
+                ↗ 읽기
+              </a>
+            ) : (
+              <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">↗ 읽기</span>
+            )}
+          </div>
+        </PanelGroup>
+      );
+      case "prequiz": return (
+        <PanelGroup tone="pre" title="예습 퀴즈" step sub={sub} next={next === "pre"}>
+          <div className="step-row">
+            {detail.prequiz ? (
+              <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 풀기</Link>
+            ) : (
+              <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">▶ 풀기</span>
+            )}
+          </div>
+        </PanelGroup>
+      );
+      case "jokbo": return jokbo;
+      case "review": return (
+        <PanelGroup tone="review" title="복습 퀴즈" step sub={sub} next={next === "review"}
+          done={Boolean(opened && questions && fresh + due === 0)}>
+          <div className="step-row">
+            {opened ? (
+              <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 풀기</Link>
+            ) : (
+              <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 풀기</span>
+            )}
+          </div>
+        </PanelGroup>
+      );
+      // 개념 지도 링크는 패널에서 뺐다(2026-12-06 사용자 「개념지도도 일단 없애줘」). 화면(/map)은 그대로 있다.
+      case "reviewTalk": return <ReviewAction lecture={lecture} detail={detail} base={base} onError={setError} compact sub={sub} />;
+      case "stats": return (
+        <section className="panel-stats" aria-label="학습률">
+          <div className="stat-row">
+            <span className="stat-label">학습률</span>
+            <span className="stat-rate">
+              <b className={`rate-text ${rateBand(rate)}`}>{rate === null ? "0%" : `${rate}%`}</b>
+              <ReviewMeter score={rate} />
+            </span>
+          </div>
+        </section>
+      );
+      case "reads": return (
+        <section className="panel-stats" aria-label="회독">
           <div className="stat-row">
             <span className="stat-label">회독</span>
             <ReadEditor lecture={lecture} base={base} preOpen={Boolean(detail.prequiz)} preDone={preDone}
               initial={detail.noteReads ?? 0} jokboRounds={jokboRounds} onError={setError} />
           </div>
+        </section>
+      );
+      case "memo": return (
+        <section className="panel-stats" aria-label="메모">
           <div className="stat-row is-top">
             <span className="stat-label">메모</span>
             <LectureMemo base={base} initial={detail.myMemo ?? ""} onError={setError} />
           </div>
-          {cards ? (
-            <div className="stat-row is-top">
-              <span className="stat-label">카드</span>
-              <StageSummary cards={cards} />
-            </div>
-          ) : null}
         </section>
-
-        {info}
-
-        {/* 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 단계 줄에는 여는 링크만 있다. 관리자는 맨 위 관리자 묶음에서 본다. */}
-        {admin ? null : <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />}
-
+      );
+      case "cards": return cards ? (
+        <section className="panel-stats" aria-label="카드">
+          <div className="stat-row is-top">
+            <span className="stat-label">카드</span>
+            <StageSummary cards={cards} />
+          </div>
+        </section>
+      ) : null;
+      // 강의 정보(강의록·교수·일시·필기자·강의 화면) 접기(2026-12-08 사용자 「강의 정보는 따로 구별하여 더보기 아래에 접어서」). 바깥에서 만든다.
+      case "info": return info ?? null;
+      // 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 단계 줄에는 여는 링크만 있다.
+      // 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 관리자는 맨 위 관리자 묶음에서 보므로 여기 두지 않는다.
+      case "tools": return admin ? null : <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />;
+      case "feedback": return (
         <div className="event-panel-foot">
           <span />
           <FeedbackButton launch={{ className: "ghost-button", content: "오류 제보" }} />
         </div>
-      </details>
+      );
+    }
+  };
+  const runs = (list: PanelRun[]) => list.map(run => (
+    <Fragment key={run.top}>
+      {run.leaves.map((id, i) => <Fragment key={id}>{leaf(id, i > 0)}</Fragment>)}
+    </Fragment>
+  ));
+
+  return (
+    <div className="event-panel-actions">
+      {/* 학습 순서(2026-12-06 사용자): 예습 대화 → 예습 퀴즈 → 족보 → 복습 퀴즈 → 어려우면 복습 대화. 기본 차례이고,
+          차례·고정은 설정에서 바꾼다(2026-12-08-settings-hub). 번호와 「수업」 가로줄은 없앴다
+          (2026-12-08 사용자 「순서는 그대로 하되 숫자는 없애고 수업으로 나누는 가로줄도 없애줘」). */}
+      {runs(layout.body)}
+
+      {layout.more.length ? (
+        <details className="panel-more" open={moreOpen}>
+          <summary onClick={event => { event.preventDefault(); setMoreOpen(!moreOpen); }}>
+            <span>더 보기</span>
+            {detail.myMemo && memoFolded && !moreOpen ? <em>메모 있음</em> : null}
+          </summary>
+          {runs(layout.more)}
+        </details>
+      ) : null}
 
       {error ? <p className="notice is-error">{error}</p> : null}
     </div>
