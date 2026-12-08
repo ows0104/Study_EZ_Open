@@ -90,7 +90,7 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 |---|---|
 | 땡시 데이터·화면 | [spotter/CLAUDE.md](../spotter/CLAUDE.md) |
 | 예습 링크·Quiz Bank 답 회수 | [bridge/CLAUDE.md](../bridge/CLAUDE.md), [web/src/bridge](../web/src/bridge) |
-| 블럭 예습 링크 일괄 만들기(관리자) | [BlockPreviewBatch.tsx](../web/src/calendar/BlockPreviewBatch.tsx), [blockPreview.ts](../web/src/calendar/blockPreview.ts) |
+| 블럭 예습 링크 일괄 만들기·다시 만들기(관리자) | [BlockPreviewBatch.tsx](../web/src/calendar/BlockPreviewBatch.tsx), [blockPreview.ts](../web/src/calendar/blockPreview.ts) |
 | 예습 URL 검증 | [server/app/preview_links.py](../server/app/preview_links.py) |
 | 공용 로그인 세션 | [platform/session/session.js](../platform/session/session.js) |
 

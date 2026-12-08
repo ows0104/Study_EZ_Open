@@ -35,6 +35,7 @@ test('targets: this block only, today onward, time order, one row per lecture, s
     entry('e4', '2026-12-08', [lecture('04', { preview: true })], '09:00'),
     entry('e1', '2026-12-04', [lecture('01')]),
     entry('e6', '2026-12-09', [lecture('06', { notesPrev: false })]),
+    entry('e8', '2026-12-10', [lecture('08', { preview: true, notesPrev: false })]),
     entry('e7', '2026-12-09', [lecture('05')], '15:00'),
     entry('x1', '2026-12-08', [lecture('99')]),
     entry('t0', '2026-12-05', [lecture('03')]),
@@ -46,15 +47,17 @@ test('targets: this block only, today onward, time order, one row per lecture, s
     ['e5', { kind: 'lecture', code: '5', block: '감염과 면역' }],
     ['e6', { kind: 'practice', code: '실습 1', block: '감염과 면역' }],
     ['e7', { kind: 'lecture', code: '6', block: '감염과 면역' }],
+    ['e8', { kind: 'lecture', code: '8', block: '감염과 면역' }],
     ['x1', { kind: 'lecture', code: '1', block: '의학연구' }],
   ]);
   const key = (name) => name.replace(/\s/g, '');
   const targets = blockPreviewTargets(entries, info, '감염과 면역', '2026-12-05', key);
   assert.deepEqual(JSON.parse(JSON.stringify(targets.map((t) => [t.runId, t.status]))), [
     ['03', 'make'],
-    ['04', 'linked'],
+    ['04', 'remake'],
     ['05', 'make'],
     ['06', 'no-notes'],
+    ['08', 'linked'],
   ]);
   assert.equal(targets[0].code, '3');
   assert.equal(blockPreviewTargets(entries, info, '', '2026-12-05').length, 0);
