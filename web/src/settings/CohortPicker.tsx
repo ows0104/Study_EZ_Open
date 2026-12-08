@@ -11,7 +11,8 @@ export async function moveToCohort(cohort: string): Promise<void> {
 /**
  * 학번 고르기. 설정 화면과 승인 대기 화면이 같이 쓴다.
  *
- * **학번이 하나뿐이면 아무것도 안 그린다.** 고를 것이 없고, 승인하는 사람의 학번으로 들어오면 된다.
+ * **학번이 하나뿐이면 고르기를 그리지 않는다.** 고를 것이 없고, 승인하는 사람의 학번으로 들어오면 된다.
+ * 설정 줄(row)에서는 그때도 지금 학번 이름만 보인다.
  *
  * 학번은 본인이 바꾼다(2026-12-07 결정). 바꿔도 승인은 그대로이고, 앞 학번의 기록은 지워지지 않는다 —
  * 그 학번에서만 보일 뿐이다. 그래서 막는 경고는 두지 않고 한 줄로 알리기만 한다.
@@ -30,7 +31,10 @@ export function CohortPicker({ current, heading, row }: {
     api<Cohort[]>("/api/cohorts").then(setCohorts).catch(() => setCohorts([]));
   }, []);
 
-  if (!cohorts || cohorts.length < 2) return null;
+  // 설정 줄은 고를 것이 없어도 지금 학번을 보인다(사용자 2026-12-08 「일반에 학번 정보도」).
+  if (!cohorts || cohorts.length < 2) {
+    return row && current ? <div className="set-row"><span className="set-label">학번</span><span className="set-value">{current.label}</span></div> : null;
+  }
 
   async function save() {
     setBusy(true);

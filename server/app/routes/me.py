@@ -18,6 +18,7 @@ from app.auth import CurrentUser, get_current_user, require_approved_user
 from app.database import get_db
 from app.models import Cohort, Profile, UserPreferences, UserShortcuts
 from app.models.base import _now
+from app.withdrawal import WithdrawalBlocked, withdraw
 
 router = APIRouter()
 
@@ -212,3 +213,25 @@ def write_preferences(
         row.updated_at = _now()
     db.commit()
     return {"values": merged}
+
+
+class WithdrawIn(BaseModel):
+    # 잘못 부른 요청을 막는 확인 값. 지금 로그인한 계정의 이메일과 같아야 한다.
+    email: str
+
+
+@router.post("/me/withdraw")
+def withdraw_me(
+    payload: WithdrawIn,
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """StudyEZ 회원 탈퇴(app/withdrawal.py). 로그인 계정과 땡시는 남고, StudyEZ 기록은 익명으로 남는다."""
+    if payload.email.strip().lower() != (user.email or "").strip().lower():
+        raise HTTPException(status_code=422, detail="확인 이메일이 계정과 다릅니다.")
+    try:
+        withdraw(db, user.id, user.email)
+    except WithdrawalBlocked as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    db.commit()
+    return {"ok": True}
