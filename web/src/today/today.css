@@ -59,9 +59,6 @@
 .today-foot b { color: var(--ink); }
 .today-foot button { min-height: 26px; padding: 0 6px; color: var(--accent-ink); }
 
-.start-screen-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.start-screen-list small { color: var(--ink-3); font-size: 13px; }
-
 @media (max-width: 560px) {
   .today-row { flex-wrap: wrap; }
   .today-row-text { flex-basis: calc(100% - 40px); }

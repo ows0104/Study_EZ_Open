@@ -1,5 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router-dom";
 import { api } from "./api";
 import { AuthProvider, LoginPage, PendingApproval, useAuth } from "./auth";
 import { CalendarPage } from "./calendar/CalendarPage";
@@ -11,6 +11,7 @@ import { StudyNav } from "./StudyNav";
 import { StudyChrome, isMainQuizPath } from "./shell/studyChrome";
 import { FloatingNotes } from "./notes/FloatingNotes";
 import { NoteLecture } from "./notes/noteLecture";
+import { SETTINGS_PATH, setSettingsOpen, settingsState } from "./settings/layer";
 import type { Me } from "./types/account";
 import type { Notice } from "./types/notices";
 
@@ -71,6 +72,32 @@ function Shell() {
   // 퀴즈 화면이 알린 지금 강의명. 플로팅 노트의 「＋강의명」이 쓴다.
   const [noteLecture, setNoteLecture] = useState<string | null>(null);
 
+  // 설정 겹층(2026-12-08-settings-hub, settings/layer.ts). 설정이 떠 있으면 아래 화면은 설정을 연 주소 그대로 마운트된 채 숨는다.
+  // 같은 기록 자리면 같은 location 객체를 넘긴다 — 아래 화면의 `[location]` 효과가 열고 닫을 때 다시 돌지 않게.
+  const onSettings = location.pathname === SETTINGS_PATH;
+  const settingsFrom = onSettings ? settingsState(location).settingsFrom ?? null : null;
+  const lastView = useRef<Location | null>(null);
+  const wanted = onSettings ? settingsFrom : location;
+  const view = wanted && lastView.current && lastView.current.key === wanted.key
+    && lastView.current.pathname === wanted.pathname && lastView.current.search === wanted.search ? lastView.current : wanted;
+  lastView.current = view;
+  useEffect(() => { setSettingsOpen(onSettings); }, [onSettings]);
+  // 스크롤은 창이 한다. 설정이 닫힌 동안 마지막 자리를 기록 자리(key)와 함께 적어 두고, 설정에서 같은 자리로 돌아오면 되돌린다.
+  const openNow = useRef(onSettings);
+  openNow.current = onSettings;
+  const hereKey = useRef(location.key);
+  hereKey.current = location.key;
+  const scrollAt = useRef({ key: "", y: 0 });
+  useEffect(() => {
+    const note = () => { if (!openNow.current) scrollAt.current = { key: hereKey.current, y: window.scrollY }; };
+    window.addEventListener("scroll", note, { passive: true });
+    return () => window.removeEventListener("scroll", note);
+  }, []);
+  useLayoutEffect(() => {
+    if (onSettings) window.scrollTo(0, 0);
+    else if (scrollAt.current.key === location.key) window.scrollTo(0, scrollAt.current.y);
+  }, [onSettings]);
+
   useEffect(() => {
     if (!session) {
       // 같은 탭에서 다음 사람이 로그인할 수 있다. 앞사람 것을 들고 있지 않는다.
@@ -116,12 +143,13 @@ function Shell() {
   if (!me.isApproved) return <PendingApproval email={me.email || email} cohort={me.cohort} onSignOut={signOut} />;
 
   // 학습 화면은 넓은 본문과 간단한 이동 메뉴를 사용한다.
+  // 설정은 어디서 열었든 좌측 메뉴가 있는 보통 화면이다.
   const mainQuiz = isMainQuizPath(location.pathname);
-  const bare = (mainQuiz && quizSolving) || (!mainQuiz && (
+  const bare = !onSettings && ((mainQuiz && quizSolving) || (!mainQuiz && (
     location.pathname.startsWith("/lectures/") ||
     location.pathname.startsWith("/mainquiz/") ||
     location.pathname.startsWith("/legacy-mainquiz/") ||
-    location.pathname.startsWith("/bank/")));
+    location.pathname.startsWith("/bank/"))));
   // 캘린더는 격자다. 읽기 좋은 폭으로 가둘 이유가 없고, 패널이 340px을 가져가는
   // 만큼 가로가 곧 요일 칸의 폭이 된다. 글을 읽는 화면들만 좁게 둔다.
   const wide = location.pathname === CALENDAR_PATH || location.pathname === "/study";
@@ -147,8 +175,10 @@ function Shell() {
       >
         <StudyChrome.Provider value={setQuizSolving}>
         <NoteLecture.Provider value={setNoteLecture}>
+        <div className="route-layer" hidden={onSettings}>
         <Suspense fallback={Loading}>
-          <Routes>
+          {/* location을 늘 넘긴다 — 넘길 때와 안 넘길 때 react-router가 감싸는 모양이 달라 아래 화면이 새로 마운트된다. */}
+          <Routes location={view ?? location}>
             <Route path="/" element={<StartRedirect />} />
             <Route path={TODAY_PATH} element={<TodayPage />} />
             <Route path={CALENDAR_PATH} element={<CalendarPage />} />
@@ -165,7 +195,8 @@ function Shell() {
             <Route path="/guide" element={<GuidePage />} />
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/wrong-notes" element={<WrongNotePage />} />
-            <Route path="/settings" element={<SettingsPage email={me.email || email} onSignOut={signOut} />} />
+            {/* 바로 들어온 설정(열던 화면 없음)은 아래 화면이 없다. */}
+            <Route path={SETTINGS_PATH} element={null} />
             <Route path="/prequiz/:subject/:runId" element={<QuizPage kind="pre" />} />
             <Route path="/mainquiz/:subject/:runId" element={<BankStudyPage />} />
             <Route path="/jokbo/:eventId" element={<JokboPage />} />
@@ -184,6 +215,12 @@ function Shell() {
             <Route path="*" element={<p className="notice">없는 화면입니다.</p>} />
           </Routes>
         </Suspense>
+        </div>
+        {onSettings ? (
+          <Suspense fallback={Loading}>
+            <SettingsPage email={me.email || email} onSignOut={signOut} hasFrom={Boolean(settingsFrom)} />
+          </Suspense>
+        ) : null}
         </NoteLecture.Provider>
         </StudyChrome.Provider>
         </main>

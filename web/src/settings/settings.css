@@ -1,0 +1,106 @@
+/* 설정(2026-12-08-settings-hub). 머리 · 탭 · 시작 화면 · 사이드바 메뉴 · 단축키 자판. 회색 부연 문구는 두지 않는다. */
+
+.settings-page.is-wide { max-width: 1040px; }
+
+.settings-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.settings-head h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
+.settings-email { margin-left: auto; color: var(--ink-2); font-size: 14px; }
+.settings-back {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; min-height: 0; padding: 0 12px 0 8px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.settings-back svg { width: 15px; height: 15px; }
+.settings-back:hover { background: var(--hover); }
+
+/* 나란한 고르기 단추(설정 탭·단축키 상황·면). */
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-3); }
+.seg button {
+  min-height: 0; height: 30px; padding: 0 14px; border: 0; border-radius: 8px; background: none;
+  color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.settings-tabs { margin-bottom: 12px; }
+
+.start-screen-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.start-screen-list .accent-option { min-width: 120px; }
+
+/* ── 사이드바 메뉴 고정·순서 */
+.menu-prefs { margin: 0; padding: 0; list-style: none; max-width: 420px; }
+.menu-pref {
+  display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 4px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.menu-pref + .menu-pref { margin-top: 6px; }
+.menu-pref.is-dragging { opacity: 0.5; }
+.menu-pref.is-unpinned .menu-pref-pin span { color: var(--ink-3); }
+.menu-pref-grip { width: 16px; color: var(--ink-3); font-size: 12px; letter-spacing: -3px; cursor: grab; text-align: center; }
+.menu-pref-pin { display: flex; flex: 1; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.menu-pref-pin input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.menu-pref-pin .nav-icon { display: inline-grid; place-items: center; color: var(--ink-2); }
+.menu-pref-move { display: flex; gap: 2px; }
+.menu-pref-move .icon-button { width: 28px; height: 28px; font-size: 14px; }
+.menu-pref-move .icon-button:disabled { opacity: 0.3; cursor: default; background: none; }
+
+/* ── 단축키 자판 */
+.kb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.kb-reset { margin-left: auto; font-size: 13px; }
+.kb-note { margin: 12px 0 0; font-size: 13px; color: var(--ink-2); }
+.kb-note.is-error { color: var(--bad); }
+
+.kb {
+  display: flex; gap: 14px; margin-top: 16px; padding: 12px; overflow-x: auto;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2, var(--surface-3));
+}
+.kb-block { display: flex; flex-direction: column; gap: 5px; flex: 15 0 660px; min-width: 660px; }
+.kb-side { flex: 3 0 136px; min-width: 136px; }
+.kb-row { display: flex; gap: 5px; }
+.kb-key {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px;
+  flex-basis: 0; min-width: 0; height: 58px; min-height: 0; padding: 5px 6px;
+  border: 1px solid var(--line-strong); border-bottom-width: 3px; border-radius: 7px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: default; overflow: hidden;
+}
+.kb-key.is-gap { visibility: hidden; border: 0; }
+.kb-key.is-off { background: transparent; color: var(--ink-3); }
+.kb-key:disabled { opacity: 1; }
+.kb-cap { font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.kb-use {
+  max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--accent-ink);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere;
+}
+.kb-key.is-bound { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); cursor: pointer; }
+.kb-key.is-focus { box-shadow: 0 0 0 2px var(--accent); }
+.kb.is-capturing .kb-key:not(.is-off):not(.is-gap) { cursor: pointer; }
+.kb.is-capturing .kb-key:not(.is-off):not(.is-gap):hover { border-color: var(--accent); }
+
+.kb-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 8px 28px; margin-top: 18px; }
+.kb-group h3 { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 700; }
+.kb-group ul { margin: 0; padding: 0; list-style: none; }
+.kb-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 2px 6px; border-radius: 8px; }
+.kb-action + .kb-action { border-top: 1px solid var(--line); border-radius: 0; }
+.kb-action.is-selected, .kb-action.is-taking { background: var(--accent-soft); border-radius: 8px; }
+.kb-action-name {
+  min-height: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px;
+  text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.kb-action-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+.kb-chip {
+  display: inline-flex; align-items: center; gap: 3px; min-height: 0; padding: 2px 5px 2px 3px;
+  border: 1px solid transparent; border-radius: 6px; background: transparent; font-size: 12px; cursor: pointer;
+}
+.kb-chip:hover:not(:disabled) { border-color: var(--line); background: var(--surface-3); }
+.kb-chip i { color: var(--ink-2); font-style: normal; }
+.kb-actions kbd {
+  display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px;
+  border-radius: 4px; color: var(--ink); background: var(--surface); font-family: inherit; font-size: 12px; text-align: center;
+}
+.kb-add, .kb-default { min-height: 0; padding: 3px 8px; font-size: 12px; }
+.kb-add { border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.kb-add.is-taking { border-color: var(--accent); color: var(--accent-ink); }
+
+@media (max-width: 720px) {
+  .kb-actions { grid-template-columns: 1fr; }
+  .settings-email { margin-left: 0; width: 100%; }
+}

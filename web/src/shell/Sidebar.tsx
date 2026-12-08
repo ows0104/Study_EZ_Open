@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { FeedbackButton } from "../feedback/FeedbackButton";
 import { Icon } from "./icons";
 import { useFlagPreference } from "../preferences";
+import { MENU_GROUPS, MENU_LABEL, orderedGroup, useMenuPrefs, type MenuId } from "./menuPrefs";
+import { SETTINGS_PATH, settingsTarget } from "../settings/layer";
 
 /**
  * 좌측 메뉴(2026-11 개편). 위에서부터 학습 · 커뮤니티 · 도움 · 프로필.
  *
  * 아직 없는 화면(통합 퀴즈·오류 토의·진탐 공유·결제)은 기능이 생길 때까지 넣지 않는다
  * (2026-11-06 사용자 결정). 자유 노트는 서버 저장과 함께 열었다(2026-11-07). 오답노트(족보, 강의 구분 없이 한 화면)는 2026-11-14. 관리는 관리자에게만 보인다. 접으면 아이콘만 남고, 접힘은 이 기기에 남긴다.
+ * 학습·커뮤니티 묶음의 메뉴는 설정에서 고정·순서를 고른다(2026-12-08-settings-hub). 「설정」은 이용방법 위.
  */
 const KEY = "studyez-sidebar";
 
@@ -61,15 +64,13 @@ export function Sidebar({ email, cohort, isAdmin, unseenNotice, onSignOut }: {
     };
   }, [menu]);
 
-  const study: Item[] = [
-    // 「오늘」이 맨 위(2026-12-06-today-home). 로고는 `/` — 고른 시작 화면으로 간다.
-    { to: "/today", label: "오늘", icon: Icon.target },
-    { to: "/calendar", label: "캘린더", icon: Icon.calendar },
-    { to: "/study", label: "강의 목록", icon: Icon.list },
-    { to: "/wrong-notes", label: "오답노트", icon: Icon.flag },
-    { to: "/notes", label: "자유 노트", icon: Icon.note },
-  ];
-  const community: Item[] = [{ to: "/notices", label: "공지사항", icon: Icon.bell, dot: unseenNotice }];
+  const prefs = useMenuPrefs();
+  const location = useLocation();
+  const groups = MENU_GROUPS.map(group => ({
+    ...group,
+    items: orderedGroup(prefs, group.id).filter(id => !prefs.hidden.includes(id)).map(id => menuItem(id, unseenNotice)),
+  })).filter(group => group.items.length);
+  const onSettings = location.pathname === SETTINGS_PATH;
   const initials = (email.split("@")[0] || "?").slice(0, 2);
 
   return (
@@ -88,17 +89,26 @@ export function Sidebar({ email, cohort, isAdmin, unseenNotice, onSignOut }: {
       </div>
 
       <nav className="sidebar-scroll">
-        <div className="nav-group">
-          <div className="nav-group-title">학습</div>
-          {study.map(item => <Nav key={item.to} item={item} collapsed={collapsed} />)}
-        </div>
-        <div className="nav-group">
-          <div className="nav-group-title">커뮤니티</div>
-          {community.map(item => <Nav key={item.to} item={item} collapsed={collapsed} />)}
-        </div>
+        {groups.map(group => (
+          <div key={group.id} className="nav-group">
+            <div className="nav-group-title">{group.label}</div>
+            {group.items.map(item => <Nav key={item.to} item={item} collapsed={collapsed} />)}
+          </div>
+        ))}
       </nav>
 
       <div className="sidebar-foot">
+        {/* 설정은 지금 화면을 숨겨 둔 채 위에 뜬다(settings/layer.ts). 설정 안에서 다시 누르면 아무것도 안 한다. */}
+        <button
+          type="button"
+          className={`nav-item${onSettings ? " is-current" : ""}`}
+          aria-current={onSettings ? "page" : undefined}
+          title={collapsed ? "설정" : undefined}
+          onClick={() => { if (!onSettings) { const t = settingsTarget(location); navigate(t.to, t.options); } }}
+        >
+          <span className="nav-icon"><Icon.settings /></span>
+          <span className="nav-label">설정</span>
+        </button>
         <Nav item={{ to: "/guide", label: "이용방법", icon: Icon.help }} collapsed={collapsed} />
         <FeedbackButton
           launch={{
@@ -127,10 +137,6 @@ export function Sidebar({ email, cohort, isAdmin, unseenNotice, onSignOut }: {
           {menu ? (
             <div className="profile-menu" role="menu">
               <div className="profile-menu-head">{email}</div>
-              <button type="button" role="menuitem" onClick={() => { setMenu(false); navigate("/settings"); }}>
-                <Icon.settings /> 설정
-              </button>
-              <hr />
               <button type="button" role="menuitem" onClick={() => { setMenu(false); onSignOut(); }}>
                 <Icon.logout /> 로그아웃
               </button>
@@ -140,4 +146,19 @@ export function Sidebar({ email, cohort, isAdmin, unseenNotice, onSignOut }: {
       </div>
     </aside>
   );
+}
+
+const MENU_ROUTE: Record<MenuId, { to: string; icon: () => ReactNode }> = {
+  // 로고는 `/` — 고른 시작 화면으로 간다.
+  today: { to: "/today", icon: Icon.target },
+  calendar: { to: "/calendar", icon: Icon.calendar },
+  study: { to: "/study", icon: Icon.list },
+  "wrong-notes": { to: "/wrong-notes", icon: Icon.flag },
+  notes: { to: "/notes", icon: Icon.note },
+  notices: { to: "/notices", icon: Icon.bell },
+};
+export const menuIcon = (id: MenuId) => MENU_ROUTE[id].icon;
+
+function menuItem(id: MenuId, unseenNotice: boolean): Item {
+  return { ...MENU_ROUTE[id], label: MENU_LABEL[id], dot: id === "notices" && unseenNotice };
 }

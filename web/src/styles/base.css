@@ -3826,3 +3826,7 @@ button.notice-title:hover:not(:disabled) {
 @media (max-width: 560px) {
   .guide-screens > div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* 설정 겹층(2026-12-08-settings-hub): 아래 화면을 감싸는 층은 자리를 차지하지 않고, 설정이 떠 있는 동안만 숨는다. */
+.route-layer { display: contents; }
+.route-layer[hidden] { display: none; }

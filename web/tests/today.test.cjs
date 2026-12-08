@@ -105,4 +105,8 @@ test('시작 화면: 기본은 오늘, 고르면 그 화면, 옛 캘린더 주�
   assert.equal(rootTarget('?event=x', 'today'), '/calendar?event=x');
   assert.equal(rootTarget('?utm=1', 'today'), '/today');
   assert.equal(startPath('calendar'), '/calendar');
+  // 강의 목록도 시작 화면으로 고를 수 있다(2026-12-08-settings-hub).
+  store.set('studyez-start-screen', 'study');
+  assert.equal(rootTarget('', readStartScreen()), '/study');
+  assert.equal(rootTarget('?date=2026-11-29', readStartScreen()), '/calendar?date=2026-11-29');
 });
