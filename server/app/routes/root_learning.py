@@ -1478,14 +1478,19 @@ class WrongNote(Start):
 
 
 @router.get('/root-learning/wrong-notes')
-def wrong_note_list(user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):
+def wrong_note_list(lecture: list[str] = Query([]), user: CurrentUser = Depends(require_approved_user),
+                    db: Session = Depends(get_db)):
+    """`lecture=과목/runId`(여러 개)를 주면 그 강의만, 없으면 전부. 오답노트는 고른 블럭의 강의만 묻는다
+    (docs/changes/2026-12-08-wrongnote-block): 강의마다 이벤트를 읽어 계산하므로 지난 블럭까지 세면 느렸다."""
     from app.root_learning import wrong_notes
+    wanted = wanted_lectures(lecture) if lecture else None
     configured = policy.configured_policy()
     if configured is None or not content.globally_enabled():
         return {'lectures': [], 'items': [], 'stars': True}
     # 평가하거나 별표를 붙인 적 있는 강의만 본다. 강의 하나에 이벤트 조회 한 번이라, 열린 강의 전부를 돌지 않는다.
     keys = sorted({(s, r) for s, r in db.execute(select(RootEvent.subject, RootEvent.run_id).where(
-        RootEvent.user_id == user.id, RootEvent.kind.in_(('rate', 'star'))).distinct()) if s and r})
+        RootEvent.user_id == user.id, RootEvent.kind.in_(('rate', 'star'))).distinct())
+        if s and r and (wanted is None or (s, r) in wanted)})
     docs = light.current_rows(db, content.published_for(db, keys, user))
     when, lectures, items = now(), [], []
     for key in keys:

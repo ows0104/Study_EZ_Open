@@ -27,14 +27,14 @@ const JokboSlides = lazy(() => import("../bank/RootPdfSlides").then(m => ({ defa
  * 별표(2026-12-08-mq-star): 카드 머리줄 오른쪽 별표 단추로 켜고 끈다(풀이 화면의 별표 키와 같은 기록).
  * 별표 문항은 오답이 아니어도 실린다(`wrong` 거짓) — 그 카드에는 X가 없고, 「퀴즈로 풀기」(오답 풀기)에도 들어가지 않는다.
  * 별표를 떼도 카드는 이번 화면에 그대로 남고, 다음에 들어오면 없다(X로 뺀 것과 같다).
- * 머리의 「별표 모아풀기」는 거르기와 상관없이 별표 문항 전부를 푼다(`/study/mix?…&starred=1`, 족보 탭의 것과 같은 자리).
+ * 머리의 「별표 모아풀기」는 강의 거르기와 상관없이 고른 블럭(2026-12-08-wrongnote-block)의 별표 문항 전부를 푼다(`/study/mix?…&starred=1`, 족보 탭의 것과 같은 자리).
  */
 const TIER_LABEL: Record<BankTier, string> = { Essential: "Must-Know", Core: "Core", Important: "Important", Optional: "Optional" };
 const base = (n: { subject: string; runId: string }) => `/api/root-learning/lectures/${encodeURIComponent(n.subject)}/${encodeURIComponent(n.runId)}`;
 const lectureKey = (n: { subject: string; runId: string }) => `${n.subject}/${n.runId}`;
 const noteKey = (n: RootWrongNote) => `${lectureKey(n)}/${n.questionId}`;
 
-export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: ReactNode }) {
+export function QuizNotes({ data, switcher, picker }: { data: RootWrongNotes; switcher: ReactNode; picker: ReactNode }) {
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [starPref, setStarOnly] = useFlagPreference(STAR_ONLY);
@@ -79,7 +79,7 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
     return `${mixHref(data.lectures.filter(l => keys.has(lectureKey(l))))}&wrong=1`;
   }, [left, data]);
 
-  // 별표 모아풀기: 거르기와 상관없이 지금 별표가 붙은 문항이 있는 강의 전부.
+  // 별표 모아풀기: 강의 거르기와 상관없이 이 블럭에서 별표가 붙은 문항이 있는 강의 전부(목록이 블럭만이다).
   const starredAll = data.items.filter(isStarred);
   const starredSolve = useMemo(() => {
     const keys = new Set(starredAll.map(lectureKey));
@@ -90,7 +90,7 @@ export function QuizNotes({ data, switcher }: { data: RootWrongNotes; switcher: 
   return (
     <>
       <header className="page-head mq-head wn-head">
-        <div><h1>오답노트</h1></div>
+        <div className="wn-title"><h1>오답노트</h1>{picker}</div>
         <div className="wn-head-actions">
           {data.stars && starredAll.length ? <Link className="pill-button jokbo-star-link" to={starredSolve}>
             <span aria-hidden="true">★</span> 별표 모아풀기 <b>{starredAll.length}</b></Link> : null}

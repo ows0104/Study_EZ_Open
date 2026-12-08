@@ -32,13 +32,19 @@ export function keptEntries(data: JokboNotesData | null): JokboNoteEntry[] {
   return (data?.items ?? []).filter(e => shownBand(e.mark.band) !== null);
 }
 
-export function JokboNotes({ data, switcher }: { data: JokboNotesData; switcher: ReactNode }) {
+/**
+ * `path`·`events`는 고른 블럭(2026-12-08-wrongnote-block): `path`는 이 목록을 받은 주소(그림 주소 갱신에 다시 쓴다),
+ * `events`는 블럭의 칸(별표 수·별표 모아풀기를 이 블럭으로 좁힌다). `events`가 없으면 전부다.
+ */
+export function JokboNotes({ data, path, events, switcher, picker }: {
+  data: JokboNotesData; path: string | null; events: string[] | null; switcher: ReactNode; picker: ReactNode;
+}) {
   const entries = useMemo(() => keptEntries(data), [data]);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [stars, setStars] = useState<Record<string, boolean>>(() => Object.fromEntries(data.items.map(e => [e.item.id, e.starred])));
   const [memos, setMemos] = useState<Record<string, string>>(() => Object.fromEntries(data.items.map(e => [e.item.id, e.memo])));
-  // 별표 문항 수(오답노트에 없는 것 포함). 못 읽으면 이 화면의 별표만 센다.
-  const [starredElsewhere, setStarredElsewhere] = useState(0);
+  // 이 블럭의 별표 문항 중 오답노트에 없는 것. 못 읽으면 이 화면의 별표만 센다.
+  const [elsewhere, setElsewhere] = useState<JokboItemNote[]>([]);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [starOnly, setStarOnly] = useFlagPreference(STAR_ONLY);
   const [showAll, setShowAll] = useState(false);
@@ -47,16 +53,19 @@ export function JokboNotes({ data, switcher }: { data: JokboNotesData; switcher:
   const { hovered, bind } = useHovered();
   // 그림 서명 주소가 만료되면(오래 열어 둔 오답노트) 목록을 다시 받아 새 주소로(2026-12-01-jokbo-resume).
   const figures = useFreshFigures(useCallback(
-    () => api<JokboNotesData>("/api/jokbo/wrong-notes").then(got => got.items.map(e => e.item)), []));
+    () => path ? api<JokboNotesData>(path).then(got => got.items.map(e => e.item)) : Promise.resolve([]), [path]));
 
   useEffect(() => {
     let alive = true;
     const here = new Set(data.items.flatMap(e => [e.item.id, ...(e.item.mergedFrom ?? []).map(m => m.id)]));
     api<{ notes: JokboItemNote[] }>("/api/jokbo/notes?starred=true")
-      .then(mine => { if (alive) setStarredElsewhere(mine.notes.filter(n => !here.has(n.itemId)).length); })
+      .then(mine => {
+        const inBlock = events ? new Set(events) : null;
+        if (alive) setElsewhere(mine.notes.filter(n => !here.has(n.itemId) && (!inBlock || inBlock.has(n.eventId))));
+      })
       .catch(() => { /* 수를 못 읽어도 화면은 그대로 */ });
     return () => { alive = false; };
-  }, [data]);
+  }, [data, events]);
 
   const lectures = useMemo(() => {
     const out = new Map<string, PickLecture & { date: string }>();
@@ -111,19 +120,25 @@ export function JokboNotes({ data, switcher }: { data: JokboNotesData; switcher:
   const shown = inLecture.filter(e => !starOnly || stars[e.item.id]);
   const left = shown.filter(e => !gone.has(e.item.id));
   const solve = useMemo(() => {
+    // 보이는 강의(이 블럭에서 켠 것)를 늘 넘긴다 — 시작 화면도 그 칸만 읽는다.
     const params = new URLSearchParams({ wrong: "1" });
-    if (off.size) for (const l of lectures) if (!off.has(l.id)) params.append("e", l.id);
+    for (const l of lectures) if (!off.has(l.id)) params.append("e", l.id);
     return `${JOKBO_MIX_PATH}?${params.toString()}`; // 별표만은 계정 설정이라 시작 화면이 같은 값을 읽는다
   }, [off, lectures]);
-  const starCount = starredElsewhere + Object.values(stars).filter(Boolean).length;
+  const starredHere = data.items.filter(e => stars[e.item.id]);
+  const starCount = elsewhere.length + starredHere.length;
+  // 별표 모아풀기: 블럭을 고른 화면이면 이 블럭 칸의 별표만(강의 거르기와는 상관없다).
+  const starHref = events
+    ? `${JOKBO_STARRED_HREF}&${new URLSearchParams([...new Set([...elsewhere.map(n => n.eventId), ...starredHere.map(e => e.lecture.eventId)])].map(id => ["e", id]))}`
+    : JOKBO_STARRED_HREF;
 
   let index = 0;
   return (
     <FigureProvider value={figures}>
       <header className="page-head mq-head wn-head">
-        <div><h1>오답노트</h1></div>
+        <div className="wn-title"><h1>오답노트</h1>{picker}</div>
         <div className="wn-head-actions">
-          {starCount ? <Link className="pill-button jokbo-star-link" to={JOKBO_STARRED_HREF}>
+          {starCount ? <Link className="pill-button jokbo-star-link" to={starHref}>
             <span aria-hidden="true">★</span> 별표 모아풀기 <b>{starCount}</b></Link> : null}
           <SolveLink to={solve} count={left.length} />
         </div>
