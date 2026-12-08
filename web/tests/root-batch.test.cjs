@@ -60,7 +60,7 @@ test('모아풀기 시작 화면: 선택지·강의별 중요도·순서대로·
     assert.equal(await startCount(page),'0');
     assert.equal(await page.getByRole('button',{name:/^모아풀기 시작/}).isDisabled(),true);
 
-    await page.getByLabel('미열람 문항 보기').check();
+    await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).check();
     assert.equal(await startCount(page),'6');
     assert.match(await globalStop(page,'Core').innerText(),/Core\s*6/);
     await rangeIs(globalGroup(page),['Essential','Core','Important','Optional']);
@@ -117,9 +117,8 @@ test('모아풀기 시작 화면: 선택지·강의별 중요도·순서대로·
     await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('studyez:root-write:')));
     await page.reload();
     await counted(page);
-    // Default options again: the four solved today are not due, the two left are unseen.
-    assert.equal(await startCount(page),'0');
-    await page.getByLabel('미열람 문항 보기').check();
+    // 스위치는 남는다(2026-12-08-account-switches): 켜 둔 「미열람 문항 보기」가 새로고침 뒤에도 켜져 있다.
+    assert.equal(await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).getAttribute('aria-checked'),'true');
     // 다른 조건(중요도 넷)이면 새 회차 자리다. 시작할 때와 같은 조건(Core만)이면 그 회차를 잇는다.
     assert.equal(await page.getByRole('button',{name:/^모아풀기 시작/}).count(),1);
     await range(page,'전체',1,2);
@@ -142,9 +141,9 @@ test('모아풀기 시작 화면: 선택지·강의별 중요도·순서대로·
     await page.goto(url+'?l=test/demo&l=test/demo2');
     await counted(page);
     assert.equal(await startCount(page),'0');
-    await page.getByLabel('미열람 문항 보기').check();
+    await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).check();
     assert.equal(await startCount(page),'0');
-    await page.getByLabel('복습 주기 이전 문제도 보기').check();
+    await page.getByRole('switch',{name:'복습 주기 이전 문제도 보기',exact:true}).check();
     assert.equal(await startCount(page),'6');
 
     const sessions=new Set(events.map(e=>e.session));
@@ -166,7 +165,7 @@ test('모아풀기 섞어서: 강의 사이·강의 안을 모두 섞고 모든 
   try{
     await page.goto(url+'?l=test/demo&l=test/demo2');
     await counted(page);
-    await page.getByLabel('미열람 문항 보기').check();
+    await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).check();
     await page.getByRole('radio',{name:'섞어서'}).click();
     await page.getByRole('button',{name:/^모아풀기 시작/}).click();
     const seen=[];
@@ -190,7 +189,7 @@ test('모아풀기 묶음: 강의를 건너 미열람을 먼저, 복습 주기 �
   try{
     await page.goto(url+'?l=test/demo&l=test/demo2');
     await counted(page);
-    await page.getByLabel('미열람 문항 보기').check();
+    await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).check();
     await page.getByRole('button',{name:/^모아풀기 시작/}).click();
     // 순서대로: lecture A first. Solve two, then leave.
     assert.equal((await where(page)).question,'Synthetic question 1?');await revealAndRate(page);
@@ -200,8 +199,8 @@ test('모아풀기 묶음: 강의를 건너 미열람을 먼저, 복습 주기 �
     await page.reload();
     await counted(page);
     // A1·A2 are now not yet due; A3 and B1–B3 are unseen. Other options → a new mixed session.
-    await page.getByLabel('미열람 문항 보기').check();
-    await page.getByLabel('복습 주기 이전 문제도 보기').check();
+    await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).check();
+    await page.getByRole('switch',{name:'복습 주기 이전 문제도 보기',exact:true}).check();
     await page.getByRole('radio',{name:'섞어서'}).click();
     assert.equal(await startCount(page),'6');
     await page.getByRole('button',{name:/^모아풀기 시작/}).click();
@@ -221,9 +220,9 @@ test('모아풀기 미열람 먼저: 미열람 문항 보기를 켜야 보이고
   try{
     await page.goto(url+'?l=test/demo&l=test/demo2');
     await counted(page);
-    assert.equal(await page.getByLabel('미열람 먼저').count(),0);
-    await page.getByLabel('미열람 문항 보기').check();
-    await page.getByLabel('미열람 먼저').check();
+    assert.equal(await page.getByRole('switch',{name:'미열람 먼저',exact:true}).count(),0);
+    await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).check();
+    await page.getByRole('switch',{name:'미열람 먼저',exact:true}).check();
     const sent=[];page.on('request',r=>{if(r.url().endsWith('/mix-sessions'))sent.push(JSON.parse(r.postData()||'{}'));});
     await page.getByRole('button',{name:/^모아풀기 시작/}).click();
     assert.equal((await where(page)).question,'Synthetic question 1?');
@@ -256,7 +255,7 @@ test('모아풀기 강의별 중요도: 강의 화면에 저장한 중요도가 
     assert.equal(saved.status(),200,await saved.text());
     await page.goto(url+'?l=test/demo&l=test/demo2');
     await counted(page);
-    await page.getByLabel('미열람 문항 보기').check();
+    await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).check();
     const first=lectureRows(page).filter({hasText:'Synthetic root lecture'}),second=lectureRows(page).filter({hasText:'Second root lecture'});
     await rangeIs(first,['Essential','Core','Important','Optional']);
     await rangeIs(second,['Essential']);
@@ -285,7 +284,7 @@ test('모아풀기 제외: 저장이 느려도 다음 문항을 바로 그리고
   try{
     await page.goto(url+'?l=test/demo&l=test/demo2');
     await counted(page);
-    await page.getByLabel('미열람 문항 보기').check();
+    await page.getByRole('switch',{name:'미열람 문항 보기',exact:true}).check();
     const prepared=page.waitForResponse(r=>r.url().includes('/prepare?')&&r.status()===200);
     await page.getByRole('button',{name:/^모아풀기 시작/}).click();
     const first=await where(page);assert.equal(first.step,'문항 1 / 6');await prepared;await enabled(page,'답 보기');

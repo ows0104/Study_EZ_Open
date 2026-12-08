@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useLectureNameHidden } from "../bank/lectureNameHidden";
+import { Toggle } from "../Toggle";
 import { useNoteLecture } from "../notes/noteLecture";
 import { Icon } from "../shell/icons";
 import { MemoBox } from "../bank/MineQuestionDialog";
@@ -350,7 +351,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
   const [picked, setPicked] = useState<number[]>(() => (initial?.shown ? results[results.length - 1].picked : []));
   // 되살린 답은 Z로 답 선택까지 취소하지 않는다 — 답 취소에 쓰는 서버 이전 값이 새로고침 전 메모리에만 있었다.
   const floor = initial?.results.length ?? 0;
-  const [titleHidden, toggleTitleHidden] = useLectureNameHidden();
+  const [titleHidden, setTitleHidden] = useLectureNameHidden();
   const item = items[index] as JokboItem | undefined;
   const [memoError, setMemoError] = useState("");
   const onItemRef = useRef(onItem);
@@ -483,8 +484,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
         {!(item && hideableTitle && titleHidden) && <span className="pq-title">{titleOf(item)}</span>}
       </p>
       {item && <span className="main-quiz-tools">
-        {hideableTitle && <button type="button" role="switch" aria-checked={titleHidden} className="mq-timer-switch"
-          onClick={toggleTitleHidden}>강의명 숨기기<i aria-hidden="true" /></button>}
+        {hideableTitle && <Toggle checked={titleHidden} className="mq-timer-switch" onChange={setTitleHidden}>강의명 숨기기</Toggle>}
         <ShortcutButton context="jokbo" phase={phase} kinds={item.choices.length ? ["choices"] : []} />
       </span>}
     </header>

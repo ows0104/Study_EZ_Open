@@ -73,7 +73,7 @@ test('actual API: no textbox, preserved drafts/retries/conflicts, four ratings, 
    assert.equal(await graph.getByRole('button',{name:/^주제 A ·/}).getAttribute('aria-expanded'),'true');
    await graph.getByRole('button',{name:/^주제 C ·/}).click();await graph.getByRole('button',{name:/^주제 C ·/}).click();
    assert.equal(await graph.getByRole('button',{name:/^주제 C ·/}).getAttribute('aria-expanded'),'false');
-   await page.getByRole('button',{name:'문항 펼치기',exact:true}).click();assert.equal(await graph.locator('.mq-lane-q').count(),3);
+   await page.getByRole('switch',{name:'문항 펼치기',exact:true}).click();assert.equal(await graph.locator('.mq-lane-q').count(),3);
    await screenshot(page,'concept-map-desktop');await page.setViewportSize({width:390,height:844});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await screenshot(page,'concept-map-mobile');
    await page.getByRole('button',{name:'문제로 돌아가기',exact:true}).click();await allRatings(page);
@@ -229,13 +229,13 @@ test('clicked toggles stay the default after reload: menu collapse and map quest
  try{
    await page.goto(url);await page.getByRole('button',{name:'오늘 학습 시작'}).click();await enabled(page,'답 보기');
    await page.getByRole('button',{name:'메뉴 접기'}).click();await openMap();
-   await page.getByRole('button',{name:'문항 펼치기'}).click();await page.getByRole('button',{name:'연결선 전체'}).click();
+   await page.getByRole('switch',{name:'문항 펼치기'}).click();await page.getByRole('switch',{name:'연결선 전체'}).click();
    await page.reload();await resume(page);await page.getByRole('button',{name:'메뉴 펼치기'}).waitFor();
    await enabled(page,'답 보기');await openMap();
-   assert.equal(await page.getByRole('button',{name:'문항 접기'}).getAttribute('aria-pressed'),'true');
-   assert.equal(await page.getByRole('button',{name:'연결선 숨기기'}).getAttribute('aria-pressed'),'true');
-   await page.getByRole('button',{name:'문항 접기'}).click();await page.reload();await resume(page);await enabled(page,'답 보기');await openMap();
-   assert.equal(await page.getByRole('button',{name:'문항 펼치기'}).getAttribute('aria-pressed'),'false');
+   assert.equal(await page.getByRole('switch',{name:'문항 펼치기'}).getAttribute('aria-checked'),'true');
+   assert.equal(await page.getByRole('switch',{name:'연결선 전체'}).getAttribute('aria-checked'),'true');
+   await page.getByRole('switch',{name:'문항 펼치기'}).click();await page.reload();await resume(page);await enabled(page,'답 보기');await openMap();
+   assert.equal(await page.getByRole('switch',{name:'문항 펼치기'}).getAttribute('aria-checked'),'false');
    assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

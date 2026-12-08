@@ -129,6 +129,24 @@ event.listen(UserShortcuts.__table__, "after_create",
              DDL("ALTER TABLE user_shortcuts ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"))
 
 
+class UserPreferences(Base):
+    """화면 스위치·보기 선택(2026-12-08, docs/changes/2026-12-08-account-switches). 계정마다 한 줄.
+
+    prefs는 한 번이라도 누른 것만 담는다: {키: 값}. 켜짐/꺼짐은 "1"/"0", 그 밖은 화면이 정한 짧은 글자다.
+    **기본값을 여기에 복사해 두지 않는다** — 안 누른 스위치는 화면의 기본값을 따라가야 한다.
+    키 목록과 허용값은 화면(web/src/preferences.ts를 쓰는 곳)의 책임이고 서버는 모양만 본다."""
+
+    __tablename__ = "user_preferences"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    prefs: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+
+
+event.listen(UserPreferences.__table__, "after_create",
+             DDL("ALTER TABLE user_preferences ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"))
+
+
 class Notice(Base):
     """관리자가 쓰는 공지사항. pinned는 목록 순서이며 읽음 표시는 브라우저가 관리한다.
 

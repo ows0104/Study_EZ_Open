@@ -9,7 +9,6 @@
 .rq-answer { margin-top: 4px; }
 .rq-answer .quiz-answer, .rq-answer .quiz-explanation { margin-inline: 0; max-width: none; }
 .rq-answer .quiz-explanation { padding: 12px 16px; }
-.root-question-list .catalog-toolbar input[type="checkbox"] { width: auto; }
 .rq-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--ink-2); }
 .rq-pages > span:first-child { color: var(--ink-3); }
 .rq-source { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }

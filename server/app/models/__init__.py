@@ -27,6 +27,7 @@ from app.models.accounts import (
     Cohort,
     Notice,
     Profile,
+    UserPreferences,
     UserShortcuts,
 )
 from app.models.bank import (
@@ -116,7 +117,7 @@ from app.models.spotter import (
 from .quiz_publication import QuizPublicationCheck
 
 __all__ = [
-    "UserNote", "UserShortcuts",
+    "UserNote", "UserPreferences", "UserShortcuts",
     "JokboMark", "JokboNote", "JokboRound", "JokboRun",
     "NoteRead",
     "LectureMemo",

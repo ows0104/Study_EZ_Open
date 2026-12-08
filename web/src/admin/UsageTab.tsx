@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
+import { useFlagPreference } from "../preferences";
+import { Toggle } from "../Toggle";
 import type { UsageActivityCatalog, UsageActivityMetric, UsageBoard, UsageDetail, UsageRow, UsageFileRequest, UsageTimeline } from "../types/account";
 
 const FILES: Record<string, string> = {
@@ -19,7 +21,7 @@ export function UsageTab() {
   const [picked, setPicked] = useState("block");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [skipAdmins, setSkipAdmins] = useState(false);
+  const [skipAdmins, setSkipAdmins] = useFlagPreference("studyez:usage-skip-admins");
   const [openId, setOpenId] = useState("");
 
   useEffect(() => {
@@ -46,10 +48,7 @@ export function UsageTab() {
           <button key={choice.key} className={choice.key === picked ? "is-active" : ""}
             onClick={() => setPicked(choice.key)}>{choice.label}</button>
         ))}
-        <label className="usage-check">
-          <input type="checkbox" checked={skipAdmins} onChange={(event) => setSkipAdmins(event.target.checked)} />
-          관리자 빼고 보기
-        </label>
+        <Toggle className="usage-check" checked={skipAdmins} onChange={setSkipAdmins}>관리자 빼고 보기</Toggle>
       </nav>
       {error ? <p className="notice is-error">{error}</p> : null}
       {!board && !error ? <p className="notice">불러오는 중…</p> : null}

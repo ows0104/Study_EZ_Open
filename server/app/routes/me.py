@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, get_current_user, require_approved_user
 from app.database import get_db
-from app.models import Cohort, Profile, UserShortcuts
+from app.models import Cohort, Profile, UserPreferences, UserShortcuts
 from app.models.base import _now
 
 router = APIRouter()
@@ -156,3 +156,59 @@ def write_shortcuts(
         row.updated_at = _now()
     db.commit()
     return {"bindings": row.bindings}
+
+
+# ── 화면 스위치·보기 선택 (2026-12-08, docs/changes/2026-12-08-account-switches) ──────────
+# 계정마다 한 줄. 한 번이라도 누른 것만 {키: 값}으로 든다(켜짐/꺼짐은 "1"/"0").
+# 키 목록·허용값·기본값은 화면(web/src/preferences.ts)이 정한다 — 서버가 표를 따로 들면 스위치를 더할 때마다
+# 두 곳이 어긋난다. 여기서는 모양과 크기만 본다.
+PREFERENCE_KEYS_MAX = 300
+_PREFERENCE_KEY = re.compile(r"[A-Za-z][A-Za-z0-9:._-]{0,63}")
+_PREFERENCE_VALUE = re.compile(r"[A-Za-z0-9:._-]{1,64}")
+
+
+class PreferencesIn(BaseModel):
+    # None은 「이 키를 지운다」(기본값으로)이다.
+    values: dict[str, str | None]
+
+
+@router.get("/me/preferences")
+def read_preferences(
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """내가 누른 스위치 값. 한 번도 안 눌렀으면 빈 dict이고 화면이 기본값을 쓴다."""
+    row = db.get(UserPreferences, user.id)
+    return {"values": row.prefs if row else {}}
+
+
+@router.patch("/me/preferences")
+def write_preferences(
+    payload: PreferencesIn,
+    user: CurrentUser = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """보낸 키만 바꾼다. 스위치 하나를 누를 때마다 그 키만 오므로 다른 탭·기기가 바꾼 값을 덮지 않는다."""
+    for key, value in payload.values.items():
+        if not _PREFERENCE_KEY.fullmatch(key):
+            raise HTTPException(status_code=422, detail="알 수 없는 모양의 설정 이름입니다.")
+        if value is not None and not _PREFERENCE_VALUE.fullmatch(value):
+            raise HTTPException(status_code=422, detail="알 수 없는 모양의 설정 값입니다.")
+    row = db.get(UserPreferences, user.id)
+    merged = dict(row.prefs) if row else {}
+    for key, value in payload.values.items():
+        if value is None:
+            merged.pop(key, None)
+        else:
+            merged[key] = value
+    if len(merged) > PREFERENCE_KEYS_MAX:
+        raise HTTPException(status_code=422, detail="설정이 너무 많습니다.")
+    if row is None:
+        if merged:
+            row = UserPreferences(user_id=user.id, prefs=merged)
+            db.add(row)
+    else:
+        row.prefs = merged
+        row.updated_at = _now()
+    db.commit()
+    return {"values": merged}

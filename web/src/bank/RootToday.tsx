@@ -4,7 +4,8 @@ import { ROOT_TIERS } from '../types/rootLearning';
 import type { RootFocus, RootOverview, RootSummary, RootPolicy, RootTierName } from '../types/rootLearning';
 import { Icon } from '../shell/icons';
 import { TierRange } from './TierRange';
-import { readQuizMode, readQuizOrder, saveQuizMode, saveQuizOrder, type QuizMode, type QuizOrder } from './quizMode';
+import { useQuizMode, useQuizOrder, type QuizMode, type QuizOrder } from './quizMode';
+import { Toggle } from '../Toggle';
 
 export function RootPolicyNotice({policy}:{policy?:RootPolicy}) {
   if(!policy)return null;
@@ -50,11 +51,11 @@ function FocusRange({focus,disabled,onChange}:{focus:RootFocus;disabled:boolean;
   const prereqs=focus.prereqs!==false,narrowed=focus.tiers.length<ROOT_TIERS.length;
   return <div className="mq-focus" role="group" aria-label="중요도">
     <TierRange tiers={focus.tiers} counts={focus.counts} disabled={disabled} onChange={tiers=>onChange(tiers)}/>
-    <button type="button" className="mq-focus-prereqs" aria-pressed={prereqs} disabled={disabled||!narrowed}
-      onClick={()=>onChange(focus.tiers,!prereqs)}>{prereqs&&<Icon.check/>}선행 문항</button>
+    <Toggle className="mq-focus-prereqs" checked={prereqs} disabled={disabled||!narrowed}
+      onChange={next=>onChange(focus.tiers,next)}>선행 문항</Toggle>
     {/* 미열람 먼저(2026-12-02-mix-unseen-first): 본 적 없는 문항을 모두 앞에. 서버가 오늘 남은 순서를 다시 놓는다. */}
-    <button type="button" className="mq-focus-prereqs" aria-pressed={!!focus.unseenFirst} disabled={disabled}
-      onClick={()=>onChange(focus.tiers,undefined,!focus.unseenFirst)}>{focus.unseenFirst&&<Icon.check/>}미열람 먼저</button>
+    <Toggle className="mq-focus-prereqs" checked={!!focus.unseenFirst} disabled={disabled}
+      onChange={next=>onChange(focus.tiers,undefined,next)}>미열람 먼저</Toggle>
   </div>;
 }
 
@@ -79,11 +80,12 @@ export function RootToday({info,onStart,onExtra,disabled,mapDisabled=disabled,st
   // 오늘 몫(고른 범위의 안 본 카드 전부 + 복습)을 다 마쳤다(2026-12-01 사용자 「목표에 도달하면 완료! 느낌」). 본 카드가 없으면 준비 전일 뿐이다.
   const done=!!p&&!info.sessionId&&!p.tasks.length&&seen>0;
   // 주관식/객관식 모드(2026-11-14). 풀이 화면이 같은 저장값을 읽는다.
-  const [mode,setMode]=useState<QuizMode>(readQuizMode);
-  const choose=(next:QuizMode)=>{saveQuizMode(next);setMode(next);};
+  const [mode,choose]=useQuizMode();
   // 사진 반입 판의 순서(2026-11-15). 이어 풀 때는 그 회차의 지금 순서를 먼저 보인다. 바꾸고 시작하면 남은 문항만 다시 놓는다.
-  const [order,setOrder]=useState<QuizOrder>(()=>info.order??readQuizOrder());
-  const chooseOrder=(next:QuizOrder)=>{saveQuizOrder(next);setOrder(next);};
+  const [savedOrder,saveOrder]=useQuizOrder();
+  const [picked,setPicked]=useState<QuizOrder|null>(info.order??null);
+  const order=picked??savedOrder;
+  const chooseOrder=(next:QuizOrder)=>{saveOrder(next);setPicked(next);};
   return <section className="mq-start">
     <header className="page-head mq-head">
       <div>
