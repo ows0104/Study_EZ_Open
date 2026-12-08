@@ -29,7 +29,8 @@
   position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
   border: 1px solid var(--line); border-radius: 50%; background: var(--surface);
 }
-.today-split.is-closed span { transform: rotate(180deg); }
+/* 펴져 있으면 <(접기), 접혀 있으면 >(밀린 할 일이 나올 쪽을 가리킨다). 사용자 2026-12-09. */
+.today-split:not(.is-closed) span { transform: rotate(180deg); }
 .today-page button.today-split:hover { background: transparent; color: var(--ink); }
 .today-split:hover span { border-color: var(--line-strong); }
 .today-exam { margin: 0 0 0 auto; color: var(--ink-2); font-size: 13px; font-weight: 600; }
@@ -115,7 +116,7 @@ button.today-chevron.is-link { min-height: 0; padding: 0; border: 0; background:
   .today-page.has-late { grid-template-columns: minmax(0, 1fr); gap: 20px 0; max-width: 680px; }
   .today-page button.today-split { min-height: 28px; }
   .today-split::before { top: 50%; bottom: auto; left: 0; right: 0; width: auto; height: 1px; }
-  .today-split span { transform: rotate(-90deg); }
+  .today-split:not(.is-closed) span { transform: rotate(-90deg); }
   .today-split.is-closed span { transform: rotate(90deg); }
 }
 @media (max-width: 560px) {

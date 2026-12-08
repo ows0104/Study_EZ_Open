@@ -193,7 +193,7 @@ function TodayBody({ onRetry }: { onRetry: () => void }) {
         ) : null}
       </section>
 
-      {/* 두 단 사이의 손잡이: 펴져 있으면 >(오른쪽으로 접기), 접혀 있으면 <(펴기). 사용자 2026-12-09. */}
+      {/* 두 단 사이의 손잡이: 펴져 있으면 <(접기), 접혀 있으면 >(펴기). 사용자 2026-12-09. */}
       {late.length ? (
         <button type="button" className={`today-split${lateClosed ? " is-closed" : ""}`} aria-expanded={!lateClosed}
           aria-label={lateClosed ? "밀린 할 일 펼치기" : "밀린 할 일 접기"} title={lateClosed ? "밀린 할 일 펼치기" : "밀린 할 일 접기"}
