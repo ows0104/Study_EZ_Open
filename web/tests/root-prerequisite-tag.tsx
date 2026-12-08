@@ -34,7 +34,7 @@ try {
   render(view(true));
   const note = host.querySelector(".mq-prerequisite");
   check(note?.querySelector(".tag")?.textContent === "선행 문항", "brought-in prerequisite shows the 「선행 문항」 tag");
-  check(note?.textContent?.includes("제외해도 뒤 문제는 그대로 나옵니다"), "the note says excluding it does not hold back what follows");
+  check(note?.textContent === "선행 문항", "the tag stands alone, no explanatory sentence");
   render(view(false));
   check(!host.querySelector(".mq-prerequisite"), "a task chosen for itself has no tag");
   render(view());
