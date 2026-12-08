@@ -71,7 +71,8 @@ export const ACTIONS: readonly ShortcutAction[] = [
   { id: 'review.timer', context: 'review', phases: BOTH, kind: 'common', label: '타이머 켜기·끄기', keys: [] },
   { id: 'review.clue', context: 'review', phases: BOTH, kind: 'clue', label: '힌트 보기·접기', keys: ['H'] },
   // 별표(2026-12-08-mq-star): 족보와 같은 키. 별표 문항은 오답노트 퀴즈 탭에 보인다.
-  { id: 'review.star', context: 'review', phases: BOTH, kind: 'common', label: '별표', keys: ['Q', 'Shift+Q'] },
+  // 별표 기본 키는 `(2026-12-08 사용자 「별표 단축키 일괄적으로 `로」 — 12-03의 Q에서 되돌림). 자판 자리라 한글 입력 중에도 같다.
+  { id: 'review.star', context: 'review', phases: BOTH, kind: 'common', label: '별표', keys: ['`', 'Shift+`'] },
   { id: 'review.photoPrev', context: 'review', phases: BOTH, kind: 'photos', label: '이전 사진', keys: ['ArrowLeft'] },
   { id: 'review.photoNext', context: 'review', phases: BOTH, kind: 'photos', label: '다음 사진', keys: ['ArrowRight'] },
 
@@ -83,8 +84,8 @@ export const ACTIONS: readonly ShortcutAction[] = [
   { id: 'jokbo.next', context: 'jokbo', phases: BACK, kind: 'common', label: '다음(틀리면 담기·맞으면 빼기)', keys: ['Enter', 'Space'] },
   { id: 'jokbo.keep', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에 담고 다음', keys: ['1'] },
   { id: 'jokbo.drop', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에서 빼고 다음', keys: ['2'] },
-  // Shift+Q: 별표는 대문자 Q로도 켜고 껐다(2026-12-03 jokbo-star-q, tests/jokbo-notes).
-  { id: 'jokbo.star', context: 'jokbo', phases: BOTH, kind: 'common', label: '별표', keys: ['Q', 'Shift+Q'] },
+  // Shift+`: Shift를 누른 채로도 켜고 끈다(2026-12-03 jokbo-star-q의 Shift+Q를 이음, tests/jokbo-notes).
+  { id: 'jokbo.star', context: 'jokbo', phases: BOTH, kind: 'common', label: '별표', keys: ['`', 'Shift+`'] },
   { id: 'jokbo.undo', context: 'jokbo', phases: BOTH, kind: 'common', label: '되돌리기', keys: ['Z', 'Ctrl+Z', 'Meta+Z'] },
 ];
 const BY_ID = new Map(ACTIONS.map(action => [action.id, action]));

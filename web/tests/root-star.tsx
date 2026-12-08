@@ -1,7 +1,7 @@
 /**
  * 복습 퀴즈 별표(docs/changes/2026-12-08-mq-star). 가짜 API로 RootSolve만 띄운다.
- * 별표 단추는 답 보기 왼쪽에, Q·ㅂ(자판 자리)·Shift+Q로 켜고 끈다, 저장(PUT …/star), 답 뒤에도 된다,
- * 메모 입력 중의 Q는 별표가 아니다, 다른 문항으로 갔다 와도 방금 바꾼 값이 보인다, 옛 서버(starred 없음)·내 문제에는 단추가 없다,
+ * 별표 단추는 답 보기 왼쪽에, `(자판 자리, 한글 입력 중도)·Shift+`로 켜고 끈다(2026-12-08 Q에서 바꿈), 저장(PUT …/star), 답 뒤에도 된다,
+ * 메모 입력 중의 `는 별표가 아니다, 다른 문항으로 갔다 와도 방금 바꾼 값이 보인다, 옛 서버(starred 없음)·내 문제에는 단추가 없다,
  * 저장에 실패하면 되돌리고 알린다.
  */
 import { createRoot } from "react-dom/client";
@@ -58,15 +58,16 @@ try {
   check($(".quiz-bar .mq-star") && bar.indexOf(bar.find(c => c.includes("mq-star"))!) === bar.indexOf(bar.find(c => c.includes("quiz-submit"))!) - 1,
     "답 보기 바로 왼쪽에 별표 단추");
   check($(".mq-star")?.getAttribute("aria-pressed") === "false" && $(".mq-star")?.textContent?.includes("☆"), "처음은 꺼짐");
-  check(key("KeyQ", "q").defaultPrevented, "Q를 삼킨다");
+  check(!key("KeyQ", "q").defaultPrevented, "Q는 이제 별표가 아니다");
+  check(key("Backquote", "`").defaultPrevented, "`를 삼킨다");
   await frame();
-  check($(".mq-star")?.getAttribute("aria-pressed") === "true" && $(".mq-star.is-on"), "Q → 켜짐");
+  check($(".mq-star")?.getAttribute("aria-pressed") === "true" && $(".mq-star.is-on"), "` → 켜짐");
   await frame();
   check(stars().at(-1)?.path === "/api/root-learning/lectures/test/demo/questions/Q1/star" && stars().at(-1)?.body.starred === true, "켜짐 저장");
-  key("KeyQ", "ㅂ"); await frame(); await frame();
-  check($(".mq-star")?.getAttribute("aria-pressed") === "false" && stars().at(-1)?.body.starred === false, "한글 ㅂ(같은 자리) → 꺼짐 저장");
-  key("KeyQ", "Q", true); await frame(); await frame();
-  check($(".mq-star")?.getAttribute("aria-pressed") === "true", "Shift+Q도 된다");
+  key("Backquote", "Process"); await frame(); await frame();
+  check($(".mq-star")?.getAttribute("aria-pressed") === "false" && stars().at(-1)?.body.starred === false, "한글 입력 중(같은 자리) → 꺼짐 저장");
+  key("Backquote", "~", true); await frame(); await frame();
+  check($(".mq-star")?.getAttribute("aria-pressed") === "true", "Shift+`도 된다");
 
   // 다른 문항에 갔다가 돌아오면(서버 값은 아직 옛 false) 방금 켠 값이 보인다.
   render(view("Q2", { starred: false })); await frame();
@@ -79,13 +80,13 @@ try {
   check($(".mq-star.is-on") && $(".quiz-bar .quiz-grade"), "답 화면: 평가 단추 옆에 켜진 별표");
   $(".mq-star")!.click(); await frame(); await frame();
   check($(".mq-star")?.getAttribute("aria-pressed") === "false" && stars().at(-1)?.path.endsWith("/Q3/star") && stars().at(-1)?.body.starred === false, "답 뒤 단추로 끔");
-  // 메모 입력 중의 Q는 글자다.
+  // 메모 입력 중의 `는 글자다.
   const before = stars().length;
   const memoOpen = [...document.querySelectorAll<HTMLButtonElement>(".mq-memo button")].find(b => b.textContent?.includes("메모"));
   memoOpen?.click(); await frame();
   const area = $<HTMLTextAreaElement>(".mq-memo textarea");
-  if (area) { area.focus(); key("KeyQ", "q"); await frame(); }
-  check(area && stars().length === before, "메모 입력 중 Q는 별표가 아니다");
+  if (area) { area.focus(); key("Backquote", "`"); await frame(); }
+  check(area && stars().length === before, "메모 입력 중 `는 별표가 아니다");
   area?.blur();
 
   // 저장 실패 → 되돌리고 알림.
@@ -97,7 +98,7 @@ try {
 
   // 옛 서버(starred 없음)·내 문제: 단추 없음, Q 무시.
   render(view("Q5")); await frame();
-  check(!$(".mq-star") && !key("KeyQ", "q").defaultPrevented, "옛 서버: 단추 없음, Q 무시");
+  check(!$(".mq-star") && !key("Backquote", "`").defaultPrevented, "옛 서버: 단추 없음, ` 무시");
   render(view("mine-1", { starred: false, mine: true })); await frame();
   check(!$(".mq-star"), "내 문제: 단추 없음");
   // 답 화면 막대(되돌리기·별표·평가 넷·제외하기)가 화면 폭 안에 든다. 폰 폭(375)에서도 이 고정물을 돌린다.

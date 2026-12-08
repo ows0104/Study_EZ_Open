@@ -1,4 +1,4 @@
-/** 족보 내 메모·별표(2026-12-03-jokbo-memo-star): Q로 별표(별표 단추는 독의 다음·답 보기 왼쪽), 답을 본 뒤 메모 상자, 시작 화면 「별표만」, 별표 모아풀기(?starred=1). */
+/** 족보 내 메모·별표(2026-12-03-jokbo-memo-star): `로 별표(2026-12-08 Q에서 바꿈)(별표 단추는 독의 다음·답 보기 왼쪽), 답을 본 뒤 메모 상자, 시작 화면 「별표만」, 별표 모아풀기(?starred=1). */
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -16,7 +16,7 @@ const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
 const until = async (test: () => unknown) => { for (let i = 0; i < 50 && !test(); i++) await tick(); };
 const press = async (key: string, code?: string) => {
   (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", {
-    key, code: code ?? (key === "q" ? "KeyQ" : key === "Enter" ? "Enter" : `Digit${key}`), bubbles: true, cancelable: true }));
+    key, code: code ?? (key === "q" ? "KeyQ" : key === "`" ? "Backquote" : key === "Enter" ? "Enter" : `Digit${key}`), bubbles: true, cancelable: true }));
   await tick();
 };
 const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector);
@@ -94,30 +94,30 @@ try {
   startButton().click(); await tick();
   check(count() === "족보 1 / 3" && $(".jokbo-solve .jokbo-star") && !starOn(), "the solve card shows an unpressed star");
   check($(".jokbo-dock .jokbo-star + .jokbo-reveal") && !$(".jokbo-meta .jokbo-star"), "the star sits in the dock, just left of 답 보기");
-  check($(".jokbo-dock .jokbo-star kbd")?.textContent === "Q", "the star button shows the Q shortcut");
+  check($(".jokbo-dock .jokbo-star kbd")?.textContent === "`", "the star button shows the ` shortcut");
   check(!$(".mq-memo"), "no memo box before the answer is shown");
 
+  await press("`");
+  check(starOn() && writes("/star").join() === "A1=true", "` stars the question before answering");
+  check(count() === "족보 1 / 3" && !$(".jokbo-rate"), "` does not pick a choice or reveal the answer");
+  await press("`");
+  check(!starOn() && writes("/star").join() === "A1=true,A1=false", "` again removes the star");
+  await press("Process", "Backquote");
+  check(starOn(), "the same key during Korean input also stars");
   await press("q");
-  check(starOn() && writes("/star").join() === "A1=true", "Q stars the question before answering");
-  check(count() === "족보 1 / 3" && !$(".jokbo-rate"), "Q does not pick a choice or reveal the answer");
-  await press("q");
-  check(!starOn() && writes("/star").join() === "A1=true,A1=false", "Q again removes the star");
-  await press("ㅂ", "KeyQ");
-  check(starOn(), "the same key in Korean input (ㅂ) also stars");
-  await press("`", "Backquote");
-  check(starOn(), "` no longer toggles the star");
-  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Q", code: "KeyQ", shiftKey: true, bubbles: true, cancelable: true }));
+  check(starOn(), "Q no longer toggles the star");
+  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "~", code: "Backquote", shiftKey: true, bubbles: true, cancelable: true }));
   await tick();
-  check(!starOn(), "Shift+Q toggles the star too");
-  await press("q", "");
-  check(starOn(), "q works even when only the character is reported");
+  check(!starOn(), "Shift+` toggles the star too");
+  await press("`", "");
+  check(starOn(), "` works even when only the character is reported");
 
   await press("2");
   check($(".jokbo-rate") && $(".mq-memo"), "after the answer the memo box appears");
   check($(".jokbo-dock .jokbo-star + .jokbo-put"), "on the answer screen the star sits just left of 오답노트에 담기");
-  await press("q");
-  check(!starOn(), "Q works on the answer screen too");
-  await press("q");
+  await press("`");
+  check(!starOn(), "` works on the answer screen too");
+  await press("`");
   check(starOn(), "and stars it again");
 
   ($(".mq-memo button") as HTMLButtonElement).click(); await tick();
@@ -126,9 +126,9 @@ try {
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
   setter.call(area, "선지 3이 헷갈림 `1`"); area.dispatchEvent(new Event("input", { bubbles: true })); await tick();
   const before = writes("/star").length;
-  area.dispatchEvent(new KeyboardEvent("keydown", { key: "q", code: "KeyQ", bubbles: true, cancelable: true }));
+  area.dispatchEvent(new KeyboardEvent("keydown", { key: "`", code: "Backquote", bubbles: true, cancelable: true }));
   area.dispatchEvent(new KeyboardEvent("keydown", { key: "1", code: "Digit1", bubbles: true, cancelable: true })); await tick();
-  check(writes("/star").length === before && count() === "족보 1 / 3" && starOn(), "typing q or 1 in the memo neither stars nor rates");
+  check(writes("/star").length === before && count() === "족보 1 / 3" && starOn(), "typing ` or 1 in the memo neither stars nor rates");
   area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
   await until(() => $(".mq-memo-text"));
   check($(".mq-memo-text")?.textContent === "선지 3이 헷갈림 `1`" && notes.get("A1")?.memo === "선지 3이 헷갈림 `1`", "Ctrl+Enter saves the memo");

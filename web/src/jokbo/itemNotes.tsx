@@ -77,7 +77,7 @@ export function useItemNotes(split: (key: string) => { eventId: string; itemId: 
 }
 
 /** 별표 단추. 오답노트는 카드 머리줄에, 족보 풀이는 아래 독의 다음(답 보기) 단추 왼쪽에 둔다. */
-/** `keys`: 풀이 화면에서 이 버튼을 부르는 단축키(기본 Q, 2026-12-03 사용자 「별표를 q로」 — 사용자가 바꿀 수 있다, shortcuts/catalog.ts `jokbo.star`). */
+/** `keys`: 풀이 화면에서 이 버튼을 부르는 단축키(기본 `, 2026-12-08 사용자 「별표 단축키 일괄적으로 `로」(12-03의 Q에서) — 사용자가 바꿀 수 있다, shortcuts/catalog.ts `jokbo.star`). */
 export function StarButton({ on, onToggle, keys, className }: { on: boolean; onToggle: () => void; keys?: readonly string[]; className?: string }) {
   return (
     <button type="button" className={`jokbo-star${on ? " is-on" : ""}${className ? ` ${className}` : ""}`} aria-pressed={on} aria-keyshortcuts={ariaKeys(keys)}
