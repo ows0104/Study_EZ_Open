@@ -23,7 +23,8 @@ LATER = [ROOT / "docs/changes/2026-11-29-repro-timetable/source.json",
          ROOT / "docs/changes/2026-11-29-research1-timetable/source.json",
          ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json",
          ROOT / "docs/changes/2026-12-04-research1-professors/source.json",
-         ROOT / "docs/changes/2026-12-06-research1-titles/source.json"]
+         ROOT / "docs/changes/2026-12-06-research1-titles/source.json",
+         ROOT / "docs/changes/2026-12-08-research1-hour-split/source.json"]
 FIELDS = {"date": "date", "start_time": "startTime", "end_time": "endTime",
           "title": "title", "details": "details", "professor": "professor", "category": "category"}
 
@@ -38,7 +39,8 @@ def fingerprint(value):
 
 def inputs():
     rows, patch, identities = read(SOURCE), read(CHANGE / "timetable-patch.json"), read(IDENTITIES)
-    assert len(rows) == len({r["id"] for r in rows}) == 369, "Event IDs changed/duplicated"
+    # 2026-12-08 의학연구 1 통강 나누기가 새 칸 6개를 더했다(docs/changes/2026-12-08-research1-hour-split).
+    assert len(rows) == len({r["id"] for r in rows}) in (369, 375), "Event IDs changed/duplicated"
     assert len(patch) == len({r["before"]["id"] for r in patch}) == 16
     by_id = {r["id"]: r for r in rows}
     for pair in patch:
