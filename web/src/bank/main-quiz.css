@@ -404,3 +404,8 @@
 .mq-qmap-panel ul{list-style:none;margin:0;padding:0}.mq-qmap-panel li button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:4px 6px;border-radius:6px;cursor:pointer}
 .mq-qmap-panel li button:hover{background:var(--hover)}
 @media(max-width:760px){.mq-qmap-legend{padding-left:12px}.mq-qmap-panel{flex:none;max-width:none;max-height:45%;border-left:0;border-top:1px solid var(--line)}}
+/* 별표(2026-12-08-mq-star): 아래 막대의 답 보기·평가 단추 왼쪽. 족보 별표와 같은 노란 별. */
+.main-quiz-learning .quiz-bar .mq-star{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.main-quiz-learning .quiz-bar .mq-star>span:first-child{font-size:14px;line-height:1}
+.main-quiz-learning .quiz-bar .mq-star.is-on{border-color:#d9a400;color:var(--ink);font-weight:600}
+.main-quiz-learning .quiz-bar .mq-star.is-on>span:first-child{color:#d9a400}

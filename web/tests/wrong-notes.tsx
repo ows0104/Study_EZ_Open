@@ -63,19 +63,22 @@ const docs: Record<string, JokboDoc> = {
 const question = (id: string, tier: string, q: string) => ({ question_id: id, concept_id: "", tier, importance: 0, format: "basic", mcq_mode: "none",
   retrieval_direction: "", question: q, source_refs: [], conflict_id: "", options: [], matching_left: [], matching_right: [], sequence_items: [] });
 const quizNotes = {
-  stars: false,
+  stars: true,
   lectures: [{ subject: "약리학", runId: "261103_02", revision: "r1", title: "지혈과 혈전", date: "2026-11-03", count: 2 },
-    { subject: "약리학", runId: "261105_01", revision: "r1", title: "항응고제", date: "2026-11-05", count: 1 }],
+    { subject: "약리학", runId: "261105_01", revision: "r1", title: "항응고제", date: "2026-11-05", count: 2 }],
   items: [
-    { subject: "약리학", runId: "261103_02", taskId: "t1", questionId: "Q1", lastAt: "2026-12-01T01:00:00+00:00", wrongCount: 3, starred: false,
+    { subject: "약리학", runId: "261103_02", taskId: "t1", questionId: "Q1", lastAt: "2026-12-01T01:00:00+00:00", wrongCount: 3, starred: true, wrong: true,
       question: { ...question("Q1", "Essential", "von Willebrand 인자가 결합하는 혈소판 수용체와 그 결합이 맡는 지혈 단계는?"), figures: 0 } },
     { subject: "약리학", runId: "261103_02", taskId: "t2", questionId: "Q2", lastAt: "2026-12-01T01:00:00+00:00", wrongCount: 1, starred: false,
       question: { ...question("Q2", "Core", "aPTT가 평가하는 응고 경로는?"), figures: 0 } },
     { subject: "약리학", runId: "261105_01", taskId: "t3", questionId: "Q3", lastAt: "2026-12-02T01:00:00+00:00", wrongCount: 2, starred: false,
       question: { ...question("Q3", "Core", "와파린이 억제하는 응고인자 네 가지는?"), figures: 0 } },
+    // 별표로만 담긴 문항(2026-12-08-mq-star): 오답 아님 — X 없음, 퀴즈로 풀기에 안 셈.
+    { subject: "약리학", runId: "261105_01", taskId: "t4", questionId: "Q4", lastAt: null, wrongCount: 0, starred: true, wrong: false,
+      question: { ...question("Q4", "Important", "헤파린의 길항제는?"), figures: 0 } },
   ],
 };
-const answers: Record<string, string> = { Q1: "GP Ib-IX-V · 혈소판 부착", Q2: "내인성·공통 경로", Q3: "II, VII, IX, X" };
+const answers: Record<string, string> = { Q1: "GP Ib-IX-V · 혈소판 부착", Q2: "내인성·공통 경로", Q3: "II, VII, IX, X", Q4: "프로타민" };
 const detail = (id: string) => {
   const note = quizNotes.items.find(n => n.questionId === id)!;
   const choices = id === "Q1" ? [{ id: "c1", text: "GP IIb/IIIa · 혈소판 응집" }, { id: "c2", text: "GP Ib-IX-V · 혈소판 부착" }, { id: "c3", text: "P2Y12 · 혈소판 활성화" }] : undefined;
@@ -139,7 +142,7 @@ async function main() {
 
   // ── 스위치: 두 수가 처음부터 보인다 ──
   await until(() => $$(".wn-source button b").every(b => b.textContent !== "…") && $(".jokbo-note"));
-  check($$(".wn-source button").map(b => b.textContent).join("|") === "족보3|퀴즈3", "스위치에 족보 3 · 퀴즈 3");
+  check($$(".wn-source button").map(b => b.textContent).join("|") === "족보3|퀴즈4", "스위치에 족보 3 · 퀴즈 4(오답 3 + 별표로만 1)");
   check($(".wn-source button[aria-checked=true]")?.textContent?.startsWith("족보"), "처음은 족보 탭");
 
   // ── 족보 탭: 한 목록(모르겠음·주의 구분 없음), 강의 묶음, 별표 띠 ──
@@ -203,9 +206,25 @@ async function main() {
 
   // ── 퀴즈 탭 ──
   await click($$(".wn-source button")[1]);
-  await until(() => $$(".jokbo-note").length === 3 && sent("GET", "/Q1/detail").length);
+  await until(() => $$(".jokbo-note").length === 4 && sent("GET", "/Q1/detail").length);
   check(localStorage.getItem("studyez:wrongnote-source") === "quiz", "마지막에 본 탭을 기억");
-  check(!toggle(".wn-bar", "별표만") && toggle(".wn-bar", "객관식")?.getAttribute("aria-checked") === "false", "퀴즈: 별표만 없음(별표 기능 전), 객관식 꺼짐");
+  check(toggle(".wn-bar", "별표만")?.textContent?.includes("2") && toggle(".wn-bar", "객관식")?.getAttribute("aria-checked") === "false", "퀴즈: 별표만 2(오답+별표, 별표만), 객관식 꺼짐");
+  check(text(".wn-solve").includes("3"), "퀴즈로 풀기 수는 오답만(별표로만 담긴 문항 빼고)");
+  check($(".jokbo-star-link")?.getAttribute("href") === "/study/mix?l=%EC%95%BD%EB%A6%AC%ED%95%99%2F261103_02&l=%EC%95%BD%EB%A6%AC%ED%95%99%2F261105_01&starred=1"
+    && text(".jokbo-star-link").includes("2"), "퀴즈 별표 모아풀기 → 별표 문항이 있는 강의 둘, 수 2");
+  const starOnly = $$(".jokbo-note")[3];
+  check(starOnly.classList.contains("is-starred") && !starOnly.querySelector(".wn-x") && !starOnly.querySelector(".jokbo-note-wrong")
+    && starOnly.querySelector(".jokbo-star.is-on"), "별표로만 담긴 카드: 노란 띠·켜진 별표, X·틀림 없음");
+  await click($$(".jokbo-note")[1].querySelector(".jokbo-star"));
+  await until(() => sent("PUT", "/Q2/star").length);
+  check(sent("PUT", "/Q2/star").at(-1)?.body.starred === true && $$(".jokbo-note")[1].classList.contains("is-starred")
+    && toggle(".wn-bar", "별표만")?.textContent?.includes("3"), "퀴즈 카드 별표 단추가 저장하고 띠·별표만 수가 바뀐다");
+  await click(toggle(".wn-bar", "별표만"));
+  check($$(".jokbo-note").length === 3, "별표만 → 별표 카드 3장");
+  await click(toggle(".wn-bar", "별표만"));
+  await click($$(".jokbo-note")[1].querySelector(".jokbo-star"));
+  await until(() => sent("PUT", "/Q2/star").length === 2);
+  check(sent("PUT", "/Q2/star").at(-1)?.body.starred === false && !$$(".jokbo-note")[1].classList.contains("is-starred"), "다시 누르면 별표를 뗀다");
   check($(".wn-solve")?.getAttribute("href") === "/study/mix?l=%EC%95%BD%EB%A6%AC%ED%95%99%2F261103_02&l=%EC%95%BD%EB%A6%AC%ED%95%99%2F261105_01&wrong=1", "퀴즈로 풀기 → 오답 풀기(강의 둘)");
   check($$(".jokbo-note")[0].querySelector(".wn-tier")?.textContent === "Must-Know" && text(".jokbo-note .jokbo-note-wrong") === "틀림 3", "중요도·틀린 횟수");
   await until(() => byText(".jokbo-note:first-child .wn-foot button", "선지 보기"));

@@ -82,7 +82,9 @@ export function mixCount(mix:RootMixInfo|undefined,tiers:readonly RootTierName[]
 }
 
 // 오답 풀기 회차의 저장 조건에는 unseen·ignoreSchedule이 없다(서버가 뺀다).
-const sameOptions=(a:RootMixOptions,b:RootMixOptions)=>!!a.wrong===!!b.wrong&&(!!a.wrong||(a.unseen===b.unseen&&a.ignoreSchedule===b.ignoreSchedule))
+// 별표 모아풀기(2026-12-08-mq-star)도 같다.
+const sameOptions=(a:RootMixOptions,b:RootMixOptions)=>!!a.wrong===!!b.wrong&&!!a.starred===!!b.starred
+  &&(!!a.wrong||!!a.starred||(a.unseen===b.unseen&&a.ignoreSchedule===b.ignoreSchedule))
   &&a.order===b.order&&a.tiers.join()===b.tiers.join()&&!!a.prereqs===!!b.prereqs&&!!a.unseenFirst===!!b.unseenFirst;
 
 /** 섞어서: 회차·자리마다 정해지는 값(FNV-1a). 새로고침해도 같은 순서로 번갈아 낸다. */
@@ -150,12 +152,17 @@ export function RootBatchPage() {
   const {session}=useAuth();
   const account=session?.user.id??session?.user.email??'';
   // 오답 풀기(2026-12-08-wrong-notes-redesign, `?wrong=1`): 오답노트의 「퀴즈로 풀기」가 고른 강의를 넘긴다.
-  const wrong=search.get('wrong')==='1';
-  return <Batch key={JSON.stringify([account,wrong,lectures.map(keyOf)])} account={account} lectures={lectures} wrong={wrong}/>;
+  // 별표 모아풀기(2026-12-08-mq-star, `?starred=1`): 오답노트 퀴즈 탭의 「별표 모아풀기」가 별표 문항이 있는 강의를 넘긴다.
+  // 둘 다 오면 별표가 이긴다(웹은 둘을 같이 보내지 않는다).
+  const starred=search.get('starred')==='1';
+  const wrong=!starred&&search.get('wrong')==='1';
+  return <Batch key={JSON.stringify([account,wrong,starred,lectures.map(keyOf)])} account={account} lectures={lectures} wrong={wrong} starred={starred}/>;
 }
 
-function Batch({account,lectures,wrong}:{account:string;lectures:MixLecture[];wrong:boolean}) {
-  const name=wrong?'오답 풀기':'모아풀기';
+function Batch({account,lectures,wrong,starred}:{account:string;lectures:MixLecture[];wrong:boolean;starred:boolean}) {
+  // only: 오답노트에서 온 회차(오답 풀기·별표 모아풀기). 주기·미열람 스위치가 없고 저장한 중요도를 쓰지 않는다.
+  const only=wrong||starred;
+  const name=starred?'별표 모아풀기':wrong?'오답 풀기':'모아풀기';
   const scope=JSON.stringify([account,'mix']);
   const navigate=useNavigate();
   const writes=useRootStudyWrites(scope);
@@ -228,14 +235,14 @@ function Batch({account,lectures,wrong}:{account:string;lectures:MixLecture[];wr
 
   /** 강의 줄의 중요도: 이 화면에서 바꾼 값, 없으면 그 강의에 저장한 중요도, 그것도 없으면 전부. */
   // 슬라이더라 연속 구간으로 맞춘다(옛 비연속 저장값은 가장 낮은 것~가장 높은 것).
-  const savedOf=(key:string)=>{const saved=wrong?null:lane(key)?.mix?.focus;return saved?.length?ROOT_TIERS.slice(...tierSpan(saved)):ALL;};
+  const savedOf=(key:string)=>{const saved=only?null:lane(key)?.mix?.focus;return saved?.length?ROOT_TIERS.slice(...tierSpan(saved)):ALL;};
   const tiersOf=(key:string)=>laneTiers[key]??savedOf(key);
-  const optionsOf=(key:string):RootMixOptions=>wrong
-    ?{tiers:tiersOf(key),unseen:false,ignoreSchedule:false,order,...(prereqs?{prereqs}:{}),wrong:true}
+  const optionsOf=(key:string):RootMixOptions=>only
+    ?{tiers:tiersOf(key),unseen:false,ignoreSchedule:false,order,...(prereqs?{prereqs}:{}),...(wrong?{wrong:true}:{}),...(starred?{starred:true}:{})}
     :{tiers:tiersOf(key),unseen,ignoreSchedule,order,...(prereqs?{prereqs}:{}),...(unseen&&unseenFirst?{unseenFirst:true}:{})};
-  /** 시작 화면의 수: 오답 풀기는 오답노트 과제, 아니면 복습 대상(+체크한 것). */
-  const countIn=(mix:RootMixInfo|undefined,tiers:readonly RootTierName[])=>wrong
-    ?tiers.reduce((sum,t)=>sum+(mix?.wrong?.[t]??0),0):mixCount(mix,tiers,unseen,ignoreSchedule);
+  /** 시작 화면의 수: 오답 풀기는 오답노트 과제, 별표 모아풀기는 별표 과제, 아니면 복습 대상(+체크한 것). */
+  const countIn=(mix:RootMixInfo|undefined,tiers:readonly RootTierName[])=>only
+    ?tiers.reduce((sum,t)=>sum+((starred?mix?.starred:mix?.wrong)?.[t]??0),0):mixCount(mix,tiers,unseen,ignoreSchedule);
   const openOf=(l:Lane)=>l.mix?.open.find(o=>sameOptions(o.options,optionsOf(l.key)));
   /** 강의 줄의 수. 같은 조건으로 이어 풀 회차가 있으면 남은 수. */
   const countOf=(l:Lane)=>l.error||!l.mix||!tiersOf(l.key).length?0:openOf(l)?.left??countIn(l.mix,tiersOf(l.key));
@@ -392,7 +399,7 @@ function Batch({account,lectures,wrong}:{account:string;lectures:MixLecture[];wr
         <p className="mq-kicker"><button type="button" className="quiz-back" onClick={back}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>뒤로</button><span className="mq-badge">복습 퀴즈</span></p>
         <h1>{name} · {lectures.length}개 강의</h1>
       </div></header>
-      {!lectures.length?(wrong?<p className="notice">비어 있음</p>
+      {!lectures.length?(only?<p className="notice">비어 있음</p>
         :<p className="notice">고른 강의가 없습니다. <Link to="/study">강의 목록</Link>에서 강의를 체크하세요.</p>):<>
         <section className="mq-today mq-mix-options" aria-label={`${name} 시작`}>
           <div className="mq-today-text">
@@ -406,10 +413,10 @@ function Batch({account,lectures,wrong}:{account:string;lectures:MixLecture[];wr
                 disabled={!live.length} onClick={()=>setPerLecture(v=>!v)}>강의별<Icon.chevronDown/></button>
             </div>
             <div className="mq-mix-checks">
-              {/* 오답 풀기는 오답 전부를 낸다: 복습 주기·미열람 스위치가 없다. */}
-              {!wrong&&<Toggle checked={ignoreSchedule} disabled={advancing} onChange={setIgnoreSchedule}>복습 주기 이전 문제도 보기</Toggle>}
-              {!wrong&&<Toggle checked={unseen} disabled={advancing} onChange={setUnseen}>미열람 문항 보기</Toggle>}
-              {!wrong&&unseen&&<Toggle checked={unseenFirst} disabled={advancing} onChange={setUnseenFirst}>미열람 먼저</Toggle>}
+              {/* 오답 풀기·별표 모아풀기는 그 문항 전부를 낸다: 복습 주기·미열람 스위치가 없다. */}
+              {!only&&<Toggle checked={ignoreSchedule} disabled={advancing} onChange={setIgnoreSchedule}>복습 주기 이전 문제도 보기</Toggle>}
+              {!only&&<Toggle checked={unseen} disabled={advancing} onChange={setUnseen}>미열람 문항 보기</Toggle>}
+              {!only&&unseen&&<Toggle checked={unseenFirst} disabled={advancing} onChange={setUnseenFirst}>미열람 먼저</Toggle>}
               <Toggle checked={prereqs} disabled={advancing} onChange={setPrereqs}>선행 문항 포함</Toggle>
             </div>
             <div className="mq-mix-modes">
@@ -444,15 +451,15 @@ function Batch({account,lectures,wrong}:{account:string;lectures:MixLecture[];wr
             </li>;
           })}
         </ul>
-        {!wrong&&<p><Link to="/study">강의 다시 선택</Link></p>}
+        {!only&&<p><Link to="/study">강의 다시 선택</Link></p>}
       </>}
     </section>
     :allDone?(writes.blocked||writes.queued>0)?<p role="status">마지막 저장과 미확인 요청을 확인 중입니다. 완료 현황은 확인 뒤 표시합니다.</p>
     :<section className="mq-done">
-      <div className="mq-today mq-done-card"><div className="mq-today-text"><h2>{wrong?'오답 풀기를 마쳤어요':'오늘 모아풀기를 마쳤어요'}</h2>
+      <div className="mq-today mq-done-card"><div className="mq-today-text"><h2>{only?`${name}를 마쳤어요`:'오늘 모아풀기를 마쳤어요'}</h2>
         <p><b>{results.length}</b>개 강의 · <b>{results.reduce((sum,r)=>sum+r.count,0)}</b>문항</p></div>
         <div className="root-actions"><button className="pill-button" disabled={writes.blocked||!stack.current.length} onClick={()=>undo()}>되돌리기 <kbd>Z</kbd></button>
-          <button className="mq-start-button" onClick={()=>navigate(wrong?'/wrong-notes':'/study')}>{wrong?'오답노트로':'강의 목록으로'}</button></div></div>
+          <button className="mq-start-button" onClick={()=>navigate(only?'/wrong-notes':'/study')}>{only?'오답노트로':'강의 목록으로'}</button></div></div>
       <ul className="mq-mix-list" aria-label="강의별 결과">
         {results.map(r=><li key={r.key}><span className="mq-mix-title">{r.title}</span>
           <span className="mq-mix-count">{r.count}문항{cardLine(r.summary)?` · ${cardLine(r.summary)}`:''}</span></li>)}

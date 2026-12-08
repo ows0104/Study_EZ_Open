@@ -33,7 +33,7 @@ def put(question, request, removed):
 
 
 # 아무것도 안 풀었다: 비어 있다. 오답 풀기도 열 것이 없다.
-assert notes() == {'lectures': [], 'items': [], 'stars': False}
+assert notes() == {'lectures': [], 'items': [], 'stars': True}
 assert begin('w0', wrong=True).status_code == 409
 
 # task1은 Again, task2는 Good.
@@ -85,7 +85,7 @@ root_learning.now = lambda: NOW + timedelta(days=3)
 r = begin('w5', wrong=True); assert r.status_code == 200, r.text
 assert action(client, r.json()['sessionId'], 'r4', 'reveal', attempted=True, response='x').status_code == 200
 assert action(client, r.json()['sessionId'], 'g4', 'rate', grade='partial').status_code == 200
-assert notes() == {'lectures': [], 'items': [], 'stars': False}
+assert notes() == {'lectures': [], 'items': [], 'stars': True}
 # Z로 그 평가를 되돌리면 다시 오답이다.
 assert action(client, r.json()['sessionId'], 'u4', 'undo').status_code == 200
 assert [i['taskId'] for i in notes()['items']] == [first['task_id']]
