@@ -24,7 +24,7 @@
   - Safari는 표준 이전 zoom이라 좌표·vh 처리가 달라 걸지 않는다. Chromium·Firefox만.
   - 창을 다른 모니터로 옮기면(resize) 다시 맞춘다.
 - CSS: `zoom`이 걸리면 `100vh`·`100dvh`·`100vw`도 같이 줄어 화면 끝까지 차지 않는다.
-  `base.css :root`에 `--full-h`·`--full-dh`·`--full-w`(= 100vh 등 ÷ `--ui-zoom`)를 두고 29줄을 바꿨다.
+  `base.css :root`에 `--full-h`·`--full-dh`·`--full-w`(= 100vh 등 ÷ `--ui-zoom`)를 두고 30줄을 바꿨다.
   비율 값(70vh, 5vw 같은 상한·여백)은 그대로 둔다. 같이 줄어도 문제가 없다.
 - JS: 화면 px(`getBoundingClientRect`, `clientX`)를 style 길이로 넣는 곳은 `toCssPx`로 바꾼다.
   - 문항 지도·개념 지도의 창 아래까지 채우는 높이, 개념 지도의 끌기·휠·두 손가락 확대

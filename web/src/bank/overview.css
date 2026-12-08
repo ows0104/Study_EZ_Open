@@ -166,7 +166,7 @@
 .overview-plan .study-plan-board { margin: 16px 0 0; }
 
 /* 퀴즈 삭제 확인(DeleteQuizDialog) */
-.overview-delete-dialog { width: min(520px, calc(100vw - 32px)); max-height: 85vh; overflow: auto; box-sizing: border-box; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); }
+.overview-delete-dialog { width: min(520px, calc(var(--full-w) - 32px)); max-height: 85vh; overflow: auto; box-sizing: border-box; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); }
 .overview-delete-dialog::backdrop { background: #0007; }
 .overview-delete-dialog h2 { margin-top: 0; font-size: 20px; }
 .overview-delete-dialog p { font-size: 13px; line-height: 1.7; }
