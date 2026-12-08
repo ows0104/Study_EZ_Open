@@ -58,7 +58,8 @@ window.fetch = async (input, init) => {
       const lec = e?.lectures[0];
       return { ...l, ready: Boolean(lec?.marks.quiz), mastery: lec?.mastery ?? null, cardProgress: cards(l.runId, Boolean(lec?.marks.quiz)) };
     }) };
-  } else if (url.pathname.startsWith("/api/me/study-hidden")) result = { keys: [] };
+  } else if (url.pathname === "/api/cohorts") result = [];
+  else if (url.pathname.startsWith("/api/me/study-hidden")) result = { keys: [] };
   else if (url.pathname.startsWith("/api/me/")) result = {};
   else if (url.pathname.endsWith("/deck-job") || url.pathname.endsWith("/prequiz-job")) result = { job: null, runner: null };
   else if (url.pathname.startsWith("/api/lectures/")) {
@@ -81,7 +82,8 @@ createRoot(document.getElementById("root")!).render(
           <Routes>
             <Route path="/" element={<CalendarPage />} />
             <Route path="/study" element={<BankBatchPage />} />
-            <Route path="/settings" element={<SettingsPage email="student@studyez.kr" onSignOut={() => {}} />} />
+            {/* 설정은 연 화면 위에 뜬다(2026-12-08-settings-layout-fold) — 고정물은 캘린더 위에 띄운다. */}
+            <Route path="/settings" element={<><CalendarPage /><SettingsPage email="student@studyez.kr" onSignOut={() => {}} hasFrom={false} /></>} />
             <Route path="*" element={<p className="notice">고정물에 없는 화면</p>} />
           </Routes>
         </main>

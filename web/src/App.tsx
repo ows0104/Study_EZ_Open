@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router-dom";
 import { api } from "./api";
 import { AuthProvider, LoginPage, PendingApproval, useAuth } from "./auth";
@@ -73,7 +73,8 @@ function Shell() {
   // 퀴즈 화면이 알린 지금 강의명. 플로팅 노트의 「＋강의명」이 쓴다.
   const [noteLecture, setNoteLecture] = useState<string | null>(null);
 
-  // 설정 겹층(2026-12-08-settings-hub, settings/layer.ts). 설정이 떠 있으면 아래 화면은 설정을 연 주소 그대로 마운트된 채 숨는다.
+  // 설정 겹층(2026-12-08-settings-hub, settings/layer.ts). 설정이 떠 있으면 아래 화면은 설정을 연 주소 그대로 남고,
+  // 설정 창이 그 위에 뜬다(2026-12-08-settings-layout-fold).
   // 같은 기록 자리면 같은 location 객체를 넘긴다 — 아래 화면의 `[location]` 효과가 열고 닫을 때 다시 돌지 않게.
   const onSettings = location.pathname === SETTINGS_PATH;
   const settingsFrom = onSettings ? settingsState(location).settingsFrom ?? null : null;
@@ -83,21 +84,6 @@ function Shell() {
     && lastView.current.pathname === wanted.pathname && lastView.current.search === wanted.search ? lastView.current : wanted;
   lastView.current = view;
   useEffect(() => { setSettingsOpen(onSettings); }, [onSettings]);
-  // 스크롤은 창이 한다. 설정이 닫힌 동안 마지막 자리를 기록 자리(key)와 함께 적어 두고, 설정에서 같은 자리로 돌아오면 되돌린다.
-  const openNow = useRef(onSettings);
-  openNow.current = onSettings;
-  const hereKey = useRef(location.key);
-  hereKey.current = location.key;
-  const scrollAt = useRef({ key: "", y: 0 });
-  useEffect(() => {
-    const note = () => { if (!openNow.current) scrollAt.current = { key: hereKey.current, y: window.scrollY }; };
-    window.addEventListener("scroll", note, { passive: true });
-    return () => window.removeEventListener("scroll", note);
-  }, []);
-  useLayoutEffect(() => {
-    if (onSettings) window.scrollTo(0, 0);
-    else if (scrollAt.current.key === location.key) window.scrollTo(0, scrollAt.current.y);
-  }, [onSettings]);
 
   useEffect(() => {
     if (!session) {
@@ -144,21 +130,22 @@ function Shell() {
   if (!me.isApproved) return <PendingApproval email={me.email || email} cohort={me.cohort} onSignOut={signOut} />;
 
   // 학습 화면은 넓은 본문과 간단한 이동 메뉴를 사용한다.
-  // 설정은 어디서 열었든 좌측 메뉴가 있는 보통 화면이다.
-  const mainQuiz = isMainQuizPath(location.pathname);
-  const bare = !onSettings && ((mainQuiz && quizSolving) || (!mainQuiz && (
-    location.pathname.startsWith("/lectures/") ||
-    location.pathname.startsWith("/mainquiz/") ||
-    location.pathname.startsWith("/legacy-mainquiz/") ||
-    location.pathname.startsWith("/bank/"))));
+  // 틀은 보이는 화면(설정이 떠 있으면 그 아래 화면)을 따른다 — 설정 창이 열리고 닫혀도 아래 화면 모양이 바뀌지 않는다.
+  const path = (view ?? location).pathname;
+  const mainQuiz = isMainQuizPath(path);
+  const bare = (mainQuiz && quizSolving) || (!mainQuiz && (
+    path.startsWith("/lectures/") ||
+    path.startsWith("/mainquiz/") ||
+    path.startsWith("/legacy-mainquiz/") ||
+    path.startsWith("/bank/")));
   // 캘린더는 격자다. 읽기 좋은 폭으로 가둘 이유가 없고, 패널이 340px을 가져가는
   // 만큼 가로가 곧 요일 칸의 폭이 된다. 글을 읽는 화면들만 좁게 둔다.
-  const wide = location.pathname === CALENDAR_PATH || location.pathname === "/study";
+  const wide = path === CALENDAR_PATH || path === "/study";
   // **푸는 창은 글 읽는 폭이 아니다.** 안키의 복습 화면처럼 창 전체를 카드로
   // 쓴다 — 문항·답·슬라이드가 다 이 폭을 쓰고, 답 버튼은 아래에 못 박힌다.
   // 문항 중앙값 43자·답 63자라 넓혀도 대개 한두 줄이고, 슬라이드는 원본이
   // 1152~1536px이라 700px 안에서는 절반으로 누웠다.
-  const solving = bare && !location.pathname.startsWith("/lectures/");
+  const solving = bare && !path.startsWith("/lectures/");
 
   // 2026-11 개편: 상단 머리줄 대신 좌측 메뉴. 풀이 화면(bare)은 좌측 메뉴 없이 간단한 이동 줄만 둔다.
   return (
@@ -171,14 +158,14 @@ function Shell() {
         <main
         className={`app-main${bare ? " is-bare" : ""}${wide ? " is-wide" : ""}${
           solving ? " is-solving" : ""
-        }${location.pathname === "/notes" ? " is-notes" : ""
+        }${path === "/notes" ? " is-notes" : ""
         }`}
       >
         <StudyChrome.Provider value={setQuizSolving}>
         <NoteLecture.Provider value={setNoteLecture}>
         {/* 확장이 보내는 대화 링크는 어느 화면에서 만들었든 여기 한 곳에서 저장한다(2026-12-08-one-link-receiver). */}
         <LinkReceiver />
-        <div className="route-layer" hidden={onSettings}>
+        <div className="route-layer" inert={onSettings}>
         <Suspense fallback={Loading}>
           {/* location을 늘 넘긴다 — 넘길 때와 안 넘길 때 react-router가 감싸는 모양이 달라 아래 화면이 새로 마운트된다. */}
           <Routes location={view ?? location}>

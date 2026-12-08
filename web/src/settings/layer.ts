@@ -6,12 +6,12 @@ import type { ShortcutContext } from "../shortcuts/catalog";
  * 설정 겹층(2026-12-08-settings-hub, 사용자 「어떤 페이지에서 설정을 키더라도… 뒤로가기 버튼을 누르면 원래 화면으로,
  * 원래 상태 그대로」).
  *
- * `/settings`로 갈 때 지금 주소를 방문 기록의 state(`settingsFrom`)에 싣는다. App은 그 주소의 화면을 내리지 않고 숨겨 둔 채
- * 설정을 그 위에 띄우고, 설정의 뒤로가기는 방문 기록을 한 칸 되돌린다 — 숨겨 둔 화면이 그대로 다시 보인다.
+ * `/settings`로 갈 때 지금 주소를 방문 기록의 state(`settingsFrom`)에 싣는다. App은 그 주소의 화면을 그대로 둔 채
+ * 설정 창을 그 위에 띄우고(2026-12-08-settings-layout-fold), 설정을 닫으면 방문 기록을 한 칸 되돌린다 — 아래 화면이 그대로 남는다.
  */
 export const SETTINGS_PATH = "/settings";
 
-/** 설정을 열며 바로 보일 칸. 설정은 한 장에 칸을 나열한다(탭 없음). */
+/** 설정을 열며 바로 보일 칸. 설정 창은 왼쪽 분류로 나뉜다 — 칸이 든 분류가 열린다(SettingsPage SECTION_TAB). */
 export type SettingsSection = "start" | "sidebar" | "shortcuts" | "accent" | "account";
 export type SettingsState = {
   settingsFrom?: Location | null;

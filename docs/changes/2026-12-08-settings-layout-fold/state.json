@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-08-settings-layout-fold",
+  "title": "설정: 플로팅 창·분류 탭, 색 조합 견본 복구, 회원 탈퇴",
+  "area": "site",
+  "created_at": "2026-12-08T10:59:04.213531+00:00",
+  "required_checks": [
+    "web",
+    "server"
+  ],
+  "approvals": {},
+  "checks": [],
+  "review": null,
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-08T10:59:04.213583+00:00"
+}

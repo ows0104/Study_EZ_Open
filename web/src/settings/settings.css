@@ -1,10 +1,62 @@
-/* 설정(2026-12-08-settings-hub). 분류 제목 아래 낮은 줄 — 이름 왼쪽, 고르는 것 오른쪽(클로드 설정 꼴).
-   차례: 일반 · 사이드바 · 강의 패널 · 단축키 · 색 조합 · 계정. 회색 부연 문구는 두지 않는다. */
+/* 설정(2026-12-08-settings-hub → settings-layout-fold). 연 화면 위에 뜨는 창 — 왼쪽 분류, 오른쪽 낮은 줄(이름 왼쪽, 고르는 것 오른쪽).
+   분류: 일반 │ 순서 · 단축키 │ 계정, 맨 아래 초기화. 회색 부연 문구는 두지 않는다. */
 
-/* 줄은 읽기 좋은 폭, 단축키 자판만 넓게. */
-.settings-page { max-width: 760px; }
-.set-group { margin-top: 28px; }
-.set-group h2 { margin: 0 0 4px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.settings-backdrop {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px;
+  background: rgb(0 0 0 / 0.32);
+}
+.settings-dialog {
+  display: flex; flex-direction: column; width: min(1080px, 100%); height: min(820px, 100%);
+  border-radius: 16px; background: var(--surface); box-shadow: 0 24px 64px rgb(0 0 0 / 0.22); overflow: hidden; outline: none;
+}
+.settings-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.settings-head h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.settings-close {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0;
+  border: 0; border-radius: 8px; background: none; color: var(--ink-2); cursor: pointer;
+}
+.settings-close svg { width: 16px; height: 16px; }
+.settings-close:hover:not(:disabled) { border: 0; background: var(--hover); color: var(--ink); }
+.settings-body { flex: 1; display: flex; min-height: 0; }
+
+.settings-nav {
+  flex: none; display: flex; flex-direction: column; justify-content: space-between; width: 232px; padding: 14px 12px;
+  border-right: 1px solid var(--line); overflow-y: auto;
+}
+.settings-tabs { display: flex; flex-direction: column; gap: 2px; }
+.settings-tabs hr { width: calc(100% - 16px); margin: 8px auto; border: 0; border-top: 1px solid var(--line); }
+.settings-tab {
+  display: flex; align-items: center; justify-content: flex-start; gap: 10px; height: 38px; min-height: 0; padding: 0 10px;
+  border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.settings-tab svg { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.settings-tab:hover:not(:disabled) { border: 0; background: var(--hover); color: var(--ink); }
+.settings-tab[aria-selected="true"], .settings-tab[aria-selected="true"]:hover { background: var(--surface-3); font-weight: 600; }
+.settings-reset {
+  justify-content: flex-start; height: 34px; min-height: 0; margin-top: 12px; padding: 0 10px;
+  border: 0; border-radius: 9px; background: none; color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.settings-reset:hover:not(:disabled) { border: 0; background: var(--hover); color: var(--ink); }
+
+.settings-pane { flex: 1; min-width: 0; padding: 10px 28px 28px; overflow-y: auto; }
+
+@media (max-width: 720px) {
+  .settings-backdrop { padding: 0; }
+  .settings-dialog { width: 100%; height: 100%; border-radius: 0; }
+  .settings-body { flex-direction: column; }
+  .settings-nav { flex-direction: row; align-items: center; width: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .settings-tabs { flex-direction: row; }
+  .settings-tabs hr { display: none; }
+  .settings-tab { flex: none; }
+  .settings-reset { flex: none; margin: 0 0 0 8px; }
+  .settings-pane { padding: 6px 16px 24px; }
+}
+
+.set-heading { margin: 18px 0 2px; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.set-heading:first-child { margin-top: 10px; }
 .set-sub { margin: 12px 0 0; padding-bottom: 2px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
 
 .set-row {
@@ -20,6 +72,8 @@
   background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .set-button:hover:not(:disabled) { background: var(--hover); }
+.set-button.is-danger { border-color: color-mix(in srgb, var(--bad) 45%, var(--line-strong)); color: var(--bad); }
+.set-button.is-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
 .set-button:disabled { opacity: 0.45; cursor: default; }
 
 /* 순서를 바꾸는 줄(사이드바 메뉴·강의 패널 칸). 왼쪽 손잡이로 끌고, 오른쪽 핀으로 고정한다. */
@@ -48,17 +102,6 @@
 .set-pin.is-on { color: var(--ink); }
 .set-pin:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.settings-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
-.settings-head h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
-.settings-back {
-  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; min-height: 0; padding: 0 12px 0 8px;
-  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink);
-  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
-}
-.settings-back svg { width: 15px; height: 15px; }
-.settings-reset { margin-left: auto; }
-.settings-back:hover { background: var(--hover); }
-
 /* 나란한 고르기 단추(시작 화면·단축키 상황·면). */
 .seg { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 9px; background: var(--surface-3); }
 .seg button {
@@ -68,11 +111,12 @@
 .seg button:hover { color: var(--ink); }
 .seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 
-/* 색 조합: 두 색 견본만. 이름은 마우스를 올리면. */
-.swatches { display: flex; gap: 8px; }
+/* 색 조합: 두 색 견본만(설정 개편 전과 같은 둥근 네모). 이름은 마우스를 올리면.
+   공용 button 규칙(align-items: center·gap)이 두 칸 높이를 0으로 만들던 것을 되돌린다. */
+.swatches { display: flex; gap: 10px; }
 .swatch {
-  display: grid; grid-template-columns: 1fr 1fr; width: 26px; height: 26px; min-height: 0; padding: 0;
-  border: 0; border-radius: 50%; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1px var(--line);
+  display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 0; width: 30px; height: 30px; min-height: 0; padding: 0;
+  border: 0; border-radius: 9px; overflow: hidden; cursor: pointer;
 }
 .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
 
