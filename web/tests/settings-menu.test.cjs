@@ -88,11 +88,11 @@ test('강의 패널: 기본은 예습·족보·복습·학습률이 본문, 나�
     { top: 'post', leaves: ['review', 'reviewTalk'] },
     { top: 'stats', leaves: ['stats'] },
   ]);
-  assert.deepEqual(plain(layout.more.map(run => run.top)), ['reads', 'memo', 'cards', 'notes', 'decks', 'tools', 'feedback']);
+  assert.deepEqual(plain(layout.more.map(run => run.top)), ['reads', 'memo', 'cards', 'info', 'tools', 'feedback']);
 });
 
 test('강의 패널: 묶음째 옮기고, 묶음 안에서만 칸을 바꾼다', () => {
-  panel.savePanelTop(['jokbo', 'post', 'pre', 'stats', 'reads', 'memo', 'cards', 'notes', 'decks', 'tools', 'feedback']);
+  panel.savePanelTop(['jokbo', 'post', 'pre', 'stats', 'reads', 'memo', 'cards', 'info', 'tools', 'feedback']);
   panel.savePanelChildren('pre', ['prequiz', 'talk']);
   const layout = panel.panelLayout(panel.readPanelPrefs());
   assert.deepEqual(plain(layout.body), [

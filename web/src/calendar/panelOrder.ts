@@ -8,7 +8,7 @@ import { readOrder, resetOrder, savePin, saveOrder, useOrder, type OrderSpec, ty
  * 묶음을 풀면 그 안의 칸도 모두 「더 보기」로 간다. 아무 칸도 사라지지는 않는다.
  * 저장은 settings/orderPrefs.ts — 칸마다 자리·고정 키 하나씩.
  */
-export type PanelTop = "pre" | "jokbo" | "post" | "stats" | "reads" | "memo" | "cards" | "notes" | "decks" | "tools" | "feedback";
+export type PanelTop = "pre" | "jokbo" | "post" | "stats" | "reads" | "memo" | "cards" | "info" | "tools" | "feedback";
 export type PanelChild = "talk" | "prequiz" | "review" | "reviewTalk";
 export type PanelLeaf = Exclude<PanelTop, "pre" | "post"> | PanelChild;
 
@@ -16,7 +16,7 @@ export const PANEL_LABEL: Record<PanelTop | PanelChild, string> = {
   pre: "예습", talk: "예습 대화", prequiz: "예습 퀴즈",
   jokbo: "족보",
   post: "복습", review: "복습 퀴즈", reviewTalk: "복습 대화",
-  stats: "학습률", reads: "회독", memo: "메모", cards: "카드", notes: "강의록", decks: "덱 다운로드", tools: "예습 대화 도구", feedback: "오류 제보",
+  stats: "학습률", reads: "회독", memo: "메모", cards: "카드", info: "강의 정보", tools: "예습 대화 도구", feedback: "오류 제보",
 };
 
 const PREFIX = "studyez-panel";
@@ -24,8 +24,8 @@ export const PANEL_TOP: OrderSpec<PanelTop> = {
   prefix: PREFIX,
   items: [
     { id: "pre", pinned: true }, { id: "jokbo", pinned: true }, { id: "post", pinned: true }, { id: "stats", pinned: true },
-    { id: "reads", pinned: false }, { id: "memo", pinned: false }, { id: "cards", pinned: false }, { id: "notes", pinned: false },
-    { id: "decks", pinned: false }, { id: "tools", pinned: false }, { id: "feedback", pinned: false },
+    { id: "reads", pinned: false }, { id: "memo", pinned: false }, { id: "cards", pinned: false }, { id: "info", pinned: false },
+    { id: "tools", pinned: false }, { id: "feedback", pinned: false },
   ],
 };
 export const PANEL_CHILDREN: Partial<Record<PanelTop, OrderSpec<PanelChild>>> = {
