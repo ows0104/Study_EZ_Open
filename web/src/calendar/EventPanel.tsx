@@ -318,6 +318,8 @@ function KeyActions({
       case "talk": return (
         <PanelGroup tone="preview" title="예습 대화" step sub={sub} done={preDone} next={next === "talk"}>
           <div className="step-row">
+            {/* 관리자 만들기는 「읽기」·「풀기」 왼쪽(2026-12-08 사용자 「예습 링크 만들기 버튼을 읽기 왼쪽으로」). */}
+            {admin ? <PreviewMakeButton lecture={lecture} detail={detail} base={base} onError={setError} /> : null}
             {/* 공통 대화에서 이어 물으면 확장이 갈라진 대화를 내 대화로 저장한다. 저장돼 있으면 「읽기」가 그것을 연다
                 (2026-12-06 사용자 「이어서 질문한 게 남게… 다시 누르면 볼 수 있도록」). 원본은 「예습 대화 도구」 칸에서 연다
                 (같은 날 「공통대화 버튼을 빼줘」 — 줄에는 「읽기」 하나만). 내 대화에서 이어 물으면 새 갈래가 안 생겨 저장된 대화가 덮이지 않는다. */}
@@ -334,23 +336,22 @@ function KeyActions({
             ) : (
               <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">↗ 읽기</span>
             )}
-            {admin ? <PreviewMakeButton lecture={lecture} detail={detail} base={base} onError={setError} /> : null}
           </div>
         </PanelGroup>
       );
       case "prequiz": return (
         <PanelGroup tone="pre" title="예습 퀴즈" step sub={sub} next={next === "pre"}>
           <div className="step-row">
-            {detail.prequiz ? (
-              <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 풀기</Link>
-            ) : (
-              <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">▶ 풀기</span>
-            )}
             {admin ? (
               <DeckMakeButton kind="pre" label="예습 퀴즈" lecture={lecture}
                 made={Boolean(detail.prequiz || detail.files.some((file) => file.kind === "pre_apkg"))}
                 blocked={sharedUrl ? undefined : { short: "링크 대기", why: "예습 대화 링크를 먼저 저장하세요. 예습 퀴즈는 그 대화로 만듭니다." }} />
             ) : null}
+            {detail.prequiz ? (
+              <Link className={`action-button is-quiz is-pre${next === "pre" ? " is-next" : ""}`} to={quizHref("pre", lecture)}>▶ 풀기</Link>
+            ) : (
+              <span className="action-button is-quiz is-pre is-disabled" aria-disabled="true">▶ 풀기</span>
+            )}
           </div>
         </PanelGroup>
       );
@@ -359,12 +360,12 @@ function KeyActions({
         <PanelGroup tone="review" title="복습 퀴즈" step sub={sub} next={next === "review"}
           done={Boolean(opened && questions && fresh + due === 0)}>
           <div className="step-row">
+            {admin ? <RootGenerationPanel subject={lecture.subject} runId={lecture.runId} onPublished={bumpPreviewVersion} compact /> : null}
             {opened ? (
               <Link className={`action-button is-quiz is-review${next === "review" ? " is-next" : ""}`} to={bankHref(lecture)}>▶ 풀기</Link>
             ) : (
               <span className="action-button is-quiz is-review is-disabled" aria-disabled="true">▶ 풀기</span>
             )}
-            {admin ? <RootGenerationPanel subject={lecture.subject} runId={lecture.runId} onPublished={bumpPreviewVersion} compact /> : null}
           </div>
         </PanelGroup>
       );

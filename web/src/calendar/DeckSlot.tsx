@@ -546,10 +546,12 @@ export function DeckMakeButton({
   const [asking, setAsking] = useState(false);
   const [askingRemake, setAskingRemake] = useState(false);
   const [error, setError] = useState("");
+  // 마지막으로 다 만든 뒤 재료(예습 링크)가 바뀌었다 — 「다시 만들기」가 색을 띤다(2026-12-08-make-left-stale).
+  const [changed, setChanged] = useState(false);
 
   const load = useCallback(() => {
-    api<{ job: PrequizJob | null; runner: RunnerBeat | null }>(`${base}/prequiz-job?kind=${kind}`)
-      .then((answer) => { setJob(answer.job); setRunner(answer.runner); })
+    api<{ job: PrequizJob | null; runner: RunnerBeat | null; materialsChanged?: boolean }>(`${base}/prequiz-job?kind=${kind}`)
+      .then((answer) => { setJob(answer.job); setRunner(answer.runner); setChanged(Boolean(answer.materialsChanged)); })
       .catch(() => {});
   }, [base, kind]);
   useEffect(load, [load]);
@@ -583,14 +585,19 @@ export function DeckMakeButton({
     }
   }
 
-  const text = asking ? "맡기는 중…" : open && job ? jobShort(job, runner) : job?.state === "held" ? "지금 만들기" : made ? "다시 만들기" : "만들기";
+  // 멈췄다(실패): 사정 한 줄을 보이고 「이어 만들기」 — 해야 하는 일이라 색 실선. 다시 만들기 중에 멈췄으면 그 뜻(force)을 그대로 잇는다.
+  const stopped = job?.state === "failed" && !(made && !job.force);   // 이미 있는 편의 보통 일감 실패는 지난 일이다
+  const text = asking ? "맡기는 중…" : open && job ? jobShort(job, runner) : job?.state === "held" ? "지금 만들기" : stopped ? "이어 만들기" : made ? "다시 만들기" : "만들기";
   const line = job && (open || job.state === "held") ? `${label} — ${jobLine(job, runner)}` : "";
-  const failed = job?.state === "failed" && !(made && !job.force) ? job.message : "";
+  const failed = stopped ? job.message || job.stage || "멈췄습니다" : "";
+  const stale = made && changed && !open;
+  const urgent = !made || stopped || job?.state === "held";
   return (
     <>
-      <button type="button" className="step-make" disabled={asking || open || Boolean(blocked)}
-        title={blocked ? blocked.why : line || `${label} ${made ? "다시 만들기" : "만들기"} (관리자)`}
-        onClick={() => (made ? setAskingRemake(true) : void ask(false))}>
+      <button type="button" className={`step-make ${kind === "pre" ? "is-pre" : "is-review"}${open ? "" : urgent ? " is-new" : stale ? " is-stale" : ""}`}
+        disabled={asking || open || Boolean(blocked)}
+        title={blocked ? blocked.why : line || (stale ? `예습 링크가 바뀌었습니다 — ${label} 다시 만들기 (관리자)` : `${label} ${made ? "다시 만들기" : "만들기"} (관리자)`)}
+        onClick={() => (stopped || job?.state === "held" ? void ask(Boolean(job?.force)) : made ? setAskingRemake(true) : void ask(false))}>
         {blocked ? blocked.short : text}
       </button>
       {askingRemake ? (

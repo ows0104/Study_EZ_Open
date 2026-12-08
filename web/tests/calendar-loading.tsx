@@ -46,14 +46,20 @@ window.fetch = async (input, init) => {
   else if (url.pathname === "/api/lectures/subject/run-0") result = {
     subject: "subject", runId: "run-0", uid: "one", date: "2026-10-16", slot: 1, slotEnd: 1,
     startTime: "09:00", title: "시간표 강의 0", professors: [], author: "", version: null, course: "과목",
-    files: [],
+    // ?made = 예습 퀴즈 덱·복습 퀴즈 공개판이 있다, ?stale = 그 뒤 재료가 바뀌었다(2026-12-08 만들기 단추 색 검사)
+    files: options.has("made") ? [{ id: "pre-0", kind: "pre_apkg", label: "Pre-Quiz 덱", filename: "pre.apkg", sizeBytes: 1024 }] : [],
     // ?share = 공통 대화만, ?chat = 공통 대화 + 거기서 이어 물은 내 대화(2026-12-06 예습 대화 줄 검사)
     preview: options.has("share") || options.has("chat") ? { provider: "chatgpt", shareUrl: "https://chatgpt.com/share/common-0" } : null,
     myPreview: options.has("chat") ? { provider: "chatgpt", conversationUrl: "https://chatgpt.com/c/mine-0" } : null,
     myReview: null, prequiz: null, mainquiz: null,
     bank: null, bankSources: [], mastery: null,
   };
-  else if (url.pathname.endsWith("/prequiz-job") || url.pathname.endsWith("/deck-job")) result = { job: null, runner: null };
+  else if (url.pathname.endsWith("/prequiz-job") || url.pathname.endsWith("/deck-job")) result = { job: null, runner: null, materialsChanged: options.has("stale") };
+  else if (url.pathname.endsWith("/generation")) result = {
+    generation: options.has("made") ? { id: "g0", requestId: "g0", jobId: 1, state: "done", stage: "", message: "", published: true, privatePilot: false,
+      pipeline: "map-tree/6", authoring: "cli", input: { conceptMap: "", points: "", scope: "", examDate: null, inputMode: "source" } } : null,
+    materialsReady: true, materialsChanged: options.has("stale"),
+  };
   else throw new Error(`Unexpected API ${url.pathname}`);
   return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
 };
