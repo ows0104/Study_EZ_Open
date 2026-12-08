@@ -26,7 +26,8 @@ SOURCE = ROOT / "data/timetable/2026_본1_2학기_시간표.json"
 # 그 판에서는 패치·원본 대조를 건너뛰고 DB의 11-29 전·후 대조만 한다(12-04 판 DB면 멈춘다).
 LATER = [ROOT / "docs/changes/2026-12-04-research1-confirmed-timetable/source.json",
          ROOT / "docs/changes/2026-12-04-research1-professors/source.json",
-         ROOT / "docs/changes/2026-12-06-research1-titles/source.json"]
+         ROOT / "docs/changes/2026-12-06-research1-titles/source.json",
+         ROOT / "docs/changes/2026-12-08-research1-hour-split/source.json"]
 COLUMNS = ("date", "start_time", "end_time", "title", "details", "professor", "category",
            "course", "course_key", "slot")
 
