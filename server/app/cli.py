@@ -258,7 +258,9 @@ def cohort_list() -> None:
         rows = cohorts.listed(db)
         for row in rows:
             people = db.scalar(select(func.count()).select_from(Profile).where(Profile.cohort == row.id))
-            print(f"{row.id}	{row.label}	계정 {people}	러너 토큰 {'있음' if row.runner_token_hash else '없음'}"
+            # 첫 학번의 러너는 서버 환경 변수의 토큰을 쓴다. 「없음」이라고 적으면 러너가 못 붙는 것으로 읽힌다.
+            token = "서버 설정" if row.id == FIRST_COHORT else ("있음" if row.runner_token_hash else "없음")
+            print(f"{row.id}	{row.label}	계정 {people}	러너 토큰 {token}"
                   f"	자동 Main-Quiz {'켜짐' if row.auto_main_quiz else '꺼짐'}")
         if not rows:
             print("등록된 학번이 없습니다. init-db가 첫 학번을 세웁니다.")

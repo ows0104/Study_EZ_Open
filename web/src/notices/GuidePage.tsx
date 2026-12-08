@@ -32,7 +32,10 @@ function Fold({ id, title, children }: { id: string; title: string; children: Re
 }
 
 export function GuidePage() {
-  const isAdmin = Boolean(useMe()?.canManage);
+  const me = useMe();
+  const isAdmin = Boolean(me?.canManage);
+  // 학번이 하나뿐이면 학번 이야기를 꺼내지 않는다(고를 것이 없다).
+  const manyCohorts = Boolean(me?.multiCohort);
   useEffect(() => {
     const open = () => {
       const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
@@ -83,6 +86,9 @@ export function GuidePage() {
           <div><dt>학습률</dt><dd>진척을 보는 숫자는 학습률 하나입니다. 복습 퀴즈 기록으로 계산하고, 캘린더·패널·강의 목록에서 같은 값입니다. 시간이 지나면 조금씩 내려가므로 복습으로 다시 올립니다.</dd></div>
           <div><dt>이름</dt><dd><b>예습 퀴즈</b>(전에는 Pre-Quiz), <b>복습 퀴즈</b>(전에는 Main-Quiz), <b>족보 퀴즈</b>. 복습 퀴즈는 <b>카드</b>로, 예습 퀴즈와 족보는 <b>문제</b>로 셉니다.</dd></div>
           <div><dt>설정</dt><dd>왼쪽 아래 내 계정을 누르면 시작 화면과 색 조합을 바꿉니다. 왼쪽 위 버튼으로 메뉴를 접을 수 있습니다.</dd></div>
+          {manyCohorts ? (
+            <div><dt>학번</dt><dd>시간표·강의·학습 기록은 학번마다 따로입니다. 내 학번은 <b>설정</b>에서 바꿉니다. 바꾸면 그 학번의 것이 보이고, 지금 학번의 기록은 돌아오면 그대로 있습니다.</dd></div>
+          ) : null}
         </dl>
       </section>
 
@@ -481,6 +487,10 @@ export function GuidePage() {
           가장 최신 출제 구조(새 구조 2)로 지도·출제포인트·문항을 만들고, 러너가 원본 대조·검수·수정을 거쳐 자동으로 올립니다. 누르는 것이 그 강의의 출제·공개 승인입니다.
           기본은 검증을 통과하면 학생에게 바로 공개이고, 「학생 비공개 (내 계정에서만 확인)」을 체크하면 본인 계정에만 공개됩니다.
           지도에서 포인트별 시험 충족을 확인하고, 답을 연 뒤에는 남은 검수 지적과 출제 당시 원본을 볼 수 있습니다. 기존 문제와 학습 기록은 보존됩니다.</p>
+          {manyCohorts ? (
+            <p>관리 화면에는 내 학번의 사람·강의·일감만 보입니다. <b>학번</b> 탭에서 내 학번의 자동 Main-Quiz(올해 필기가 올라오면 출제 요청이 저절로 서는 것)를 켜고 끄고,
+              그 학번 러너가 마지막으로 응답한 때를 봅니다. 공지는 내 학번에 서고, 다른 학번의 사람·강의는 그 학번으로 옮겨 가야 보입니다.</p>
+          ) : null}
           <p>
             관리자는 같은 화면에서 연결 자료를 새 판으로 등록하고 공개할 수 있습니다. 비공개 초안은 학생에게 보이지 않습니다.
           </p>
