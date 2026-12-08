@@ -215,7 +215,9 @@ function tidy(overrides: Overrides): Overrides {
   return out;
 }
 
-export type Change = { ok: true; overrides: Overrides } | { ok: false; reason: string };
+export type Change =
+  | { ok: true; overrides: Overrides }
+  | { ok: false; reason: string; conflict?: { action: ShortcutAction; phase: Phase } };
 
 /** 행동에 키 하나를 더한다. 같은 Phase의 다른 행동이 쓰는 키는 받지 않는다. */
 export function addKey(overrides: Overrides, id: string, token: string): Change {
@@ -231,6 +233,33 @@ export function addKey(overrides: Overrides, id: string, token: string): Change 
     return { ok: false, reason: `「${keyLabel(token)}」는 ${PHASE_LABEL[hit.phase]}의 「${hit.action.label}」에 쓰고 있습니다. 그 행동에서 먼저 빼 주세요.` };
   }
   return { ok: true, overrides: tidy({ ...overrides, [id]: [...now, token] }) };
+}
+
+/**
+ * 행동의 키 하나를 바꾼다(old) 또는 키가 없는 행동에 처음 준다(old = null). 더하지 않고 바꾼다 —
+ * 설정에서 키를 누르면 그 자리의 키가 새 키로 바뀐다(2026-12-08-settings-hub, 사용자 「삭제하지 않은 채로 다른 단축키를 추가… 안되지」).
+ * 같은 Phase의 다른 행동이 쓰는 키면 conflict를 돌려준다. take = true면 그 행동(들)에서 키를 빼고 이 행동에 준다(바꾸기 확인 뒤).
+ */
+export function setKey(overrides: Overrides, id: string, old: string | null, token: string, take = false): Change {
+  const action = actionOf(id);
+  if (!action) return { ok: false, reason: '알 수 없는 행동입니다.' };
+  if (!isBindable(token)) return { ok: false, reason: 'Esc는 창 닫기에 써서 지정할 수 없습니다.' };
+  let next = { ...overrides };
+  let bindings = resolveBindings(next);
+  const now = bindings[id] ?? [];
+  if (old !== null && !now.includes(old)) return { ok: false, reason: '바꿀 키가 이미 없습니다.' };
+  if (token === old) return { ok: true, overrides: tidy(next) };
+  if (now.includes(token)) return { ok: false, reason: `「${keyLabel(token)}」는 이미 이 행동의 키입니다.` };
+  for (let hit = conflictOf(bindings, id, token); hit; hit = conflictOf(bindings, id, token)) {
+    if (!take) {
+      return { ok: false, conflict: hit,
+        reason: `「${keyLabel(token)}」는 ${PHASE_LABEL[hit.phase]}의 「${hit.action.label}」에 쓰고 있습니다.` };
+    }
+    next = { ...next, [hit.action.id]: (bindings[hit.action.id] ?? []).filter(key => key !== token) };
+    bindings = resolveBindings(next);
+  }
+  const mine = bindings[id] ?? [];
+  return { ok: true, overrides: tidy({ ...next, [id]: old === null ? [...mine, token] : mine.map(key => (key === old ? token : key)) }) };
 }
 
 /** 행동에서 키 하나를 뺀다. 다 빼면 그 행동은 「키 없음」이다. */

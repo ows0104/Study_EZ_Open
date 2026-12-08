@@ -180,3 +180,33 @@ test('지금 화면의 행동: 이 Phase의 공통과 지금 유형', () => {
   const back = now('back', []);
   assert.ok(back.includes('review.easy') && back.includes('review.exclude') && !back.includes('review.reveal'));
 });
+
+test('설정에서 키를 누르면 더하지 않고 그 키를 바꾼다', () => {
+  let r = sc.setKey({}, 'review.reveal', 'Enter', 'F');
+  assert.equal(r.ok, true);
+  assert.deepEqual(plain(r.overrides), { 'review.reveal': ['Space', 'F'] });
+  // 키가 없는 행동에는 처음 준다
+  const empty = sc.ACTIONS.find(a => a.context === 'review' && a.keys.length === 0);
+  r = sc.setKey({}, empty.id, null, 'F8');
+  assert.equal(r.ok, true);
+  assert.deepEqual(plain(r.overrides[empty.id]), ['F8']);
+  // 같은 키로 바꾸면 그대로, 이 행동의 다른 키면 거절
+  assert.equal(sc.setKey({}, 'review.reveal', 'Enter', 'Enter').ok, true);
+  assert.equal(sc.setKey({}, 'review.reveal', 'Enter', 'Space').ok, false);
+});
+
+test('다른 행동의 키는 묻고, 바꾸기면 그 행동에서 빼고 준다', () => {
+  let r = sc.setKey({}, 'review.reveal', 'Enter', 'V');
+  assert.equal(r.ok, false);
+  assert.equal(r.conflict.action.label, '선지 보기·접기');
+  r = sc.setKey({}, 'review.reveal', 'Enter', 'V', true);
+  assert.equal(r.ok, true);
+  const b = sc.resolveBindings(r.overrides);
+  assert.deepEqual(plain(b['review.reveal']), ['Space', 'V']);
+  assert.ok(!b[sc.ACTIONS.find(a => a.label === '선지 보기·접기' && a.context === 'review').id].includes('V'));
+  // 어느 면에서도 두 행동이 한 키를 쓰지 않는다
+  for (const phase of ['front', 'back']) {
+    const owners = sc.ACTIONS.filter(a => a.context === 'review' && a.phases.includes(phase) && (b[a.id] ?? []).includes('V'));
+    assert.ok(owners.length <= 1);
+  }
+});

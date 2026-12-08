@@ -87,7 +87,7 @@ export function SettingsPage({ email, onSignOut, hasFrom }: { email: string; onS
 
       <Group title="강의 패널"><PanelBlocks /></Group>
 
-      <Group title="단축키" ref={shortcuts} wide>
+      <Group title="단축키" ref={shortcuts}>
         <ShortcutKeyboard initial={state.settingsShortcut} />
       </Group>
 
@@ -115,8 +115,8 @@ export function SettingsPage({ email, onSignOut, hasFrom }: { email: string; onS
   );
 }
 
-function Group({ title, children, ref, wide }: { title: string; children: ReactNode; ref?: Ref<HTMLElement>; wide?: boolean }) {
-  return <section className={`set-group${wide ? " is-wide" : ""}`} ref={ref} aria-label={title}>
+function Group({ title, children, ref }: { title: string; children: ReactNode; ref?: Ref<HTMLElement> }) {
+  return <section className="set-group" ref={ref} aria-label={title}>
     <h2>{title}</h2>
     {children}
   </section>;
