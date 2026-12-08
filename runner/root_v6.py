@@ -41,6 +41,9 @@ FOLDER = 'v6'
 ATTEMPTS = 2                       # 재시도 1회
 TIMEOUT = 2400
 MIN_WRONG = 2
+# 오답 이유를 복사한 문항이 이 비율을 넘으면 선지 단계를 다시 부른다(사용자 2026-12-08 「원래는 오답 해설 하나씩 친절하게 달아줬잖아」).
+# 일꾼이 문항당 이유 한 문장을 오답마다 펼친 편은 84~100%, 오답마다 쓴 편은 많아야 17%였다(docs/changes/2026-12-08-v6-why-repeat-check).
+COPIED_WHY_LIMIT = 0.5
 BLOCK_FACTS = 400      # 다른 강의의 짧은 정답은 강의마다 전부 준다(한 강의 150개 안팎). 40개만 골라 주던 때는 다른 강의 오답이 1%였다
 _PAREN = re.compile(r'\([^()]*\)')
 CHOICE_FORMATS = ('basic', 'list', 'cloze', 'sequence')   # ox·mcq는 문항이 이미 선지다
@@ -54,6 +57,24 @@ LABELS = {'author': '최초 출제', 'fill': '채우기', 'check': '형식 검�
 
 class StageError(RuntimeError):
     pass
+
+
+def copied_why(rows: list, formats: dict) -> tuple[int, int]:
+    """(이유가 되풀이된 문항 수, 센 문항 수). 같은 묶음에 오답이 둘 이상인 문항만 센다.
+    순서 문항은 오답마다 정답 순서를 말하는 게 자연스러워 세지 않는다."""
+    copied = counted = 0
+    for row in rows:
+        if not isinstance(row, dict) or formats.get(row.get('id')) not in CHOICE_FORMATS or formats.get(row.get('id')) == 'sequence':
+            continue
+        by_group: dict = {}
+        for w in row.get('wrong') or []:
+            if isinstance(w, dict) and str(w.get('why_wrong') or '').strip():
+                by_group.setdefault(w.get('group', -1), []).append(str(w['why_wrong']).strip())
+        groups = [whys for whys in by_group.values() if len(whys) >= 2]
+        if groups:
+            counted += 1
+            copied += any(len(set(whys)) < len(whys) for whys in groups)
+    return copied, counted
 
 
 def prompt(name: str) -> str:
@@ -426,6 +447,9 @@ class Run:
         def check(value):
             if not (isinstance(value, dict) and isinstance(value.get('choices'), list)):
                 raise StageError('choices가 없다')
+            copied, counted = copied_why(value['choices'], {q['id']: q['format'] for q in questions})
+            if counted and copied / counted > COPIED_WHY_LIMIT:
+                raise StageError(f'오답 이유를 오답마다 쓰지 않고 복사했다: {copied}/{counted}문항')
         block = block or self.block_pool()   # block: 게시된 판의 선지를 다시 쓸 때 운영에서 읽은 문서로 만든 재료
         by = {q['id']: q for q in questions}
         grouped = {i: g for i in targets if (g := v6.choice_groups(by[i]))}

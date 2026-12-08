@@ -59,7 +59,7 @@ class Model:
             return {'exam': [], 'remarks': [], 'roots': [], 'questions': json.loads(json.dumps(FILLED))}, 'cover.json'
         if name == 'choices':
             targets = json.loads((work / 'targets.json').read_text(encoding='utf-8'))['targets']
-            return {'choices': [{'id': i, 'skip': '', 'wrong': [{'text': f'{i} 오답 {n}', 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}
+            return {'choices': [{'id': i, 'skip': '', 'wrong': [{'text': f'{i} 오답 {n}', 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': f'{i} 오답 {n}은 이 질문의 답이 아니다.'}
                                                                    for n in (1, 2, 3)]} for i in targets if i in ('Q001', 'Q006')]}, 'choices.json'
         if name == 'review':
             return {'reviews': [{'id': 'Q001', 'kind': 'current', 'note': '현재 의학: 다르다.', 'where': 'S1 p.2'}],
@@ -320,7 +320,7 @@ def test_block_material_carries_every_short_answer_of_the_other_lecture(tmp_path
 def test_wrong_options_that_give_the_answer_away_are_dropped(tmp_path):
     """정답과 한영 표기가 갈리는 오답, 발문이 든 후보에 괄호만 붙인 오답은 코드가 뺀다(사용자 2026-12-03 「한영으로 답에 대한 힌트」)."""
     authored = [q(1, 'list', ('다운증후군', '터너증후군')), q(2, answers=('균형 전좌 보인자',), question='환자와 배우자를 검사했다. 염색체 수가 다른 사람은?')]
-    wrong = lambda t: {'group': -1, 'text': t, 'parts': [], 'from': 'lecture', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}   # noqa: E731
+    wrong = lambda t: {'group': -1, 'text': t, 'parts': [], 'from': 'lecture', 'exam': '', 'why_wrong': f'{t}은 이 질문의 답이 아니다.'}   # noqa: E731
     answers = {'author': ({'questions': authored}, 'questions.json'),
                'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': []}, 'cover.json'),
                'choices': ({'choices': [{'id': 'Q001', 'skip': '', 'wrong': [wrong('Patau syndrome'), wrong('파타우증후군'), wrong('에드워드증후군')]},
@@ -340,7 +340,7 @@ def test_a_stem_that_lists_its_candidates_takes_only_those_as_options(tmp_path):
                 q(2, answers=('고열',), question='고열과 저온 중 기형유발 요인으로 다루는 것은?'),
                 q(3, answers=('약물(<1%)',), question='염색체 이상, 산모질환, 약물 중 선천성기형의 원인으로 가장 드문 것은?'),
                 q(4, answers=('양막(amnion)',), question='태아를 바로 둘러싸는 막은 양막, 융모막(chorion), 탈락막 중 무엇인가?')]
-    wrong = lambda t: {'group': -1, 'text': t, 'parts': [], 'from': 'lecture', 'exam': '', 'why_wrong': '이 질문의 답이 아니다.'}   # noqa: E731
+    wrong = lambda t: {'group': -1, 'text': t, 'parts': [], 'from': 'lecture', 'exam': '', 'why_wrong': f'{t}은 이 질문의 답이 아니다.'}   # noqa: E731
     answers = {'author': ({'questions': authored}, 'questions.json'),
                'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': []}, 'cover.json'),
                'choices': ({'choices': [{'id': 'Q001', 'skip': '', 'wrong': [wrong('Migration'), wrong('Myelination'), wrong('Neurulation')]},
@@ -384,11 +384,42 @@ def test_choices_can_be_limited_to_the_questions_without_options(tmp_path):
     assert list(chosen) == ['Q006'] and r.stages['choices']['targets'] == 1
 
 
+def test_copied_why_counts_questions_whose_wrong_options_share_one_reason():
+    """묶음마다 센다. 순서 문항과 오답이 하나뿐인 묶음은 세지 않는다."""
+    w = lambda why, g=-1: {'group': g, 'text': why, 'why_wrong': why}   # noqa: E731
+    rows = [{'id': 'Q001', 'wrong': [w('같다'), w('같다'), w('다르다')]},
+            {'id': 'Q002', 'wrong': [w('하나'), w('둘')]},
+            {'id': 'Q003', 'wrong': [w('같다'), w('같다')]},                    # 순서 문항
+            {'id': 'Q004', 'wrong': [w('같다', 0), w('같다', 1), w('셋', 1)]},   # 묶음이 다르면 같아도 된다
+            {'id': 'Q005', 'wrong': [w('하나')]}]
+    formats = {'Q001': 'basic', 'Q002': 'list', 'Q003': 'sequence', 'Q004': 'cloze', 'Q005': 'basic'}
+    assert root_v6.copied_why(rows, formats) == (1, 3)
+
+
+def test_choices_stage_is_called_again_when_reasons_were_copied(tmp_path):
+    """일꾼이 문항당 이유 한 문장을 오답마다 펼치면(사용자 2026-12-08) 선지 단계를 다시 부른다."""
+    class Copying(Model):
+        def answer(self, name, work):
+            value, filename = super().answer(name, work)
+            if name == 'choices' and self.calls.count('choices') == 1:
+                for row in value['choices']:
+                    for w in row['wrong']:
+                        w['why_wrong'] = '각각 다른 단계의 목적이다.'
+            return value, filename
+    model = Copying()
+    result, p, out = run(tmp_path, model)
+    assert model.calls.count('choices') == 2
+    stage = next(s for s in result['manifest']['stages'] if s['name'] == 'choices')
+    assert stage['attempt'] == 2 and '복사했다: 2/2문항' in stage['failures'][0]
+    whys = {w['why_wrong'] for c in result['manifest']['v6']['choices'].values() for w in c['wrong'].values()}
+    assert '각각 다른 단계의 목적이다.' not in whys
+
+
 def test_questions_that_ask_several_things_get_options_per_group(tmp_path):
     """나눠 묻는 문항(빈칸이 여럿인 cloze, 「이름: 값」 나열): 묶음마다 오답을 받고 선지 자산에 묶음 번호가 실린다."""
     authored = [q(1, 'cloze', (), question='접합자는 {완전한 염색체 세트}를 갖춘 {단일 세포}이다.'),
                 q(2, 'list', ('A: 오디배', 'B: 주머니배')), q(3)]
-    wrong = lambda g, t: {'group': g, 'text': t, 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': '이 묶음의 답이 아니다.'}   # noqa: E731
+    wrong = lambda g, t: {'group': g, 'text': t, 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': f'{t}은 이 묶음의 답이 아니다.'}   # noqa: E731
     answers = {'author': ({'questions': authored}, 'questions.json'),
                'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': []}, 'cover.json'),
                'choices': ({'choices': [
