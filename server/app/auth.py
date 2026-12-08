@@ -109,13 +109,16 @@ def get_current_user(
     if settings.local_test_mode:
         if credentials is None or credentials.credentials != "local-test-token":
             raise HTTPException(status_code=401, detail="로컬 테스트 토큰이 필요합니다.")
-        cohorts.enter(db, FIRST_COHORT)
+        # 고정 계정이 학번을 한 번 바꿨으면(계정 줄이 생긴다) 거기 적힌 학번으로 본다.
+        # 로컬에서 두 학번을 화면으로 오가 보는 길이다(docs/cohorts.md). 줄이 없으면 첫 학번 그대로다.
+        chosen = db.scalar(select(Profile.cohort).where(Profile.id == LOCAL_TEST_USER_ID)) or FIRST_COHORT
+        cohorts.enter(db, chosen)
         return CurrentUser(
             id=LOCAL_TEST_USER_ID,
             email=LOCAL_TEST_EMAIL,
             is_admin=True,
             apps=dict.fromkeys(APP_POLICY, ROLE_ADMIN),
-            cohort=FIRST_COHORT,
+            cohort=chosen,
         )
 
     if credentials is None or credentials.scheme.lower() != "bearer":

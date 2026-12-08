@@ -112,6 +112,7 @@ Main-Quiz가 아닌 작업의 예상 시간은 서버 etaSeconds, 없으면 최�
 - 새로 폴더를 코드에 박을 때는 `--runs`·`--root`에서 받는다. 설치본 기준 경로(`REPO_ROOT / "runs"`, `Path.home() / "SynologyDrive"`)는 다른 학번 러너가 첫 학번 자리에 쓰게 만든다.
 - 첫 학번 시간표에서 나온 표(`data/timetable/identities/*`)는 `STUDYEZ_COHORT`가 빈 때만 쓴다.
 - Codex 잠금 폴더는 설치본 기준이라 같은 설치본의 러너들은 저절로 같이 센다. 계정은 하나다.
+- 새 학번의 러너를 세우는 순서와 로컬에서 먼저 돌려 보는 법은 [학번 열기](../docs/cohorts.md)에 있다.
 
 ## 수정 위치
 
