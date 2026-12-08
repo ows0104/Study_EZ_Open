@@ -124,6 +124,7 @@ export function DeckSlot({
   onDownload,
   before,
   blocked,
+  makeOnly = false,
 }: {
   kind: DeckKind;
   label: string;
@@ -134,6 +135,8 @@ export function DeckSlot({
   before?: (tools: ReactNode) => ReactNode;
   /** 재료가 없어 못 만드는가. **관리자에게만 뜻이 있다** — 학생은 받기만 한다. */
   blocked?: DeckBlocked;
+  /** 참이면 덱 받기 칸 없이 만들기·다시 만들기만(2026-12-08 사용자 「덱 받기는 이제 모두 없애기」). */
+  makeOnly?: boolean;
 }) {
   const isAdmin = Boolean(useMe()?.canManage);
   if (!isAdmin) {
@@ -149,6 +152,7 @@ export function DeckSlot({
       onDownload={onDownload}
       before={before}
       blocked={blocked}
+      makeOnly={makeOnly}
     />
   );
 }
@@ -257,6 +261,7 @@ function DeckMake({
   onDownload,
   before,
   blocked,
+  makeOnly = false,
 }: {
   kind: DeckKind;
   label: string;
@@ -265,6 +270,7 @@ function DeckMake({
   onDownload: (file: LectureFile) => void;
   before?: (tools: ReactNode) => ReactNode;
   blocked?: DeckBlocked;
+  makeOnly?: boolean;
 }) {
   const base = `/api/admin/lectures/${encodeURIComponent(lecture.subject)}/${encodeURIComponent(lecture.runId)}`;
   const [job, setJob] = useState<PrequizJob | null>(null);
@@ -341,6 +347,39 @@ function DeckMake({
     </>
   );
 
+  const remakeConfirm = askingRemake ? (
+    <RemakeConfirm
+      message={REMAKE_MESSAGE[kind]}
+      confirm="다시 만들기"
+      onConfirm={() => {
+        setAskingRemake(false);
+        void ask(true);
+      }}
+      onCancel={() => setAskingRemake(false)}
+    />
+  ) : null;
+
+  if (file && makeOnly) {
+    // 받는 칸 없이 「다시 만들기」 하나. 다 만든 편이라는 것은 「다시」가 말한다.
+    return (
+      <>
+        <ActionCard
+          shape="is-key"
+          hit={
+            <button className="panel-action-hit" disabled={open || asking || Boolean(blocked)}
+              title={blocked ? blocked.why : undefined} onClick={() => setAskingRemake(true)}>
+              <strong>{label}</strong>
+              <small>{open ? jobShort(job!, runner) : "다시 만들기"}</small>
+            </button>
+          }
+        />
+        {remakeConfirm}
+        {open && job ? <p className="panel-hint">{label} — {jobLine(job, runner)}</p> : null}
+        {failure}
+      </>
+    );
+  }
+
   if (file) {
     /* 덱이 이상하다는 것을 아는 사람은 그것을 받아 본 사람이다. 그 사람이 서
        있는 자리가 이 덩어리라 **버튼도 그 안에 넣는다**(2026-08-31 관리자 지시).
@@ -367,17 +406,7 @@ function DeckMake({
             tools={merged ? undefined : tools}
           />
         </Combo>
-        {askingRemake ? (
-          <RemakeConfirm
-            message={REMAKE_MESSAGE[kind]}
-            confirm="다시 만들기"
-            onConfirm={() => {
-              setAskingRemake(false);
-              void ask(true);
-            }}
-            onCancel={() => setAskingRemake(false)}
-          />
-        ) : null}
+        {remakeConfirm}
         {/* 덱이 있으므로 이 줄은 자리를 뺏지 않고 아래에 붙는다. */}
         {open && job ? <p className="panel-hint">{label} — {jobLine(job, runner)}</p> : null}
         {failure}

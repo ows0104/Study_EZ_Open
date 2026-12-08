@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { BankPanel } from "../bank/BankPanel";
 import { useMainQuizEntry } from "../bank/useMainQuizEntry";
-import { api, downloadSignedFile, openSignedFile } from "../api";
-import { BundleButton } from "../bundle/BundleButton";
-import { decksIn, useBundleDecks } from "../bundle/decks";
-import { usePreviewVersion, watchSharedLink } from "../bridge/previewBridge";
+import { RootGenerationPanel } from "../bank/RootGenerationPanel";
+import { api, openSignedFile } from "../api";
+import { bumpPreviewVersion, usePreviewVersion, watchSharedLink } from "../bridge/previewBridge";
 import { notePreviewAction } from "../usage";
 import { Link } from "react-router-dom";
 import { useMe } from "../useMe";
-import { bankHref, lectureHref, legacyMainHref, quizHref } from "../links";
+import { bankHref, lectureHref, quizHref } from "../links";
 import { FeedbackButton } from "../feedback/FeedbackButton";
 import { type LectureDetail, type LectureFile, type LectureRef } from "../types/lectures";
 import type { CardProgress } from "../types/mastery";
@@ -18,7 +16,7 @@ import { ReviewMeter } from "./ChipLearning";
 import { rootRate } from "../bank/useRootCatalog";
 import { DeckSlot } from "./DeckSlot";
 import { cardsHash } from "../lecture/LectureCards";
-import { ActionCard, fileSize, PanelGroup } from "./panelShared";
+import { fileSize, PanelGroup } from "./panelShared";
 import { PreviewAction } from "./PreviewAction";
 import { ReviewAction } from "./ReviewAction";
 import { JokboAction } from "./JokboAction";
@@ -52,6 +50,10 @@ import { useFlagPreference } from "../preferences";
  *
  * **순서는 사용자가 정한 학습 순서다(같은 날):** 예습 대화 → 예습 퀴즈 → 수업 → 복습 퀴즈 → 어려우면 복습 대화 → 족보(처음엔 족보가 복습 앞이었고 같은 날 맨 아래로 내렸다).
  * 브리지 설치 안내는 그것이 필요한 단계(복습 대화 만들기)에만 선다 — 앞의 네 단계는 브리지 없이 된다.
+ *
+ * **관리자 일은 접어서 맨 위에, 강의 정보는 「더 보기」 안에 접어서(2026-12-08-admin-panel-tidy).** 관리자 묶음은
+ * 예습 대화 만들기 · 예습 퀴즈 만들기 · 복습 퀴즈 만들기(v6·학생 공개 기본) 셋이다. 덱 받기는 모두 뺐다.
+ * 강의 정보(교수·필기·일시·과목·필기자·강의 화면)는 학생에게도 「더 보기」 아래 「강의 정보」로 선다.
  */
 export function EventPanel({
   entry,
@@ -136,6 +138,9 @@ export function EventPanel({
 
         {error ? <p className="notice is-error">{error}</p> : null}
 
+        {/* 관리자만: 만들기 셋을 접어서 맨 위에(2026-12-08 사용자 「관리자가 할 수 있는 걸 접어서 맨 위에 두기」). */}
+        {isAdmin && lecture && detail ? <AdminTools lecture={lecture} detail={detail} /> : null}
+
         {lecture ? (
           detail ? (
             <KeyActions
@@ -144,6 +149,14 @@ export function EventPanel({
               date={entry.date}
               jokbo={<JokboAction eventId={entry.id} step />}
               jokboRounds={entry.jokboRounds}
+              admin={isAdmin}
+              info={
+                <LectureInfo lecture={lecture} detail={detail} source={source}>
+                  <Fact label="일시"><time>{entry.date} · {entry.startTime}–{entry.endTime}</time></Fact>
+                  {entry.course ? <Fact label="과목">{entry.course}</Fact> : null}
+                  <Fact label="교시명">{entry.title}</Fact>
+                </LectureInfo>
+              }
             />
           ) : error ? null : (
             <p className="event-panel-loading">자료를 불러오는 중…</p>
@@ -161,21 +174,6 @@ export function EventPanel({
           </>
         )}
 
-        {/* 관리자만: 예전 패널의 관리 도구·필기·강의 정보. 학생 화면에는 두지 않는다(2026-11 개편). */}
-        {isAdmin && lecture && detail ? (
-          <details className="event-panel-admin">
-            <summary>관리자</summary>
-            <AdminTools lecture={lecture} detail={detail} />
-            <ProfessorInfo value={source} />
-            <dl className="event-panel-facts">
-              <Fact label="일시"><time>{entry.date} · {entry.startTime}–{entry.endTime}</time></Fact>
-              {entry.course ? <Fact label="과목">{entry.course}</Fact> : null}
-              <Fact label="교시명">{entry.title}</Fact>
-              {detail.author ? <Fact label="필기자">{detail.author}{detail.version ? ` v${detail.version}` : ""}</Fact> : null}
-            </dl>
-            <Link className="event-panel-more" to={lectureHref(lecture)}>강의 화면 전체 보기 →</Link>
-          </details>
-        ) : null}
       </aside>
     </>
   );
@@ -318,6 +316,8 @@ function KeyActions({
   date,
   jokbo,
   jokboRounds = 0,
+  admin = false,
+  info,
 }: {
   lecture: LectureRef;
   detail: LectureDetail;
@@ -327,10 +327,13 @@ function KeyActions({
   jokbo?: React.ReactNode;
   /** 본인 족보 회독 수(시간표 칸 단위). 회독 줄 뒤에 족보 색 토막으로. */
   jokboRounds?: number;
+  /** 관리자면 예습 대화 도구가 맨 위 관리자 묶음에 있으므로 「더 보기」에 다시 두지 않는다. */
+  admin?: boolean;
+  /** 「더 보기」 안 「강의 정보」 접기. 시간표 칸 값(일시·과목·교시명)을 쓰므로 바깥에서 만든다. */
+  info?: React.ReactNode;
 }) {
   const base = `/api/lectures/${encodeURIComponent(lecture.subject)}/${encodeURIComponent(lecture.runId)}`;
   const [error, setError] = useState("");
-  const fileOf = (kind: LectureFile["kind"]) => detail.files.find((file) => file.kind === kind);
   const study = useLectureStudy(lecture);
   const { entry: mainQuizEntry } = useMainQuizEntry(lecture.subject, lecture.runId);
   // 학습률은 Main-Quiz 하나(2026-11-11): 서버가 계산한 값. 강의 목록·캘린더 칸·시험 계획과 같다.
@@ -340,14 +343,6 @@ function KeyActions({
   const rate = opened ? Math.max(0, Math.min(100, rootRate(overview?.summary) ?? mastery?.score ?? 0)) : null;
   const questions = overview?.questionProgress;
   const cards: CardProgress | null = questions ? { ...emptyCards, ...questions, seen: questions.total - questions.unseen } : null;
-
-  async function download(file: LectureFile) {
-    try {
-      await downloadSignedFile(`${base}/files/${file.id}?purpose=download`, file.filename);
-    } catch (cause) {
-      setError((cause as Error).message);
-    }
-  }
 
   const preDone = Boolean(detail.prequiz && detail.prequiz.itemCount > 0 && detail.prequiz.answered >= detail.prequiz.itemCount);
   // 상태 글(문제 수·카드 수)은 패널에서 뺐다(2026-12-06 사용자 「아래 회색 글씨들 다 필요없고」). 끝남은 이름 뒤의 ✓, 할 일은 「다음」이 말한다.
@@ -360,10 +355,6 @@ function KeyActions({
   const next = pre && !preDone && date >= studyDayKey(new Date()) ? (pre.answered === 0 && sharedUrl ? "talk" : "pre")
     : opened && fresh + due > 0 ? "review" : null;
   const [moreOpen, setMoreOpen] = useFlagPreference("studyez-panel-more-open");
-  const preDeck = fileOf("pre_apkg");
-  const mainDeck = fileOf("main_apkg");
-  const prevNotes = fileOf("notes_prev");
-  const currentNotes = fileOf("notes_current");
 
   return (
     <div className="event-panel-actions">
@@ -429,7 +420,7 @@ function KeyActions({
       <details className="panel-more" open={moreOpen}>
         <summary onClick={event => { event.preventDefault(); setMoreOpen(!moreOpen); }}>
           <span>더 보기</span>
-          <small>회독 · 메모 · 내 예습 대화 · 덱</small>
+          <small>회독 · 메모 · 강의 정보</small>
           {detail.myMemo && !moreOpen ? <em>메모 있음</em> : null}
         </summary>
         <section className="panel-stats" aria-label="기록">
@@ -450,35 +441,10 @@ function KeyActions({
           ) : null}
         </section>
 
-        {/* 예습·복습에 쓰는 강의록(2026-11-10 사용자 지시). 덱과 상관없이, 파일이 있으면 보인다. */}
-        {prevNotes || currentNotes ? (
-          <section className="panel-stats panel-info" aria-label="강의록">
-            <h3>강의록</h3>
-            {prevNotes ? (
-              <div className="stat-row">
-                <span className="stat-label">예습</span>
-                <NotesName filename={prevNotes.filename} />
-              </div>
-            ) : null}
-            {currentNotes ? (
-              <div className="stat-row">
-                <span className="stat-label">복습</span>
-                <NotesName filename={currentNotes.filename} />
-              </div>
-            ) : null}
-          </section>
-        ) : null}
+        {info}
 
-        {preDeck || mainDeck ? (
-          <p className="deck-links">
-            덱 다운로드
-            {preDeck ? <button type="button" onClick={() => void download(preDeck)}>예습</button> : null}
-            {mainDeck ? <button type="button" onClick={() => void download(mainDeck)}>복습</button> : null}
-          </p>
-        ) : null}
-
-        {/* 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 단계 줄에는 여는 링크만 있다. */}
-        <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />
+        {/* 대화 만들기·프롬프트·링크 고치기·브리지 설치 안내. 단계 줄에는 여는 링크만 있다. 관리자는 맨 위 관리자 묶음에서 본다. */}
+        {admin ? null : <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />}
 
         <div className="event-panel-foot">
           <span />
@@ -488,28 +454,6 @@ function KeyActions({
 
       {error ? <p className="notice is-error">{error}</p> : null}
     </div>
-  );
-}
-
-/**
- * 강의록 파일명. 길면 강의명 쪽만 줄이고 끝의 판(v3)은 늘 보인다(2026-11-10 사용자 지시).
- * 필기 파일명 꼴은 `[260813_03]제목(교수)_필기자v3.pdf`(runner/filenames.py). 앞의 날짜·교시는 떼고 전체 이름은 title에 둔다.
- */
-export function splitNotesName(filename: string): { head: string; version: string } {
-  const bare = filename.normalize("NFC").replace(/\.[a-z0-9]{1,5}$/i, "")
-    .replace(/^\s*[[(]\s*\d{6}\s*_\s*\d{1,2}(?:\s*~\s*\d{1,2})?\s*[\])}]\s*/, "");
-  const tail = bare.match(/[vV]\s*\.?\s*(\d+)\s*$/);
-  if (!tail) return { head: bare.trim(), version: "" };
-  return { head: bare.slice(0, tail.index).replace(/[\s_]+$/, ""), version: `v${tail[1]}` };
-}
-
-function NotesName({ filename }: { filename: string }) {
-  const { head, version } = splitNotesName(filename);
-  return (
-    <span className="notes-name" title={filename}>
-      <span className="notes-name-head">{head}</span>
-      {version ? <span className="notes-name-version">{version}</span> : null}
-    </span>
   );
 }
 
@@ -543,24 +487,24 @@ function StageSummary({ cards }: { cards: CardProgress }) {
 }
 
 /**
- * 관리자 도구. 예전 패널의 Pre-Quiz 덱 만들기·문제은행 관리·기존 Main-Quiz·카드 고치기·블럭 덱·필기를 그대로 둔다.
- * 학생 화면에서는 「관리자」 접힘째 빠진다(2026-11 개편).
+ * 강의 정보 — 「더 보기」 안에 따로 접는다(2026-12-08 사용자 「강의 정보는 따로 구별하여 더보기 아래에 접어서
+ * 넣어두기. 학생 계정도 포함」). 전에는 관리자 묶음 안에만 있었다. 예습·복습 강의록 이름 줄도 여기로 합쳤다 —
+ * 누르면 새 탭에서 열린다(학생에게도 열리는 `files` 경로다).
  */
-function AdminTools({ lecture, detail }: { lecture: LectureRef; detail: LectureDetail }) {
+function LectureInfo({
+  lecture,
+  detail,
+  source,
+  children,
+}: {
+  lecture: LectureRef;
+  detail: LectureDetail;
+  source: LectureDetail["previewSource"];
+  /** 시간표 칸 값(일시·과목·교시명). */
+  children: React.ReactNode;
+}) {
   const base = `/api/lectures/${encodeURIComponent(lecture.subject)}/${encodeURIComponent(lecture.runId)}`;
-  const [showBundles, setShowBundles] = useState(false);
-  const bundles = useBundleDecks(showBundles, new URLSearchParams({ subject: lecture.subject }).toString());
   const [error, setError] = useState("");
-  const fileOf = (kind: LectureFile["kind"]) => detail.files.find((file) => file.kind === kind);
-
-  async function download(file: LectureFile) {
-    try {
-      await downloadSignedFile(`${base}/files/${file.id}?purpose=download`, file.filename);
-    } catch (cause) {
-      setError((cause as Error).message);
-    }
-  }
-
   async function open(file: LectureFile) {
     try {
       await openSignedFile(`${base}/files/${file.id}?inline=1&purpose=view`);
@@ -568,78 +512,59 @@ function AdminTools({ lecture, detail }: { lecture: LectureRef; detail: LectureD
       setError((cause as Error).message);
     }
   }
-
-  function webSolve(progress: LectureDetail["prequiz"]) {
-    if (!progress) return undefined;
-    return (tools: React.ReactNode) => (
-      <ActionCard
-        shape="is-lead"
-        hit={
-          <Link className="panel-action-hit" to={quizHref("pre", lecture)}>
-            <strong>웹에서 풀기</strong>
-            <small>{progress.itemCount}장</small>
-          </Link>
-        }
-        tools={tools}
-      />
-    );
-  }
-
   return (
-    <div className="event-panel-admin-body">
-      <PanelGroup tone="pre" title="Pre-Quiz">
-        <DeckSlot
-          kind="pre"
-          label="덱"
-          file={fileOf("pre_apkg")}
-          lecture={lecture}
-          onDownload={download}
-          before={webSolve(detail.prequiz)}
-          blocked={
-            detail.preview?.shareUrl
-              ? undefined
-              : { short: "예습 링크 대기", why: "예습 링크를 먼저 저장하세요. Pre-Quiz는 그 대화로 만듭니다." }
-          }
-        />
-      </PanelGroup>
-      <BankPanel lecture={lecture} detail={detail} />
-      {detail.mainquiz || fileOf("main_apkg") ? (
-        <details className="panel-hint legacy-main">
-          <summary>기존 Main-Quiz 자료</summary>
-          {detail.mainquiz ? <Link to={legacyMainHref(lecture)}>기존 카드 풀기</Link> : null}
-          {fileOf("main_apkg") ? (
-            <button className="is-quiet" onClick={() => void download(fileOf("main_apkg")!)}>기존 Anki 덱 받기</button>
-          ) : null}
-        </details>
-      ) : null}
-      <CardFixLinks lecture={lecture} counts={detail.cardReview} />
-      <PanelGroup
-        tone="plain"
-        title={`${lecture.subject} 블럭 덱 받기`}
-        note="현재까지 나온 것 한 파일로"
-        fold
-        onOpenChange={setShowBundles}
-      >
-        <div className="panel-bundles">
-          {bundles.decks ? (
-            (["pre", "main"] as const).map((kind) => (
-              <BundleButton
-                key={kind}
-                scope={{ kind: "subject", subject: lecture.subject }}
-                kind={kind}
-                decks={decksIn(bundles.decks ?? [], { kind: "subject", subject: lecture.subject }, kind)}
-                onDone={bundles.reload}
-              />
-            ))
-          ) : (
-            bundles.error ? <p className="panel-hint is-error" role="alert">{bundles.error}{" "}<button onClick={bundles.reload}>다시 시도</button></p>
-              : <p className="panel-hint">덱 목록을 불러오는 중…</p>
-          )}
-        </div>
-      </PanelGroup>
-      <Notes detail={detail} onOpen={open} />
+    <details className="panel-info-fold">
+      <summary>강의 정보</summary>
+      <Notes detail={detail} onOpen={(file) => void open(file)} />
+      <ProfessorInfo value={source} />
+      <dl className="event-panel-facts">
+        {children}
+        {detail.author ? <Fact label="필기자">{detail.author}{detail.version ? ` v${detail.version}` : ""}</Fact> : null}
+      </dl>
+      <Link className="event-panel-more" to={lectureHref(lecture)}>강의 화면 전체 보기 →</Link>
       {error ? <p className="notice is-error">{error}</p> : null}
-    </div>
+    </details>
+  );
+}
+
+/**
+ * 관리자 묶음 — 패널 맨 위에 접어 둔다(2026-12-08 사용자 「관리자가 할 수 있는 걸 접어서 맨 위에 두기」).
+ * 만들기 셋: 예습 대화 · 예습 퀴즈 · 복습 퀴즈. 덱 받기(강의 덱·블럭 덱·기존 Anki 덱)는 모두 뺐다(같은 날 「덱 받기는 이제 모두 없애기」).
+ * 복습 퀴즈는 v6·학생 공개로만 요청한다(`RootGenerationPanel`). 카드 고치기는 검토 표시가 있을 때만 선다.
+ * 학생 화면에는 통째로 없다. 열고 닫은 것은 이 기기에 남는다.
+ */
+function AdminTools({ lecture, detail }: { lecture: LectureRef; detail: LectureDetail }) {
+  const base = `/api/lectures/${encodeURIComponent(lecture.subject)}/${encodeURIComponent(lecture.runId)}`;
+  const [open, setOpen] = useFlagPreference("studyez-panel-admin-open");
+  const [error, setError] = useState("");
+  return (
+    <details className="event-panel-admin" open={open}>
+      <summary onClick={event => { event.preventDefault(); setOpen(!open); }}>관리자</summary>
+      {open ? (
+        <div className="event-panel-admin-body">
+          <PreviewAction lecture={lecture} detail={detail} base={base} onError={setError} toolsOnly />
+          <div className="step-tools">
+            <h4>예습 퀴즈 만들기</h4>
+            <DeckSlot
+              kind="pre"
+              label="예습 퀴즈"
+              file={detail.files.find((file) => file.kind === "pre_apkg")}
+              lecture={lecture}
+              onDownload={() => {}}
+              makeOnly
+              blocked={
+                detail.preview?.shareUrl
+                  ? undefined
+                  : { short: "예습 링크 대기", why: "예습 대화 링크를 먼저 저장하세요. 예습 퀴즈는 그 대화로 만듭니다." }
+              }
+            />
+          </div>
+          <RootGenerationPanel subject={lecture.subject} runId={lecture.runId} onPublished={bumpPreviewVersion} />
+          <CardFixLinks lecture={lecture} counts={detail.cardReview} />
+          {error ? <p className="notice is-error">{error}</p> : null}
+        </div>
+      ) : null}
+    </details>
   );
 }
 
