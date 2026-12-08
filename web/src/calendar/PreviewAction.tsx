@@ -597,7 +597,8 @@ function LinkEditor({
 }
 
 /**
- * 강의 패널 「예습 대화」 줄의 관리자 「만들기」(2026-12-08 사용자 「관리자 세션 그냥 없애고 예습 대화 읽기 버튼 오른쪽에 만들기 버튼」).
+ * 강의 패널 「예습 대화」 줄의 관리자 「만들기」(2026-12-08 사용자 「관리자 세션 그냥 없애고 예습 대화 읽기 버튼 오른쪽에 만들기 버튼」,
+ * 같은 날 「읽기 왼쪽으로」 — 새로 만들기는 색 실선, 다시 만들기는 무색 점선).
  * 위 `PreviewAction`의 공통 대화 만들기와 같은 일이다 — 확장이 저장된 기본 프롬프트로 새 대화를 열고 필기를 첨부한다.
  * 이미 공통 대화가 있으면 「다시 만들기」이고 바꾸기 전에 묻는다. 못 만드는 사정(필기 없음·브리지 없음)은 흐린 단추의 title이 말한다.
  */
@@ -645,7 +646,8 @@ export function PreviewMakeButton({
 
   return (
     <>
-      <button type="button" className="step-make" disabled={busy || Boolean(why)} title={why || (exists ? "공통 대화 다시 만들기 (관리자)" : "공통 대화 만들기 (관리자)")}
+      <button type="button" className={`step-make is-pre${exists ? "" : " is-new"}`} disabled={busy || Boolean(why)}
+        title={why || (exists ? "공통 대화 다시 만들기 (관리자)" : "공통 대화 만들기 (관리자)")}
         onClick={() => (exists ? setAsking(true) : void start())}>
         {busy ? "여는 중…" : exists ? "다시 만들기" : "만들기"}
       </button>
