@@ -112,6 +112,15 @@ def main():
     notes = {e["item"]["id"]: e for e in client.get("/api/jokbo/wrong-notes").json()["items"]}
     assert (notes["a"]["memo"], notes["a"]["starred"]) == ("다시", True), notes["a"]
     assert (notes["b"]["memo"], notes["b"]["starred"]) == ("", False), notes["b"]
+    # 블럭 거르기(2026-12-08-wrongnote-block): event=를 주면 그 칸의 것만, 없는 칸이면 빈 목록
+    assert client.post("/api/jokbo/events/ev2/items/c/answer", json={"result": "wrong"}).status_code == 200
+    def ids(query: str) -> list[str]:
+        return sorted(e["item"]["id"] for e in client.get(f"/api/jokbo/wrong-notes{query}").json()["items"])
+    assert ids("") == ["a", "b", "c"]
+    assert ids("?event=ev1") == ["a", "b"]
+    assert ids("?event=ev2") == ["c"]
+    assert ids("?event=ev1&event=ev2") == ["a", "b", "c"]
+    assert ids("?event=nowhere") == []
 
     # 남의 메모·별표는 안 보이고, 내 것을 건드리지 못한다
     login("someone-else")

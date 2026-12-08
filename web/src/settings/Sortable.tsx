@@ -1,4 +1,5 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { toCssPx } from "../uiScale";
 
 /**
  * 손잡이(가로줄 셋)를 잡아 끌어 순서를 바꾸는 목록(2026-12-08-settings-hub, 사용자 「왼쪽에 가로줄 세 개로 된 이동 핸들」).
@@ -33,11 +34,11 @@ export function useSortable<T extends string>(ids: readonly T[], commit: (next: 
   const itemStyle = (id: T): CSSProperties | undefined => {
     if (!drag) return undefined;
     const i = ids.indexOf(id);
-    if (id === drag.id) return { transform: `translateY(${drag.dy}px)`, position: "relative", zIndex: 2 };
+    if (id === drag.id) return { transform: `translateY(${toCssPx(drag.dy)}px)`, position: "relative", zIndex: 2 };
     let shift = 0;
     if (drag.from < drag.to && i > drag.from && i <= drag.to) shift = -drag.size;
     if (drag.to < drag.from && i >= drag.to && i < drag.from) shift = drag.size;
-    return { transform: `translateY(${shift}px)`, transition: "transform 0.15s ease" };
+    return { transform: `translateY(${toCssPx(shift)}px)`, transition: "transform 0.15s ease" };
   };
 
   const handle = (id: T, name: string): HandleProps => ({

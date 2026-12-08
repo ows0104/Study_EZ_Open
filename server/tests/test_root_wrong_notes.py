@@ -48,6 +48,14 @@ got = notes()
 assert [(i['taskId'], i['questionId'], i['wrongCount'], i['starred']) for i in got['items']] == [
     (first['task_id'], first['question_id'], 1, False)], got
 assert [(l['count'], l['title']) for l in got['lectures']] == [(1, 'Synthetic root lecture')], got   # 판 문서 제목(모아풀기 시작 화면과 같다)
+# 블럭 거르기(2026-12-08-wrongnote-block): lecture=과목/runId를 주면 그 강의만.
+def scoped(*lectures):
+    r = client.get(NOTES, params=[('lecture', l) for l in lectures]); assert r.status_code == 200, r.text
+    return r.json()
+assert scoped('test/demo') == got
+assert scoped('test/demo', 'other/run') == got
+assert scoped('other/run') == {'lectures': [], 'items': [], 'stars': True}
+assert scoped('malformed') == {'lectures': [], 'items': [], 'stars': True}
 item = got['items'][0]
 assert item['question']['question_id'] == first['question_id'] and not item['question'].get('stimuli') and item['question']['figures'] == 0
 assert 'answer' not in item and 'answer' not in item['question']   # 답은 상세가 준다

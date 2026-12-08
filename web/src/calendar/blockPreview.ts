@@ -12,7 +12,14 @@ import type { DisplayInfo } from "./kinds";
  */
 export const BLOCK_PREVIEW_GAP_MS = 60_000;
 
-export type BlockPreviewStatus = "make" | "linked" | "no-notes";
+/**
+ * - `make`: 링크가 없고 작년 필기가 있다 — 만든다.
+ * - `remake`: 링크가 있고 작년 필기가 있다 — 새 대화로 다시 만들어 링크를 바꿀 수 있다(2026-12-08 사용자
+ *   「예습 링크가 다 Work로 만들어져 못 쓰게 됐다… 한 번에 다시 만들기」, docs/changes/2026-12-08-block-preview-remake).
+ * - `linked`: 링크가 있지만 작년 필기가 없다 — 다시 만들 재료가 없으니 그대로 둔다.
+ * - `no-notes`: 링크도 작년 필기도 없다.
+ */
+export type BlockPreviewStatus = "make" | "remake" | "linked" | "no-notes";
 
 export type BlockPreviewTarget = {
   subject: string;
@@ -29,7 +36,8 @@ export type BlockPreviewTarget = {
  * 블럭 안에서 오늘(학습일) 이후의 강의를 시간순으로 고른다.
  *
  * - 지난 강의는 넣지 않는다(지나간 것은 일감이 아니다).
- * - 이미 기본 링크가 있으면 `linked`, 작년 필기가 없으면 `no-notes`로 남겨 보이되 보내지 않는다.
+ * - 이미 기본 링크가 있으면 `remake`(작년 필기가 없으면 `linked`), 링크도 필기도 없으면 `no-notes`.
+ *   `linked`·`no-notes`는 보이되 보내지 않는다.
  * - 한 강의가 여러 칸에 붙어 있어도 한 번만 센다.
  *
  * `blockKey`는 블럭 이름의 표기 차이(띄어쓰기 등)를 지우는 함수다(`studyBlockKey`).
@@ -61,7 +69,9 @@ export function blockPreviewTargets(
         date: entry.date,
         startTime: entry.startTime,
         code: shown.code,
-        status: lecture.marks.preview ? "linked" : lecture.marks.notesPrev ? "make" : "no-notes",
+        status: lecture.marks.preview
+          ? lecture.marks.notesPrev ? "remake" : "linked"
+          : lecture.marks.notesPrev ? "make" : "no-notes",
       });
     }
   }

@@ -8,7 +8,7 @@
 .catalog-toolbar input { width: min(300px, 50vw); }
 .catalog-toolbar > span { margin-left: auto; font-size: 12px; color: var(--ink-2); }
 .catalog-layout { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 28px; align-items: start; }
-.catalog-index { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 4px; max-height: calc(100dvh - 40px); overflow-y: auto; font-size: 12px; }
+.catalog-index { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 4px; max-height: calc(var(--full-dh) - 40px); overflow-y: auto; font-size: 12px; }
 .catalog-index > strong { padding: 8px 10px 12px; color: var(--ink-2); }
 .catalog-index a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 6px; color: var(--ink-2); text-decoration: none; }
 .catalog-index a:hover, .catalog-index a:focus-visible { background: var(--surface-2); color: var(--accent); }

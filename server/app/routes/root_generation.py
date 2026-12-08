@@ -395,9 +395,30 @@ def latest(subject: str, run_id: str, user: CurrentUser = Depends(require_admin)
     found = db.execute(select(RootGeneration, *PRESENT).options(*LIGHT)
                        .where(RootGeneration.subject == subject, RootGeneration.run_id == run_id)
                        .order_by(RootGeneration.created_at.desc()).limit(1)).first()
-    if not found: return {'generation': None}
+    if not found: return {'generation': None, **materials(db, subject, run_id)}
     row, *values = found
-    return {'generation': public_job(db, row, dict(zip(HEAVY, map(bool, values))))}
+    return {'generation': public_job(db, row, dict(zip(HEAVY, map(bool, values)))), **materials(db, subject, run_id)}
+
+
+def materials(db, subject, run_id):
+    """The panel's 복습 퀴즈 button (docs/changes/2026-12-08-make-left-stale). `materialsReady`: this year's notes are
+    registered, so a first request can go. `materialsChanged`: the notes or the jokbo registered now are not the ones
+    the revision students see was made from — compared by asset id, as put_result compares them; the upload time
+    alone would flag a file sent again unchanged. A notes-only revision ignores the jokbo."""
+    lecture = db.get(Lecture, (subject, run_id))
+    rows = bank_sources(db, lecture) if lecture else []
+    changed = False
+    control = db.get(RootControl, (subject, run_id))
+    revision = control.revision if control else ''
+    if revision and revision.startswith('auto-'):
+        published = db.get(RootGeneration, revision[len('auto-'):], options=LIGHT)
+        if (published is not None and (published.subject, published.run_id) == (subject, run_id)
+                and published.result_digest is not None):
+            notes_only = published.packet.get('notesOnly', False)
+            now = sorted((s['kind'], s['assetId']) for s in rows if not (notes_only and s['kind'] == 'jokbo'))
+            then = sorted((s['kind'], s['assetId']) for s in published.packet.get('sources', []))
+            changed = now != then
+    return {'materialsReady': any(s['kind'] == 'notes_current' for s in rows), 'materialsChanged': changed}
 
 
 @router.post(BASE)

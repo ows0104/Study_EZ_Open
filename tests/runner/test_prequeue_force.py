@@ -54,16 +54,35 @@ def test_cached_preview_does_not_hide_changed_build_input(tmp_path, built_url):
     other.mkdir()
     (other / 'note.md').write_text(f'- 출처: {URL}\n', encoding='utf-8')
     prequeue.prepare([target], tmp_path)
+    # 2026-12-08 사용자 「재료가 바뀌었다고 해서 무조건 다시 돌지 않게」: 바뀐 것은 적기만 하고 DONE이다.
     changed = built_url != URL
-    assert target.state == (prequeue.STALE if changed else prequeue.DONE)
-    assert target.force is changed
+    assert target.state == prequeue.DONE
+    assert target.force is False
+    assert any('저절로 다시 만들지 않는다' in note for note in target.notes) is changed
 
 
-def test_changed_preview_reaches_quizgen_as_force(tmp_path, monkeypatch):
+def test_changed_preview_alone_does_not_rebuild(tmp_path, monkeypatch):
     target = _seat(tmp_path, built=True, url='https://chatgpt.com/share/older')
     monkeypatch.setattr(prequeue.preview_mod, 'save', lambda fetched, run_dir: None)
     monkeypatch.setattr(prequeue.preview_mod, 'fetch', lambda url: types.SimpleNamespace(turns=[1, 2], chars=100))
     prequeue.prepare([target], tmp_path)
+    assert target.state == prequeue.DONE and target.force is False
+    assert any('예습 대화가 바뀌었다' in note for note in target.notes)
+
+
+def test_newer_notes_alone_do_not_rebuild(tmp_path, monkeypatch):
+    target = _seat(tmp_path, built=True)
+    monkeypatch.setattr(prequeue, 'occupancy', lambda run_dir, pdf: prequeue.NEWER)
+    prequeue.prepare([target], tmp_path)
+    assert target.state == prequeue.DONE and target.force is False
+    assert any('작년 필기가 새 판으로' in note for note in target.notes)
+
+
+def test_changed_preview_rebuilds_when_pressed(tmp_path, monkeypatch):
+    target = _seat(tmp_path, built=True, url='https://chatgpt.com/share/older')
+    monkeypatch.setattr(prequeue.preview_mod, 'save', lambda fetched, run_dir: None)
+    monkeypatch.setattr(prequeue.preview_mod, 'fetch', lambda url: types.SimpleNamespace(turns=[1, 2], chars=100))
+    prequeue.prepare([target], tmp_path, force=True)
     seen = {}
     monkeypatch.setattr(deck, 'run_pre', lambda **kwargs: (
         seen.update(kwargs) or types.SimpleNamespace(ok=False, error='', log=tmp_path / 'x.log')))

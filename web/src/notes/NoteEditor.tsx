@@ -5,6 +5,7 @@ import { depth, escapeHtml, hasChildren, hiddenIndexes, listMarkers, moveSibling
 import { imageFiles, readImage, saveImage } from './localImages';
 import { NoteTable, emptyTable } from './NoteTable';
 import { sanitizeNoteHtml } from './sanitize';
+import { toCssPx } from "../uiScale";
 
 /**
  * 자유 노트 편집기(2026-11-05 사용자 지시: Notion 게시물처럼 md로 쓰고 글자색·하이라이트를 칠한다).
@@ -607,7 +608,7 @@ export function NoteEditor({ note, update, userId, handle }: {
         } else if (before.endsWith('/') && (before.length === 1 || /\s/.test(before[before.length - 2]))) {
           const rect = sel!.getRangeAt(0).getBoundingClientRect();
           const box = rect.width || rect.height ? rect : el.getBoundingClientRect();
-          setSlash({ blockId: block.id, node: t, start: before.length - 1, query: '', x: box.left, y: box.bottom + 6, index: 0 });
+          setSlash({ blockId: block.id, node: t, start: before.length - 1, query: '', x: toCssPx(box.left), y: toCssPx(box.bottom) + 6, index: 0 });
         } else if (slash) {
           setSlash(null);
         }
@@ -798,7 +799,7 @@ export function NoteEditor({ note, update, userId, handle }: {
       const rect = r.getBoundingClientRect();
       const states: Record<string, boolean> = {};
       for (const cmd of ['bold', 'italic', 'underline', 'strikeThrough']) states[cmd] = document.queryCommandState(cmd);
-      setBar({ x: rect.left + rect.width / 2, y: rect.top, bottom: rect.bottom, states, blockId: el.dataset.id ?? '' });
+      setBar({ x: toCssPx(rect.left + rect.width / 2), y: toCssPx(rect.top), bottom: toCssPx(rect.bottom), states, blockId: el.dataset.id ?? '' });
     };
     document.addEventListener('selectionchange', onSel);
     return () => document.removeEventListener('selectionchange', onSel);
@@ -987,7 +988,7 @@ export function NoteEditor({ note, update, userId, handle }: {
             onDragEnd={() => setDrag(null)}
             onClick={(ev) => {
               const r = ev.currentTarget.getBoundingClientRect();
-              setBlockMenu({ id: block.id, x: r.left, y: r.bottom + 4 });
+              setBlockMenu({ id: block.id, x: toCssPx(r.left), y: toCssPx(r.bottom) + 4 });
             }}
           >
             <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.3" /><circle cx="10.5" cy="3.5" r="1.3" /><circle cx="5.5" cy="8" r="1.3" /><circle cx="10.5" cy="8" r="1.3" /><circle cx="5.5" cy="12.5" r="1.3" /><circle cx="10.5" cy="12.5" r="1.3" /></svg>

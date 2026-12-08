@@ -9,6 +9,7 @@ import { startFirstScreen } from "../src/firstScreen";
 import { SettingsPage } from "../src/settings/SettingsPage";
 import { Sidebar } from "../src/shell/Sidebar";
 import { applyAccent } from "../src/theme";
+import { startUiScale } from "../src/uiScale";
 import type { LectureDetail, TimetableEvent } from "../src/types/lectures";
 import data from "./redesign-shell-data.json";
 import "../src/styles/base.css";
@@ -71,6 +72,10 @@ window.fetch = async (input, init) => {
 };
 
 applyAccent();
+// ?screen=1440: 그 폭의 노트북 화면인 것처럼 배율을 건다.
+const screenWidth = Number(new URLSearchParams(location.search).get("screen"));
+if (screenWidth) Object.defineProperty(screen, "width", { value: screenWidth });
+startUiScale();
 startFirstScreen(true);
 const start = new URLSearchParams(location.search).get("path") ?? "/";
 createRoot(document.getElementById("root")!).render(

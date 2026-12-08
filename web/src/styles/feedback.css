@@ -1,6 +1,6 @@
 .feedback-toolbar { position: absolute; top: 4px; right: 20px; z-index: 30; }
 .feedback-launch { min-height: 28px; white-space: nowrap; font-size: 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 24px; padding: 4px 12px; }
-.feedback-dialog { width: min(540px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 24px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-sizing: border-box; }
+.feedback-dialog { width: min(540px, calc(var(--full-w) - 28px)); max-height: calc(var(--full-dh) - 32px); overflow-y: auto; padding: 24px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-sizing: border-box; }
 .feedback-dialog::backdrop { background: #0006; }
 .feedback-dialog header, .feedback-board > header, .feedback-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .feedback-dialog h2 { margin: 0 0 12px; font-size: 20px; }

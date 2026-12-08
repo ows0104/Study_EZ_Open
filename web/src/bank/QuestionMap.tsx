@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RootMapData, RootQuestionMapRow } from '../types/rootLearning';
 import { layoutQuestionMap, NODE_H, NODE_W } from './questionMapLayout';
+import { toCssPx } from "../uiScale";
 
 const TIER_LABEL:Record<string,string>={Essential:'Must-Know',Core:'Core',Important:'Important',Optional:'Optional'};
 const TIERS=['Essential','Core','Important','Optional'];
@@ -27,7 +28,7 @@ export function QuestionMap({map,title='강의 전체',onBack,backTo='question',
   const frame=useRef<HTMLDivElement>(null);
   const [frameH,setFrameH]=useState<number|null>(null);
   useLayoutEffect(()=>{
-    const place=()=>{const f=frame.current;if(f)setFrameH(Math.max(420,Math.floor(innerHeight-(f.getBoundingClientRect().top+scrollY))));};
+    const place=()=>{const f=frame.current;if(f)setFrameH(Math.max(420,Math.floor(toCssPx(innerHeight-(f.getBoundingClientRect().top+scrollY)))));};
     place();addEventListener('resize',place);return()=>removeEventListener('resize',place);
   },[]);
   const drag=useRef<{x:number;y:number;vx:number;vy:number;moved:boolean}|null>(null);

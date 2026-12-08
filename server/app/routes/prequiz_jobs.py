@@ -263,7 +263,31 @@ def lecture_prequiz_job(
         )
         .order_by(PrequizJob.created_at.desc())
     ).first()
-    return {"job": job_row(job), "runner": runner_row(db.get(RunnerBeat, runner_name(db)))}
+    return {"job": job_row(job), "runner": runner_row(db.get(RunnerBeat, runner_name(db))),
+            "materialsChanged": _link_changed(db, lecture) if kind == JOB_PRE else False}
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def _link_changed(db: Session, lecture: Lecture) -> bool:
+    """예습 퀴즈의 재료(예습 링크)가 마지막으로 다 만든 뒤에 바뀌었나. 패널의 「다시 만들기」가 이 값으로 색을 띤다
+    (docs/changes/2026-12-08-make-left-stale).
+
+    링크 칸은 바뀔 때만 `updated_at`이 움직인다 — 같은 주소를 다시 저장하면 UPDATE가 안 나간다. 다 만든 일감이
+    없으면 비교할 기준이 없어 거짓이다."""
+    preview = db.get(Preview, (lecture.subject, lecture.run_id))
+    if preview is None or not preview.share_url or preview.updated_at is None:
+        return False
+    done = db.scalars(
+        select(PrequizJob).where(
+            PrequizJob.subject == lecture.subject, PrequizJob.run_id == lecture.run_id,
+            PrequizJob.kind == JOB_PRE, PrequizJob.state == JOB_DONE,
+        ).order_by(PrequizJob.id.desc())
+    ).first()
+    finished = done and (done.finished_at or done.updated_at)
+    return bool(finished) and _aware(preview.updated_at) > _aware(finished)
 
 
 @router.post("/prequiz-jobs/claim")

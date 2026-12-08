@@ -361,15 +361,22 @@ def jokbo_mark(
 
 @router.get("/jokbo/wrong-notes")
 def jokbo_wrong_notes(
+    event: list[str] = Query([]),
     user: CurrentUser = Depends(require_approved_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """표시가 붙은 족보 문항 전부. 강의를 가리지 않는다.
+    """표시가 붙은 족보 문항. `event`(시간표 칸 ID, 여러 개)를 주면 그 칸의 것만, 없으면 전부.
+
+    오답노트는 고른 블럭의 칸만 묻는다(docs/changes/2026-12-08-wrongnote-block): 전부 읽으면 지난 블럭
+    족보까지 열고 그림 주소를 서명해 느렸다.
 
     순서: 상 → 중 → 하, 그 안은 강의 날짜 → 족보에 실린 순서.
     족보가 내려갔거나(볼 수 없음) 다시 빌드해 문항이 사라졌으면 `missing`으로만 센다.
     """
-    rows = list(db.scalars(select(JokboMark).where(JokboMark.user_id == user.id, JokboMark.band.is_not(None))))
+    query = select(JokboMark).where(JokboMark.user_id == user.id, JokboMark.band.is_not(None))
+    if event:
+        query = query.where(JokboMark.event_id.in_(set(event)))
+    rows = list(db.scalars(query))
     notes = {n.item_id: n for n in db.scalars(select(JokboNote).where(JokboNote.user_id == user.id))} if rows else {}
     storage = storage_or_503() if rows else None
     docs: dict[str, dict[str, Any] | None] = {}

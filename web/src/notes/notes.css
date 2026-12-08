@@ -4,7 +4,7 @@
 .notes-layout {
   --nb-faint: #b4b4b4;
   --nb-code-bg: #f0efed;
-  display: flex; height: 100vh; background: var(--bg); color: var(--ink);
+  display: flex; height: var(--full-h); background: var(--bg); color: var(--ink);
 }
 @media (prefers-color-scheme: dark) {
   .notes-layout { --nb-faint: #5f5f5f; --nb-code-bg: #262626; }
@@ -168,7 +168,7 @@
 
 /* 좁은 화면: 목록을 위로 */
 @media (max-width: 760px) {
-  .notes-layout { flex-direction: column; height: auto; min-height: 100vh; }
+  .notes-layout { flex-direction: column; height: auto; min-height: var(--full-h); }
   .notes-layout .notes-list { width: auto; max-height: 34vh; border-right: 0; border-bottom: 1px solid var(--line); padding: 14px 10px; }
   .notes-layout .notes-hint { display: none; }
   .notes-layout .notes-item-delete { opacity: 1; }

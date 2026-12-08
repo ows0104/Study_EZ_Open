@@ -19,7 +19,10 @@ test('read the actual professor without treating the writer or numeric sequence 
     ['[261001_01]약물대사(송현범, 김주현)_필기자.pdf',['송현범','김주현']],
     ['[261001_01]약물대사(2)_김필기.pdf',[]],
     ['[261001_01]약물대사_PK_김필기(허기영).pdf',[]],
-  ]) assert.deepEqual(Array.from(p.professorsFromNotesFilename(filename)), names);
+    // 강의 제목 안의 `_`에서 끊으면 교수 괄호를 놓친다(2026-12-08 「교수 미상」).
+    ['[261207_02] 연구설계-1_사례군연구, 단면연구, 생태학적연구(이동욱)_이해인v1.pdf',['이동욱']],
+    ['[261001_01]약물대사(허기영).pdf',['허기영']],
+  ])assert.deepEqual(Array.from(p.professorsFromNotesFilename(filename)), names);
 });
 test('a changed professor overrides timetable tokens for review while preview stays on the timetable', () => {
   const detail = {title:'약물대사',professors:['유경상'],date:'2026-11-01',subject:'약리학',files:[

@@ -45,12 +45,12 @@ export function JokboMixPage() {
   const [search] = useSearchParams();
   const eventIds = useMemo(() => readJokboMix(search), [search]);
   if (search.get("wrong") === "1") return <WrongMix eventIds={eventIds} />;
-  if (search.get("starred") === "1") return <StarredMix />;
+  if (search.get("starred") === "1") return <StarredMix eventIds={eventIds} />;
   return <Mix key={eventIds.join(",")} eventIds={eventIds} />;
 }
 
-/** 별표 문항을 읽어 그 강의들로 모아풀기를 연다. */
-function StarredMix() {
+/** 별표 문항을 읽어 그 강의들로 모아풀기를 연다. `wanted`(오답노트에서 고른 블럭의 칸)가 있으면 그 칸만. */
+function StarredMix({ eventIds: wanted }: { eventIds: string[] }) {
   const [starred, setStarred] = useState<JokboItemNote[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -60,8 +60,9 @@ function StarredMix() {
       .catch((cause: unknown) => { if (alive) setError((cause as Error).message); });
     return () => { alive = false; };
   }, []);
-  const eventIds = useMemo(() => [...new Set((starred ?? []).map(n => n.eventId))], [starred]);
-  const only = useMemo(() => new Set((starred ?? []).map(n => mixKey(n.eventId, n.itemId))), [starred]);
+  const kept = useMemo(() => (starred ?? []).filter(n => !wanted.length || wanted.includes(n.eventId)), [starred, wanted]);
+  const eventIds = useMemo(() => [...new Set(kept.map(n => n.eventId))], [kept]);
+  const only = useMemo(() => new Set(kept.map(n => mixKey(n.eventId, n.itemId))), [kept]);
   if (error) return <main className="main-quiz-learning jokbo-learning"><p className="notice is-error">{error}</p></main>;
   if (!starred) return <main className="main-quiz-learning jokbo-learning"><p className="event-panel-loading">불러오는 중…</p></main>;
   return <Mix eventIds={eventIds} only={only} />;
@@ -73,11 +74,13 @@ function WrongMix({ eventIds: wanted }: { eventIds: string[] }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let alive = true;
-    api<JokboNotes>("/api/jokbo/wrong-notes")
+    // 고른 강의가 있으면 그 칸만 서버에 묻는다(2026-12-08-wrongnote-block).
+    const query = wanted.length ? `?${new URLSearchParams(wanted.map(id => ["event", id]))}` : "";
+    api<JokboNotes>(`/api/jokbo/wrong-notes${query}`)
       .then(got => { if (alive) setEntries(got.items.filter(e => shownBand(e.mark.band) !== null)); })
       .catch((cause: unknown) => { if (alive) setError((cause as Error).message); });
     return () => { alive = false; };
-  }, []);
+  }, [wanted]);
   const kept = useMemo(() => (entries ?? []).filter(e => !wanted.length || wanted.includes(e.lecture.eventId)), [entries, wanted]);
   const eventIds = useMemo(() => [...new Set(kept.map(e => e.lecture.eventId))], [kept]);
   const only = useMemo(() => new Set(kept.map(e => mixKey(e.lecture.eventId, e.item.id))), [kept]);

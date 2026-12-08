@@ -47,7 +47,7 @@
 .calendar-main {
   display: flex;
   min-width: 0;
-  height: calc(100dvh - 110px);
+  height: calc(var(--full-dh) - 110px);
   gap: 12px;
   flex-direction: column;
 }
@@ -781,7 +781,7 @@
   top: 66px;
   width: var(--panel-w);
   /* 캘린더와 같은 높이 예산을 쓴다. 더 길면 패널 때문에 페이지가 스크롤된다. */
-  max-height: calc(100dvh - 110px);
+  max-height: calc(var(--full-dh) - 110px);
   padding: 16px 18px 22px;
   overflow-y: auto;
   border: 1px solid var(--line);
@@ -2400,19 +2400,29 @@ button.event-panel-note:hover {
 .ghost-button { min-height: 0; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font-size: 13px; color: var(--ink-2); cursor: pointer; }
 .ghost-button:hover { background: var(--hover); color: var(--ink); }
 
-/* 관리자의 「만들기」는 단계 줄 단추 오른쪽에 작게(2026-12-08-panel-make-buttons). 점선 테두리가 「관리자만 보는 것」을 말한다. */
+/* 관리자의 「만들기」는 단계 줄 단추 왼쪽에 작게(2026-12-08-panel-make-buttons, 왼쪽은 2026-12-08-make-left-stale).
+   다시 만들기는 무색 점선, 새로 만들기(is-new)는 갈래 색 실선, 재료가 바뀐 다시 만들기(is-stale)는 갈래 색 점선. */
 .step-row > .step-make {
   box-sizing: border-box; height: 34px; margin: 0; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 9px;
   background: none; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
 }
 .step-row > .step-make:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
 .step-row > .step-make:disabled { color: var(--ink-3); cursor: default; }
+.step-row > .step-make.is-new { border-style: solid; }
+.step-row > .step-make.is-new.is-pre:not(:disabled), .step-row > .step-make.is-stale.is-pre:not(:disabled) { border-color: var(--accent2); color: var(--accent2-ink); }
+.step-row > .step-make.is-new.is-review:not(:disabled), .step-row > .step-make.is-stale.is-review:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+.step-row > .step-make.is-stale.is-pre:not(:disabled) { background: var(--accent2-soft); }
+.step-row > .step-make.is-stale.is-review:not(:disabled) { background: var(--accent-soft); }
 .step-row > .step-make-reason { flex: 1 0 100%; box-sizing: border-box; height: 32px; margin: 6px 0 0; padding: 0 8px; font-size: 12.5px; }
 .step-row > .step-make-note { flex: 1 0 100%; margin: 4px 0 0; text-align: right; color: var(--ink-3); font-size: 12px; }
 .step-row > .step-make-note.is-error { color: var(--warn); }
 .step-row > .panel-confirm { flex: 1 0 100%; margin-top: 6px; }
 /* 줄 아래 붙는 것(사정 한 줄·이유 칸·확인)은 단추 열 폭을 넓히지 않는다 — 넓히면 왼쪽 단계 이름이 세로로 눌린다. */
 .step-row > .step-make-note, .step-row > .step-make-reason, .step-row > .panel-confirm { contain: inline-size; }
+/* 만들기 단추가 줄 앞에 서도 그 아래 붙는 것은 「읽기」·「풀기」 뒤 줄로 간다. */
+.step-row > .step-make-note, .step-row > .step-make-reason, .step-row > .panel-confirm { order: 1; }
+/* 이유 칸·확인이 열리면 그 안쪽 여백만으로도 단추 열이 넓어져 단계 이름이 눌린다 — 그동안은 단추 줄이 이름 아래 온 폭을 쓴다. */
+.event-panel .panel-group.is-step:has(> .step-row > :is(.step-make-reason, .panel-confirm)) > .step-row { grid-column: 1 / -1; margin-top: 6px; }
 /* 강의 정보 접기 — 학생에게도 선다. 기본은 「더 보기」 밖 본문. */
 .panel-info-fold { margin: 0 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .panel-info-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 2px 0 6px; }
@@ -2424,9 +2434,9 @@ button.event-panel-note:hover {
 /* ───────── 2026-11-07 사용자 지시 반영 ───────── */
 
 /* 화면 한 장에 들어가게(스크롤 없음). 좌측 메뉴로 바뀌어 위쪽 머리줄(52px)이 없다: 위아래 여백 28+40만 뺀다. */
-.app-shell:not(.is-bare) .calendar-main { height: calc(100dvh - 68px); }
-@media (max-width: 900px) { .app-shell:not(.is-bare) .calendar-main { height: calc(100dvh - 52px); } }
-@media (max-width: 640px) { .app-shell:not(.is-bare) .calendar-main { height: calc(100dvh - 97px); } }
+.app-shell:not(.is-bare) .calendar-main { height: calc(var(--full-dh) - 68px); }
+@media (max-width: 900px) { .app-shell:not(.is-bare) .calendar-main { height: calc(var(--full-dh) - 52px); } }
+@media (max-width: 640px) { .app-shell:not(.is-bare) .calendar-main { height: calc(var(--full-dh) - 97px); } }
 .week-calendar, .month-calendar { --row-min: 40px; }
 
 /* 머리: 「감염과 면역 1차 1주차 D-13」 한 줄 + 오른쪽 끝 「오늘」 */

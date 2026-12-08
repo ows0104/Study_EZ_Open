@@ -12,7 +12,7 @@
 .main-quiz-menu[open]{z-index:6;background:var(--surface);border:1px solid var(--line);border-radius:8px}
 .main-quiz-solve .bank-card{margin-top:12px;min-height:220px}
 .main-quiz-solve .bank-stem{line-height:1.8}
-.main-quiz-learning .bank-solve-bar{padding-left:max(16px,calc((100vw - 1080px)/2));padding-right:max(16px,calc((100vw - 1080px)/2))}
+.main-quiz-learning .bank-solve-bar{padding-left:max(16px,calc((var(--full-w) - 1080px)/2));padding-right:max(16px,calc((var(--full-w) - 1080px)/2))}
 .main-quiz-learning .quiz-bar button{padding:10px 8px}
 .main-quiz-learning .quiz-bar .quiz-undo{flex:0 1 100px;min-width:64px;font-size:12px}
 .main-quiz-learning .quiz-bar .quiz-submit{flex:0 1 760px}
@@ -28,7 +28,7 @@
 .main-quiz-pdf-slide{margin:12px 0}
 .main-quiz-pdf-slide figcaption{font-size:.75rem;line-height:1.7;color:var(--ink-3)}
 .main-quiz-map{text-align:left}
-.main-quiz-tree-frame{position:relative;display:flex;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;height:max(560px,calc(100dvh - 230px))}
+.main-quiz-tree-frame{position:relative;display:flex;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;height:max(560px,calc(var(--full-dh) - 230px))}
 .main-quiz-map.is-large .main-quiz-tree-frame{position:fixed;inset:12px;z-index:40;height:auto;box-shadow:0 10px 40px rgba(0,0,0,.18)}
 .main-quiz-tree-stage{position:relative;flex:1;min-width:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .main-quiz-tree-stage:active{cursor:grabbing}
@@ -260,7 +260,7 @@
 .main-quiz-solve .mq-card{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:36px 40px 32px;margin-top:0;min-height:240px;
   box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .main-quiz-solve .mq-card .quiz-line{width:auto;height:0;margin:28px -40px;border:0;border-top:1px dashed var(--line);background:none}
-.app-shell:not(.is-bare) .main-quiz-solve{display:flex;flex-direction:column;min-height:calc(100vh - 68px)}
+.app-shell:not(.is-bare) .main-quiz-solve{display:flex;flex-direction:column;min-height:calc(var(--full-h) - 68px)}
 .app-shell:not(.is-bare) .main-quiz-learning .main-quiz-solve .quiz-bar{position:sticky;bottom:16px;left:auto;right:auto;margin:auto 0 0;top:auto;
   padding:12px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 94%,transparent);
   backdrop-filter:blur(8px);box-shadow:0 8px 28px rgba(0,0,0,.08)}
@@ -268,7 +268,7 @@
 /* 아래 바는 언제나 화면 아래 16px(2026-11-12 사용자: 스페이스를 누르면 바가 위아래로 움직였다).
    sticky가 늘 「붙은」 상태가 되게 한다: 풀이 칸을 화면보다 길게(짧은 문항에서도 바의 제자리가 화면 밖),
    그리고 풀이 칸 아래 여백을 없앤다(스크롤 끝에서 바가 제자리로 올라오지 않게). */
-.app-shell:not(.is-bare) .main-quiz-learning .main-quiz-solve{min-height:100vh}
+.app-shell:not(.is-bare) .main-quiz-learning .main-quiz-solve{min-height:var(--full-h)}
 .app-shell:not(.is-bare) .main-quiz-learning:has(>.main-quiz-solve){padding-bottom:0}
 .app-shell:not(.is-bare) .app-main:has(.main-quiz-learning>.main-quiz-solve){padding-bottom:0}
 .app-shell:not(.is-bare) .main-quiz-learning .quiz-bar .quiz-submit{border-radius:12px;font-weight:600}
@@ -278,9 +278,9 @@
 .mq-done-card .root-actions{display:flex;gap:10px;margin:0;align-items:center}
 .main-quiz-learning .mq-done-card .pill-button{height:44px;padding:0 16px}
 .main-quiz-learning .mq-start-button[aria-busy="true"]{opacity:.7;cursor:progress}
-@media(max-width:900px){.app-shell:not(.is-bare) .main-quiz-solve{min-height:calc(100vh - 52px)}}
+@media(max-width:900px){.app-shell:not(.is-bare) .main-quiz-solve{min-height:calc(var(--full-h) - 52px)}}
 @media(max-width:640px){
-  .app-shell:not(.is-bare) .main-quiz-solve{min-height:calc(100vh - 100px)}
+  .app-shell:not(.is-bare) .main-quiz-solve{min-height:calc(var(--full-h) - 100px)}
   .main-quiz-solve .mq-card{padding:22px 16px 20px;border-radius:12px}
   .main-quiz-solve .mq-card .quiz-line{margin:20px -16px}
   .app-shell:not(.is-bare) .main-quiz-learning .main-quiz-solve .quiz-bar{bottom:8px;padding:8px;border-radius:14px}
