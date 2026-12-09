@@ -40,7 +40,7 @@ test('startup loads metadata first; learning follows for the visible range; bund
     assert.equal(await page.getByRole('button', { name: /덱 모아받기/ }).count(), 0);
     await page.getByRole('button', { name: '이전', exact: true }).click();
     await page.getByRole('button', { name: /시간표 강의 0/ }).click();
-    await page.getByRole('heading', { name: '시간표 강의 0', exact: true }).waitFor();
+    await page.getByRole('heading', { name: /시간표 강의 0/ }).waitFor();
     // 2026-12-08(panel-make-buttons): 관리자 묶음은 없다. 관리자에게는 예습 대화·예습 퀴즈·복습 퀴즈 줄 단추 오른쪽에 점선 「만들기」가 선다.
     // 강의 정보는 「더 보기」 밖 본문에 접혀 있다.
     assert.equal(await page.getByText('관리자', { exact: true }).count(), 0);
@@ -111,9 +111,9 @@ test('changing a visible week cancels stale learning; there is no month view', a
     assert.equal(await page.locator('.chip-learning-value').filter({ hasText: '복습 50%' }).count(), 0);
     await page.evaluate(() => window.calendarTest.release());
     await page.locator('.chip-learning-value').filter({ hasText: '복습 50%' }).waitFor({ state: 'attached' });
-    // 2026-11-07: 주/월 전환·오늘 버튼 없이 날짜 줄 양끝 화살표만 있다.
+    // 2026-11-07: 주/월 전환 없이 날짜 줄 양끝 화살표. 「오늘」 단추는 2026-12-08 사용자 「조금 불편한 거 같아」로 머리 오른쪽에 되살렸다.
     assert.equal(await page.getByRole('button', { name: '월', exact: true }).count(), 0);
-    assert.equal(await page.getByRole('button', { name: '오늘', exact: true }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: '오늘', exact: true }).count(), 1);
     // 화면 높이에 맞춰 한 주가 스크롤 없이 들어간다.
     const grid = page.locator('.week-calendar');
     assert.equal(await grid.evaluate(el => el.scrollHeight > el.clientHeight + 1), false);

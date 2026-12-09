@@ -16,7 +16,7 @@ const events: TimetableEvent[] = ["2026-10-16", "2026-10-19"].map((date, i) => (
   id: `event-${i}`, title: `시간표 강의 ${i}`, details: `시간표 강의 ${i}`, date,
   startTime: "09:00", endTime: "10:00", professor: "교수", category: "lecture", course: "과목", slot: 1,
   lectures: [{ subject: "subject", runId: `run-${i}`, title: `시간표 강의 ${i}`, professors: [], studyLoaded: false,
-    marks: { notesPrev: false, preview: false, prequiz: false, notesCurrent: false, quiz: true },
+    marks: { notesPrev: false, preview: false, prequiz: false, notesCurrent: false, quiz: true, mainQuiz: true },
     grabbed: { pre: false, main: false }, prequizProgress: null, mastery: null, cardProgress: null }],
 }));
 window.fetch = async (input, init) => {
