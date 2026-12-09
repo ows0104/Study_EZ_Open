@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { RootAction, RootView } from '../types/rootLearning';
 import type { BankQuestion as BankQuestionData, BankRating, BankTier } from '../types/bank';
 import { api } from '../api';
 import { QuestionBody, AnswerBody, AnswerReviewItems, hasAnswerReview } from './BankQuestion';
 import { PersonalQuestionDialog, type PersonalQuestionResult } from './PersonalQuestionDialog';
-import { MemoBox, MineQuestionDialog, type MineMode } from './MineQuestionDialog';
+import { MemoBox, MineQuestionDialog, type MemoHandle, type MineMode } from './MineQuestionDialog';
+import { solveShown, useSolveOrder, type SolveBlock } from './solveOrder';
 import { RootSummaryPanel, cardLine } from './RootToday';
 import { Icon } from '../shell/icons';
 import { ANSWER_SECONDS, questionSeconds, useQuizTimer, useTimerOn } from './quizTimer';
@@ -84,6 +85,9 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   // 내 문제 창(2026-11-15)과 메모 입력: 열려 있는 동안 타이머를 멈춘다(해설 40초가 쓰는 중에 Again을 누르지 않게).
   const [mineMode,setMineMode]=useState<MineMode|null>(null);
   const [memoEditing,setMemoEditing]=useState(false);
+  // 카드 칸의 차례·보임(설정 「순서」, solveOrder.ts)과 M으로 여는 메모 입력(2026-12-09-quiz-memo).
+  const solve=useSolveOrder();
+  const memoBox=useRef<MemoHandle>(null);
   // 단축키 지정 창(2026-12-03 custom-shortcuts): 열려 있는 동안 타이머를 멈춘다.
   const openSettings=useOpenSettings();
   const {bindings}=useShortcuts();
@@ -255,6 +259,8 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
         case 'review.unplace':if(orderShown&&orderItems&&placed.length)act(()=>setPlaced(placed.slice(0,-1)));break;
         case 'review.clue':if(clue)act(toggleClue);break;
         case 'review.star':if(starShown)act(toggleStar);break;
+        // 메모(2026-12-09-quiz-memo): 답을 본 뒤 M으로 메모 입력을 연다. 메모 칸을 꺼 두었으면 듣지 않는다.
+        case 'review.memo':if(memoBox.current)act(()=>memoBox.current?.edit());break;
         // 제외는 Del(2026-12-03). 5는 선지 번호와 겹쳐서 4지선다에서 손이 미끄러지면 문제가 빠졌다.
         case 'review.exclude':act(exclude);break;
         case 'review.skip':if(!view.blocked?.includes('학습일'))act(()=>onAction({kind:'skip'}));break;
@@ -337,31 +343,47 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
     {task&&<div className={`quiz-card bank-card mq-card${task.answer?' is-answered':''}${starShown&&!starInBar?' has-star':''}`}>
       {/* 별표: 좁은 화면은 문제 카드 안 오른쪽 위, 중요도 바로 아래(2026-12-08-star-in-card 사용자 「문제 박스 안 오른쪽 위에, 중요도 아래쯤」). */}
       {starShown&&!starInBar&&starButton('mq-star')}
-      <QuestionBody key={`question:${task.id}`} question={task.question} answer={task.answer} picked={picked}
-      onStimuliReady={ready=>setImageState({taskId:task.id,ready})} photoViewer onPick={pick} disabled={locked}
-      showOptions={mcq?true:recall?choices||!!task.answer&&choicesSeen:!hiddenChoices} showChoiceScore={false} markChoices
-      recallChoices={mcq?.choices??recall??undefined} choiceCorrectIds={mcq?mcq.correct:recallSet?.correct} choiceHint={!mcq}
-      choiceNotes={task.answer?.mcqWrongNotes} choiceGroups={(mcq??recallSet)?.groups} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}/>
-      {orderShown&&orderItems&&<RootOrder key={`order:${task.id}`} items={orderItems} placed={placed} disabled={locked}
-        correct={task.answer?.orderCorrectIds} onToggle={place} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}/>}
-      {/* 예습 퀴즈와 같은 알약 버튼(2026-11-15 사용자). 문항마다 접힌 채로 시작하고 H로도 편다. */}
-      {clue&&<div className="quiz-hint mq-clue"><button type="button" className="quiz-hint-toggle" disabled={locked} onClick={toggleClue}
-        aria-expanded={clueOpen} aria-keyshortcuts={ariaKeys(bindings['review.clue'])}>
-        <svg className="quiz-hint-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M9 18h6m-5 3h4M9 15c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7"/></svg>
-        <span>{clueOpen?'힌트 접기':'힌트 보기'}</span> <Keys keys={bindings['review.clue']}/>
-        <svg className="quiz-hint-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
-      </button>{clueOpen&&<p>{clue}</p>}</div>}
-      {recallClosed&&<button className="is-quiet" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.choices'])}>{orderRecall?'순서 맞추기':'선지 보기'} <Keys keys={bindings['review.choices']}/></button>}
-      {recallOpen&&<button className="is-quiet" disabled={locked} onClick={hideChoices} aria-keyshortcuts={ariaKeys([...(bindings['review.choices']??[]),...(bindings['review.undo']??[])])}>{orderRecall?'순서 맞추기 접기':'선지 접기'} <Keys keys={bindings['review.choices']}/></button>}
-      {hiddenChoices&&<button className="is-quiet" disabled={locked} onClick={showChoices}>선지 보기</button>}
-      {task.answer&&<><hr className="quiz-line"/><AnswerBody question={task.question} answer={task.answer} reviewInline={false}/>
-        {mineBase&&task.answer.memo!==undefined&&<MemoBox key={`memo:${task.id}`} value={task.answer.memo} disabled={disabled||advancing}
-          path={`${mineBase}/questions/${encodeURIComponent(task.question.question_id)}/memo`} onEditing={setMemoEditing} onError={onError}
-          onSaved={memo=>onMemo?.(task.question.question_id,memo)}/>}
-        <AnswerSlides key={`slides:${task.id}`} answer={task.answer}/>
-        <AnswerRecords task={task}/>
-      </>}
+      {(()=>{
+        // 네 묶음(문제 · 정답·해설 · 메모 · 근거 슬라이드)을 설정한 차례로 그린다. 답을 보기 전에는 문제만 있다.
+        // 가로줄은 문제 묶음과 그 이웃 사이에만 선다(안키의 `hr id=answer` 자리).
+        const answer=task.answer;
+        const blocks:Record<SolveBlock,ReactNode>={
+          question:<>
+            <QuestionBody key={`question:${task.id}`} question={task.question} answer={task.answer} picked={picked}
+            onStimuliReady={ready=>setImageState({taskId:task.id,ready})} photoViewer onPick={pick} disabled={locked}
+            showOptions={mcq?true:recall?choices||!!task.answer&&choicesSeen:!hiddenChoices} showChoiceScore={false} markChoices
+            recallChoices={mcq?.choices??recall??undefined} choiceCorrectIds={mcq?mcq.correct:recallSet?.correct} choiceHint={!mcq}
+            choiceNotes={task.answer?.mcqWrongNotes} choiceGroups={(mcq??recallSet)?.groups} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}/>
+            {orderShown&&orderItems&&<RootOrder key={`order:${task.id}`} items={orderItems} placed={placed} disabled={locked}
+              correct={task.answer?.orderCorrectIds} onToggle={place} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}/>}
+            {/* 예습 퀴즈와 같은 알약 버튼(2026-11-15 사용자). 문항마다 접힌 채로 시작하고 H로도 편다. */}
+            {clue&&<div className="quiz-hint mq-clue"><button type="button" className="quiz-hint-toggle" disabled={locked} onClick={toggleClue}
+              aria-expanded={clueOpen} aria-keyshortcuts={ariaKeys(bindings['review.clue'])}>
+              <svg className="quiz-hint-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 18h6m-5 3h4M9 15c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7"/></svg>
+              <span>{clueOpen?'힌트 접기':'힌트 보기'}</span> <Keys keys={bindings['review.clue']}/>
+              <svg className="quiz-hint-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+            </button>{clueOpen&&<p>{clue}</p>}</div>}
+            {recallClosed&&<button className="is-quiet" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.choices'])}>{orderRecall?'순서 맞추기':'선지 보기'} <Keys keys={bindings['review.choices']}/></button>}
+            {recallOpen&&<button className="is-quiet" disabled={locked} onClick={hideChoices} aria-keyshortcuts={ariaKeys([...(bindings['review.choices']??[]),...(bindings['review.undo']??[])])}>{orderRecall?'순서 맞추기 접기':'선지 접기'} <Keys keys={bindings['review.choices']}/></button>}
+            {hiddenChoices&&<button className="is-quiet" disabled={locked} onClick={showChoices}>선지 보기</button>}
+          </>,
+          answer:answer&&<AnswerBody question={task.question} answer={answer} reviewInline={false}/>,
+          memo:answer&&mineBase&&answer.memo!==undefined&&solveShown(solve,'memo')&&<MemoBox key={`memo:${task.id}`} handle={memoBox} keys={bindings['review.memo']}
+            value={answer.memo} disabled={disabled||advancing}
+            path={`${mineBase}/questions/${encodeURIComponent(task.question.question_id)}/memo`} onEditing={setMemoEditing} onError={onError}
+            onSaved={memo=>onMemo?.(task.question.question_id,memo)}/>,
+          slides:answer&&solveShown(solve,'slides')&&<AnswerSlides key={`slides:${task.id}`} answer={answer}/>,
+        };
+        const shown=solve.order.filter(id=>blocks[id]);
+        return <>
+          {shown.map((id,i)=><Fragment key={id}>
+            {i>0&&(id==='question'||shown[i-1]==='question')&&<hr className="quiz-line"/>}
+            {blocks[id]}
+          </Fragment>)}
+          {answer&&<AnswerRecords task={task}/>}
+        </>;
+      })()}
     </div>}
     <div className="quiz-bar bank-solve-bar" aria-label="자기평가">
       <button className="quiz-undo" disabled={disabled||advancing||!view.canUndo} onClick={()=>onAction({kind:'undo'})} aria-keyshortcuts={ariaKeys(bindings['review.undo'])}>되돌리기 <Keys keys={bindings['review.undo']}/></button>

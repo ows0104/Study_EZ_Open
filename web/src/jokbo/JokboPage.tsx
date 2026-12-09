@@ -5,7 +5,7 @@ import { useLectureNameHidden } from "../bank/lectureNameHidden";
 import { Toggle } from "../Toggle";
 import { useNoteLecture } from "../notes/noteLecture";
 import { Icon } from "../shell/icons";
-import { MemoBox } from "../bank/MineQuestionDialog";
+import { MemoBox, type MemoHandle } from "../bank/MineQuestionDialog";
 import type { JokboBand, JokboDoc, JokboItem, JokboItemNote, JokboMark, JokboResponse } from "../types/jokbo";
 import { JokboBody } from "./JokboBody";
 import { noteKeys, StarButton, useItemNotes, type ItemNotes } from "./itemNotes";
@@ -432,6 +432,8 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
   // 단축키는 사용자가 바꿀 수 있다(2026-12-03, shortcuts/catalog.ts의 jokbo.*). 앞면 = 답을 보기 전, 뒷면 = 답 화면.
   const { bindings } = useShortcuts();
   const phase = shown ? "back" : "front";
+  /** M으로 여는 메모 입력(2026-12-09-quiz-memo). 답 화면에서만 메모 상자가 있다. */
+  const memoBox = useRef<MemoHandle>(null);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.repeat || event.isComposing) return;
@@ -455,6 +457,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
       else if (action === "jokbo.next") next(keepByDefault);
       else if (action === "jokbo.keep") next(true);
       else if (action === "jokbo.drop") next(false);
+      else if (action === "jokbo.memo") memoBox.current?.edit();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -520,7 +523,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
         <JokboBody item={item} picked={picked} revealed={shown} verdict={verdict} changed={changed} onPick={pick} eagerImages
           pickKeys={n => ariaKeys(bindings[`jokbo.pick${n}`])} />
         {!shown && need > 1 ? <p className="bank-note jokbo-need">{need}개</p> : null}
-        {shown ? <MemoBox key={`memo:${item.id}`} value={memo} path={notes.memoPath(item.id)} disabled={false}
+        {shown ? <MemoBox key={`memo:${item.id}`} handle={memoBox} keys={bindings["jokbo.memo"]} value={memo} path={notes.memoPath(item.id)} disabled={false}
           onEditing={() => setMemoError("")} onSaved={text => notes.setMemo(item.id, text)} onError={setMemoError} /> : null}
         {shown && memoError ? <p className="notice is-error" role="alert">{memoError}</p> : null}
       </div>
