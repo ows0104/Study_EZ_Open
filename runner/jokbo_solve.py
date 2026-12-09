@@ -311,7 +311,14 @@ def apply_fix(e: dict, fix: dict | None, figs: dict, figs_by_name: dict, fix_fig
     record: dict[str, Any] = {"correctionNote": fix["note"], "correctionEvidence": fix["evidence"]}
     for a, b in fix.get("stemReplace", []):
         if a not in e["stem"] and a not in (e.get("sharedPrompt") or ""):
-            problems.append(f"교정 글자 없음 {e['pastExamItemId']}: «{a}»")
+            # 절단기가 보기 줄 앞 줄바꿈을 남긴 뒤(2026-12-09-jokbo-cut-linebreaks) 다시 자른 판에서는
+            # 공백으로 적어 둔 교정 글자가 줄바꿈을 걸칠 수 있다. 공백 차이만 너그럽게 본다.
+            loose = re.compile(r"\s+".join(map(re.escape, a.split())))
+            hit = loose.search(e["stem"]) or loose.search(e.get("sharedPrompt") or "")
+            if hit and a.split():
+                a = hit.group(0)
+            else:
+                problems.append(f"교정 글자 없음 {e['pastExamItemId']}: «{a}»")
         e["stem"] = e["stem"].replace(a, b)
         if e.get("sharedPrompt"):
             e["sharedPrompt"] = e["sharedPrompt"].replace(a, b)
