@@ -13,7 +13,11 @@ import type { RootView } from "../src/types/rootLearning";
 const results: string[] = [];
 const show = () => { document.getElementById("results")!.textContent = results.join("\n"); };
 const check = (value: unknown, message: string) => { if (!value) throw new Error(message); results.push(`PASS ${message}`); show(); };
-const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+// 창이 가려져 있으면 requestAnimationFrame이 돌지 않는다 — 그때는 타이머로 넘어간다.
+const frame = () => new Promise<void>(resolve => {
+  const timer = setTimeout(resolve, 120);
+  requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); }));
+});
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T & HTMLElement>(s);
 
 const calls: { path: string; method: string; body: any }[] = [];
