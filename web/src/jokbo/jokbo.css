@@ -63,7 +63,7 @@
 .jokbo-answer{display:flex;flex-direction:column;gap:12px;margin-top:24px;padding-top:20px;border-top:1px dashed var(--line)}
 .jokbo-verdict{margin:0;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .jokbo-verdict strong{font-size:20px;font-weight:700}
-.jokbo-verdict span{font-size:15px;font-weight:600;color:var(--ink-2)}
+.jokbo-verdict span{font-size:15px;font-weight:600;color:var(--ink-2);white-space:pre-line}
 .jokbo-verdict.is-correct strong{color:var(--ok)}
 .jokbo-verdict.is-wrong strong{color:var(--exam-ink)}
 .jokbo-verdict.is-ungraded strong,.jokbo-verdict.is-none strong{color:var(--ink-2)}

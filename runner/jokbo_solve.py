@@ -349,9 +349,12 @@ def convert_item(e: dict, set_id: str, figs: dict, explain: dict, problems: list
     if all_correct:
         answers = []
     choices = list(e.get("choices") or [])
+    # 주관식(선지 없는 서술·계산, 2026-12-08): 답안지 답 글을 answerText로 싣는다. 채점은 하지 않는다(missing).
+    answer_text = (e.get("answerText") or "").strip() if not choices and not all_correct else ""
     # 답안지 답이 선지 밖이면(0e 037: 선지 4개에 답 5) 답이 없는 것으로 둔다. 원문 답은 answerNote에 남긴다.
     note = e.get("answerNote")
-    if any(not 1 <= a <= len(choices) for a in answers) or (not answers and not all_correct and e.get("answerText")):
+    if any(not 1 <= a <= len(choices) for a in answers) or (not answers and not all_correct and not answer_text
+                                                             and e.get("answerText")):
         raw = ",".join(map(str, answers)) or e.get("answerText")
         note = " ".join(x for x in [note, f"답안지 답 «{raw}»이 선지 범위 밖이라 채점하지 않는다."] if x)
         problems.append(f"{e['pastExamItemId']}: 답안지 답 {raw} / 선지 {len(choices)}개")
@@ -373,6 +376,7 @@ def convert_item(e: dict, set_id: str, figs: dict, explain: dict, problems: list
         "answerStatus": answer_status(answers, mode, all_correct),
         "allCorrect": all_correct,
         "answerNote": note,
+        "answerText": answer_text or None,
         "verification": "corrected" if record else e.get("verification", "pending"),
         "correctionNote": " ".join(x for x in [e.get("correctionNote"), record.get("correctionNote")] if x) or None,
         "correctionEvidence": record.get("correctionEvidence"),
@@ -814,7 +818,7 @@ def pack(amgi: Path, root: Path, set_id: str) -> dict:
         return name
 
     keep = ("id", "year", "number", "sharedPrompt", "stem", "choices", "answers", "answerMode", "answerStatus",
-            "answerNote", "repeatYears", "correctionNote", "originalAnswers")
+            "answerNote", "answerText", "repeatYears", "correctionNote", "originalAnswers")
     return {
         "setId": s["id"], "title": s.get("title"), "lectures": s["lectures"], "notes": notes,
         "items": [{**{k: it.get(k) for k in keep},

@@ -70,6 +70,25 @@ RE_ANSWER = re.compile(rf"^\s*(R?\d{{1,3}})\s*\.\s*([\d{CIRCLED}]+(?:\s*,\s*[\d{
 # 번호가 한 해 안에서 되풀이되는 자리에서만 순서대로 짝짓는 데 쓴다(`AnswerTable.seq`).
 RE_ANSWER_TEXT = re.compile(r"^\s*(R?\d{1,3})\s*\.\s*(\S.*?)\s*$")
 RE_ANSWER_MANY = re.compile(r"^(?:\s*\d{1,3}\s*\.\s*\S+){2,}\s*$")
+# 번호만 있고 답은 다음 줄부터인 서술형 답(`7.` 다음 줄 `1) 귀무가설 …`, 의학연구 1 2026판 2025년 통계).
+RE_ANSWER_START = re.compile(r"^\s*(R?\d{1,3})\s*\.\s*$")
+# 서술형 답이 여러 줄로 이어질 때 받는 줄 수의 상한. 넘으면 그 답을 닫는다.
+MAX_ANSWER_TEXT_LINES = 20
+
+
+def answer_many(t: str) -> list[tuple[str, str]] | None:
+    """한 줄에 여럿(`1. 4    2. 5`)이면 [(번호, 답)…], 아니면 None.
+
+    번호가 커지는 줄만 여럿으로 본다. 소수가 든 서술형 답(`12. 32.8` · `30. 10   3.3   0.4   0.1`,
+    의학연구 1 2026판)은 `RE_ANSWER_MANY`에 걸려 `12→3 · 2→8`로 쪼개졌었다(2026-12-09).
+    """
+    if not RE_ANSWER_MANY.match(t):
+        return None
+    pairs = re.findall(r"(\d{1,3})\s*\.\s*(\S+)", t)
+    nums = [int(no) for no, _ in pairs]
+    if len(pairs) < 2 or any(b <= a for a, b in zip(nums, nums[1:])):
+        return None
+    return pairs
 # 연도 머리에 시험 이름이 붙은 것 — `2020 - IRAT/GRAT`(TBL). 연도는 앞의 네 자리다.
 RE_YEAR_NAMED = re.compile(r"^\s*((?:19|20)\d{2})\s*-\s*[A-Za-z][A-Za-z/ ]*$")
 RE_OPTION = re.compile(rf"^\s*([{CIRCLED}])\s*(.*)$")
@@ -1080,6 +1099,11 @@ class AnswerTable(dict):
         # 섹션 · 해마다 정답표에 나온 순서 그대로의 (번호, 답). 서술형 답도 든다.
         # 한 해 안에서 번호가 되풀이되는 섹션만 이것으로 짝짓는다(`join_repeated`).
         self.seq: dict[tuple, list[tuple[str, str]]] = {}
+        # 서술형 답 전문(여러 줄은 이어 붙인다). `{(연도, 번호): 글}`과 섹션별 사본.
+        # 선지 없는 문항에만 붙인다(`join_text_answer`) — 객관식의 결합은 그대로다(2026-12-09).
+        self.texts: dict[tuple, str] = {}
+        self.texts_by_section: dict[tuple, str] = {}
+        self.text_repeated: set[tuple] = set()
 
 
 def circled_to_digits(text: str) -> str:
@@ -1101,6 +1125,20 @@ def parse_answer_region(doc, pages, title_index) -> dict:
     obj_target: tuple | None = None
     obj_sec: str | None = None
     obj_buf: list[str] = []
+    header = running_header(doc, pages)
+    text_key: tuple | None = None       # 지금 받고 있는 서술형 답 (섹션, 연도, 번호)
+    text_buf: list[str] = []
+
+    def flush_text():
+        nonlocal text_key, text_buf
+        if text_key and text_buf:
+            txt = join_answer_lines(text_buf)
+            sec, year, no = text_key
+            if (year, no) in out.texts:
+                out.text_repeated.add((year, no))
+            out.texts[(year, no)] = txt
+            out.texts_by_section[(sec, year, no)] = txt
+        text_key, text_buf = None, []
 
     def flush_obj():
         nonlocal obj_target, obj_buf
@@ -1132,6 +1170,13 @@ def parse_answer_region(doc, pages, title_index) -> dict:
                     hit = title_index[joined]
                     break
             if hit:
+                # 제목이 여러 줄이면 앞줄들은 이미 서술형 답 꼬리로 들어갔다 — 떼고 닫는다.
+                for line in reversed(tail[-k:-1]):
+                    if text_buf and text_buf[-1] == line:
+                        text_buf.pop()
+                if text_buf and RE_SECTION_NO.match(text_buf[-1]):
+                    text_buf.pop()      # 제목 앞의 섹션 번호 줄(`8`)은 별칭 대조에 안 들어갈 수 있다
+                flush_text()
                 flush_obj()
                 cur_year = "unknown"
                 cur_sec = hit[0]
@@ -1139,6 +1184,7 @@ def parse_answer_region(doc, pages, title_index) -> dict:
                 continue
 
             if RE_YEAR.match(t) or RE_YEAR_NAMED.match(t):
+                flush_text()
                 flush_obj()
                 named = RE_YEAR_NAMED.match(t)
                 cur_year = named.group(1) if named else year_key(t)
@@ -1146,12 +1192,14 @@ def parse_answer_region(doc, pages, title_index) -> dict:
 
             mo = RE_OBJECTION.search(t)
             if mo:
+                flush_text()
                 flush_obj()
                 obj_target, obj_sec = (cur_year, mo.group(1)), cur_sec
                 continue
 
             ma = RE_ANSWER.match(t)
             if ma:
+                flush_text()
                 flush_obj()
                 k = (cur_year, ma.group(1))
                 answer = circled_to_digits(re.sub(r"\s+", "", ma.group(2)))
@@ -1166,16 +1214,74 @@ def parse_answer_region(doc, pages, title_index) -> dict:
             if obj_target:
                 obj_buf.append(t)
                 continue
-            # 이의제기 밖의 번호 줄 — 서술형 답이거나 한 줄에 여럿. 순서 짝짓기에만 쓴다.
-            if RE_ANSWER_MANY.match(t):
-                for no, ans in re.findall(r"(\d{1,3})\s*\.\s*(\S+)", t):
+            # 이의제기 밖의 번호 줄 — 서술형 답이거나 한 줄에 여럿. 순서 짝짓기에 쓰고,
+            # 서술형 답은 전문을 `texts`에도 둔다(선지 없는 문항의 답, `join_text_answer`).
+            many = answer_many(t)
+            if many:
+                flush_text()
+                for no, ans in many:
                     out.seq.setdefault((cur_sec, cur_year), []).append((no, circled_to_digits(ans)))
                 continue
             mt = RE_ANSWER_TEXT.match(t)
+            if mt and text_key and is_wrapped_decimal(t, text_key[2]):
+                mt = None       # 앞 답이 소수에서 줄을 넘긴 것(`유의수준은` / `0.683 > 0.05 로`)
             if mt:
+                flush_text()
                 out.seq.setdefault((cur_sec, cur_year), []).append((mt.group(1), mt.group(2)))
+                text_key, text_buf = (cur_sec, cur_year, mt.group(1)), [mt.group(2)]
+                continue
+            ms = RE_ANSWER_START.match(t)
+            if ms:
+                flush_text()
+                text_key, text_buf = (cur_sec, cur_year, ms.group(1)), []
+                continue
+            if text_key and not (header and t == header):
+                text_buf.append(t)
+                if len(text_buf) > MAX_ANSWER_TEXT_LINES:
+                    text_key, text_buf = None, []      # 답이 아니라 다른 글이다 — 버린다
+    flush_text()
     flush_obj()
     return out
+
+
+RE_SECTION_NO = re.compile(r"^[0-9A-Z]{1,3}(?:-\d{1,3})?$")
+
+
+def is_wrapped_decimal(t: str, open_no: str) -> bool:
+    """서술형 답을 받는 중 `0.683 …`처럼 숫자·점·숫자로 붙어 시작하는 줄이 새 번호가 아니라
+    앞 답의 이어진 줄인가. 번호가 0이거나 받고 있는 번호보다 크지 않으면 이어진 줄로 본다
+    (`36.1.3, 양의 상관관계`처럼 다음 번호로 붙여 쓴 답은 새 답이다)."""
+    m = re.match(r"^\s*(\d{1,3})\.\d", t)
+    if not m:
+        return False
+    no = int(m.group(1))
+    cur = int(re.sub(r"\D", "", open_no) or 0)
+    return no == 0 or no <= cur
+
+
+def join_answer_lines(lines: list[str]) -> str:
+    """여러 줄 서술형 답을 한 글로. 원본의 줄바꿈은 대개 지면 폭 때문이라 띄어 잇고,
+    `1)`·`2)`·`-`로 시작하는 줄만 새 줄로 둔다."""
+    out = ""
+    for line in (re.sub(r"\s+", " ", ln).strip() for ln in lines):
+        if not line:
+            continue
+        if out and re.match(r"^(?:\d{1,2}\)|[-•·])\s*", line):
+            out += "\n" + line
+        else:
+            out = f"{out} {line}" if out else line
+    return out.strip()
+
+
+def join_text_answer(answers: AnswerTable, q: "Question", section: str | None = None) -> str | None:
+    """선지 없는 문항(주관식·계산)의 정답표 서술형 답. 번호가 겹치는 해는 그 섹션 머리 아래 것만 쓴다."""
+    texts = getattr(answers, "texts", {})
+    if (q.year, q.no) in getattr(answers, "text_repeated", set()):
+        text = answers.texts_by_section.get((section, q.year, q.no))
+    else:
+        text = texts.get((q.year, q.no))
+    # `24. ?`는 정답표가 답을 모른다는 표시다 — 답으로 붙이지 않는다.
+    return text if text and text.strip(" ?.") else None
 
 
 # ───────────────────────────────────────────── 실습 전용 족보 (회차가 여럿인 파일)
@@ -1676,6 +1782,13 @@ def parse_edition(doc: fitz.Document) -> dict:
             if rec:
                 q.answer, q.objection = rec["answer"], rec["objection"]
         join_repeated(sec, answers)
+        # 주관식(선지 없음)은 정답표의 서술형 답을 그대로 받는다 — 숫자 답만 붙이던 동안
+        # 「정답 미상」이 됐다(의학연구 1 2026판 `29. 1.3 (소수 첫째자리까지)`, 2026-12-09).
+        for q in sec.questions:
+            if not q.answer and not q.options:
+                text = join_text_answer(answers, q, sec.lecture_key)
+                if text:
+                    q.answer = text
     return {"regions": regions, "lectures": lectures, "profs": profs, "warn": warn,
             "title_index": title_index, "sections": sections, "answers": answers}
 

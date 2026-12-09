@@ -350,3 +350,18 @@ def test_research_source_rejoins_decimal_split_and_drops_appraisal_essays():
 def test_research_source_reads_old_circled_marks():
     mod = _research_build_source()
     assert "➀ 개조 ➁ 변조 ➂ 위조".translate(mod.DINGBATS) == "① 개조 ② 변조 ③ 위조"
+
+
+def test_subjective_answer_text_is_carried_not_called_out_of_range():
+    """주관식(서술·계산)의 답안지 답은 answerText로 싣고 「선지 범위 밖」 메모를 달지 않는다(2026-12-08)."""
+    problems: list[str] = []
+    e = {"pastExamItemId": "x_2023_1", "year": 2023, "number": 1, "stem": "교차비를 계산하시오.",
+         "choices": [], "answers": [], "answerText": "1/24", "verification": "pending"}
+    item = js.convert_item(e, "s", {}, {}, problems)
+    assert item["answerStatus"] == "missing" and item["answers"] == []
+    assert item["answerText"] == "1/24"
+    assert "answerNote" not in item and problems == []
+    # 선지가 있는데 답이 글뿐이면 예전처럼 채점 제외 메모를 남긴다.
+    e2 = {**e, "pastExamItemId": "x_2023_2", "choices": ["가", "나"], "answerText": "다"}
+    item2 = js.convert_item(e2, "s", {}, {}, problems)
+    assert "answerText" not in item2 and "선지 범위 밖" in item2["answerNote"]

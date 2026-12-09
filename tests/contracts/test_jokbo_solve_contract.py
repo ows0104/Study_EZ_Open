@@ -32,6 +32,8 @@ def _doc():
     lambda d: d["items"][0].update(explanation={                            # 선지 수와 다른 노트
         "text": "t", "choiceNotes": ["x"], "basis": {"kind": "notes"}, "answerCheck": "agree"}),
     lambda d: d["items"][0].update(figures=[{"file": "../x.png"}]),        # 경로 탈출
+    lambda d: d["items"][1].update(answerText="1.3"),                       # 선지 있는 문항에 주관식 답
+    lambda d: d["items"][1].update(choices=[], answerText=" "),             # 빈 주관식 답
 ])
 def test_contract_rejects(change):
     doc = _doc()
@@ -39,3 +41,10 @@ def test_contract_rejects(change):
     change(doc)
     with pytest.raises(JokboSolveError):
         validate_lecture(doc)
+
+
+def test_subjective_answer_text_is_allowed():
+    """주관식(선지 없음)은 채점하지 않지만 답안지 답 글을 싣는다(2026-12-08)."""
+    doc = _doc()
+    doc["items"][1].update(choices=[], answerText="1.3")
+    validate_lecture(doc)

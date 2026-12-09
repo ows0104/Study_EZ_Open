@@ -317,6 +317,10 @@ def answer_label(q: dict) -> str:
     a = (q.get("answer") or "").strip()
     if not a:
         return "정답 미상(원본 정답표에 없음)"
+    if not re.fullmatch(r"[\d,\s]+", a):
+        # 주관식·계산 문항의 정답표 서술형 답(2026-12-09). 쪽 머리는 한 줄이라 길면 줄인다.
+        a = re.sub(r"\s+", " ", a)
+        return f"정답 {a if len(a) <= 60 else a[:59] + '…'}"
     marks = "".join(CIRCLED[int(c) - 1] if c.isdigit() and 0 < int(c) <= 9 else c for c in re.split(r"[,\s]+", a) if c)
     return f"정답 {marks}"
 

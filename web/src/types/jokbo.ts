@@ -29,6 +29,8 @@ export type JokboItem = {
   answerStatus: JokboAnswerStatus;
   allCorrect: boolean;
   answerNote?: string;
+  /** 주관식(선지 없음)의 답안지 답 글. 채점하지 않는다(answerStatus missing). */
+  answerText?: string;
   verification: "verified" | "corrected" | "unverifiable" | "pending";
   correctionNote?: string;
   originalAnswers?: number[];
