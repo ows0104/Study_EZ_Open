@@ -15,14 +15,15 @@ import { useShortcuts } from "../shortcuts/store";
 import { FigureProvider, useFreshFigures } from "./figures";
 import { RATINGS, shownBand, useMarkWriter } from "./marks";
 import {
-  changedChoices, defaultScope, grade, needed, otherYears, pickItems, professorsOf, sameItemIds, sameYears, yearsOf,
-  type JokboOrder, type JokboScope, type OtherYear, type Verdict,
+  changedChoices, grade, needed, otherYears, pickItems, professorsOf, sameItemIds, sameYears, yearsOf,
+  type JokboScope, type OtherYear, type Verdict,
 } from "./selection";
 import {
   dropRun, eventRun, readRun, restoreRun, runPosition, saveRun, syncRun, toSaved, type Restored, type RunResult,
 } from "./resume";
 import "./runSync";
 import { useRunHistory } from "./runHistory";
+import { useJokboOrder, useJokboScope } from "./scopePref";
 import "../bank/main-quiz.css";
 import "../lecture/prequiz.css";
 import "./jokbo.css";
@@ -163,21 +164,21 @@ export function lectureTitle(doc: JokboDoc): string {
 
 // ─────────────────────────────────────────────── 진입
 
+/** 강의마다 고른 연도 버튼(이 브라우저). 범위·순서는 계정 설정이다(scopePref.ts). */
 const STORE = "jokbo-scope:";
 
-type Choice = { scope: JokboScope; years: string[] | null; sameYears: string[] | null; order: JokboOrder };
+type YearChoice = { years: string[] | null; sameYears: string[] | null };
 
-function loadChoice(doc: JokboDoc): Choice {
+function loadYears(doc: JokboDoc): YearChoice {
   try {
     const raw = localStorage.getItem(STORE + doc.lecture.eventId);
     if (raw) {
-      const got = JSON.parse(raw) as { scope?: JokboScope; years?: string[]; sameYears?: string[]; order?: JokboOrder };
-      const order: JokboOrder = got.order === "old" ? "old" : "new";
+      const got = JSON.parse(raw) as { years?: unknown; sameYears?: unknown };
       const list = (v: unknown) => (Array.isArray(v) ? v as string[] : null);
-      if (got.scope === "same" || got.scope === "more") return { scope: got.scope, years: list(got.years), sameYears: list(got.sameYears), order };
+      return { years: list(got.years), sameYears: list(got.sameYears) };
     }
   } catch { /* 저장소가 막혀 있으면 기본값 */ }
-  return { scope: defaultScope(doc), years: null, sameYears: null, order: "new" };
+  return { years: null, sameYears: null };
 }
 
 /** 저장된 연도 중 지금 있는 것. 없으면 전부 켠다. */
@@ -233,18 +234,20 @@ function JokboStart({ data, onBack, onStart, onStartSome, starred, resume }: {
   const others = useMemo(() => otherYears(doc), [doc]);
   const sames = useMemo(() => sameYears(doc), [doc]);
   const sameCount = sameItemIds(doc).length;
-  const initial = useMemo(() => loadChoice(doc), [doc]);
-  const [scope, setScope] = useState<JokboScope>(sameCount ? initial.scope : "more");
+  const initial = useMemo(() => loadYears(doc), [doc]);
+  const [chosenScope, setScope] = useJokboScope();
+  // 같은 교수 문항이 없는 강의(교수가 바뀐 강의·CBL)는 이 화면에서만 「다른 교수까지」다. 계정 설정은 그대로.
+  const scope: JokboScope = sameCount ? chosenScope : "more";
   const [years, setYears] = useState<Set<string>>(() => initialYears(others, initial.years));
   const [sameOn, setSameOn] = useState<Set<string>>(() => initialYears(sames, initial.sameYears));
-  const [order, setOrder] = useState<JokboOrder>(initial.order);
+  const [order, setOrder] = useJokboOrder();
   const items = pickItems(doc, scope, years, order, sameOn);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORE + doc.lecture.eventId, JSON.stringify({ scope, years: [...years], sameYears: [...sameOn], order }));
+      localStorage.setItem(STORE + doc.lecture.eventId, JSON.stringify({ years: [...years], sameYears: [...sameOn] }));
     } catch { /* 무시 */ }
-  }, [doc.lecture.eventId, scope, years, sameOn, order]);
+  }, [doc.lecture.eventId, years, sameOn]);
 
   const otherCount = others.reduce((n, y) => n + y.itemIds.length, 0);
   return (

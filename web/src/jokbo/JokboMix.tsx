@@ -12,6 +12,7 @@ import { noteKeys, useItemNotes } from "./itemNotes";
 import { shownBand, useMarkWriter } from "./marks";
 import { JokboSolve, lectureTitle, ResumeButton, type RunProgress } from "./JokboPage";
 import { useRunHistory } from "./runHistory";
+import { useJokboScope } from "./scopePref";
 import { FigureProvider, useFreshFigures } from "./figures";
 import { dropRun, MIX_RUN, readRun, RUN_STATE, restoreRun, runPosition, sameEvents, saveRun, STAR_RUN, syncRun, toSaved, WRONG_RUN, type Restored } from "./resume";
 import "./runSync";
@@ -150,9 +151,10 @@ function Mix({ eventIds, only, wrong = false }: {
 
   const live = lanes.filter((l): l is Lane & { data: JokboResponse } => Boolean(l.data));
   // 같은 교수 문항이 없는 강의도 「같은 교수만」이면 0문항이다(다른 교수 문항으로 채우지 않는다).
-  // 고른 강의 어디에도 같은 교수 문항이 없을 때만 처음부터 「다른 교수까지」.
-  // 오답 풀기는 처음부터 오답 전부(「다른 교수까지」)다.
-  const fallback: JokboScope = !wrong && live.some(l => canSame(l.data.doc)) ? "same" : "more";
+  // 처음 범위는 계정 설정(scopePref.ts, 강의 하나 족보와 같은 값). 고른 강의 어디에도 같은 교수 문항이 없으면 「다른 교수까지」.
+  // 오답 풀기는 처음부터 오답 전부(「다른 교수까지」)이고 설정을 건드리지 않는다.
+  const [chosenScope, setChosenScope] = useJokboScope();
+  const fallback: JokboScope = !wrong && chosenScope === "same" && live.some(l => canSame(l.data.doc)) ? "same" : "more";
   const scopeOf = (l: Lane & { data: JokboResponse }): JokboScope => scopes[l.eventId] ?? fallback;
   // 2026-11-24 「5시간 안에 푼 문제 빼기」 제거(사용자 지시): 고른 범위 전부를 낸다.
   const inOnly = (l: Lane, it: JokboItem) => noteKeys(it).some(id => only?.has(mixKey(l.eventId, id)));
@@ -167,7 +169,10 @@ function Mix({ eventIds, only, wrong = false }: {
     const n = scope === "same" ? sameOn : live.length - sameOn;
     return n === live.length ? true : n ? "mixed" : false;
   };
-  const setEverywhere = (scope: JokboScope) => setScopes(old => ({ ...old, ...Object.fromEntries(live.map(l => [l.eventId, scope])) }));
+  const setEverywhere = (scope: JokboScope) => {
+    if (!wrong) setChosenScope(scope);
+    setScopes(old => ({ ...old, ...Object.fromEntries(live.map(l => [l.eventId, scope])) }));
+  };
 
   const lookup = useMemo(() => new Map(live.map(l => [l.eventId, l.data.doc])), [live]);
   const titleOf = useCallback((item?: JokboItem) => {
