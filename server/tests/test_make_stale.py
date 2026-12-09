@@ -89,3 +89,32 @@ with SessionLocal() as db:
 assert pre() is True
 assert client.get('/api/admin/lectures/test/demo/prequiz-job?kind=main').json()['materialsChanged'] is False
 print('PASS the 예습 퀴즈 remake lights up only when the link changed after the last finished one')
+
+
+# 무엇이 바뀌었나(docs/changes/2026-12-09-remake-changed-materials): 종류별로, 같은 asset id 기준.
+def changes():
+    body = client.get(GEN).json()
+    return {c['kind']: (c['change'], c['label'], c['before'], c['after'], c['uploadedAt'] is not None) for c in body['materialsChanges']}
+
+
+published('g4', [('notes_current', 'notes-2'), ('jokbo', 'jokbo-1')])
+assert changes() == {}                                        # 같으면 빈 목록
+drop('jokbo-1')
+assert changes() == {'jokbo': ('removed', '족보', ['jokbo-1.pdf'], [], False)}
+asset('jokbo-2', 'jokbo')
+assert changes() == {'jokbo': ('new-file', '족보', ['jokbo-1.pdf'], ['jokbo-2.pdf'], True)}
+published('g5', [('notes_current', 'notes-2'), ('jokbo', 'jokbo-2')])
+assert changes() == {}
+drop('notes-2'); asset('notes-3', 'notes_current')
+assert changes() == {'notes_current': ('new-file', '올해 필기', ['notes-2.pdf'], ['notes-3.pdf'], True)}
+drop('jokbo-2')
+with SessionLocal() as db:                                    # 같은 파일명으로 다시 올림 = 새 asset
+    db.add(Asset(id='jokbo-3', subject='test', run_id='demo', kind='jokbo', filename='jokbo-2.pdf', object_key='k/jokbo-3')); db.commit()
+got = changes()
+assert list(got) == ['notes_current', 'jokbo'], got           # 올해 필기가 먼저
+assert got['jokbo'] == ('reuploaded', '족보', ['jokbo-2.pdf'], ['jokbo-2.pdf'], True)
+published('g6', [('notes_current', 'notes-3')])
+assert changes() == {'jokbo': ('added', '족보', [], ['jokbo-2.pdf'], True)}
+published('g7', [('notes_current', 'notes-3')], notes_only=True)
+assert changes() == {}                                        # 족보 빼고 만든 판은 족보를 안 본다
+print('PASS the panel learns which material changed: added, new file, re-uploaded, removed')

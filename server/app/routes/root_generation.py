@@ -408,6 +408,7 @@ def materials(db, subject, run_id):
     lecture = db.get(Lecture, (subject, run_id))
     rows = bank_sources(db, lecture) if lecture else []
     changed = False
+    changes = []
     control = db.get(RootControl, (subject, run_id))
     revision = control.revision if control else ''
     if revision and revision.startswith('auto-'):
@@ -415,10 +416,39 @@ def materials(db, subject, run_id):
         if (published is not None and (published.subject, published.run_id) == (subject, run_id)
                 and published.result_digest is not None):
             notes_only = published.packet.get('notesOnly', False)
-            now = sorted((s['kind'], s['assetId']) for s in rows if not (notes_only and s['kind'] == 'jokbo'))
-            then = sorted((s['kind'], s['assetId']) for s in published.packet.get('sources', []))
+            current = [s for s in rows if not (notes_only and s['kind'] == 'jokbo')]
+            sources = published.packet.get('sources', [])
+            now = sorted((s['kind'], s['assetId']) for s in current)
+            then = sorted((s['kind'], s['assetId']) for s in sources)
             changed = now != then
-    return {'materialsReady': any(s['kind'] == 'notes_current' for s in rows), 'materialsChanged': changed}
+            if changed: changes = material_changes(db, sources, current)
+    return {'materialsReady': any(s['kind'] == 'notes_current' for s in rows), 'materialsChanged': changed,
+            'materialsChanges': changes}
+
+
+MATERIAL_LABELS = {'notes_current': '올해 필기', 'jokbo': '족보'}
+
+
+def material_changes(db, then, now):
+    """What changed, kind by kind (docs/changes/2026-12-09-remake-changed-materials), so the panel can say it beside
+    the coloured 「다시 만들기」. Same asset-id comparison as `materialsChanged`. `change`: `added` (the revision had none
+    of this kind) · `removed` (none now) · `reuploaded` (same filename, a new asset) · `new-file`."""
+    out = []
+    order = list(MATERIAL_LABELS)
+    kinds = {s['kind'] for s in then} | {s['kind'] for s in now}
+    for kind in sorted(kinds, key=lambda k: (order.index(k) if k in order else len(order), k)):
+        before = [s for s in then if s['kind'] == kind]
+        after = [s for s in now if s['kind'] == kind]
+        if sorted(s['assetId'] for s in before) == sorted(s['assetId'] for s in after): continue
+        names_before = sorted(s.get('filename', '') for s in before)
+        names_after = sorted(s.get('filename', '') for s in after)
+        change = 'added' if not before else 'removed' if not after else 'reuploaded' if names_before == names_after else 'new-file'
+        stamps = [asset.uploaded_at for s in after if (asset := db.get(Asset, s['assetId'])) and asset.uploaded_at]
+        latest = max(stamps) if stamps else None
+        out.append({'kind': kind, 'label': MATERIAL_LABELS.get(kind, kind), 'change': change,
+                    'before': names_before, 'after': names_after,
+                    'uploadedAt': latest.replace(tzinfo=latest.tzinfo or UTC).isoformat() if latest else None})
+    return out
 
 
 @router.post(BASE)

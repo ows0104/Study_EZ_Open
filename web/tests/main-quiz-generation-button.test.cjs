@@ -4,7 +4,7 @@ const fs=require('node:fs');const path=require('node:path');const vm=require('no
 const ts=require('typescript');const jsx=require('react/jsx-runtime');
 const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/bank/RootGenerationPanel.tsx'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function fixture(job=null,{compatible=true,loadFails=false,compact=false,ready=true,changed=false}={}){
+function fixture(job=null,{compatible=true,loadFails=false,compact=false,ready=true,changed=false,changes=undefined}={}){
   let cursor=0;const slots=[],effects=[],calls=[],sent=[],published=[];let loadingFails=loadFails;
   const hooks={
     useState(initial){const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],value=>slots[i]=typeof value==='function'?value(slots[i]):value];},
@@ -18,7 +18,7 @@ function fixture(job=null,{compatible=true,loadFails=false,compact=false,ready=t
     if(id==='../calendar/panelShared')return {RemakeConfirm:'RemakeConfirm'};
     if(id==='./pollChain')return {pollAfterSettled:()=>()=>{}};
     if(id==='./rootWeb')return {sendRootWeb:async id=>sent.push(id),saveRootWebFile:async()=>{}};
-    if(id==='../api')return {api:async(url,init)=>{calls.push({url,init});if(!init){if(loadingFails)throw Error('조회 실패');return {generation:job,materialsReady:ready,materialsChanged:changed};}return {generation:{...job,id:'new',state:'queued',awaitingWeb:false,published:false}};}};
+    if(id==='../api')return {api:async(url,init)=>{calls.push({url,init});if(!init){if(loadingFails)throw Error('조회 실패');return {generation:job,materialsReady:ready,materialsChanged:changed,materialsChanges:changes};}return {generation:{...job,id:'new',state:'queued',awaitingWeb:false,published:false}};}};
     throw Error(id);
   }});
   function render(){cursor=0;const child=exports.RootGenerationPanel({subject:'test',runId:'demo',onPublished:()=>published.push(true),compact});const tree=child.type(child.props);while(effects.length)effects.shift()();return tree;}
@@ -151,6 +151,21 @@ test('panel: a published 복습 퀴즈 offers a dashed remake that replaces it a
 test('panel: the remake takes colour when the notes or jokbo changed after publishing',async()=>{
   const f=fixture(PUB,{compact:true,changed:true});f.render();await tick();const b=f.button(f.render());
   assert.equal(b.props.children,'다시 만들기');assert.match(b.props.className,/is-review.*is-stale/);assert.match(b.props.title,/바뀌었습니다/);
+});
+// 무엇이 바뀌었나(docs/changes/2026-12-09-remake-changed-materials): 색이 들 때만 한 줄, 파일명은 title에.
+test('panel: a coloured remake says which material changed, and the files in its title',async()=>{
+  const changes=[{kind:'notes_current',label:'올해 필기',change:'new-file',before:['n v1.pdf'],after:['n v2.pdf'],uploadedAt:'2026-12-08T04:11:00+00:00'},
+    {kind:'jokbo',label:'족보',change:'reuploaded',before:['j.pdf'],after:['j.pdf'],uploadedAt:'2026-12-08T06:23:00+00:00'}];
+  const f=fixture(PUB,{compact:true,changed:true,changes});f.render();await tick();const tree=f.render();
+  const note=f.nodes(tree,'p').find(n=>n.props.className==='step-make-note');assert.ok(note);
+  assert.doesNotMatch(note.props.children.replace(/ · /g,''),/ /);                    // 항목 안에서는 줄이 안 꺾인다
+  assert.match(note.props.children.replace(/ /g,' '),/^바뀐 자료: 올해 필기 새 파일 12\/8 \d\d:11 · 족보 다시 올림 12\/8 \d\d:23$/);
+  assert.equal(note.props.title,'올해 필기: n v1.pdf → n v2.pdf\n족보: j.pdf → j.pdf');
+  assert.match(f.button(tree).props.title,/바뀌었습니다[^]*n v1\.pdf → n v2\.pdf/);
+  const plain=fixture(PUB,{compact:true,changed:false,changes:[]});plain.render();await tick();
+  assert.equal(plain.nodes(plain.render(),'p').length,0);                             // 안 바뀌었으면 줄이 없다
+  const big=fixture(PUB,{changed:true,changes:[changes[1]]});big.render();await tick();
+  assert.match(JSON.stringify(big.render()).replace(/\\u00a0| /g,' '),/바뀐 자료: 족보 다시 올림/);                // Main-Quiz 화면의 큰 패널에도
 });
 test('panel: a stopped build shows why and resumes, in colour',async()=>{
   const f=fixture({id:'old',requestId:'v6',state:'failed',stage:'',message:'선지 단계 실패: 시간 초과',authoring:'cli',pipeline:'map-tree/6',privatePilot:false,input:SRC},{compact:true});

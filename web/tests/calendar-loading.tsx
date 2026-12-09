@@ -59,6 +59,13 @@ window.fetch = async (input, init) => {
     generation: options.has("made") ? { id: "g0", requestId: "g0", jobId: 1, state: "done", stage: "", message: "", published: true, privatePilot: false,
       pipeline: "map-tree/6", authoring: "cli", input: { conceptMap: "", points: "", scope: "", examDate: null, inputMode: "source" } } : null,
     materialsReady: true, materialsChanged: options.has("stale"),
+    // 무엇이 바뀌었나(2026-12-09-remake-changed-materials).
+    materialsChanges: options.has("stale") ? [
+      { kind: "notes_current", label: "올해 필기", change: "new-file", before: ["연구설계-5(신애선)_임재민v1.pdf"],
+        after: ["연구설계-5(신애선)_임재민v2.pdf"], uploadedAt: "2026-12-08T04:11:00+00:00" },
+      { kind: "jokbo", label: "족보", change: "reuploaded", before: ["족보 연구대상의 타당성.pdf"],
+        after: ["족보 연구대상의 타당성.pdf"], uploadedAt: "2026-12-08T06:23:00+00:00" },
+    ] : [],
   };
   else throw new Error(`Unexpected API ${url.pathname}`);
   return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
