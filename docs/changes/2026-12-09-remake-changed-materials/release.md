@@ -6,7 +6,7 @@
 
 ## 검사 (2026-12-09, 로컬)
 
-- `server/`: `-m tests make_stale` 통과(종류·네 모양·notesOnly). 전체 `-m tests` 결과는 PR 본문.
+- `server/`: `-m tests make_stale` 통과(종류·네 모양·notesOnly). 전체 `-m tests` 184/186 — 실패 2개(test_root_map_tree·_v3)는 로컬 서버 venv에 pymupdf가 없어 import에서 멈춘 것(CI에는 있다).
 - `web/`: `typecheck` 통과, `build` 통과, `tests/main-quiz-generation-button.test.cjs` 18/18.
 - `tests/bridge/*.cjs` + `wait-for-api.test.mjs` 135/135(web/src 변경).
 - 화면: 고정물 `web/tests/calendar-loading.html?share&made&stale`에서 줄이 항목 단위로 꺾여 보이는 것 확인.
