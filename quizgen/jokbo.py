@@ -145,11 +145,73 @@ RE_PAREN_ITEM = re.compile(r"^\s*(\d{1,2})\)\s*(\S.*)$")
 RE_BARE_QNO = re.compile(r"^\s*(R?\d{1,3})\s*\.\s*$")
 MAX_BANK_SPAN = 12        # "[42-45]" 처럼 범위로 적힌 문항 번호를 펼칠 상한
 
+# 발문 안의 보기 줄(`가. …` `(가) …` `ㄱ. …` `a. …` `1) …`). 원본은 보기마다 줄이 나뉘어 있는데
+# 발문을 한 줄로 이으면 「…고르시오. 가. … 나. … 다. …」가 한 문단이 된다(2026-12-09-jokbo-cut-linebreaks).
+# 이런 줄 앞에서만 줄바꿈을 남긴다. `1.` 은 문항 머리(`RE_QSTART`)라 보기 표지로 보지 않는다.
+LIST_SERIES = ("가나다라마바사아자차카타파하", "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ", "abcdefghij", "123456789")
+RE_LIST_LINE = re.compile(r"^\s*(\((\w)\)|(\w)([.)]))")
+
 # 2단 조판 경계 (A4 595pt 기준, 실측 x0 군집 80 / 300)
 COLUMN_SPLIT_RATIO = 0.5
 
 
 # ─────────────────────────────────────────────────────────────── 자료 구조
+
+
+def list_mark(line: str) -> tuple[str, int, str] | None:
+    """줄 머리의 보기 표지 → (계열+꼴, 차례, 표지 글). 아니면 None."""
+    m = RE_LIST_LINE.match(line)
+    if not m:
+        return None
+    ch = m.group(2) or m.group(3)
+    form = "()" if m.group(2) else m.group(4)
+    series = next((s for s in LIST_SERIES if ch in s), None)
+    if series is None or (series[0] == "1" and form == "."):
+        return None
+    nxt = line[m.end():][:1]
+    if nxt in (".", ")"):
+        return None
+    if series[0] == "a" and nxt and not (nxt.isspace() or "가" <= nxt <= "힣"):
+        return None                       # `e.g.` 같은 것
+    return series + form, series.index(ch), m.group(1)
+
+
+def join_stem_lines(lines: list[str]) -> str:
+    """발문 줄들을 잇는다. 보기 줄 앞에서만 줄바꿈을 남기고 나머지는 공백 하나로.
+
+    보기 줄은 첫 표지(가·ㄱ·a·1)부터 같은 꼴로 차례대로 둘 이상 이어지는 줄뿐이다 — 낱말이 줄 끝에서
+    끊겨 다음 줄이 우연히 「가.」로 시작하는 것을 보기로 보지 않으려고. 끊긴 말끝과 다음 보기가 한 줄에
+    붙은 「다. 다. 대상자들…」(앞 줄 「…관찰연구이」)은 앞의 「다.」를 앞 줄에 붙이고 뒤에서 줄을 바꾼다.
+    """
+    pieces: list[tuple[str, tuple | None]] = []
+    for i, t in enumerate(lines):
+        mk = list_mark(t) if i else None
+        if mk:
+            rest = t.lstrip()[len(mk[2]):].lstrip()
+            again = list_mark(rest)
+            if again and again[2] == mk[2]:
+                pieces += [(mk[2], None), (rest, again)]
+                continue
+        pieces.append((t, mk))
+    breaks: set[int] = set()
+    for key in {mk[0] for _, mk in pieces if mk}:
+        run: list[int] = []
+        for i, (_, mk) in enumerate(pieces):
+            if not mk or mk[0] != key:
+                continue
+            if mk[1] == 0:
+                if len(run) >= 2:
+                    breaks.update(run)
+                run = [i]
+            elif run and mk[1] == pieces[run[-1]][1][1] + 1:
+                run.append(i)
+        if len(run) >= 2:
+            breaks.update(run)
+    text = ""
+    for i, (t, _) in enumerate(pieces):
+        text += ("\n" if i in breaks else " " if text else "") + t
+    text = re.sub(r"[^\S\n]+", " ", text)
+    return re.sub(r" *\n *", "\n", text).strip()
 
 
 @dataclass
@@ -183,15 +245,18 @@ class Question:
         return (self.year, self.no)
 
     def finalize(self) -> None:
-        """줄 조각 목록을 stem과 options로 접는다."""
+        """줄 조각 목록을 stem과 options로 접는다. 발문의 보기 줄 앞 줄바꿈만 남긴다(`join_stem_lines`)."""
+        lines: list[str] = []
         for item in self.body:
             if item["kind"] == "option":
                 self.options.append(item["text"])
             elif self.options:
                 self.options[-1] += " " + item["text"]
             else:
-                self.stem += (" " if self.stem else "") + item["text"]
-        self.stem = re.sub(r"\s+", " ", self.stem).strip()
+                lines.append(item["text"])
+        if self.stem:
+            lines.insert(0, self.stem)
+        self.stem = join_stem_lines(lines)
         self.options = [re.sub(r"\s+", " ", o).strip() for o in self.options]
         if self.bank and not self.options:
             # 연결형은 보기가 문항 안에 없다. 묶음이 공유하는 답가지를 여기서 붙인다.

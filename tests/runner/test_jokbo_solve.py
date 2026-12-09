@@ -365,3 +365,16 @@ def test_subjective_answer_text_is_carried_not_called_out_of_range():
     e2 = {**e, "pastExamItemId": "x_2023_2", "choices": ["가", "나"], "answerText": "다"}
     item2 = js.convert_item(e2, "s", {}, {}, problems)
     assert "answerText" not in item2 and "선지 범위 밖" in item2["answerNote"]
+
+
+def test_stem_replace_tolerates_line_breaks_from_recut(tmp_path):
+    """절단기가 보기 줄 앞 줄바꿈을 남긴 뒤(2026-12-09) 다시 자른 판에도 공백으로 적은 교정이 걸린다."""
+    e = {"pastExamItemId": "x", "stem": "틀린 것은?\n가. 연구윤리 회의\n나. 실험 중단"}
+    problems: list[str] = []
+    fixed, _, _ = js.apply_fix(e, {"note": "오타", "evidence": "족보 p.1", "stemReplace": [["회의 나. 실험", "회의 나. 실험(교정)"]]},
+                               {}, {}, tmp_path, problems)
+    assert problems == []
+    assert fixed["stem"] == "틀린 것은?\n가. 연구윤리 회의 나. 실험(교정) 중단"
+    missing: list[str] = []
+    js.apply_fix(e, {"note": "n", "evidence": "e", "stemReplace": [["없는 글", "x"]]}, {}, {}, tmp_path, missing)
+    assert missing and "교정 글자 없음" in missing[0]
