@@ -6,6 +6,7 @@ import { CalendarGrid } from "./CalendarGrid";
 import { EventChip } from "./EventChip";
 import { displayInfo } from "./kinds";
 import { useCalendarTimetable } from "./useCalendarTimetable";
+import { usePrefetchJokbo } from "./jokboSummaries";
 import { useMe } from "../useMe";
 import {
   addDays,
@@ -65,6 +66,8 @@ export function CalendarPage() {
   const entries = useMemo(() => toCalendarEntries(events ?? []), [events]);
   const info = useMemo(() => displayInfo(events ?? []), [events]);
   const opened = entries.find(entry => entry.id === params.get("event")) ?? null;
+  // 강의 패널의 족보 칸을 처음부터 그리려고 보이는 주의 족보 요약을 미리 받는다(2026-12-09-jokbo-panel-instant).
+  usePrefetchJokbo(entries.filter(entry => entry.date >= range.start && entry.date <= range.end).map(entry => entry.id));
   const isAdmin = Boolean(useMe()?.canManage);
   // 「이번 블럭 예습 링크 만들기」를 연 블럭(관리자). 연 동안은 주를 넘겨도 그 블럭을 쥔다.
   const [batchBlock, setBatchBlock] = useState("");

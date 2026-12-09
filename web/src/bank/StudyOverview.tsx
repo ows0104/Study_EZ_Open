@@ -10,6 +10,7 @@ import { StudyPlanBoard } from "../calendar/StudyPlanBoard";
 import { toCalendarEntries } from "../calendar/entries";
 import { displayInfo, entryTitle, type DisplayKind } from "../calendar/kinds";
 import { ProfTag } from "../calendar/ProfessorInfo";
+import { rememberJokbo } from "../calendar/jokboSummaries";
 import { Icon } from "../shell/icons";
 import { BankBuildTimes } from "./BankBuildTimes";
 import { useQuizPublication } from "./useQuizPublication";
@@ -39,8 +40,12 @@ function useJokboSummaries(eventIds: string[]) {
     void (async () => {
       const got = new Map<string, JokboSummary>();
       for (let i = 0; i < ids.length; i += 200) {
+        const asked = ids.slice(i, i + 200);
         const part = await api<{ summaries: JokboSummary[] }>("/api/jokbo/summaries",
-          { method: "POST", body: JSON.stringify({ eventIds: ids.slice(i, i + 200) }) }).catch(() => ({ summaries: [] }));
+          { method: "POST", body: JSON.stringify({ eventIds: asked }) }).catch(() => null);
+        if (!part) continue;
+        // 강의 패널이 족보 칸을 처음부터 그리게 같은 답을 넘긴다(2026-12-09-jokbo-panel-instant).
+        rememberJokbo(asked, part.summaries);
         for (const summary of part.summaries) got.set(summary.eventId, summary);
       }
       if (alive) setFound(got);
