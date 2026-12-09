@@ -43,6 +43,13 @@
 /* 본문(JokboBody). 풀이·끝·오답노트가 같이 쓴다. */
 .jokbo-shared{margin:0 0 14px;padding:12px 16px;border-radius:10px;background:var(--surface-2);font-size:15.5px;line-height:1.75;white-space:pre-wrap;word-break:keep-all}
 .jokbo-stem{margin:0;font-size:18px;font-weight:500;line-height:1.8;letter-spacing:-.005em;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.jokbo-stem-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-size:18px;font-weight:500;line-height:1.75;letter-spacing:-.005em;word-break:keep-all;overflow-wrap:anywhere}
+.jokbo-stem-list.is-first{margin-top:0}
+.jokbo-stem-list li{display:flex;align-items:baseline;gap:.5em;padding-left:.15em}
+.jokbo-stem-list b{flex:none;min-width:1.6em;font-weight:600;color:var(--ink-2)}
+.jokbo-stem-list span{min-width:0;flex:1;white-space:pre-wrap}
+.jokbo-stem-list li.has-head{flex-wrap:wrap;row-gap:2px;margin-top:6px}
+.jokbo-stem-list em{flex:0 0 100%;font-style:normal;font-weight:600;color:var(--ink-2)}
 .jokbo-figures{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}
 .jokbo-figures img{max-width:100%;height:auto;max-height:420px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}
 .bank-options.jokbo-options{gap:10px;margin:22px 0 0}
@@ -118,7 +125,7 @@
 
 @media (max-width:640px){
   .jokbo-card.pq-card{padding:20px 16px 22px}
-  .jokbo-stem{font-size:17px}
+  .jokbo-stem,.jokbo-stem-list{font-size:17px}
   .jokbo-options .bank-option{font-size:15.5px;padding:11px 13px;gap:10px}
   .jokbo-choice-note{margin-left:34px}
   .jokbo-kept-card,.jokbo-note{padding:18px 14px}

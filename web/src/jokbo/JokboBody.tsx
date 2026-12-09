@@ -1,6 +1,7 @@
 import type { JokboItem } from "../types/jokbo";
 import type { Verdict } from "./selection";
 import { useFigureFix } from "./figures";
+import { JokboStem } from "./JokboStem";
 
 /**
  * 족보 문항 한 개의 본문 — 공통 지문·문제·그림·선지, 펴면 정답·선지별 해설·해설.
@@ -32,7 +33,7 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pi
   return (
     <>
       {item.sharedPrompt ? <p className="jokbo-shared">{item.sharedPrompt}</p> : null}
-      <p className="jokbo-stem">{item.stem}</p>
+      <JokboStem text={item.stem} />
       {item.figures?.length ? (
         <div className="jokbo-figures">
           {item.figures.map(f => (f.url
