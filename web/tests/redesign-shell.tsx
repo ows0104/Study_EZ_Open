@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { BankBatchPage } from "../src/bank/BankBatch";
 import { CalendarPage } from "../src/calendar/CalendarPage";
+import { FloatingNotes } from "../src/notes/FloatingNotes";
 import { startFirstScreen } from "../src/firstScreen";
 import { SettingsPage } from "../src/settings/SettingsPage";
 import { Sidebar } from "../src/shell/Sidebar";
@@ -93,6 +94,8 @@ createRoot(document.getElementById("root")!).render(
           </Routes>
         </main>
       </div>
+      {/* 자유 노트 버튼: 설정 「일반 → 자유 노트 플로팅」을 켜야 뜬다(기본 꺼짐). */}
+      <FloatingNotes userId="test" lecture={null} />
     </div>
   </MemoryRouter>,
 );
