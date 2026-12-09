@@ -60,6 +60,12 @@ try {
     `넓은 화면(${innerWidth}px): 별표는 아래 막대의 되돌리기 바로 다음, 카드 안에는 없다`);
   else check($(".mq-card > .mq-star") && $(".mq-card > .mq-star") === $(".mq-card")!.firstElementChild && !$(".quiz-bar .mq-star"),
     `좁은 화면(${innerWidth}px): 별표는 문제 카드 안 맨 앞(오른쪽 위), 아래 막대에는 없다`);
+  // 카드 안 별표는 별 아이콘만(2026-12-09-star-mobile-icon): 「별표」 글씨는 0px, 단축키 표시는 숨김. 이름은 읽기 프로그램에 남는다.
+  if (!wide) {
+    const star = $(".mq-card > .mq-star")!, icon = star.querySelector("span")!, kbd = star.querySelector("kbd");
+    check(getComputedStyle(star).fontSize === "0px" && parseFloat(getComputedStyle(icon).fontSize) >= 18 && (!kbd || getComputedStyle(kbd).display === "none")
+      && star.textContent?.includes("별표") && star.getBoundingClientRect().width <= 44, "좁은 화면: 카드 안 별표는 별 아이콘만(글씨·단축키 숨김)");
+  }
   check($(".mq-star")?.getAttribute("aria-pressed") === "false" && $(".mq-star")?.textContent?.includes("☆"), "처음은 꺼짐");
   check(!key("KeyQ", "q").defaultPrevented, "Q는 이제 별표가 아니다");
   check(key("Backquote", "`").defaultPrevented, "`를 삼킨다");
