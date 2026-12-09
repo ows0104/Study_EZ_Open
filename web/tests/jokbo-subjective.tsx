@@ -19,6 +19,7 @@ const base = (id: string, extra: Partial<JokboItem>): JokboItem => ({
 });
 const cases: [string, JokboItem, string][] = [
   ["withText", base("withText", { answerText: "1/24" }), "verdict-ungraded"],
+  ["multiLine", base("multiLine", { answerText: "1) 귀무가설: 관련성이 없다.\n2) 0.683 > 0.05 로 기각 못 함" }), "revealed"],
   ["noText", base("noText", {}), "revealed"],
   ["mcqMissing", base("mcqMissing", { choices: ["가", "나"], explanation: { ...explain("답안지에 답이 없다."), choiceNotes: ["", ""], answerCheck: "no-key", proposedAnswers: [2] } }), "verdict-ungraded"],
   ["mcqKey", base("mcqKey", { choices: ["가", "나"], answers: [2], answerStatus: "key", explanation: { ...explain("해설"), choiceNotes: ["", ""] } }), "revealed"],
@@ -37,6 +38,9 @@ setTimeout(() => {
   const verdict = (id: string) => document.querySelector(`[data-case="${id}"] .jokbo-verdict`)?.textContent ?? "";
   try {
     check(verdict("withText") === "주관식답안지 답 1/24", `주관식 + 답안지 답 (${verdict("withText")})`);
+    const lines = document.querySelector('[data-case="multiLine"] .jokbo-verdict span');
+    check(lines && getComputedStyle(lines).whiteSpace === "pre-line" && (lines as HTMLElement).offsetHeight > 30,
+      `여러 줄 답은 줄을 지킨다 (${lines ? (lines as HTMLElement).offsetHeight : "없음"}px)`);
     check(verdict("noText") === "주관식", `답 글 없는 주관식은 「주관식」만 (${verdict("noText")})`);
     check(!document.body.textContent!.includes("답안지에 답 없음") || verdict("mcqMissing").startsWith("답안지에 답 없음"),
       "주관식에는 「답안지에 답 없음」이 안 붙는다");
