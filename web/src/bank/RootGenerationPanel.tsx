@@ -38,7 +38,24 @@ const NEW_REQUEST={conceptMap:'',points:'',scope:'',examDate:null,inputMode:'sou
 // map-tree/4 (root-generation/5, docs/changes/2026-11-30-main-quiz-v5): a restart of a map-tree/4 request stays map-tree/4.
 const LEAN='map-tree/4';
 const MAP_TREES=['map-tree/1','map-tree/2','map-tree/3',LEAN,V6];
-type Latest={generation:Generation|null;materialsReady?:boolean;materialsChanged?:boolean};
+// 무엇이 바뀌었나(docs/changes/2026-12-09-remake-changed-materials): 공개판을 만든 자료와 지금 자료, 종류별.
+type MaterialChange={kind:string;label:string;change:'added'|'removed'|'reuploaded'|'new-file';before:string[];after:string[];uploadedAt:string|null};
+type Latest={generation:Generation|null;materialsReady?:boolean;materialsChanged?:boolean;materialsChanges?:MaterialChange[]};
+const CHANGE_WORDS={added:'새로 붙음',removed:'빠짐',reuploaded:'다시 올림','new-file':'새 파일'};
+function shortTime(iso:string|null){
+  if(!iso)return '';const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';
+  return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+/** 한 줄: 「바뀐 자료: 올해 필기 새 파일 12/8 13:11 · 족보 다시 올림 12/8 15:23」. 좁은 패널에서는 항목 사이에서만 꺾이게
+ *  항목 안의 띄어쓰기는 줄바꿈 없는 공백이다. */
+function changesLine(changes:MaterialChange[]){
+  const item=(c:MaterialChange)=>[c.label,CHANGE_WORDS[c.change]??c.change,shortTime(c.uploadedAt)].filter(Boolean).join(' ').replace(/ /g,' ');
+  return changes.length?'바뀐 자료: '+changes.map(item).join(' · '):'';
+}
+/** title: 종류마다 「이전 → 지금」 파일명. */
+function changesDetail(changes:MaterialChange[]){
+  return changes.map(c=>`${c.label}: ${c.before.join(', ')||'(없음)'} → ${c.after.join(', ')||'(없음)'}`).join('\n');
+}
 export function RootGenerationPanel(props:Props) {
   return <GenerationPanel key={props.subject+'/'+props.runId} {...props}/>;
 }
@@ -56,17 +73,18 @@ function GenerationPanel({subject,runId,onPublished,compact=false}:Props) {
   // 서버가 같이 주는 두 값(2026-12-08-make-left-stale): 올해 필기가 등록됐나 · 공개판을 만든 자료가 지금 것과 다른가.
   const [ready,setReady]=useState(false);
   const [changed,setChanged]=useState(false);
+  const [changes,setChanges]=useState<MaterialChange[]>([]);
   const [askingRemake,setAskingRemake]=useState(false);
-  useEffect(()=>{let live=true;api<Latest>(base).then(({generation:g,materialsReady,materialsChanged})=>{
-    if(live){setLoaded(true);if(g)setJob(g);setReady(!!materialsReady);setChanged(!!materialsChanged);}
+  useEffect(()=>{let live=true;api<Latest>(base).then(({generation:g,materialsReady,materialsChanged,materialsChanges})=>{
+    if(live){setLoaded(true);if(g)setJob(g);setReady(!!materialsReady);setChanged(!!materialsChanged);setChanges(materialsChanges??[]);}
   }).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[base,loadVersion]);
   const pending=!!job&&(['queued','running'].includes(job.state)||!!job.awaitingWeb&&!['canceled','failed'].includes(job.state));
   useEffect(()=>{
     if(!pending)return;
     let live=true;
     // 고정 간격은 이 GET이 3초보다 오래 걸릴 때 요청을 겹쳐 쌓는다 — 까닭은 pollChain.ts에 있다.
-    const stop=pollAfterSettled(()=>api<Latest>(base).then(({generation:g,materialsReady,materialsChanged})=>{
-      if(live){setJob(g);setReady(!!materialsReady);setChanged(!!materialsChanged);if(g?.published)onPublished?.();}
+    const stop=pollAfterSettled(()=>api<Latest>(base).then(({generation:g,materialsReady,materialsChanged,materialsChanges})=>{
+      if(live){setJob(g);setReady(!!materialsReady);setChanged(!!materialsChanged);setChanges(materialsChanges??[]);if(g?.published)onPublished?.();}
     }).catch(e=>{if(live)setError(e.message);}),3000);
     return()=>{live=false;stop();};
   },[base,pending,onPublished]);
@@ -107,11 +125,13 @@ function GenerationPanel({subject,runId,onPublished,compact=false}:Props) {
     if(!loaded)return <button type="button" className="step-make is-review" disabled={!error}
       onClick={()=>{setError('');setLoadVersion(v=>v+1);}}>{error?'다시 확인':'확인 중…'}</button>;
     if(published){
-      // 만들어졌다: 「다시 만들기」. 해도 되고 안 해도 되니 무색 점선, 자료가 바뀌었으면 색.
+      // 만들어졌다: 「다시 만들기」. 해도 되고 안 해도 되니 무색 점선, 자료가 바뀌었으면 색과 무엇이 바뀌었는지 한 줄.
+      const line=changed?changesLine(changes):'';
       return <>
         <button type="button" className={`step-make is-review${changed?' is-stale':''}`} disabled={busy}
-          title={changed?'올해 필기·족보가 바뀌었습니다 — 복습 퀴즈 다시 만들기 (관리자)':'복습 퀴즈 다시 만들기 · v6 · 학생 공개 (관리자)'}
+          title={changed?`자료가 바뀌었습니다 — 복습 퀴즈 다시 만들기 (관리자)${changes.length?'\n'+changesDetail(changes):''}`:'복습 퀴즈 다시 만들기 · v6 · 학생 공개 (관리자)'}
           onClick={()=>setAskingRemake(true)}>{busy?'요청 중…':'다시 만들기'}</button>
+        {line&&<p className="step-make-note" title={changesDetail(changes)}>{line}</p>}
         {askingRemake&&<input className="step-make-reason" aria-label="다시 만들기 이유" placeholder="다시 만드는 이유" value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/>}
         {askingRemake&&<RemakeConfirm confirm="다시 만들기"
           message={reason.trim()?'학생에게 보이는 복습 퀴즈가 새 판으로 바뀝니다. 지금 판의 학습 기록은 새 판에 이어지지 않을 수 있습니다.':'위 칸에 다시 만드는 이유를 적으세요.'}
@@ -143,6 +163,7 @@ function GenerationPanel({subject,runId,onPublished,compact=false}:Props) {
       {restartable&&<button disabled={busy||!reason.trim()} onClick={()=>void send('restart')}>새로 출제 (처음부터)</button>}
       {fresh&&!published&&<label><input type="checkbox" checked={notesOnly} disabled={busy} onChange={e=>setNotesOnly(e.target.checked)}/>족보 빼고 (올해 필기만)</label>}
     </div>
+    {published&&changed&&changes.length>0&&<p title={changesDetail(changes)}>{changesLine(changes)}</p>}
     {error&&<p role="alert">{error}</p>}
     {job?.awaitingWeb&&<details><summary>응답 전달 복구</summary><p>자동 회수가 되지 않을 때만 완성된 응답 파일을 전달하세요.</p><label>완성된 웹 응답 JSON 불러오기 (기존 MD 지원)<input type="file" accept=".json,.md" aria-label="웹 응답 파일" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setBusy(true);try{await saveRootWebFile(job.id,file);setError('');}catch(err){setError((err as Error).message);}finally{setBusy(false);}}}/></label></details>}
   </section>;
