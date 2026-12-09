@@ -14,6 +14,7 @@
 
 | 우선순위 | 작업 | 작업자 / 세션 | 브랜치 | 건드리는 영역·파일 | 시작일 | 상태·메모 |
 |---|---|---|---|---|---|---|
+| P2 | 복습 퀴즈 「다시 만들기」 색이 들 때 무엇이 바뀌었는지 표시(사용자 12-09 「어느 자료가 바뀐지도 사이트에 표시되게」): 공개판을 만든 자료와 지금 자료를 종류별(올해 필기·족보)로 파일명·올린 때와 함께 | ows0104 / Claude 다시 만들기 자료 세션 | claude/remake-changed-materials (worktree .worktrees/remake-changed) | server/app/routes/root_generation.py(materials), web/src/bank/RootGenerationPanel.tsx·roots.css, server/tests/test_make_stale.py | 2026-12-09 | 진행 중 |
 | P2 | Main-Quiz 「선행 문항」 태그 옆 설명 문장 제거(사용자 12-09 「선행 문항에 설명 붙는 것 좀 제거」, 병합·배포 승인) | HungryPotato01 / Claude 선행 설명 세션 | claude/prereq-note-trim (worktree ../Study_EZ_prereq-note) | web/src/bank/RootSolve.tsx 284줄(선행 문항 표시 한 줄) | 2026-12-09 | 웹만 |
 | P1 | 족보 주관식(선지 없는 서술·계산) 문항이 답안지 답이 있어도 「답안지에 답 없음」으로 뜨는 것 고침(사용자 12-08 「서술형 대신 주관식이라고 하자. 계산 문제도 껴있어서」): 화면 「주관식 · 답안지 답 …」, 변환이 answerText를 실어 보냄. 의학연구 36·생식성장발달 12문항 | ows0104 / Claude 족보 주관식 세션 | claude/jokbo-subjective (worktree .worktrees/jokbo-subjective) | web/src/jokbo/JokboBody.tsx, web/src/types/jokbo.ts(answerText 한 줄), runner/jokbo_solve.py(convert_item), studyez_contracts/jokbo/solve.py, 해당 검사, docs/changes/2026-12-08-jokbo-subjective | 2026-12-08 | 다시 올리기(운영 업로드)는 따로 승인 |
 | P2 | 「오늘」 2단(왼쪽 오늘 할 일 / 오른쪽 밀린 할 일, 밀린 단 접기) + 강의 줄 화살표로 진입(사용자 12-09) | HungryPotato01 / Claude 오늘 플래너 세션 | claude/today-chevron (worktree ../Study_EZ_today-planner) | web/src/today/TodayPage.tsx·plan.ts·today.css, web/tests/today.tsx·today.test.cjs | 2026-12-09 | **PR #397 Ready** — 사용자 「병합·배포해」(12-09). 검사 통과 시 자동 병합·배포, 서버 변경 없음. 병합 뒤 이 행 삭제 |
