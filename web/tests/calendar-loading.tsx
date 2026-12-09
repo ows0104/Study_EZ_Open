@@ -43,9 +43,16 @@ window.fetch = async (input, init) => {
     }
   } else if (url.pathname === "/api/timetable/study-progress") result = { lectures: [] };
   else if (url.pathname === "/api/bundles/decks") result = { decks: [] };
-  else if (url.pathname === "/api/lectures/subject/run-0") result = {
-    subject: "subject", runId: "run-0", uid: "one", date: "2026-10-16", slot: 1, slotEnd: 1,
-    startTime: "09:00", title: "시간표 강의 0", professors: [], author: "", version: null, course: "과목",
+  // 족보(2026-12-09-jokbo-panel-instant): event-0에만 있다. 캘린더가 보이는 주의 요약을 미리 받고,
+  // 패널이 따로 묻는 칸 하나의 요약은 답하지 않는다 — 패널은 미리 받은 값만으로 처음부터 그려야 한다.
+  else if (url.pathname === "/api/jokbo/summaries") {
+    const asked: string[] = JSON.parse(String(init?.body ?? "{}")).eventIds ?? [];
+    result = { summaries: asked.filter(id => id === "event-0").map(eventId => ({
+      eventId, audience: "all", items: 12, sameItems: 8, otherItems: 4, unknownItems: 0 })) };
+  } else if (/^\/api\/jokbo\/events\/[^/]+\/summary$/.test(url.pathname)) return new Promise<Response>(() => {});
+  else if (/^\/api\/lectures\/subject\/run-\d$/.test(url.pathname)) result = {
+    subject: "subject", runId: url.pathname.slice(-5), uid: "one", date: url.pathname.endsWith("0") ? "2026-10-16" : "2026-10-19", slot: 1, slotEnd: 1,
+    startTime: "09:00", title: `시간표 강의 ${url.pathname.slice(-1)}`, professors: [], author: "", version: null, course: "과목",
     // ?made = 예습 퀴즈 덱·복습 퀴즈 공개판이 있다, ?stale = 그 뒤 재료가 바뀌었다(2026-12-08 만들기 단추 색 검사)
     files: options.has("made") ? [{ id: "pre-0", kind: "pre_apkg", label: "Pre-Quiz 덱", filename: "pre.apkg", sizeBytes: 1024 }] : [],
     // ?share = 공통 대화만, ?chat = 공통 대화 + 거기서 이어 물은 내 대화(2026-12-06 예습 대화 줄 검사)

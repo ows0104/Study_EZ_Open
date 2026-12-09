@@ -18,7 +18,8 @@ test('startup loads metadata first; learning follows for the visible range; bund
     const first = await requests();
     assert.deepEqual(first.slice(0, 2).sort(), ['/api/me', '/api/timetable?include_study=false'].sort());
     // 그 뒤에 나가는 것은 보이는 범위의 학습률과 오늘 복습 수뿐이다.
-    assert(first.slice(2).every(r => learning(r) || r === '/api/timetable/study-progress'), first.join(', '));
+    // 보이는 주의 족보 요약(2026-12-09-jokbo-panel-instant)도 같이 나간다.
+    assert(first.slice(2).every(r => learning(r) || r === '/api/timetable/study-progress' || r === '/api/jokbo/summaries'), first.join(', '));
     const modules = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name));
     assert(!modules.some(url => /\/(EventPanel|LecturePage)\.tsx/.test(url)));
     await page.evaluate(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
@@ -51,9 +52,31 @@ test('startup loads metadata first; learning follows for the visible range; bund
     await page.getByRole('link', { name: '강의 화면 전체 보기 →', exact: true }).waitFor();
     assert.equal(await page.getByText(/덱 받기|덱 다운로드/).count(), 0);
     assert.equal((await requests()).filter(r => r.startsWith('/api/bundles/decks')).length, 0);
-    await page.getByRole('button', { name: '닫기', exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('jokbo slot is drawn from the prefetched week summaries; no jokbo means a disabled button', async () => {
+  // 2026-12-09-jokbo-panel-instant: 패널을 열면 족보 칸이 잠깐 없다가 생겼다. 칸 하나의 요약 요청은 이 fixture에서 답하지 않는다.
+  const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  try {
+    await page.goto(base + '?student', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.calendarTest.requests.includes('/api/jokbo/summaries'));
+    await page.getByRole('button', { name: /시간표 강의 0/ }).click();
+    await page.locator('.event-panel', { hasText: '시간표 강의 0' }).waitFor();
+    await page.locator('.panel-group.is-jokbo a.action-button', { hasText: '▶ 풀기' }).waitFor({ timeout: 3000 });
+    assert.equal(await page.locator('.panel-group.is-jokbo .is-disabled').count(), 0);
+    await page.getByRole('button', { name: '닫기', exact: true }).click();
+    await page.getByRole('button', { name: '다음', exact: true }).click();
+    await page.getByRole('button', { name: /시간표 강의 1/ }).click();
+    await page.locator('.event-panel', { hasText: '시간표 강의 1' }).waitFor();
+    await page.locator('.panel-group.is-jokbo .action-button.is-disabled[aria-disabled="true"]').waitFor({ timeout: 3000 });
+    assert.equal(await page.locator('.panel-group.is-jokbo a').count(), 0);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
