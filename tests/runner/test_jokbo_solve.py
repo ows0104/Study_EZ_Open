@@ -378,3 +378,9 @@ def test_stem_replace_tolerates_line_breaks_from_recut(tmp_path):
     missing: list[str] = []
     js.apply_fix(e, {"note": "n", "evidence": "e", "stemReplace": [["없는 글", "x"]]}, {}, {}, tmp_path, missing)
     assert missing and "교정 글자 없음" in missing[0]
+    glued = {"pastExamItemId": "y", "stem": "가장 적절한 연구설계를 고르시오. Background: Few"}
+    ok: list[str] = []
+    fixed, _, _ = js.apply_fix(glued, {"note": "n", "evidence": "e",
+                                       "stemReplace": [["고르시 오. Background", "고르시오.\nBackground"]]},
+                               {}, {}, tmp_path, ok)
+    assert ok == [] and fixed["stem"] == "가장 적절한 연구설계를 고르시오.\nBackground: Few"

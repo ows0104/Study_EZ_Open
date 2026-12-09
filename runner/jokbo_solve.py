@@ -312,8 +312,9 @@ def apply_fix(e: dict, fix: dict | None, figs: dict, figs_by_name: dict, fix_fig
     for a, b in fix.get("stemReplace", []):
         if a not in e["stem"] and a not in (e.get("sharedPrompt") or ""):
             # 절단기가 보기 줄 앞 줄바꿈을 남긴 뒤(2026-12-09-jokbo-cut-linebreaks) 다시 자른 판에서는
-            # 공백으로 적어 둔 교정 글자가 줄바꿈을 걸칠 수 있다. 공백 차이만 너그럽게 본다.
-            loose = re.compile(r"\s+".join(map(re.escape, a.split())))
+            # 공백으로 적어 둔 교정 글자가 줄바꿈을 걸칠 수 있고, 낱말 가운데서 넘긴 줄을 붙인 뒤
+            # (2026-12-09-jokbo-cut-wordwrap, 「고르시 오」→「고르시오」)에는 그 공백이 없다. 공백 차이만 너그럽게 본다.
+            loose = re.compile(r"\s*".join(map(re.escape, a.split())))
             hit = loose.search(e["stem"]) or loose.search(e.get("sharedPrompt") or "")
             if hit and a.split():
                 a = hit.group(0)

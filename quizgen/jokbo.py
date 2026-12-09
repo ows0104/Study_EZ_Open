@@ -150,6 +150,12 @@ MAX_BANK_SPAN = 12        # "[42-45]" 처럼 범위로 적힌 문항 번호를 �
 # 이런 줄 앞에서만 줄바꿈을 남긴다. `1.` 은 문항 머리(`RE_QSTART`)라 보기 표지로 보지 않는다.
 LIST_SERIES = ("가나다라마바사아자차카타파하", "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ", "abcdefghij", "123456789")
 RE_LIST_LINE = re.compile(r"^\s*(\((\w)\)|(\w)([.)]))")
+# 논문 초록의 문단 제목(`Background:` · `Methods` …). 원본은 제목마다 줄을 바꾸는데 한 문단으로
+# 이어졌다(2026-12-09-jokbo-cut-wordwrap). 발문에 둘 이상 있을 때만 그 앞에서 줄을 바꾼다.
+RE_ABSTRACT_HEAD = re.compile(
+    r"^(Background|Objectives?|Purpose|Aims?|Introduction|Methods?|Materials and [Mm]ethods|"
+    r"Design|Setting|Participants|Results?|Findings|Conclusions?|Discussion|Interpretation)"
+    r"\s*(:|$)")
 
 # 2단 조판 경계 (A4 595pt 기준, 실측 x0 군집 80 / 300)
 COLUMN_SPLIT_RATIO = 0.5
@@ -176,15 +182,36 @@ def list_mark(line: str) -> tuple[str, int, str] | None:
     return series + form, series.index(ch), m.group(1)
 
 
-def join_stem_lines(lines: list[str]) -> str:
+def is_open_end(raw: str) -> bool:
+    """원본 줄이 낱말 가운데서 끊겼나 — 끝 글자가 한글이고 뒤에 공백이 없다.
+
+    원본 PDF는 낱말 사이에서 줄을 넘기면 줄 끝에 공백을 남기고, 낱말 가운데서 넘기면 남기지 않는다
+    (「고르시」/「오.」 · 「기생충」/「은?」). 2026판 여섯 권에서 세면 공백 없는 한글→한글 줄넘김
+    3,178곳이 거의 다 낱말 가운데였다. 이런 줄은 다음 줄과 띄우지 않고 붙인다(`glues`).
+    """
+    return bool(raw) and raw == raw.rstrip() and "가" <= raw[-1] <= "힣"
+
+
+def glues(prev_raw: str | None, text: str) -> bool:
+    """`text`가 앞 줄의 낱말을 이어 쓴 줄인가 (`is_open_end`)."""
+    return bool(prev_raw) and is_open_end(prev_raw) and bool(text) and "가" <= text[0] <= "힣"
+
+
+def join_stem_lines(lines: list[str], glued: set[int] | frozenset = frozenset()) -> str:
     """발문 줄들을 잇는다. 보기 줄 앞에서만 줄바꿈을 남기고 나머지는 공백 하나로.
+
+    `glued`의 줄은 앞 줄과 띄우지 않고 붙인다(`is_open_end`) — 보기 줄로 줄을 바꾸는 자리는 빼고.
+    논문 초록의 문단 제목(`RE_ABSTRACT_HEAD`)이 둘 이상이면 그 앞에서도 줄을 바꾼다.
 
     보기 줄은 첫 표지(가·ㄱ·a·1)부터 같은 꼴로 차례대로 둘 이상 이어지는 줄뿐이다 — 낱말이 줄 끝에서
     끊겨 다음 줄이 우연히 「가.」로 시작하는 것을 보기로 보지 않으려고. 끊긴 말끝과 다음 보기가 한 줄에
     붙은 「다. 다. 대상자들…」(앞 줄 「…관찰연구이」)은 앞의 「다.」를 앞 줄에 붙이고 뒤에서 줄을 바꾼다.
     """
     pieces: list[tuple[str, tuple | None]] = []
+    glue: set[int] = set()
     for i, t in enumerate(lines):
+        if i in glued:
+            glue.add(len(pieces))
         mk = list_mark(t) if i else None
         if mk:
             rest = t.lstrip()[len(mk[2]):].lstrip()
@@ -207,9 +234,15 @@ def join_stem_lines(lines: list[str]) -> str:
                 run.append(i)
         if len(run) >= 2:
             breaks.update(run)
+    heads = [i for i, (t, _) in enumerate(pieces) if i and RE_ABSTRACT_HEAD.match(t.strip())]
+    if len(heads) >= 2:
+        breaks.update(heads)
+        # 제목만 있는 줄(`Background`)은 본문을 다음 줄에 둔다
+        breaks.update(i + 1 for i in heads if RE_ABSTRACT_HEAD.match(pieces[i][0].strip()).group(2) == "")
     text = ""
     for i, (t, _) in enumerate(pieces):
-        text += ("\n" if i in breaks else " " if text else "") + t
+        sep = "\n" if i in breaks else "" if i in glue else " "
+        text += (sep if text else "") + t
     text = re.sub(r"[^\S\n]+", " ", text)
     return re.sub(r" *\n *", "\n", text).strip()
 
@@ -245,18 +278,22 @@ class Question:
         return (self.year, self.no)
 
     def finalize(self) -> None:
-        """줄 조각 목록을 stem과 options로 접는다. 발문의 보기 줄 앞 줄바꿈만 남긴다(`join_stem_lines`)."""
+        """줄 조각 목록을 stem과 options로 접는다. 발문의 보기 줄 앞 줄바꿈만 남긴다(`join_stem_lines`).
+        `glue`가 선 조각은 앞 조각과 띄우지 않는다(`is_open_end`)."""
         lines: list[str] = []
+        glued: set[int] = set()
+        if self.stem:
+            lines.append(self.stem)
         for item in self.body:
             if item["kind"] == "option":
                 self.options.append(item["text"])
             elif self.options:
-                self.options[-1] += " " + item["text"]
+                self.options[-1] += ("" if item.get("glue") else " ") + item["text"]
             else:
+                if item.get("glue"):
+                    glued.add(len(lines))
                 lines.append(item["text"])
-        if self.stem:
-            lines.insert(0, self.stem)
-        self.stem = join_stem_lines(lines)
+        self.stem = join_stem_lines(lines, glued)
         self.options = [re.sub(r"\s+", " ", o).strip() for o in self.options]
         if self.bank and not self.options:
             # 연결형은 보기가 문항 안에 없다. 묶음이 공유하는 답가지를 여기서 붙인다.
@@ -947,6 +984,7 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
     cur_sec: Section | None = None
     cur_year = "unknown"
     cur_q: Question | None = None
+    prev_raw: str | None = None   # 지금 문항에 든 앞 원본 줄 (줄 끝 공백을 본다, `glues`)
     img_index: dict[int, list[dict]] = {}
     tail: list[str] = []          # 최근 줄 (헤더 대조용)
     consumed: list[bool] = []     # 그 줄이 cur_q 본문에 들어갔는지
@@ -1054,6 +1092,7 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
                 close_q()
                 bank.open = False
                 cur_q = grouped_q(mb.group(1), True)
+                prev_raw = None
                 bare.add(id(cur_q))
                 bank.first = bank.first or (pno + 1, ln["col"], ln["y0"])
                 cur_q.pages.append(pno + 1)
@@ -1063,6 +1102,8 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
                 continue          # 답가지·머리글 잔줄은 문항이 아니다
 
             m = RE_QSTART.match(t)
+            if m and cur_q is not None and is_wrapped_decimal(t, cur_q.no):
+                m = None        # 앞 문항이 소수에서 줄을 넘긴 것(`(adjusted OR:` / `0.69 [CI: …`)
             if m and not RE_OPTION.match(t) and len(m.group(1)) <= 3:
                 close_q()
                 no = m.group(1)
@@ -1077,6 +1118,7 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
                 cur_q.body.append({"kind": "stem", "text": m.group(2)})
                 cur_q.pages.append(pno + 1)
                 cur_q.span.append((pno + 1, ln["col"], ln["y0"]))
+                prev_raw = ln["text"]
                 continue
 
             if cur_q is None:
@@ -1087,7 +1129,9 @@ def parse_question_region(doc, pages, title_index, *, lines_of=None,
                 cur_q.pages.append(pno + 1)
             mo = RE_OPTION.match(t)
             cur_q.body.append({"kind": "option" if mo else "cont",
-                               "text": f"{mo.group(1)} {mo.group(2)}".strip() if mo else t})
+                               "text": f"{mo.group(1)} {mo.group(2)}".strip() if mo else t,
+                               "glue": not mo and glues(prev_raw, t)})
+            prev_raw = ln["text"]
             consumed[-1] = True
 
     close_q()
@@ -1190,6 +1234,7 @@ def parse_answer_region(doc, pages, title_index) -> dict:
     obj_target: tuple | None = None
     obj_sec: str | None = None
     obj_buf: list[str] = []
+    obj_raw: str | None = None          # 이의제기 글의 앞 원본 줄 (줄 끝 공백을 본다)
     header = running_header(doc, pages)
     text_key: tuple | None = None       # 지금 받고 있는 서술형 답 (섹션, 연도, 번호)
     text_buf: list[str] = []
@@ -1277,7 +1322,11 @@ def parse_answer_region(doc, pages, title_index) -> dict:
                 continue
 
             if obj_target:
-                obj_buf.append(t)
+                if obj_buf and glues(obj_raw, t):
+                    obj_buf[-1] += t        # 낱말 가운데서 넘긴 줄(`is_open_end`)
+                else:
+                    obj_buf.append(t)
+                obj_raw = ln["text"]
                 continue
             # 이의제기 밖의 번호 줄 — 서술형 답이거나 한 줄에 여럿. 순서 짝짓기에 쓰고,
             # 서술형 답은 전문을 `texts`에도 둔다(선지 없는 문항의 답, `join_text_answer`).
