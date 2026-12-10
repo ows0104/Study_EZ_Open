@@ -39,6 +39,11 @@
 .jokbo-star-start>span:first-child,.jokbo-star-link>span:first-child{color:#d9a400}
 .jokbo-star-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .jokbo-card .mq-memo{margin-top:20px}
+/* 풀이 카드의 묶음(문제 · 정답·해설 · 메모)은 설정한 차례로 선다(2026-12-09-quiz-memo). 점선은 정답·해설 위에 서는데,
+   맨 위에 온 정답·해설·메모는 위 여백과 점선을 두지 않고, 다른 묶음 아래로 간 문제는 그 위에 같은 점선을 둔다. */
+.jokbo-meta+.jokbo-block .jokbo-answer{margin-top:0;padding-top:0;border-top:0}
+.jokbo-meta+.jokbo-block .mq-memo{margin-top:0}
+.jokbo-block+.jokbo-block.is-question{margin-top:24px;padding-top:20px;border-top:1px dashed var(--line)}
 
 /* 본문(JokboBody). 풀이·끝·오답노트가 같이 쓴다. */
 .jokbo-shared{margin:0 0 14px;padding:12px 16px;border-radius:10px;background:var(--surface-2);font-size:15.5px;line-height:1.75;white-space:pre-wrap;word-break:keep-all}

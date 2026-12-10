@@ -11,12 +11,19 @@
 > 3. 메모 쓰기 버튼을 기본적으로 가운데 정렬로 바꾸고, 단축키 m을 배정해줘.
 > 4. 메모가 md파일을 표시할 수 있게 설정해줘.
 
+사용자(12-10, 프로토타입 확인 뒤):
+
+> 이거 족보 메모까지 같은 식으로 바꾼 거 맞아? 족보 메모도 같은 식으로 바꾸고 설정에 순서 조정 넣어줘.
+
 ## Spec
 
 1. **순서 설정**: 설정 「순서」에 「복습 퀴즈」 묶음을 더한다. 줄은 문제 · 정답·해설 · 메모 · 근거 슬라이드 넷이고 묶음은 그대로다(쪼개거나 합치지 않는다).
    손잡이로 차례를 바꾸면 복습 퀴즈 답 화면의 카드가 그 차례로 선다(답을 보기 전에는 문제만 있다). 사이드바·강의 패널처럼 핀으로 보임을 고른다 —
    메모와 근거 슬라이드만 끌 수 있고, 문제와 정답·해설은 늘 보여 핀이 없다(해석: 끄면 풀 수 없는 칸이라 뺐다). 계정마다 저장하고 「초기화」가 되돌린다.
    가로줄은 문제 묶음과 그 이웃 사이에만 선다. 「이 문항 검토 기록」은 지금처럼 카드 맨 끝이다.
+   **족보 퀴즈**(12-10)도 같은 식으로 「족보 퀴즈」 묶음을 둔다 — 문제 · 정답·해설 · 메모 셋(근거 슬라이드 칸이 없다), 메모만 끌 수 있다.
+   족보 풀이 카드(강의 하나·모아풀기 공용)가 그 차례로 서고 복습 퀴즈 차례와 따로 저장한다. 선지별 해설은 선지 아래라 문제 묶음에 남는다.
+   점선은 정답·해설 위에 서되, 맨 위로 온 정답·해설에는 두지 않고 다른 묶음 아래로 간 문제 위에 둔다.
 2. **디자인**: 메모 상자를 해설 상자(`.quiz-explanation.bank-explanation`)와 같은 틀로 — 같은 폭·여백·모서리·제목 크기. 내가 쓴 글이라 바탕만 흰색.
    제목 「내 메모」 오른쪽에 작은 「고치기」. 쓰는 동안도 같은 상자 안에서 쓴다(테두리 없는 입력칸). 회색 안내 문구(입력칸 placeholder)는 지웠다.
 3. **가운데 정렬 · M**: 빈 메모는 상자 없이 카드 가운데 「메모 쓰기 `M`」 단추 하나. 답을 본 뒤 `M`으로 메모 입력을 연다(복습 퀴즈 `review.memo`, 족보 `jokbo.memo`).
@@ -26,7 +33,7 @@
    HTML 문자열을 만들지 않고 React 요소로만 그린다 — 메모 속 태그는 글자, 링크는 http·https·mailto만. 글자 수 제한(2000자)과 저장 형식(글 그대로)은 그대로다.
 
 메모 상자(`MemoBox`)는 복습 퀴즈·족보 풀이·오답노트(퀴즈·족보)가 함께 쓰므로 2·4는 네 곳 모두, 3의 가운데 정렬도 네 곳 모두에 적용된다.
-`M`은 단축키를 듣는 풀이 화면 둘(복습 퀴즈·족보)에만 있다. 1의 순서 설정은 복습 퀴즈 풀이 카드에만 쓰인다.
+`M`은 단축키를 듣는 풀이 화면 둘(복습 퀴즈·족보)에만 있다. 1의 순서 설정은 복습 퀴즈·족보 풀이 카드에 쓰인다(오답노트 카드는 그대로).
 
 서버·DB 변경 없음(기존 `/api/me/preferences`·`/api/me/shortcuts`가 새 키를 그대로 받는다).
 
@@ -35,11 +42,13 @@
 - `web/src/bank/memoMarkdown.ts`(새): 글 → 나무. React를 모른다.
 - `web/src/bank/MemoText.tsx`(새): 나무 → React 요소.
 - `web/src/bank/MineQuestionDialog.tsx`: `MemoBox` 새 틀, `keys`(보여 줄 단축키)·`handle`(바깥에서 입력 열기).
-- `web/src/bank/solveOrder.ts`(새): 복습 퀴즈 카드 칸의 차례·보임 저장(`studyez-solve-rank-*`·`studyez-solve-pin-*`, `settings/orderPrefs.ts`).
+- `web/src/bank/solveOrder.ts`(새): 풀이 카드 칸의 차례·보임 저장(`settings/orderPrefs.ts`). 복습 퀴즈 `studyez-solve-*`, 족보 퀴즈 `studyez-jokbocard-*`.
 - `web/src/bank/RootSolve.tsx`: 카드 본문을 네 묶음으로 나눠 저장한 차례로 그린다. `review.memo`.
-- `web/src/jokbo/JokboPage.tsx`: `jokbo.memo`.
+- `web/src/jokbo/JokboPage.tsx`: `jokbo.memo`, 카드 본문을 세 묶음(`.jokbo-block`)으로 저장한 차례대로.
+- `web/src/jokbo/JokboBody.tsx`: `part`(문제만·정답만 그리기). 없으면 지금처럼 둘 다 — 끝 화면·오답노트는 그대로.
+- `web/src/jokbo/jokbo.css`: 묶음 사이 점선·여백.
 - `web/src/shortcuts/catalog.ts`: `review.memo`·`jokbo.memo`(뒷면, 기본 `M`).
-- `web/src/settings/SolveBlocks.tsx`(새)·`SettingsPage.tsx`: 「순서」 탭의 「복습 퀴즈」 묶음, 초기화.
+- `web/src/settings/SolveBlocks.tsx`(새)·`SettingsPage.tsx`: 「순서」 탭의 「복습 퀴즈」·「족보 퀴즈」 묶음, 초기화.
 - `web/src/bank/main-quiz.css`: `.mq-memo`·`.mq-md`.
 - `web/src/notices/GuidePage.tsx`: 메모 안내 문장.
 
@@ -48,4 +57,4 @@
 - `web/tests/memo-markdown.test.cjs`(node): 해석 10건.
 - `web/tests/quiz-memo.html`(브라우저 고정물): 가운데 단추·M·저장·마크다운 그리기·해설 상자와 같은 틀·태그/위험한 주소는 글자·설정 묶음의 차례/보임이 카드에 바로 반영·계정 저장·초기화.
   `?view=proto`·`?view=empty`는 검사 없이 화면만 띄운다.
-- `web/tests/jokbo-notes.html`: 족보 답 화면의 M.
+- `web/tests/jokbo-notes.html`: 족보 답 화면의 M, 카드 묶음의 차례·보임·점선 자리·초기화.

@@ -81,7 +81,8 @@ try {
   const render = (v: RootView) => root.render(<MemoryRouter><main className="root-learning main-quiz-learning">
     {/* 화면 확인용: 설정 「순서」에 들어갈 묶음을 설정 창 줄 모양 그대로 위에 둔다. */}
     {proto ? <div className="settings-pane" style={{ maxWidth: 420, margin: "0 auto 28px", padding: "4px 20px 12px", border: "1px solid var(--line)", borderRadius: 12 }}>
-      <h2 className="set-heading">복습 퀴즈</h2><SolveBlocks /></div> : null}
+      <h2 className="set-heading">복습 퀴즈</h2><div data-card="review"><SolveBlocks card="review" /></div>
+      <h2 className="set-heading">족보 퀴즈</h2><div data-card="jokbo"><SolveBlocks card="jokbo" /></div></div> : null}
     <RootSolve view={v} scope="memo" disabled={false} advancing={false} onAction={() => {}} onToday={() => {}} onError={m => errors.push(m)}
       mineBase="/api/root-learning/lectures/test/demo" onMemo={(_, text) => { memo = text; render(view("Q1", { answered: true, memo })); }} />
   </main></MemoryRouter>);
@@ -159,9 +160,11 @@ try {
 
     // ── 설정 「순서」의 묶음: 네 줄, 핀은 메모·근거 슬라이드에만.
     render(view("Q3", { answered: true, memo: "메모" })); await frame(); await frame();
-    const rows = () => [...document.querySelectorAll<HTMLElement>(".settings-pane .set-row")].map(row => row.textContent?.trim());
+    const rows = (card = "review") => [...document.querySelectorAll<HTMLElement>(`[data-card="${card}"] .set-row`)].map(row => row.textContent?.trim());
     check(rows().join("|") === "문제|정답·해설|메모|근거 슬라이드", "설정: 문제 · 정답·해설 · 메모 · 근거 슬라이드");
-    check(document.querySelectorAll(".settings-pane .set-pin").length === 2 && $('.set-pin[aria-label="메모 고정"]') && $('.set-pin[aria-label="근거 슬라이드 고정"]'),
+    check(rows("jokbo").join("|") === "문제|정답·해설|메모" && document.querySelectorAll('[data-card="jokbo"] .set-pin').length === 1,
+      "설정: 족보 퀴즈는 문제 · 정답·해설 · 메모, 핀은 메모에만");
+    check(document.querySelectorAll('[data-card="review"] .set-pin').length === 2 && $('.set-pin[aria-label="메모 고정"]') && $('.set-pin[aria-label="근거 슬라이드 고정"]'),
       "보임(핀)은 메모·근거 슬라이드에만 있다");
     const order = () => [[".quiz-stem", "문제"], [".quiz-answer", "정답"], [".mq-memo", "메모"]]
       .map(([sel, name]) => [$(sel), name] as const).concat([[slidesNote(), "슬라이드"] as const])
@@ -174,6 +177,7 @@ try {
     grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true })); await frame(); await frame();
     check(rows().join("|") === "문제|메모|정답·해설|근거 슬라이드" && order() === "문제>메모>정답>슬라이드", "메모를 한 칸 올리면 카드도 바로 따라 바뀐다");
     check(saved["studyez-solve-rank-memo"] === "1" && saved["studyez-solve-rank-answer"] === "2", "차례는 계정에 저장된다");
+    check(rows("jokbo").join("|") === "문제|정답·해설|메모" && (saved["studyez-jokbocard-rank-memo"] ?? "2") === "2", "복습 퀴즈 차례는 족보 퀴즈 차례를 건드리지 않는다");
     saveSolveOrder(["slides", "answer", "question", "memo"]); await frame(); await frame();
     check(order() === "슬라이드>정답>문제>메모" && document.querySelectorAll(".mq-card hr.quiz-line").length === 2, "문제를 가운데 두면 가로줄은 문제 위아래에 선다");
 
