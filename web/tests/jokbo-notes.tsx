@@ -195,6 +195,14 @@ try {
   check(seen.slice().sort().join() === "문제 A1,문제 A3,문제 B2", "the run holds exactly the starred questions across lectures");
   check($(".jokbo-done") && !calls.some(c => c.path.endsWith("/rounds")), "별표 모아풀기 is not counted as a round");
 
+  // 강의 목록에서 체크한 강의의 별표만(2026-12-10-star-mix-checked): `e=`로 넘긴 칸의 별표 문항만 낸다.
+  await open("/study/jokbo-mix?starred=1&e=E2");
+  await until(() => startButton() && !startButton().disabled);
+  check($("h1")?.textContent === "별표 모아풀기 · 1개 강의" && startButton().querySelector(".mq-card-count")?.textContent === "1",
+    "with e= it holds only the starred questions of the checked lectures");
+  startButton().click(); await tick();
+  check($(".jokbo-stem")?.textContent === "문제 B2", "the only question is the checked lecture's starred one");
+
   notes.clear();
   await open("/study/jokbo-mix?starred=1");
   check($(".notice")?.textContent?.includes("별표한 문제가 없습니다"), "with no stars it says so");
