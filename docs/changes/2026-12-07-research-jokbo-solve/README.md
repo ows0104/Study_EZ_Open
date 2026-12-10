@@ -89,3 +89,5 @@ jokbo-solve/1 계약 통과, 빌드 `problems` 없음. 답 없음(서술형·계
 (`lecture.eventId`·`runId`·`date`만 바꾸고 `alsoOf`에 첫 칸 id). 문항 id가 같아 풀이 기록·오답노트는 두 칸이 함께 쓴다.
 표는 `build_source.py`의 `ALSO`: 통계 1·2(12-08), 연구윤리 사례학습 1·2(연구윤리 강의 문서), 통계 3·4(12-09), 통계 5(12-10).
 운영에는 둘째 칸 7개만 `--audience all`로 올렸다(첫 칸 문서는 그대로). 회독(jokbo_round)은 칸마다 따로 센다.
+처음엔 서버가 칸의 기록을 `event_id`(마지막으로 푼 칸)로 읽어 실제로는 함께 보이지 않았다 —
+[2026-12-10-jokbo-shared-sync](../2026-12-10-jokbo-shared-sync/README.md)에서 문항 id로 읽고 회독을 같은 족보 칸 모두에 적게 고쳤다.
