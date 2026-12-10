@@ -118,7 +118,7 @@ from .quiz_publication import QuizPublicationCheck
 
 __all__ = [
     "UserNote", "UserPreferences", "UserShortcuts",
-    "JokboMark", "JokboNote", "JokboRound", "JokboRun",
+    "JokboItemFix", "JokboMark", "JokboNote", "JokboRound", "JokboRun",
     "NoteRead",
     "LectureMemo",
     "BankVersion", "BankStateArchive",
@@ -149,4 +149,4 @@ from .root_learning import RootContent, RootControl, RootImage, RootSession, Roo
 
 from .root_generation import RootGeneration
 
-from .jokbo import JokboMark, JokboNote, JokboRound, JokboRun
+from .jokbo import JokboItemFix, JokboMark, JokboNote, JokboRound, JokboRun

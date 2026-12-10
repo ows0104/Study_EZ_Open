@@ -132,6 +132,8 @@ def _validate_item(item: Any, where: str) -> None:
               and all(m["yearLabel"] in item["years"] for m in merged), where, "years는 대표와 사본의 연도를 모두")
     _need(item.get("variantGroup") is None or isinstance(item["variantGroup"], str), where, "variantGroup")
     _need(item.get("keyConflict") in (None, True, False), where, "keyConflict")
+    # 사이트 교정을 얹은 문항(2026-12-10, `fix.py`). 러너가 올리는 문서에는 없다.
+    _need(item.get("siteFixed") in (None, True), where, "siteFixed")
     if item.get("explanation") is not None:
         validate_explain(item["explanation"], n, f"{where}.explanation")
         if status != "missing":
@@ -139,6 +141,11 @@ def _validate_item(item: Any, where: str) -> None:
                   "답안지 답이 있는 문항에 proposedAnswers — 의문은 answerCheck=doubt·caution으로")
         else:
             _need(item["explanation"]["answerCheck"] == "no-key", where, "답 없는 문항의 answerCheck는 no-key")
+
+
+def validate_item(item: Any, where: str = "$") -> None:
+    """문항 하나. 사이트 교정을 얹은 결과를 다시 볼 때 쓴다(`fix.py`)."""
+    _validate_item(item, where)
 
 
 def validate_lecture(doc: Any) -> None:

@@ -16,6 +16,10 @@ band  오답노트 표시. high 틀림 · mid 좁혀서 · low 헷갈림 · NULL
 
 `jokbo_note`(2026-12-03-jokbo-memo-star): 사람·족보 문항마다 「내 메모」와 별표. 풀이 기록(`jokbo_mark`)과 따로 둔다 —
 Z로 답을 취소해 풀이 줄이 지워져도 메모·별표는 남고, 표가 새것이라 옛 서버 코드가 읽는 표는 그대로다.
+
+`jokbo_item_fix`(2026-12-10-jokbo-site-fix): 관리자가 사이트에서 고친 문항 = 칸·문항마다 한 줄. 족보 문서(R2)는 그대로 두고
+문서를 내려줄 때 얹는다 — 러너가 족보를 다시 올려도 남는다. `patch`는 바꾼 칸만(계약 `studyez_contracts/jokbo/fix.py`),
+`original`은 고칠 때 그 칸들의 원래 값(되짚어 보는 기록).
 """
 
 from datetime import datetime
@@ -79,7 +83,21 @@ class JokboNote(Base):
     __table_args__ = (Index("ix_jokbo_note_user_event", "user_id", "event_id"),)
 
 
+class JokboItemFix(Base):
+    __tablename__ = "jokbo_item_fix"
+
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    item_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    patch: Mapped[dict] = mapped_column(JSON, nullable=False)
+    original: Mapped[dict] = mapped_column(JSON, nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    editor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+
+
 # Supabase 공개 API에서는 못 읽는다. 서버 DB 역할은 RLS를 우회하고 HTTP 경로가 소유자를 확인한다.
-for _table in (JokboMark.__table__, JokboRound.__table__, JokboRun.__table__, JokboNote.__table__):
+for _table in (JokboMark.__table__, JokboRound.__table__, JokboRun.__table__, JokboNote.__table__,
+               JokboItemFix.__table__):
     event.listen(_table, "after_create",
                  DDL(f"ALTER TABLE {_table.name} ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"))

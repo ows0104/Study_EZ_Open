@@ -8,7 +8,7 @@ export type JokboFigure = { file: string; w?: number; h?: number; url?: string }
 export type JokboExplanation = {
   text: string;
   choiceNotes?: string[];
-  caution?: string;
+  caution?: string | null;
   basis: { kind: "notes" | "knowledge"; pages?: number[] };
   answerCheck: "agree" | "doubt" | "no-key";
   proposedAnswers?: number[];
@@ -34,6 +34,8 @@ export type JokboItem = {
   verification: "verified" | "corrected" | "unverifiable" | "pending";
   correctionNote?: string;
   originalAnswers?: number[];
+  /** 관리자가 사이트에서 고친 문항(2026-12-10-jokbo-site-fix). 사유는 correctionNote. */
+  siteFixed?: boolean;
   repeatYears?: string[];
   figures?: JokboFigure[];
   explanation: JokboExplanation | null;

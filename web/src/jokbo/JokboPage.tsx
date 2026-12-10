@@ -9,6 +9,7 @@ import { Icon } from "../shell/icons";
 import { MemoBox, type MemoHandle } from "../bank/MineQuestionDialog";
 import type { JokboBand, JokboDoc, JokboItem, JokboItemNote, JokboMark, JokboResponse } from "../types/jokbo";
 import { JokboBody } from "./JokboBody";
+import { fixPathOf } from "./JokboFix";
 import { noteKeys, StarButton, useItemNotes, type ItemNotes } from "./itemNotes";
 import { ariaKeys, keyToken, matchAction } from "../shortcuts/catalog";
 import { Keys, ShortcutButton } from "../shortcuts/ShortcutDialog";
@@ -532,7 +533,7 @@ export function JokboSolve({ items, initial, onProgress, titleOf, hideableTitle,
               {memoError ? <p className="notice is-error" role="alert">{memoError}</p> : null}
             </> : <>
               <JokboBody part={id as "question" | "answer"} item={item} picked={picked} revealed={shown} verdict={verdict} changed={changed} onPick={pick} eagerImages
-                pickKeys={n => ariaKeys(bindings[`jokbo.pick${n}`])} />
+                pickKeys={n => ariaKeys(bindings[`jokbo.pick${n}`])} fixPath={fixPathOf(notes.memoPath(item.id))} />
               {id === "question" && !shown && need > 1 ? <p className="bank-note jokbo-need">{need}개</p> : null}
             </>}
           </div>

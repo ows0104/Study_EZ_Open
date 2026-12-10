@@ -2,6 +2,9 @@ import type { JokboItem } from "../types/jokbo";
 import type { Verdict } from "./selection";
 import { useFigureFix } from "./figures";
 import { JokboStem } from "./JokboStem";
+import { useState } from "react";
+import { useMe } from "../useMe";
+import { JokboFixForm, useFixedItem } from "./JokboFix";
 
 /**
  * 족보 문항 한 개의 본문 — 공통 지문·문제·그림·선지, 펴면 정답·선지별 해설·해설.
@@ -10,7 +13,7 @@ import { JokboStem } from "./JokboStem";
  * 읽기 쉬움이 먼저다: 폭은 바깥(`jokbo.css`)이 좁히고, 선지는 번호 뒤 글이 한 덩어리로
  * 들여 감기도록 번호와 글을 나눠 둔다.
  */
-export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pickKeys, eagerImages, part }: {
+export function JokboBody({ item: given, picked, revealed, verdict, changed, onPick, pickKeys, eagerImages, part, fixPath }: {
   item: JokboItem;
   picked: number[];
   revealed: boolean;
@@ -26,7 +29,12 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pi
    * 풀이 카드가 두 묶음을 설정한 차례로 세울 때 쓴다(2026-12-09-quiz-memo). 없으면 둘 다 이 순서로.
    */
   part?: "question" | "answer";
+  /** 이 문항의 교정 주소. 주면 관리자에게 답 아래 「문항 수정」이 보인다(2026-12-10-jokbo-site-fix). */
+  fixPath?: string;
 }) {
+  const item = useFixedItem(fixPath, given);
+  const canFix = Boolean(useMe()?.canManage) && Boolean(fixPath);
+  const [fixing, setFixing] = useState(false);
   // 그림 서명 주소가 만료되면 새 주소로(2026-12-01-jokbo-resume). 오답노트처럼 context가 없으면 받은 주소 그대로.
   const fix = useFigureFix();
   const x = item.explanation;
@@ -88,13 +96,19 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pi
           ) : null}
           {x?.caution ? <p className="jokbo-caution">{x.caution}</p> : null}
           {x ? <p className="jokbo-explain">{x.text}</p> : null}
-          {item.correctionNote ? <p className="jokbo-correction">교정: {item.correctionNote}</p> : null}
+          {item.correctionNote ? (
+            <p className="jokbo-correction">교정: {item.correctionNote}
+              {item.originalAnswers ? ` (원래 답안지 답 ${item.originalAnswers.join(", ") || "없음"})` : ""}</p>
+          ) : null}
           {x ? (
             <p className="jokbo-basis">
               {x.basis.kind === "notes" ? `필기${x.basis.pages?.length ? ` p.${x.basis.pages.join(", ")}` : ""}` : "일반 지식"}
               {" · "}{[item, ...(item.mergedFrom ?? [])].map(c => `${c.yearLabel} ${c.number}번`).join(" · ")}
             </p>
           ) : null}
+          {canFix && fixPath ? (fixing
+            ? <JokboFixForm key={item.id} item={item} path={fixPath} onClose={() => setFixing(false)} />
+            : <button type="button" className="is-quiet jokbo-fix-open" onClick={() => setFixing(true)}>문항 수정</button>) : null}
         </div>
       ) : null}
     </>

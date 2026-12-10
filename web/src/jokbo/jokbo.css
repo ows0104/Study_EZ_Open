@@ -141,3 +141,22 @@
 .main-quiz-learning .mq-start-button.is-quiet{background:var(--surface);color:var(--accent-ink,var(--accent));border:1px solid var(--accent-line);box-shadow:none}
 .main-quiz-learning .mq-start-button.is-quiet:hover:not(:disabled){background:var(--hover)}
 @media(max-width:640px){.jokbo-start-actions{width:100%}.jokbo-start-actions .mq-start-button{flex:1 1 auto}}
+
+/* 문항 사이트 교정(관리자, 2026-12-10-jokbo-site-fix) */
+.jokbo-fix-open{align-self:flex-start;font-size:13px}
+.jokbo-fix{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,transparent)}
+.jokbo-fix h2{margin:0;font-size:15px}
+.jokbo-fix small{font-weight:400;color:var(--ink-2);font-size:12.5px}
+.jokbo-fix label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.jokbo-fix textarea,.jokbo-fix input[type="text"],.jokbo-fix select{width:100%;box-sizing:border-box;font:inherit;font-weight:400;font-size:14.5px;line-height:1.6;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface,transparent);color:inherit}
+.jokbo-fix textarea{resize:vertical}
+.jokbo-fix fieldset{display:flex;flex-direction:column;gap:10px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.jokbo-fix legend{font-size:13px;font-weight:600;padding:0 4px}
+.jokbo-fix-choice{display:flex;gap:10px;align-items:flex-start}
+.jokbo-fix-choice>div{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.jokbo-fix .jokbo-fix-key{flex-direction:row;align-items:center;gap:6px;padding-top:8px}
+.jokbo-fix-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.jokbo-fix-row label,.jokbo-fix .jokbo-fix-reset{flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap}
+.jokbo-fix-row select{width:auto}
+.jokbo-fix-hint{font-size:12.5px;color:var(--ink-2)}
+.jokbo-fix-actions{display:flex;justify-content:flex-end;gap:8px}
