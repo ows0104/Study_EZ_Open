@@ -86,7 +86,8 @@ async function open(path: string) {
 const startButton = () => [...document.querySelectorAll<HTMLButtonElement>(".mq-start-button")].find(b => b.textContent?.includes("시작"))!;
 
 try {
-  try { localStorage.clear(); } catch { /* storage may be blocked */ }
+  // `#look`은 설정 고정물에서 바꿔 둔 족보 카드 차례를 그대로 보려는 것이라 저장값을 지우지 않는다.
+  if (location.hash !== "#look") try { localStorage.clear(); } catch { /* storage may be blocked */ }
 
   // ── 강의 하나 족보
   await open("/jokbo/E1");
@@ -120,6 +121,13 @@ try {
   await press("`");
   check(starOn(), "and stars it again");
 
+  // 메모는 M으로도 연다(2026-12-09-quiz-memo). 쓰는 동안 M은 글자다.
+  const mKey = new KeyboardEvent("keydown", { key: "m", code: "KeyM", bubbles: true, cancelable: true });
+  document.body.dispatchEvent(mKey); await tick();
+  check(mKey.defaultPrevented && document.activeElement === $(".mq-memo textarea") && $(".mq-memo.is-editing"), "M opens the memo editor on the answer screen");
+  $(".mq-memo textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await tick();
+  check($(".mq-memo.is-empty button kbd")?.textContent === "M", "Esc closes it; the centered 메모 쓰기 button shows M");
+
   ($(".mq-memo button") as HTMLButtonElement).click(); await tick();
   const area = $<HTMLTextAreaElement>(".mq-memo textarea")!;
   check(document.activeElement === area, "메모 쓰기 opens a focused textarea");
@@ -131,14 +139,36 @@ try {
   check(writes("/star").length === before && count() === "족보 1 / 3" && starOn(), "typing ` or 1 in the memo neither stars nor rates");
   area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
   await until(() => $(".mq-memo-text"));
-  check($(".mq-memo-text")?.textContent === "선지 3이 헷갈림 `1`" && notes.get("A1")?.memo === "선지 3이 헷갈림 `1`", "Ctrl+Enter saves the memo");
+  check($(".mq-memo-text")?.textContent === "선지 3이 헷갈림 1" && notes.get("A1")?.memo === "선지 3이 헷갈림 `1`", "Ctrl+Enter saves the memo");
+
+  // ── 카드 묶음의 차례·보임(설정 「순서」의 족보 퀴즈, 2026-12-09-quiz-memo). 기본은 문제 > 정답·해설 > 메모.
+  if (location.hash !== "#look") {
+    const { saveSolveOrder, showSolveBlock, resetSolveOrder } = await import("../src/bank/solveOrder");
+    const blocks = () => [...document.querySelectorAll(".jokbo-card > .jokbo-block")].map(b => b.className.replace("jokbo-block is-", "")).join(">");
+    const stem = $(".jokbo-stem")!;
+    check(blocks() === "question>answer>memo" && parseFloat(getComputedStyle($(".jokbo-answer")!).borderTopWidth) > 0, "default card order: question > answer > memo, dashed line above the answer");
+    saveSolveOrder(["memo", "answer", "question"], "jokbo"); await tick();
+    check(blocks() === "memo>answer>question" && $(".jokbo-stem") === stem, "the saved order re-arranges the card without re-creating the question");
+    check(getComputedStyle($(".mq-memo")!).marginTop === "0px" && parseFloat(getComputedStyle($(".jokbo-block.is-question")!).borderTopWidth) > 0,
+      "a memo placed first has no top gap; the question below other blocks gets the dashed line");
+    saveSolveOrder(["answer", "question", "memo"], "jokbo"); await tick();
+    check(blocks() === "answer>question>memo" && getComputedStyle($(".jokbo-answer")!).borderTopWidth === "0px", "an answer placed first has no dashed line above it");
+    showSolveBlock("memo", false, "jokbo"); await tick();
+    const hiddenM = new KeyboardEvent("keydown", { key: "m", code: "KeyM", bubbles: true, cancelable: true });
+    document.body.dispatchEvent(hiddenM); await tick();
+    check(blocks() === "answer>question" && !$(".mq-memo") && !$(".mq-memo textarea"), "hiding the memo removes the box and M opens nothing");
+    showSolveBlock("answer", false, "jokbo"); showSolveBlock("question", false, "jokbo"); await tick();
+    check(blocks() === "answer>question", "question and answer cannot be hidden");
+    resetSolveOrder(); await tick();
+    check(blocks() === "question>answer>memo" && $(".mq-memo-text")?.textContent === "선지 3이 헷갈림 1", "reset restores the default order with the memo shown");
+  }
 
   // `#look`: 여기서 멈춘다(별표·메모가 붙은 답 화면을 눈으로 볼 때).
   if (location.hash === "#look") throw new Error("stopped to look (#look)");
   await press("Enter");
   check(count() === "족보 2 / 3" && !starOn() && !$(".mq-memo"), "the next question starts unstarred with no memo box");
   await press("z");
-  check(count() === "족보 1 / 3" && starOn() && $(".mq-memo-text")?.textContent === "선지 3이 헷갈림 `1`", "Z back shows the star and memo again");
+  check(count() === "족보 1 / 3" && starOn() && $(".mq-memo-text")?.textContent === "선지 3이 헷갈림 1", "Z back shows the star and memo again");
 
   // ── 다시 열면 서버 값으로, 시작 화면에 「별표만」
   notes.set("A3", { itemId: "A3", eventId: "E1", memo: "", starred: true });
@@ -148,7 +178,7 @@ try {
   ($(".jokbo-star-start") as HTMLButtonElement).click(); await tick();
   check(count() === "족보 1 / 2" && $(".jokbo-stem")?.textContent === "문제 A1" && starOn(), "별표만 solves only the starred questions");
   await press("2");
-  check($(".mq-memo-text")?.textContent === "선지 3이 헷갈림 `1`", "the saved memo shows after answering again");
+  check($(".mq-memo-text")?.textContent === "선지 3이 헷갈림 1", "the saved memo shows after answering again");
   await press("Enter"); await press("2"); await press("Enter");
   check($(".jokbo-done") && !calls.some(c => c.path.endsWith("/rounds")), "a 별표만 run is not counted as a round");
 

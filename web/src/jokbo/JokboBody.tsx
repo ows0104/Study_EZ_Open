@@ -10,7 +10,7 @@ import { JokboStem } from "./JokboStem";
  * 읽기 쉬움이 먼저다: 폭은 바깥(`jokbo.css`)이 좁히고, 선지는 번호 뒤 글이 한 덩어리로
  * 들여 감기도록 번호와 글을 나눠 둔다.
  */
-export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pickKeys, eagerImages }: {
+export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pickKeys, eagerImages, part }: {
   item: JokboItem;
   picked: number[];
   revealed: boolean;
@@ -21,6 +21,11 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pi
   /** n번 선지를 부르는 단축키의 `aria-keyshortcuts` 값(사용자가 바꾼 키, 2026-12-03). 없으면 번호 그대로. */
   pickKeys?: (n: number) => string | undefined;
   eagerImages?: boolean;
+  /**
+   * 한쪽만 그린다 — question: 지문·문제·그림·선지(펴면 선지별 해설), answer: 판정·정답·해설.
+   * 풀이 카드가 두 묶음을 설정한 차례로 세울 때 쓴다(2026-12-09-quiz-memo). 없으면 둘 다 이 순서로.
+   */
+  part?: "question" | "answer";
 }) {
   // 그림 서명 주소가 만료되면 새 주소로(2026-12-01-jokbo-resume). 오답노트처럼 context가 없으면 받은 주소 그대로.
   const fix = useFigureFix();
@@ -37,6 +42,7 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pi
     : `정답 ${item.answers.join(item.answerMode === "all_of" ? " + " : " 또는 ")}`;
   return (
     <>
+      {part === "answer" ? null : <>
       {item.sharedPrompt ? <p className="jokbo-shared">{item.sharedPrompt}</p> : null}
       <JokboStem text={item.stem} />
       {item.figures?.length ? (
@@ -68,8 +74,9 @@ export function JokboBody({ item, picked, revealed, verdict, changed, onPick, pi
           );
         })}
       </ul>
+      </>}
 
-      {revealed ? (
+      {revealed && part !== "question" ? (
         <div className="jokbo-answer">
           <p className={`jokbo-verdict is-${verdict ?? "none"}`}>
             {word ? <strong>{word}</strong> : null}

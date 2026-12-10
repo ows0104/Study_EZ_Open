@@ -73,6 +73,8 @@ export const ACTIONS: readonly ShortcutAction[] = [
   // 별표(2026-12-08-mq-star): 족보와 같은 키. 별표 문항은 오답노트 퀴즈 탭에 보인다.
   // 별표 기본 키는 `(2026-12-08 사용자 「별표 단축키 일괄적으로 `로」 — 12-03의 Q에서 되돌림). 자판 자리라 한글 입력 중에도 같다.
   { id: 'review.star', context: 'review', phases: BOTH, kind: 'common', label: '별표', keys: ['`', 'Shift+`'] },
+  // 메모(2026-12-09-quiz-memo 사용자 「단축키 m을 배정」): 답을 본 뒤 「메모 쓰기·고치기」를 연다. 쓰는 동안은 글자 M이다.
+  { id: 'review.memo', context: 'review', phases: BACK, kind: 'common', label: '메모 쓰기·고치기', keys: ['M'] },
   { id: 'review.photoPrev', context: 'review', phases: BOTH, kind: 'photos', label: '이전 사진', keys: ['ArrowLeft'] },
   { id: 'review.photoNext', context: 'review', phases: BOTH, kind: 'photos', label: '다음 사진', keys: ['ArrowRight'] },
 
@@ -86,6 +88,7 @@ export const ACTIONS: readonly ShortcutAction[] = [
   { id: 'jokbo.drop', context: 'jokbo', phases: BACK, kind: 'common', label: '오답노트에서 빼고 다음', keys: ['2'] },
   // Shift+`: Shift를 누른 채로도 켜고 끈다(2026-12-03 jokbo-star-q의 Shift+Q를 이음, tests/jokbo-notes).
   { id: 'jokbo.star', context: 'jokbo', phases: BOTH, kind: 'common', label: '별표', keys: ['`', 'Shift+`'] },
+  { id: 'jokbo.memo', context: 'jokbo', phases: BACK, kind: 'common', label: '메모 쓰기·고치기', keys: ['M'] },
   { id: 'jokbo.undo', context: 'jokbo', phases: BOTH, kind: 'common', label: '되돌리기', keys: ['Z', 'Ctrl+Z', 'Meta+Z'] },
 ];
 const BY_ID = new Map(ACTIONS.map(action => [action.id, action]));

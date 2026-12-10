@@ -348,13 +348,42 @@
 .mq-mode button:hover{color:var(--ink)}
 .mq-mode button.is-on{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
 .mq-mode button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-/* 뒷면 「내 메모」(2026-11-15, docs/changes/2026-11-15-root-personal-questions). 나만 보는 글이라 답 아래에 조용히 둔다. */
-.mq-memo{margin:14px 0 0;text-align:left;border-top:1px dashed var(--line);padding-top:10px;font-size:14px}
-.mq-memo-label{margin:0 0 4px;color:var(--ink-3);font-size:12.5px}
-.mq-memo-text{margin:0 0 6px;white-space:pre-wrap;line-height:1.6;color:var(--ink)}
-.mq-memo label{display:grid;gap:6px;color:var(--ink-3);font-size:12.5px}
-.mq-memo textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px}
-.mq-memo-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+/* 뒷면 「내 메모」(2026-11-15 root-personal-questions → 2026-12-09-quiz-memo). 해설 상자(.quiz-explanation)와 같은 틀 —
+   같은 여백·모서리·제목 크기. 내가 쓴 글이라 바탕만 흰색이다. 빈 메모는 상자 없이 가운데 「메모 쓰기」 단추 하나. */
+.mq-memo{width:min(100%,720px);margin:16px auto;padding:18px 22px;border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface);text-align:left;font-size:16px;line-height:1.75;color:var(--ink)}
+.mq-memo.is-empty{display:flex;justify-content:center;padding:0;border:0;background:none}
+.mq-memo.is-editing{border-color:var(--line-strong)}
+.mq-memo-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
+.mq-memo-head h2{margin:0;font-size:14px;font-weight:650;line-height:1.65;color:var(--ink)}
+.mq-memo .mq-memo-edit{min-height:0;height:26px;margin:-2px -8px -2px 0;padding:0 8px;font-size:12.5px;color:var(--ink-3)}
+.mq-memo textarea{display:block;width:100%;box-sizing:border-box;min-height:84px;margin:0;padding:0;border:0;outline:0;background:none;resize:vertical;font:inherit;line-height:1.75;color:var(--ink)}
+.mq-memo-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+@media (max-width:520px){.mq-memo{padding:16px}.mq-memo.is-empty{padding:0}}
+.mq-memo kbd{font:inherit;font-size:11px;font-weight:500;color:var(--ink-3)}
+/* 메모의 마크다운(MemoText.tsx). 제목은 본문보다 조금만 크다 — 카드의 정답 글씨를 넘지 않는다. */
+.mq-md{overflow-wrap:anywhere}
+.mq-md>:first-child{margin-top:0}
+.mq-md>:last-child{margin-bottom:0}
+.mq-md p{margin:0 0 10px}
+.mq-md h3,.mq-md h4,.mq-md h5,.mq-md h6{margin:16px 0 6px;font-weight:650;line-height:1.5;color:var(--ink)}
+.mq-md h3{font-size:18px}
+.mq-md h4{font-size:16.5px}
+.mq-md h5,.mq-md h6{font-size:15px}
+.mq-md ul,.mq-md ol{margin:0 0 10px;padding-left:22px}
+.mq-md li{margin:2px 0}
+.mq-md li>ul,.mq-md li>ol{margin:2px 0}
+.mq-md li.is-task{list-style:none;margin-left:-22px}
+.mq-md li.is-task>input{width:14px;height:14px;margin:0 8px 0 0;vertical-align:-1px}
+.mq-md code{padding:1px 5px;border-radius:4px;background:var(--surface-2);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+.mq-md pre{margin:0 0 10px;padding:12px 14px;border-radius:var(--r-1);background:var(--surface-2);overflow-x:auto;line-height:1.55}
+.mq-md pre code{padding:0;background:none;white-space:pre}
+.mq-md blockquote{margin:0 0 10px;padding:1px 0 1px 14px;border-left:3px solid var(--line-strong);color:var(--ink-2)}
+.mq-md hr{height:1px;margin:14px 0;border:0;background:var(--line)}
+.mq-md a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
+.mq-md-table{margin:0 0 10px;overflow-x:auto}
+.mq-md table{border-collapse:collapse;font-size:.94em;line-height:1.5}
+.mq-md th,.mq-md td{padding:6px 12px;border:1px solid var(--line);text-align:left}
+.mq-md th{background:var(--surface-2);font-weight:650}
 /* 순서 맞추기(2026-11-18 ordering-screen). 단계 버튼은 선지와 같은 모양, 놓은 차례는 오른쪽 작은 꼬리표. */
 .mq-order{margin-top:12px}
 .mq-order .bank-option{display:flex;justify-content:flex-start;align-items:baseline;gap:4px}

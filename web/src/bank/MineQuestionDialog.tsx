@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
+import { ariaKeys } from "../shortcuts/catalog";
+import { Keys } from "../shortcuts/ShortcutDialog";
+import { MemoText } from "./MemoText";
 
 /** Main-Quiz 내 문제(2026-11-15, docs/changes/2026-11-15-root-personal-questions).
  * new: 지금 문항 자리에 빈 새 문제 · copy: 지금 문항을 내게 보이는 그대로 채워 새 문제 · edit: 내 문제 고치기. */
@@ -67,17 +70,31 @@ export function MineQuestionDialog({ base, mode, questionId, onClose, onSaved }:
   </dialog>, document.body);
 }
 
-/** 답을 연 뒤 뒷면의 「내 메모」. 나만 본다. 입력하는 동안 풀이 단축키는 textarea라 동작하지 않는다. */
-export function MemoBox({ value, path, disabled, onEditing, onSaved, onError }: {
+/** 바깥(풀이 화면의 단축키)에서 메모 입력을 연다. */
+export type MemoHandle = { edit: () => void };
+
+/**
+ * 답을 연 뒤 뒷면의 「내 메모」. 나만 본다. 입력하는 동안 풀이 단축키는 textarea라 동작하지 않는다.
+ * 해설 상자와 같은 틀에 마크다운으로 그린다(MemoText.tsx). 빈 메모는 가운데 「메모 쓰기」 단추 하나다
+ * (docs/changes/2026-12-09-quiz-memo). `keys`는 그 화면에서 메모를 여는 단축키(기본 M) — 듣는 것은 풀이 화면이다.
+ */
+export function MemoBox({ value, path, disabled, onEditing, onSaved, onError, keys, handle }: {
   value: string; path: string; disabled: boolean; onEditing: (on: boolean) => void;
   onSaved: (memo: string) => void; onError: (message: string) => void;
+  keys?: readonly string[]; handle?: Ref<MemoHandle>;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(value);
   const [busy, setBusy] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (open) area.current?.focus(); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const node = area.current;
+    node?.focus();
+    node?.setSelectionRange(node.value.length, node.value.length);
+  }, [open]);
   function edit(on: boolean) { setOpen(on); setText(value); onEditing(on); }
+  useImperativeHandle(handle, () => ({ edit() { if (!disabled && !open) edit(true); } }));
   async function save() {
     if (busy) return;
     setBusy(true);
@@ -87,21 +104,26 @@ export function MemoBox({ value, path, disabled, onEditing, onSaved, onError }: 
     } catch (cause) { onError((cause as Error).message); }
     finally { setBusy(false); }
   }
-  if (open) return <div className="mq-memo is-editing">
-    <label>내 메모<textarea ref={area} rows={3} maxLength={2000} disabled={busy} value={text} placeholder="나만 보는 메모. 답을 연 뒤에 보입니다."
-      onChange={e => setText(e.target.value)}
-      onKeyDown={e => {
-        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void save(); }
-        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); edit(false); }
-      }} /></label>
-    <div className="mq-memo-actions">
-      <button type="button" className="is-quiet" disabled={busy} onClick={() => edit(false)}>취소</button>
-      <button type="button" disabled={busy} onClick={() => void save()}>{busy ? "저장하는 중…" : "저장"} <kbd>Ctrl+Enter</kbd></button>
-    </div>
+  if (!open && !value) return <div className="mq-memo is-empty">
+    <button type="button" className="is-quiet" disabled={disabled} aria-keyshortcuts={ariaKeys(keys)} onClick={() => edit(true)}>메모 쓰기 <Keys keys={keys} /></button>
   </div>;
-  return <div className="mq-memo">
-    {value ? <><p className="mq-memo-label">내 메모</p><p className="mq-memo-text">{value}</p>
-      <button type="button" className="is-quiet" disabled={disabled} onClick={() => edit(true)}>메모 고치기</button></>
-      : <button type="button" className="is-quiet" disabled={disabled} onClick={() => edit(true)}>메모 쓰기</button>}
-  </div>;
+  return <section className={`mq-memo${open ? " is-editing" : ""}`}>
+    <header className="mq-memo-head">
+      <h2>내 메모</h2>
+      {open ? null : <button type="button" className="is-quiet mq-memo-edit" disabled={disabled} aria-keyshortcuts={ariaKeys(keys)}
+        onClick={() => edit(true)}>고치기 <Keys keys={keys} /></button>}
+    </header>
+    {open ? <>
+      <textarea ref={area} aria-label="내 메모" rows={Math.min(16, Math.max(3, text.split(/\n/).length + 1))} maxLength={2000} disabled={busy} value={text}
+        onChange={e => setText(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void save(); }
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); edit(false); }
+        }} />
+      <div className="mq-memo-actions">
+        <button type="button" className="is-quiet" disabled={busy} onClick={() => edit(false)}>취소</button>
+        <button type="button" disabled={busy} onClick={() => void save()}>{busy ? "저장하는 중…" : "저장"} <kbd>Ctrl+Enter</kbd></button>
+      </div>
+    </> : <MemoText text={value} className="mq-memo-text" />}
+  </section>;
 }
