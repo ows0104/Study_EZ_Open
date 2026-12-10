@@ -9,6 +9,9 @@
 `audience`가 `admin`이면 관리자에게만 보인다. 해설·교정을 사이트에서 먼저 확인하고 연다.
 문서는 러너가 `runner.jokbo_solve upload`로 올리고, 올릴 때 공용 계약으로 다시 검사한다.
 
+사이트 교정(2026-12-10, `jokbo_item_fix`): 관리자가 문항의 발문·선지·답·해설을 사이트에서 고친다.
+문서(R2)는 그대로 두고 내려줄 때 얹는다(`_with_fixes`) — 러너가 족보를 다시 올려도 교정이 남는다.
+
 오답노트(2026-11-14)는 사람별 기록이라 DB 표 `jokbo_mark`에 둔다. 족보 퀴즈에서 틀리면
 「틀림」 표시가 붙고, 사람이 상·중·하로 바꾸거나 뗀다. 오답노트는 강의를 가리지 않고 한 화면이다.
 
@@ -30,16 +33,16 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app import cohorts
-from app.auth import CurrentUser, require_approved_user, require_runner
+from app.auth import CurrentUser, require_admin, require_approved_user, require_runner
 from app.database import get_db
-from app.models import JokboMark, JokboNote, JokboRound, JokboRun, TimetableEvent
+from app.models import JokboItemFix, JokboMark, JokboNote, JokboRound, JokboRun, TimetableEvent
 from app.models.base import _now
 from app.routes.common import storage_or_503
-from studyez_contracts.jokbo import JokboSolveError, validate_lecture
+from studyez_contracts.jokbo import JokboSolveError, apply_site_fix, site_patch, validate_lecture
 
 router = APIRouter()
 admin_router = APIRouter()
@@ -90,6 +93,33 @@ def _visible(stored: dict[str, Any] | None, user: CurrentUser) -> dict[str, Any]
     if stored is None or (stored.get("audience") != "all" and not user.manages):
         raise HTTPException(status_code=404, detail="이 강의의 족보가 아직 없습니다.")
     return stored
+
+
+def _fix_evidence(row: JokboItemFix) -> str:
+    return f"사이트 교정 {row.updated_at:%Y-%m-%d}"
+
+
+def _with_fixes(db: Session, stored: dict[str, Any]) -> dict[str, Any]:
+    """사이트 교정을 얹은 문서. 받은 것(캐시일 수 있다)은 바꾸지 않는다.
+
+    다시 올린 문서와 안 맞게 된 교정(선지 수가 달라졌다 등)은 얹지 않고 원문을 내준다 — 족보가 안 열리는 것보다 낫다.
+    교정은 같은 족보를 쓰는 칸들의 첫 칸 id(`_group`)에 적는다 — 한 칸에서 고치면 사본 칸에도 보인다.
+    """
+    doc = stored["doc"]
+    rows = {row.item_id: row for row in db.scalars(
+        select(JokboItemFix).where(JokboItemFix.event_id == _group(doc)))}
+    if not rows:
+        return stored
+    items = []
+    for item in doc["items"]:
+        row = rows.get(item["id"])
+        if row is not None:
+            try:
+                item = apply_site_fix(item, row.patch, row.note, _fix_evidence(row))
+            except JokboSolveError:
+                pass
+        items.append(item)
+    return {**stored, "doc": {**doc, "items": items}}
 
 
 def doc_item_ids(doc: dict[str, Any]) -> set[str]:
@@ -195,8 +225,9 @@ def jokbo_summaries(payload: SummariesIn, user: CurrentUser = Depends(require_ap
 
 
 @router.get("/jokbo/events/{event_id}")
-def jokbo_document(event_id: str, user: CurrentUser = Depends(require_approved_user)) -> dict[str, Any]:
-    stored = _visible(_load(event_id), user)
+def jokbo_document(event_id: str, user: CurrentUser = Depends(require_approved_user),
+                   db: Session = Depends(get_db)) -> dict[str, Any]:
+    stored = _with_fixes(db, _visible(_load(event_id), user))
     storage = storage_or_503()
     doc = stored["doc"]
     for item in doc["items"]:
@@ -252,6 +283,94 @@ def put_jokbo(
                            content_type="application/json")
     _cache.pop(event_id, None)
     return summary_of(stored)
+
+
+# ─────────────────────────────────────────────── 사이트 교정(2026-12-10-jokbo-site-fix)
+
+class FixExplainIn(BaseModel):
+    text: str | None = Field(None, max_length=8000)
+    choiceNotes: list[str] | None = Field(None, max_length=20)
+    caution: str | None = Field(None, max_length=4000)
+
+
+class FixIn(BaseModel):
+    """폼의 지금 값 전부. 서버가 원래 문항과 다른 칸만 남겨 저장한다. 안 보낸 칸은 안 바꾼 것이다."""
+    note: str = Field(min_length=1, max_length=500)
+    stem: str | None = Field(None, max_length=20000)
+    sharedPrompt: str | None = Field(None, max_length=20000)
+    choices: list[str] | None = Field(None, max_length=20)
+    answers: list[int] | None = Field(None, max_length=20)
+    answerMode: Literal["one_of", "all_of"] | None = None
+    allCorrect: bool | None = None
+    explanation: FixExplainIn | None = None
+    # 답을 바꾸면 이미 푼 사람의 맞음·틀림이 뒤집힌다. 켜면 이 문항의 풀이 기록(오답노트 표시 포함)을 모두 지운다.
+    resetMarks: bool = False
+
+
+def _base_item(event_id: str, item_id: str) -> tuple[dict[str, Any], str]:
+    """족보 원문의 문항과 교정을 적을 칸 id(같은 족보를 쓰는 칸들의 첫 칸)."""
+    stored = _load(event_id)
+    item = next((it for it in stored["doc"]["items"] if it["id"] == item_id), None) if stored else None
+    if item is None:
+        raise HTTPException(status_code=404, detail="족보 문항을 찾을 수 없습니다.")
+    return item, _group(stored["doc"])
+
+
+@admin_router.put("/jokbo/events/{event_id}/items/{item_id}/fix")
+def put_jokbo_fix(
+    event_id: str,
+    item_id: str,
+    body: FixIn,
+    user: CurrentUser = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """문항 하나의 교정을 저장한다(있으면 바꾼다). 원래 문항과 같은 값만 보내면 422 — 되돌리기는 DELETE다."""
+    base, group = _base_item(event_id, item_id)
+    wanted = body.model_dump(exclude={"note", "resetMarks"}, exclude_none=True)
+    patch = site_patch(base, wanted)
+    if not patch:
+        raise HTTPException(status_code=422, detail="원래 문항에서 바뀐 것이 없습니다.")
+    row = db.get(JokboItemFix, (group, item_id))
+    now = _now()
+    if row is None:
+        row = JokboItemFix(event_id=group, item_id=item_id, created_at=now)
+        db.add(row)
+    row.patch = patch
+    row.original = {k: base.get(k) for k in patch if k != "explanation"} | (
+        {"explanation": {k: (base.get("explanation") or {}).get(k) for k in patch["explanation"]}}
+        if "explanation" in patch else {})
+    row.note = body.note.strip()
+    row.editor_id = user.id
+    row.updated_at = now
+    try:
+        item = apply_site_fix(base, patch, row.note, _fix_evidence(row))
+    except JokboSolveError as cause:
+        db.rollback()
+        raise HTTPException(status_code=422, detail=f"교정한 문항이 계약에 안 맞습니다: {cause}") from cause
+    cleared = 0
+    if body.resetMarks:
+        ids = [item_id, *(m["id"] for m in base.get("mergedFrom") or [])]
+        # 기록은 (사람, 문항 id) 한 줄이고 event_id는 마지막으로 푼 칸이다 — 같은 족보 칸 어디서 풀었든 지운다.
+        cleared = db.execute(delete(JokboMark).where(JokboMark.item_id.in_(ids))).rowcount or 0
+    db.commit()
+    return {"item": item, "clearedMarks": cleared}
+
+
+@admin_router.delete("/jokbo/events/{event_id}/items/{item_id}/fix")
+def delete_jokbo_fix(
+    event_id: str,
+    item_id: str,
+    user: CurrentUser = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """교정을 지우고 족보 원문으로 돌린다. 풀이 기록은 건드리지 않는다."""
+    base, group = _base_item(event_id, item_id)
+    row = db.get(JokboItemFix, (group, item_id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="이 문항에는 사이트 교정이 없습니다.")
+    db.delete(row)
+    db.commit()
+    return {"item": base}
 
 
 # ─────────────────────────────────────────────── 오답노트
@@ -451,7 +570,8 @@ def jokbo_wrong_notes(
     for row in rows:
         if row.event_id not in docs:
             stored = _load_cached(row.event_id)
-            docs[row.event_id] = stored if stored and (stored.get("audience") == "all" or user.manages) else None
+            docs[row.event_id] = (_with_fixes(db, stored)
+                                  if stored and (stored.get("audience") == "all" or user.manages) else None)
         stored = docs[row.event_id]
         item = find_item(stored["doc"], row.item_id) if stored else None
         if item is None:

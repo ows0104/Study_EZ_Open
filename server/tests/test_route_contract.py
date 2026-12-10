@@ -266,6 +266,7 @@ def main() -> None:
     # 2026-11-24: 족보 풀이 Z로 고른 답 취소 — answer가 준 before로 jokbo_mark 한 줄을 돌린다.
     # 2026-12-02: 족보 이어풀기 폰↔웹 — 끝나지 않은 판 읽기·저장·지우기(jokbo_run 표).
     # 2026-12-03: 족보 내 메모·별표(jokbo_note 표) — 읽기, 메모 쓰기, 별표 붙이기·떼기.
+    # 2026-12-10: 족보 문항 사이트 교정(jokbo_item_fix 표) — 관리자가 발문·선지·답·해설을 고치고 되돌린다.
     jokbo_routes = """GET /api/jokbo/events/{event_id}
 GET /api/jokbo/events/{event_id}/summary
 POST /api/jokbo/summaries
@@ -283,7 +284,9 @@ PUT /api/jokbo/run
 DELETE /api/jokbo/run
 PUT /api/admin/jokbo/events/{event_id}
 GET /api/admin/jokbo/figures/{name}
-PUT /api/admin/jokbo/figures/{name}"""
+PUT /api/admin/jokbo/figures/{name}
+PUT /api/admin/jokbo/events/{event_id}/items/{item_id}/fix
+DELETE /api/admin/jokbo/events/{event_id}/items/{item_id}/fix"""
     # 2026-11-23: root-learning questions·questions/{question_id}/detail — 강의 문항 전체 보기(읽기 전용).
     # 2026-11-18: root-learning lectures/{subject}/{run_id}/mix·mix-sessions — 모아풀기 시작 화면 선택지(root_session state.mix).
     # 2026-11-15: root-learning mine·mine-draft·memo — 내 문제(추가·복사 후 수정)와 뒷면 메모(root_event kind='mine'·'memo').

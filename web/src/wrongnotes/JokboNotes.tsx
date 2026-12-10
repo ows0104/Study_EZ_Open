@@ -6,6 +6,7 @@ import { JOKBO_MIX_PATH, JOKBO_STARRED_HREF } from "../bank/mixLinks";
 import { JokboBody } from "../jokbo/JokboBody";
 import { FigureProvider, useFreshFigures } from "../jokbo/figures";
 import { memoPathOf, putStar, StarButton } from "../jokbo/itemNotes";
+import { fixPathOf } from "../jokbo/JokboFix";
 import { postAnswer, putBand, shownBand } from "../jokbo/marks";
 import { grade, needed, type Verdict } from "../jokbo/selection";
 import { keyToken, matchAction } from "../shortcuts/catalog";
@@ -218,7 +219,7 @@ function JokboCard({ entry, index, open, hover, removed, onRemove, onRestore, st
       {removed ? <p className="wn-gone-stem">{item.stem}</p> : <>
         {/* 고르지 않고 「정답 보기」로 연 것은 판정이 없다. */}
         <JokboBody item={item} picked={picked} revealed={revealed} verdict={picked.length ? verdict : null}
-          onPick={revealed ? undefined : pick} />
+          onPick={revealed ? undefined : pick} fixPath={fixPathOf(memoPathOf(entry.lecture.eventId, item.id))} />
         {revealed ? null : (
           <div className="wn-foot">
             {need > 1 ? (
