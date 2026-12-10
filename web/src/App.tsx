@@ -9,6 +9,7 @@ import { Sidebar } from "./shell/Sidebar";
 import { CALENDAR_PATH, TODAY_PATH, readStartScreen, rootTarget } from "./today/startScreen";
 import { StudyNav } from "./StudyNav";
 import { StudyChrome, isMainQuizPath } from "./shell/studyChrome";
+import { useScreenTitle } from "./pageTitle";
 import { FloatingNotes } from "./notes/FloatingNotes";
 import { LinkReceiver } from "./bridge/LinkReceiver";
 import { NoteLecture } from "./notes/noteLecture";
@@ -111,6 +112,9 @@ function Shell() {
       .then((rows) => setUnseenNotice(rows.some((row) => row.id > seenNotice())))
       .catch(() => {});
   }, [approved]);
+
+  // 탭 제목은 보이는 화면(설정이 떠 있으면 그 아래 화면)의 주소를 따른다. 화면이 서기 전(로그인·승인 대기)에는 사이트 이름만.
+  useScreenTitle(approved || location.pathname === "/privacy" ? (view ?? location).pathname : null);
 
   // 개인정보처리방침은 로그인이나 관리자 승인 없이 심사팀과 사용자 모두가
   // 항상 열 수 있어야 한다. Hook 호출 뒤에 갈라야 경로 전환 때 호출 순서도 같다.

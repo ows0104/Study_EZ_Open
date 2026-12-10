@@ -9,6 +9,7 @@ import type { RootListPage, RootListRow, RootQuestionDetail, RootQuestionList } 
 import { AnswerBody, QuestionBody } from './BankQuestion';
 import { PersonalQuestionDialog, type PersonalQuestionResult } from './PersonalQuestionDialog';
 import './catalog.css';
+import { usePageTitle } from '../pageTitle';
 import './question-list.css';
 
 /**
@@ -49,7 +50,7 @@ function QuestionList({subject,runId}:{subject:string;runId:string}) {
       .catch(cause => {if(!controller.signal.aborted)setError((cause as Error).message);});
     return () => controller.abort();
   },[base,revision]);
-  useEffect(() => {document.title = `${list?.title?`${list.title} · `:''}전체 문항 · Study_EZ`;},[list?.title]);
+  usePageTitle(list?.title?`${list.title} · 전체 문항`:null);
   const labels = useMemo(() => new Map(list?.sources.map(s => [s.sourceId,s.label])),[list]);
   const formats = useMemo(() => [...new Set(list?.questions.map(r => r.question.format))],[list]);
   const rows = useMemo(() => {

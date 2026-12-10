@@ -5,6 +5,7 @@ import { bankHref, lectureHref } from "../links";
 import { SlideImage } from "../SlideImage";
 import type { BankCatalog, BankCatalogAnswer, BankCatalogItem } from "../types/bank";
 import { AnswerBody, QuestionBody } from "./BankQuestion";
+import { usePageTitle } from "../pageTitle";
 import "./catalog.css";
 
 const formats: Record<string, string> = { basic: "단답", cloze: "빈칸", list: "나열", ox: "O/X",
@@ -34,9 +35,7 @@ function Catalog({ subject, runId }: { subject: string; runId: string }) {
     }).catch(cause => { if (!controller.signal.aborted) setError((cause as Error).message); });
     return () => controller.abort();
   }, [base, revision]);
-  useEffect(() => {
-    document.title = `${catalog?.title ? `${catalog.title} · ` : ""}전체 문제 · Study_EZ`;
-  }, [catalog?.title]);
+  usePageTitle(catalog?.title ? `${catalog.title} · 전체 문제` : null);
   const { groups, count } = useMemo(() => {
     const found = new Map<number | null, { item: BankCatalogItem; number: number }[]>();
     let count = 0;

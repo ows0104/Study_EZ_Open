@@ -55,12 +55,6 @@ function TodayBody({ onRetry }: { onRetry: () => void }) {
   const [lateClosed, setLateClosed] = useFlagPreference("studyez-today-late-closed");
   const { isRemoved, setRemoved } = useRemovedPlans();
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "오늘 · Study_EZ";
-    return () => { document.title = previous; };
-  }, []);
-
   const entries = useMemo(() => toCalendarEntries(events ?? []), [events]);
   const info = useMemo(() => displayInfo(events ?? []), [events]);
   const exam = nextExam(entries, events ?? [], todayKey);

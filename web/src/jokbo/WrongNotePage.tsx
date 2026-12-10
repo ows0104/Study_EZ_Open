@@ -59,7 +59,6 @@ export function WrongNotePage() {
   // 두 목록을 같이 받는다: 스위치의 수가 처음부터 둘 다 보인다. 한쪽을 못 읽어도 다른 쪽은 그대로 쓴다.
   const jokbo = useLoad<JokboNotesData>(scope ? jokboPath : undefined, NO_JOKBO);
   const quiz = useLoad<RootWrongNotes>(scope ? quizPath : undefined, NO_QUIZ);
-  useEffect(() => { document.title = "오답노트 · Study_EZ"; }, []);
 
   const counts: Record<Source, number | null> = {
     jokbo: jokbo.data ? keptEntries(jokbo.data).length : jokbo.error ? 0 : null,

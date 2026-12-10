@@ -8,6 +8,7 @@ import type { QuizKind } from "../types/quiz";
 import { Missed } from "./Missed";
 import { Quiz } from "./Quiz";
 import { PreQuiz } from "./PreQuiz";
+import { usePageTitle } from "../pageTitle";
 
 /** 갈래마다 다른 것은 이름과 다음에 확인할 자료뿐이다. */
 const LOOK: Record<QuizKind, { title: string; next: string }> = {
@@ -55,9 +56,7 @@ export function QuizPage({ kind }: { kind: QuizKind }) {
 
   useEffect(load, [load]);
 
-  useEffect(() => {
-    if (detail) document.title = `${look.title} · ${detail.title}`;
-  }, [detail, look.title]);
+  usePageTitle(detail ? `${look.title} · ${detail.title}` : null);
   useNoteLecture(detail?.title);
 
   // 놓친 것은 서버가 고른다. 마지막 카드를 찍은 뒤에 다시 불러야 채워져 온다.

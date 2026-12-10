@@ -18,6 +18,7 @@ import { readMix, type MixLecture } from './mixLinks';
 import { TierRange, tierSpan } from './TierRange';
 import './roots.css';
 import './main-quiz.css';
+import { usePageTitle } from '../pageTitle';
 import './root-batch.css';
 
 /**
@@ -200,7 +201,7 @@ function Batch({account,lectures,wrong,starred}:{account:string;lectures:MixLect
   const lane=(key:string|null)=>lanesRef.current.find(l=>l.key===key);
   const choose=()=>setCurrent(nextLane(lanesRef.current,orderRef.current));
 
-  useEffect(()=>{document.title=`${name} · Study_EZ`;},[name]);
+  usePageTitle(name);
 
   /** 시작 화면의 강의별 수(중요도 × 미열람·복습 대상·나중)와 오늘 안 끝난 모아풀기 회차. */
   const survey=useCallback(async()=>{
