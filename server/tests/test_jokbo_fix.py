@@ -155,6 +155,31 @@ def main():
     with SessionLocal() as db:
         assert db.query(JokboItemFix).count() == 0 and db.query(JokboMark).count() == 2
 
+    # 같은 족보를 쓰는 칸(alsoOf): 둘째 칸에서 고쳐도 첫 칸에 보이고, 기록 지우기는 어느 칸에서 풀었든 지운다
+    with SessionLocal() as db:
+        db.add(TimetableEvent(id="ev1b", date=date(2026, 12, 1), start_time="10:00", end_time="10:50",
+                              title="강의 1", category="lecture", course="과목"))
+        db.commit()
+    twin = doc()
+    twin["lecture"].update(eventId="ev1b", alsoOf="ev1")
+    assert client.put("/api/admin/jokbo/events/ev1b?audience=all", json=twin, headers=RUNNER).status_code == 200
+    twin_fix = "/api/admin/jokbo/events/ev1b/items/a/fix"
+    login("s1")
+    assert client.post("/api/jokbo/events/ev1/items/a/answer", json={"result": "correct"}).status_code == 200
+    login("boss", admin=True)
+    r = client.put(twin_fix, json={"note": "답안지 오기", "answers": [2], "resetMarks": True})
+    assert r.status_code == 200 and r.json()["clearedMarks"] == 1, r.text
+    assert item()["answers"] == [2]
+    twin_item = next(it for it in client.get("/api/jokbo/events/ev1b").json()["doc"]["items"] if it["id"] == "a")
+    assert twin_item["answers"] == [2] and twin_item["siteFixed"] is True
+    with SessionLocal() as db:
+        assert [row.event_id for row in db.query(JokboItemFix)] == ["ev1"]
+        assert db.query(JokboMark).filter(JokboMark.item_id == "a").count() == 0
+        assert db.query(JokboMark).filter(JokboMark.item_id == "b").count() == 2
+    assert client.delete(fix).status_code == 200  # 첫 칸에서 되돌려도 같은 교정이다
+    assert client.delete(twin_fix).status_code == 404
+    assert item()["answers"] == [3]
+
     # 로그인 없으면 거절
     app.dependency_overrides.pop(get_current_user, None)
     assert client.put(fix, json={"note": "x", "answers": [2]}).status_code in (401, 403)

@@ -14,6 +14,11 @@
 
 오답노트(2026-11-14)는 사람별 기록이라 DB 표 `jokbo_mark`에 둔다. 족보 퀴즈에서 틀리면
 「틀림」 표시가 붙고, 사람이 상·중·하로 바꾸거나 뗀다. 오답노트는 강의를 가리지 않고 한 화면이다.
+
+같은 족보를 쓰는 칸(2026-12-10-jokbo-shared-sync): 2시간 강의의 둘째 칸·연구윤리 사례학습은 첫 칸 문서를
+그대로 한 벌 더 받는다(문항 id가 같고 `lecture.alsoOf`에 첫 칸 id). 풀이 기록·메모는 (사람, 문항 id) 한 줄이라
+칸 하나에서 풀면 다른 칸에서도 보여야 한다 — 그래서 칸의 기록은 `event_id`가 아니라 그 칸 문서의 문항 id로 읽고,
+칸마다 세는 회독은 같은 족보 칸 모두에 함께 적는다.
 """
 
 from __future__ import annotations
@@ -98,10 +103,11 @@ def _with_fixes(db: Session, stored: dict[str, Any]) -> dict[str, Any]:
     """사이트 교정을 얹은 문서. 받은 것(캐시일 수 있다)은 바꾸지 않는다.
 
     다시 올린 문서와 안 맞게 된 교정(선지 수가 달라졌다 등)은 얹지 않고 원문을 내준다 — 족보가 안 열리는 것보다 낫다.
+    교정은 같은 족보를 쓰는 칸들의 첫 칸 id(`_group`)에 적는다 — 한 칸에서 고치면 사본 칸에도 보인다.
     """
     doc = stored["doc"]
     rows = {row.item_id: row for row in db.scalars(
-        select(JokboItemFix).where(JokboItemFix.event_id == doc["lecture"]["eventId"]))}
+        select(JokboItemFix).where(JokboItemFix.event_id == _group(doc)))}
     if not rows:
         return stored
     items = []
@@ -114,6 +120,54 @@ def _with_fixes(db: Session, stored: dict[str, Any]) -> dict[str, Any]:
                 pass
         items.append(item)
     return {**stored, "doc": {**doc, "items": items}}
+
+
+def doc_item_ids(doc: dict[str, Any]) -> set[str]:
+    """문서의 문항 id와 다른 해 사본으로 합쳐진 옛 id(`find_item`이 찾는 것과 같다)."""
+    ids: set[str] = set()
+    for item in doc["items"]:
+        ids.add(item["id"])
+        ids.update(m["id"] for m in item.get("mergedFrom") or [] if isinstance(m.get("id"), str))
+    return ids
+
+
+def _shown_items(event_id: str, user: CurrentUser) -> set[str] | None:
+    """이 칸의 기록을 읽을 문항 id. 문서를 못 읽으면 None — 그때는 예전처럼 `event_id`로 읽는다."""
+    try:
+        return doc_item_ids(_visible(_load_cached(event_id), user)["doc"])
+    except HTTPException:
+        return None
+
+
+def _of_event(query, model, event_id: str, user: CurrentUser):
+    """한 칸의 기록: 그 칸 문서에 실린 문항이면 어느 칸에서 남긴 것이든(같은 족보를 쓰는 칸끼리 함께 쓴다)."""
+    ids = _shown_items(event_id, user)
+    return query.where(model.event_id == event_id) if ids is None else query.where(model.item_id.in_(ids))
+
+
+def _group(doc: dict[str, Any]) -> str:
+    """같은 족보 문서를 쓰는 칸들의 이름: 첫 칸 id. 둘째 칸 문서는 빌드가 `alsoOf`에 첫 칸을 적는다."""
+    lecture = doc["lecture"]
+    return lecture.get("alsoOf") or lecture["eventId"]
+
+
+def same_jokbo_events(db: Session, event_id: str, stored: dict[str, Any], user: CurrentUser) -> list[str]:
+    """이 칸과 같은 족보 문서를 쓰는 다른 칸. 둘째 칸은 첫 칸과 같은 날이라 그날 칸의 문서만 읽어 본다."""
+    event = db.get(TimetableEvent, event_id)
+    if event is None:
+        return []
+    group = _group(stored["doc"])
+    others = db.scalars(select(TimetableEvent.id).where(TimetableEvent.date == event.date,
+                                                        TimetableEvent.id != event_id)).all()
+    out = []
+    for other in others:
+        try:
+            doc = _visible(_load_cached(other), user)["doc"]
+        except HTTPException:
+            continue
+        if _group(doc) == group:
+            out.append(other)
+    return out
 
 
 def summary_of(stored: dict[str, Any]) -> dict[str, Any]:
@@ -155,13 +209,14 @@ def jokbo_summaries(payload: SummariesIn, user: CurrentUser = Depends(require_ap
     # 「오늘」의 미열람 족보(2026-12-08-today-planner): 같은 교수 문제 중 이 사람이 한 번이라도 푼 수.
     same = {doc["doc"]["lecture"]["eventId"]: {i for s in doc["doc"]["sections"] if s["kind"] == "same" for i in s["itemIds"]}
             for doc in shown}
+    # 어느 칸에서 풀었든 센다 — 같은 족보를 쓰는 칸(2026-12-10-jokbo-shared-sync)은 하나만 풀어도 함께 준다.
     seen: dict[str, int] = {}
-    if same:
-        rows = db.execute(select(JokboMark.event_id, JokboMark.item_id).where(
-            JokboMark.user_id == user.id, JokboMark.event_id.in_(list(same)), JokboMark.answered_at.is_not(None)))
-        for event_id, item_id in rows:
-            if item_id in same.get(event_id, ()):
-                seen[event_id] = seen.get(event_id, 0) + 1
+    wanted = set().union(*same.values()) if same else set()
+    if wanted:
+        answered = set(db.scalars(select(JokboMark.item_id).where(
+            JokboMark.user_id == user.id, JokboMark.item_id.in_(wanted), JokboMark.answered_at.is_not(None))))
+        for event_id, ids in same.items():
+            seen[event_id] = len(ids & answered)
     out = []
     for doc in shown:
         summary = summary_of(doc)
@@ -252,12 +307,13 @@ class FixIn(BaseModel):
     resetMarks: bool = False
 
 
-def _base_item(event_id: str, item_id: str) -> dict[str, Any]:
+def _base_item(event_id: str, item_id: str) -> tuple[dict[str, Any], str]:
+    """족보 원문의 문항과 교정을 적을 칸 id(같은 족보를 쓰는 칸들의 첫 칸)."""
     stored = _load(event_id)
     item = next((it for it in stored["doc"]["items"] if it["id"] == item_id), None) if stored else None
     if item is None:
         raise HTTPException(status_code=404, detail="족보 문항을 찾을 수 없습니다.")
-    return item
+    return item, _group(stored["doc"])
 
 
 @admin_router.put("/jokbo/events/{event_id}/items/{item_id}/fix")
@@ -269,15 +325,15 @@ def put_jokbo_fix(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """문항 하나의 교정을 저장한다(있으면 바꾼다). 원래 문항과 같은 값만 보내면 422 — 되돌리기는 DELETE다."""
-    base = _base_item(event_id, item_id)
+    base, group = _base_item(event_id, item_id)
     wanted = body.model_dump(exclude={"note", "resetMarks"}, exclude_none=True)
     patch = site_patch(base, wanted)
     if not patch:
         raise HTTPException(status_code=422, detail="원래 문항에서 바뀐 것이 없습니다.")
-    row = db.get(JokboItemFix, (event_id, item_id))
+    row = db.get(JokboItemFix, (group, item_id))
     now = _now()
     if row is None:
-        row = JokboItemFix(event_id=event_id, item_id=item_id, created_at=now)
+        row = JokboItemFix(event_id=group, item_id=item_id, created_at=now)
         db.add(row)
     row.patch = patch
     row.original = {k: base.get(k) for k in patch if k != "explanation"} | (
@@ -294,8 +350,8 @@ def put_jokbo_fix(
     cleared = 0
     if body.resetMarks:
         ids = [item_id, *(m["id"] for m in base.get("mergedFrom") or [])]
-        cleared = db.execute(delete(JokboMark).where(
-            JokboMark.event_id == event_id, JokboMark.item_id.in_(ids))).rowcount or 0
+        # 기록은 (사람, 문항 id) 한 줄이고 event_id는 마지막으로 푼 칸이다 — 같은 족보 칸 어디서 풀었든 지운다.
+        cleared = db.execute(delete(JokboMark).where(JokboMark.item_id.in_(ids))).rowcount or 0
     db.commit()
     return {"item": item, "clearedMarks": cleared}
 
@@ -308,12 +364,13 @@ def delete_jokbo_fix(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """교정을 지우고 족보 원문으로 돌린다. 풀이 기록은 건드리지 않는다."""
-    row = db.get(JokboItemFix, (event_id, item_id))
+    base, group = _base_item(event_id, item_id)
+    row = db.get(JokboItemFix, (group, item_id))
     if row is None:
         raise HTTPException(status_code=404, detail="이 문항에는 사이트 교정이 없습니다.")
     db.delete(row)
     db.commit()
-    return {"item": _base_item(event_id, item_id)}
+    return {"item": base}
 
 
 # ─────────────────────────────────────────────── 오답노트
@@ -396,7 +453,7 @@ def jokbo_marks(
 ) -> dict[str, Any]:
     query = select(JokboMark).where(JokboMark.user_id == user.id)
     if event_id:
-        query = query.where(JokboMark.event_id == event_id)
+        query = _of_event(query, JokboMark, event_id, user)
     return {"marks": [mark_json(row) for row in db.scalars(query)]}
 
 
@@ -598,7 +655,7 @@ def jokbo_notes(
     """이 사람의 메모·별표. `eventId`로 한 칸만, `starred=true`로 별표 문항만(별표만 모아풀기가 칸 목록을 여기서 얻는다)."""
     query = select(JokboNote).where(JokboNote.user_id == user.id)
     if event_id:
-        query = query.where(JokboNote.event_id == event_id)
+        query = _of_event(query, JokboNote, event_id, user)
     if starred:
         query = query.where(JokboNote.starred_at.is_not(None)).order_by(JokboNote.starred_at)
     return {"notes": [note_json(row) for row in db.scalars(query)]}
@@ -694,12 +751,19 @@ def add_jokbo_round(
     user: CurrentUser = Depends(require_approved_user),
     db: Session = Depends(get_db),
 ) -> dict[str, int]:
-    """족보 1회독. 진입 화면에서 고른 범위를 끝까지 풀고 마무리 화면에 닿으면 웹이 부른다."""
-    _visible(_load_cached(event_id), user)
+    """족보 1회독. 진입 화면에서 고른 범위를 끝까지 풀고 마무리 화면에 닿으면 웹이 부른다.
+
+    같은 족보를 쓰는 다른 칸(2026-12-10-jokbo-shared-sync)에도 한 번씩 적는다 — 회독은 칸마다 센다."""
+    stored = _visible(_load_cached(event_id), user)
     count = jokbo_round_counts(db, user.id, [event_id]).get(event_id, 0)
     if count >= MAX_ROUNDS:
         raise HTTPException(status_code=409, detail=f"족보 회독은 {MAX_ROUNDS}번까지 기록합니다.")
     db.add(JokboRound(id=uuid.uuid4().hex, user_id=user.id, event_id=event_id))
+    others = same_jokbo_events(db, event_id, stored, user)
+    full = {e for e, n in jokbo_round_counts(db, user.id, others).items() if n >= MAX_ROUNDS}
+    for other in others:
+        if other not in full:
+            db.add(JokboRound(id=uuid.uuid4().hex, user_id=user.id, event_id=other))
     db.commit()
     return {"jokboRounds": count + 1}
 

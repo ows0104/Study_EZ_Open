@@ -142,9 +142,9 @@ def main():
     assert [e["item"]["id"] for e in client.get("/api/jokbo/wrong-notes").json()["items"]] == ["a"]
     assert len(client.get("/api/jokbo/marks?eventId=ev18").json()["marks"]) == 2
     # 족보 회독: 마무리 화면에 닿을 때마다 한 줄. 시간표 칸에 실린다.
-    def rounds_on_timetable():
+    def rounds_on_timetable(event_id="ev18"):
         events = client.get("/api/timetable").json()["events"]
-        return next(e["jokboRounds"] for e in events if e["id"] == "ev18")
+        return next(e["jokboRounds"] for e in events if e["id"] == event_id)
     assert rounds_on_timetable() == 0
     assert client.post("/api/jokbo/events/ev18/rounds").json() == {"jokboRounds": 1}
     assert client.post("/api/jokbo/events/ev18/rounds").json() == {"jokboRounds": 2}
@@ -152,6 +152,39 @@ def main():
     assert client.post("/api/jokbo/events/nope/rounds").status_code == 404
     assert next(e for e in client.get("/api/timetable?include_study=false").json()["events"]
                 if e["id"] == "ev18")["jokboRounds"] == 0
+
+    # ── 같은 족보를 쓰는 칸(2026-12-10-jokbo-shared-sync): 둘째 칸은 첫 칸 문서 사본(alsoOf). 하나만 풀어도 함께.
+    with SessionLocal() as db:
+        for eid, start in (("ev18b", "10:00"), ("ev19", "11:00")):
+            db.add(TimetableEvent(id=eid, date=date(2026, 11, 9), start_time=start, end_time=start[:3] + "50",
+                                  title="감염과 면역 18" if eid == "ev18b" else "감염과 면역 19",
+                                  category="lecture", course="감염과 면역"))
+        db.commit()
+    twin = copy.deepcopy(DOC)
+    twin["lecture"].update(eventId="ev18b", alsoOf="ev18")
+    other = copy.deepcopy(DOC)
+    other["lecture"]["eventId"] = "ev19"
+    for item, new in zip(other["items"], ("c", "d")):
+        item.update(id=new, figures=[])
+    other["sections"][0]["itemIds"], other["sections"][1]["itemIds"] = ["c"], ["d"]
+    for eid, doc in (("ev18b", twin), ("ev19", other)):
+        assert client.put(f"/api/admin/jokbo/events/{eid}?audience=all", json=doc, headers=RUNNER).status_code == 200
+    marks_of = lambda eid: sorted(m["itemId"] for m in client.get(f"/api/jokbo/marks?eventId={eid}").json()["marks"])
+    assert marks_of("ev18b") == ["a", "b"] and marks_of("ev19") == []  # 첫 칸에서 푼 기록이 둘째 칸에도
+    seen = {s["eventId"]: s["sameSeen"] for s in summaries(["ev18", "ev18b", "ev19"]).json()["summaries"]}
+    assert seen == {"ev18": 1, "ev18b": 1, "ev19": 0}, seen
+    assert client.post("/api/jokbo/events/ev18b/items/b/answer", json={"result": "correct"}).status_code == 200
+    assert marks_of("ev18") == ["a", "b"]  # 둘째 칸에서 풀어도 첫 칸에 남는다
+    assert client.put("/api/jokbo/events/ev18b/items/a/star", json={"starred": True}).status_code == 200
+    assert [n["itemId"] for n in client.get("/api/jokbo/notes?eventId=ev18").json()["notes"]] == ["a"]
+    assert client.get("/api/jokbo/notes?eventId=ev19").json()["notes"] == []
+    assert client.put("/api/jokbo/events/ev18b/items/a/star", json={"starred": False}).status_code == 200
+    # 회독: 둘째 칸에서 끝내면 첫 칸에도 하나. 같은 날 다른 족보 칸은 그대로.
+    assert client.post("/api/jokbo/events/ev18b/rounds").json() == {"jokboRounds": 1}
+    assert (rounds_on_timetable("ev18"), rounds_on_timetable("ev18b"), rounds_on_timetable("ev19")) == (3, 1, 0)
+    assert client.post("/api/jokbo/events/ev18/rounds").json() == {"jokboRounds": 4}
+    assert (rounds_on_timetable("ev18"), rounds_on_timetable("ev18b"), rounds_on_timetable("ev19")) == (4, 2, 0)
+
     # 남의 기록은 안 보인다
     login(admin=True)
     assert client.get("/api/jokbo/marks").json()["marks"] == []
