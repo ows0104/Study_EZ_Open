@@ -1,28 +1,46 @@
+import { useState } from 'react';
 import { useMe } from '../useMe';
 import { Icon } from '../shell/icons';
 import { NoteEditor, formatUpdated } from './NoteEditor';
 import { useNoteStore } from './useNoteStore';
+import { MemoCollection, MEMO_COLLECTION_TITLE, useMemoCollection } from './MemoCollection';
 import './notes.css';
 
 /**
  * 자유 노트(`/notes`). 왼쪽 목록, 오른쪽 편집기. 노트는 계정별로 서버(`/api/me/notes`)에 둔다.
  * 목록·저장은 플로팅 노트 창과 같은 `useNoteStore`를 쓴다. 사진은 이 브라우저에만 둔다(`localImages`).
+ * 목록 맨 위의 「메모 모음」은 퀴즈·족보의 「내 메모」를 모은 읽기 전용 글이다(MemoCollection.tsx). 메모가 있을 때만 보인다.
  */
 
 export function NotesPage() {
   const userId = useMe()?.id ?? '';
   const { list, loadError, activeId, active, saveState, busy, flush, update, select, create, remove } = useNoteStore({ userId });
+  const memos = useMemoCollection(userId);
+  const hasMemos = !!memos?.lectures.length;
+  const [memosOpen, setMemosOpen] = useState(false);
+  const showMemos = memosOpen && hasMemos;
 
   return (
     <div className="notes-layout">
       <aside className="notes-list" aria-label="노트 목록">
         <div className="notes-list-head">
           <strong>자유 노트</strong>
-          <button className="icon-button" onClick={() => void create()} disabled={busy} title="새 노트" aria-label="새 노트"><Icon.plus /></button>
+          <button className="icon-button" onClick={() => { setMemosOpen(false); void create(); }} disabled={busy} title="새 노트" aria-label="새 노트"><Icon.plus /></button>
         </div>
+        {hasMemos ? (
+          <div className={`notes-item is-memos${showMemos ? ' is-active' : ''}`}>
+            <button className="notes-item-open" onClick={() => { void flush(); setMemosOpen(true); }}>
+              <span className="notes-item-icon"><Icon.list /></span>
+              <span className="notes-item-text">
+                <b>{MEMO_COLLECTION_TITLE}</b>
+                <small>{formatUpdated(memos!.updatedAt)}</small>
+              </span>
+            </button>
+          </div>
+        ) : null}
         {list?.map((n) => (
-          <div key={n.id} className={`notes-item${n.id === activeId ? ' is-active' : ''}`}>
-            <button className="notes-item-open" onClick={() => void select(n.id)}>
+          <div key={n.id} className={`notes-item${!showMemos && n.id === activeId ? ' is-active' : ''}`}>
+            <button className="notes-item-open" onClick={() => { setMemosOpen(false); void select(n.id); }}>
               <span className="notes-item-icon"><Icon.file /></span>
               <span className="notes-item-text">
                 <b className={n.title ? '' : 'is-empty'}>{n.title || '제목 없음'}</b>
@@ -44,7 +62,9 @@ export function NotesPage() {
             저장 실패 · <button onClick={() => void flush()}>다시 시도</button>
           </p>
         ) : null}
-        {active ? (
+        {showMemos ? (
+          <MemoCollection data={memos!} />
+        ) : active ? (
           <NoteEditor key={active.id} note={active} update={update} userId={userId} />
         ) : list && !list.length ? (
           <div className="notes-empty">

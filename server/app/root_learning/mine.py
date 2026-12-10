@@ -67,6 +67,24 @@ def memos(events, revision):
     return out
 
 
+def memo_entries(events, revision):
+    """지금 메모를 쓴 순서대로: [{question_id, text, at, updated}].
+
+    `at`은 지금 메모를 처음 쓴 때다 — 고쳐 써도 자리는 그대로이고, 지웠다가 다시 쓰면 그때가 새 자리다.
+    `updated`는 마지막으로 고친 때. 자유 노트의 「메모 모음」이 쓴다(docs/changes/2026-12-10-memo-collection).
+    """
+    out = {}
+    for event in _ordered(events, 'memo', revision):
+        p = event['payload']
+        qid = p['question_id']
+        if not p['text']:
+            out.pop(qid, None)
+            continue
+        first = out[qid]['at'] if qid in out else event['at']
+        out[qid] = {'question_id': qid, 'text': p['text'], 'at': first, 'updated': event['at']}
+    return sorted(out.values(), key=lambda m: instant(m['at']))
+
+
 def stars(events, revision, carried=None):
     """별표 붙은 question_id 집합(2026-12-08-mq-star). 이전 판의 것은 링크된 같은 지문에만 잇는다(오답노트 빼기와 같다)."""
     carried = carried or {}
