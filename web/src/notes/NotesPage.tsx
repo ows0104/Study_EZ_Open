@@ -16,7 +16,7 @@ export function NotesPage() {
   const userId = useMe()?.id ?? '';
   const { list, loadError, activeId, active, saveState, busy, flush, update, select, create, remove } = useNoteStore({ userId });
   const memos = useMemoCollection(userId);
-  const hasMemos = !!memos.data?.lectures.length;
+  const hasMemos = !!memos?.lectures.length;
   const [memosOpen, setMemosOpen] = useState(false);
   const showMemos = memosOpen && hasMemos;
 
@@ -33,7 +33,7 @@ export function NotesPage() {
               <span className="notes-item-icon"><Icon.list /></span>
               <span className="notes-item-text">
                 <b>{MEMO_COLLECTION_TITLE}</b>
-                <small>{formatUpdated(memos.data!.updatedAt)}</small>
+                <small>{formatUpdated(memos!.updatedAt)}</small>
               </span>
             </button>
           </div>
@@ -63,7 +63,7 @@ export function NotesPage() {
           </p>
         ) : null}
         {showMemos ? (
-          <MemoCollection data={memos.data!} />
+          <MemoCollection data={memos!} />
         ) : active ? (
           <NoteEditor key={active.id} note={active} update={update} userId={userId} />
         ) : list && !list.length ? (

@@ -23,16 +23,14 @@ const PATH = '/api/me/memo-collection';
 /** 목록의 「메모 모음」 줄과 본문이 같이 쓴다. 메모가 하나도 없으면 lectures가 비어 줄을 그리지 않는다. */
 export function useMemoCollection(userId: string) {
   const [data, setData] = useState<MemoCollectionData | null>(null);
-  const [error, setError] = useState('');
   useEffect(() => {
     if (!userId) return;
     let alive = true;
-    api<MemoCollectionData>(PATH)
-      .then((got) => { if (alive) { setData(got); setError(''); } })
-      .catch((cause) => { if (alive) setError((cause as Error).message); });
+    // 못 읽으면 줄을 그리지 않는다 — 노트 쓰기는 그대로 된다.
+    api<MemoCollectionData>(PATH).then((got) => { if (alive) setData(got); }).catch(() => {});
     return () => { alive = false; };
   }, [userId]);
-  return { data, error };
+  return data;
 }
 
 function Entries({ entries }: { entries: MemoEntry[] }) {

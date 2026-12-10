@@ -1532,6 +1532,57 @@ def wrong_note_list(lecture: list[str] = Query([]), user: CurrentUser = Depends(
     return {'lectures': lectures, 'items': items, 'stars': True}
 
 
+def memo_lectures(db, user):
+    """이 사람이 복습 퀴즈에 남긴 「내 메모」를 강의별로(자유 노트의 「메모 모음」, routes/memo_collection.py).
+
+    지금 공개된 판의 메모만 — 풀이 화면에 보이는 것과 같다(메모는 판별이고 새 판으로 옮기지 않는다).
+    문제 글은 앞면 그대로라 답을 드러내지 않는다. 읽기 전용 계산이고 아무것도 쓰지 않는다.
+    """
+    if policy.configured_policy() is None or not content.globally_enabled():
+        return []
+    keys = sorted({(s, r) for s, r in db.execute(select(RootEvent.subject, RootEvent.run_id).where(
+        RootEvent.user_id == user.id, RootEvent.kind == 'memo').distinct()) if s and r})
+    docs = light.current_rows(db, content.published_for(db, keys, user))
+    out = []
+    for key in keys:
+        row = docs.get(key)
+        if row is None:
+            continue
+        try:
+            events = content.events_for(db, *key, user.id)
+            entries = mine.memo_entries(events, row.revision)
+            if not entries:
+                continue
+            edits = personal_edits(db, row, user.id)
+            questions = {q['question_id']: q for q in row.document['bank_snapshot']['questions']}
+            live, _ = mine.current(events, row.revision)
+            memos = []
+            for entry in entries:
+                qid = entry['question_id']
+                if mine.is_mine(qid):
+                    q = mine.question_of(live[qid]) if qid in live else None    # 지운 내 문제의 메모는 풀이 화면에도 없다
+                else:
+                    q = questions.get(qid)
+                    q = with_personal(q, edits) if q else None
+                if q is None:
+                    continue
+                # 앞면 글 그대로(답 없음). 빈칸 자리표시는 밑줄로.
+                text = re.sub(r'\{\{c\d+\}\}', '____', content.front(q)['question'])
+                memos.append({'id': f'{row.subject}/{row.run_id}/{qid}', 'question': text, 'text': entry['text'],
+                              'at': entry['at'], 'updated': entry['updated']})
+        except Exception:
+            # 한 강의의 계산 실패가 모음 전체를 막지 않는다(오답노트와 같다).
+            log.exception('Main-Quiz 메모 모음 계산 실패 %s/%s', *key)
+            continue
+        if not memos:
+            continue
+        lecture = db.get(Lecture, key)
+        out.append({'subject': row.subject, 'runId': row.run_id, 'title': row.document['title'],
+                    'date': lecture.date.isoformat() if lecture else '',
+                    'eventId': lecture.timetable_event_id if lecture else None, 'memos': memos})
+    return out
+
+
 @router.put(BASE + '/questions/{question_id}/wrong-note')
 def save_wrong_note(subject: str, run_id: str, question_id: str, payload: WrongNote,
                     user: CurrentUser = Depends(require_approved_user), db: Session = Depends(get_db)):

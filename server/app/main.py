@@ -23,6 +23,7 @@ from app.routes import (
     lecture_notes,
     local_storage,
     me,
+    memo_collection,
     notes,
     site_prompts,
     notices,
@@ -104,6 +105,7 @@ app.include_router(me.router, prefix="/api")
 app.include_router(cohort_routes.router, prefix="/api")
 app.include_router(cohort_routes.admin_router, prefix="/api/admin")
 app.include_router(notes.router, prefix="/api")
+app.include_router(memo_collection.router, prefix="/api")
 app.include_router(connections.router, prefix="/api")
 app.include_router(feedback.router, prefix="/api")
 app.include_router(timetable.router, prefix="/api")

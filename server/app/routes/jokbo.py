@@ -487,6 +487,38 @@ def jokbo_notes(
     return {"notes": [note_json(row) for row in db.scalars(query)]}
 
 
+def memo_events(db: Session, user: CurrentUser) -> list[dict[str, Any]]:
+    """이 사람이 족보 문항에 남긴 「내 메모」를 시간표 칸별로(자유 노트의 「메모 모음」, routes/memo_collection.py).
+
+    볼 수 있는 족보의, 지금도 있는 문항의 메모만(오답노트와 같다). 순서는 마지막으로 고친 때 —
+    족보 메모는 처음 쓴 때를 따로 두지 않는다(jokbo_note.updated_at은 별표를 눌러도 바뀐다). 읽기 전용.
+    """
+    rows = list(db.scalars(select(JokboNote).where(JokboNote.user_id == user.id, JokboNote.memo.is_not(None))
+                           .order_by(JokboNote.updated_at, JokboNote.item_id)))
+    docs: dict[str, dict[str, Any] | None] = {}
+    out: dict[str, dict[str, Any]] = {}
+    seen: set[str] = set()
+    for row in rows:
+        if not row.memo:
+            continue
+        if row.event_id not in docs:
+            stored = _load_cached(row.event_id)
+            docs[row.event_id] = stored if stored and (stored.get("audience") == "all" or user.manages) else None
+        stored = docs[row.event_id]
+        item = find_item(stored["doc"], row.item_id) if stored else None
+        if item is None or item["id"] in seen:
+            continue
+        seen.add(item["id"])
+        lecture = stored["doc"]["lecture"]
+        entry = out.setdefault(row.event_id, {
+            "eventId": lecture["eventId"], "title": lecture["title"], "date": lecture.get("date", ""), "memos": []})
+        year = item.get("yearLabel") or item.get("year")
+        where = " ".join(str(part) for part in (year, f"{item['number']}번" if item.get("number") is not None else None) if part)
+        entry["memos"].append({"id": f"{row.event_id}/{item['id']}", "question": " · ".join(part for part in (where, item.get("stem") or "") if part),
+                               "text": row.memo, "at": row.updated_at, "updated": row.updated_at})
+    return list(out.values())
+
+
 @router.put("/jokbo/events/{event_id}/items/{item_id}/memo")
 def jokbo_memo(
     event_id: str,
