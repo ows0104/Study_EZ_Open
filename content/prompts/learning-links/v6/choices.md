@@ -43,6 +43,13 @@
 - 오답은 그 묶음의 정답(correct)과 같은 범주·같은 모양이어야 한다. 묶음마다 괜찮은 오답을 3개쯤 찾는다(억지로 채우지 않는다).
 - 다른 묶음의 정답을 그 묶음의 오답으로 쓰는 것도 좋다(둘을 헷갈리는 학생이 많다).
 
+**대상마다 답하는 list 문항**
+발문이 서로 다른 대상 둘 이상을 각각 묻고 정답 하나가 대상 하나의 답이면(「시판 전 임상시험과 시판후 연구의 목적은 각각?」),
+slots에 그 대상의 이름을 answers 순서대로 쓴다. 예: ["시판 전 임상시험", "시판후 연구"].
+화면은 대상마다 자리를 두고, 학생은 한 선지 목록에서 자리마다 하나씩 고른다. 맞는 것을 골라도 자리가 바뀌면 틀린다.
+- 오답은 다른 list 문항과 같게 쓴다(group은 -1). 어느 대상의 답으로도 틀린 것이어야 한다.
+- 한 대상의 답이 여럿인 문항, 같은 종류의 항목을 나열하는 문항은 slots를 []로 둔다.
+
 # 4. 규칙
 
 - 족보·이 강의·다른 강의·흔히 헷갈리는 짝을 두루 살펴 문항마다 괜찮은 오답을 3개쯤 찾는다. 억지로 채우지 않는다.
@@ -58,10 +65,11 @@
 입력: input.json, material/*.md, material/*.png, exam-items.json, questions.json, targets.json, block.json, groups.json
 출력: $filename 에 아래 모양으로 쓴다. targets.json의 문항마다 한 줄. 마지막 응답은 {"path": "$filename", "sha256": "그 파일의 소문자 SHA256"}만.
 
-{"choices": [{"id": "Q001", "wrong": [{"group": -1, "text": "", "parts": [], "from": "jokbo", "exam": "S2:2025-강은하-1", "why_wrong": ""}], "skip": ""}]}
+{"choices": [{"id": "Q001", "wrong": [{"group": -1, "text": "", "parts": [], "from": "jokbo", "exam": "S2:2025-강은하-1", "why_wrong": ""}], "slots": [], "skip": ""}]}
 
 - exam: from이 jokbo가 아니면 "".
 - parts: 쓰지 않는 형식이면 [].
 - group: 나눠 묻는 문항이면 그 묶음 번호(groups.json의 group), 아니면 -1.
+- slots: 대상마다 답하는 list 문항이면 대상 이름을 answers 순서대로, 아니면 [].
 - groups.json: 나눠 묻는 문항마다 묶음의 group·label·correct(그 묶음의 정답).
 - block.json: 같은 과목의 다른 강의마다 title과 facts(그 강의 문항의 짧은 정답 전부). 비어 있을 수 있다.

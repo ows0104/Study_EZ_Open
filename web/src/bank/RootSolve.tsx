@@ -102,6 +102,8 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   const [mode,setMode]=useQuizMode();
   // 순서형 나열(2026-11-18 ordering-screen)은 선지 대신 순서 맞추기. 객관식 모드는 처음부터, 주관식은 V로 편다.
   const orderItems=task?.question.order_items?.length?task.question.order_items:null;
+  // 순서대로 고르기(2026-12-10 ordered-pick): 자리 이름이 있으면 오답이 섞인 선지에서 자리마다 하나씩 고른다.
+  const orderSlots=orderItems&&task?.question.order_slots?.length?task.question.order_slots:null;
   const mcq=mode==='mcq'&&task&&!orderItems?mcqChoices(task.question,task.answer):null;
   const hiddenChoices=!mcq&&!orderItems&&task?.question.mcq_mode==='recall_first'&&!choices&&!task.answer;
   // 「선지 보기」(2026-11-12): 문항의 options와 별개인 선지. 사용자가 펼 때만 보이고, 편 풀이는 도움받은 풀이로 남는다.
@@ -140,7 +142,7 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
   /** 순서 맞추기: 안 놓은 단계는 끝에 놓고, 놓은 단계는 그것만 뺀다. */
   function place(id:string){
     if(locked||task?.answer)return;
-    setPlaced(now=>now.includes(id)?now.filter(other=>other!==id):[...now,id]);
+    setPlaced(now=>now.includes(id)?now.filter(other=>other!==id):orderSlots&&now.length>=orderSlots.length?now:[...now,id]);
     heading.current?.focus({preventScroll:true});
   }
   function showChoices(){if(save(':choices','shown'))setChoices(true);heading.current?.focus({preventScroll:true});}
@@ -355,7 +357,8 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
             recallChoices={mcq?.choices??recall??undefined} choiceCorrectIds={mcq?mcq.correct:recallSet?.correct} choiceHint={!mcq}
             choiceNotes={task.answer?.mcqWrongNotes} choiceGroups={(mcq??recallSet)?.groups} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}/>
             {orderShown&&orderItems&&<RootOrder key={`order:${task.id}`} items={orderItems} placed={placed} disabled={locked}
-              correct={task.answer?.orderCorrectIds} onToggle={place} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}/>}
+              correct={task.answer?.orderCorrectIds} onToggle={place} pickKeys={n=>ariaKeys(bindings[`review.pick${n}`])}
+              slots={orderSlots??undefined} notes={task.answer?.mcqWrongNotes}/>}
             {/* 예습 퀴즈와 같은 알약 버튼(2026-11-15 사용자). 문항마다 접힌 채로 시작하고 H로도 편다. */}
             {clue&&<div className="quiz-hint mq-clue"><button type="button" className="quiz-hint-toggle" disabled={locked} onClick={toggleClue}
               aria-expanded={clueOpen} aria-keyshortcuts={ariaKeys(bindings['review.clue'])}>
@@ -364,8 +367,8 @@ export function RootSolve({view,title,hideableTitle,scope,disabled,advancing,onA
               <span>{clueOpen?'힌트 접기':'힌트 보기'}</span> <Keys keys={bindings['review.clue']}/>
               <svg className="quiz-hint-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
             </button>{clueOpen&&<p>{clue}</p>}</div>}
-            {recallClosed&&<button className="is-quiet" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.choices'])}>{orderRecall?'순서 맞추기':'선지 보기'} <Keys keys={bindings['review.choices']}/></button>}
-            {recallOpen&&<button className="is-quiet" disabled={locked} onClick={hideChoices} aria-keyshortcuts={ariaKeys([...(bindings['review.choices']??[]),...(bindings['review.undo']??[])])}>{orderRecall?'순서 맞추기 접기':'선지 접기'} <Keys keys={bindings['review.choices']}/></button>}
+            {recallClosed&&<button className="is-quiet" disabled={locked} onClick={showChoices} aria-keyshortcuts={ariaKeys(bindings['review.choices'])}>{orderRecall&&!orderSlots?'순서 맞추기':'선지 보기'} <Keys keys={bindings['review.choices']}/></button>}
+            {recallOpen&&<button className="is-quiet" disabled={locked} onClick={hideChoices} aria-keyshortcuts={ariaKeys([...(bindings['review.choices']??[]),...(bindings['review.undo']??[])])}>{orderRecall&&!orderSlots?'순서 맞추기 접기':'선지 접기'} <Keys keys={bindings['review.choices']}/></button>}
             {hiddenChoices&&<button className="is-quiet" disabled={locked} onClick={showChoices}>선지 보기</button>}
           </>,
           answer:answer&&<AnswerBody question={task.question} answer={answer} reviewInline={false}/>,

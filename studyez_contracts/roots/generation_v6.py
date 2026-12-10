@@ -619,12 +619,27 @@ def mcq_asset(document: dict, choices: dict) -> dict:
     return {'schema': 'root-mcq/2', 'revision': document['revision'], 'questions': rows, 'skipped': skipped}
 
 
-def order_asset(document: dict, questions: list[dict]) -> dict:
-    """v6의 sequence 문항 → 순서 맞추기 자산(`root-order/1`). 답을 바른 순서대로 적었으므로 순열은 0..n-1이다."""
+def order_asset(document: dict, questions: list[dict], choices: dict | None = None, mcq_asset: dict | None = None) -> dict:
+    """v6의 sequence 문항 → 순서 맞추기 자산(`root-order/1`). 답을 바른 순서대로 적었으므로 순열은 0..n-1이다.
+
+    순서대로 고르기(2026-12-10 ordered-pick): 선지 단계가 list 문항에 자리 이름(`slots`)을 썼고 그 문항의 선지가 자산에 실렸으면
+    자리 이름을 실은 칸을 둔다. 선지가 실리지 않은 문항은 섞을 오답이 없으므로 두지 않는다(모두 고르기로 남는다)."""
     from studyez_contracts.roots import order as contract
     bank = {q['question_id']: q for q in document['bank_snapshot']['questions']}
+    attached = (mcq_asset or {}).get('questions') or {}
     rows, rest = {}, {}
     for q in questions:
+        slots = (choices or {}).get(q['id'], {}).get('slots') if q['format'] == 'list' else None
+        if slots:
+            target = bank[q['id']]
+            if q['id'] not in attached:
+                rest[q['id']] = '자리 이름은 있으나 선지가 실리지 않았다'
+            elif contract.slot_errors(target, slots):
+                rest[q['id']] = '; '.join(contract.slot_errors(target, slots))
+            else:
+                rows[q['id']] = contract.entry(target, list(range(len(target['answer_units']))),
+                                               f'{POLICY}: 선지 단계가 대상마다 답하는 문항으로 표시했다', slots)
+            continue
         if q['format'] != 'sequence':
             continue
         target = bank[q['id']]

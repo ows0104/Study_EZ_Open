@@ -3,6 +3,9 @@
 docs/changes/2026-11-18-ordering-screen. asset 종류 `root_order`, 파일명 `<revision>.json`(`quizbank/root_order.py`).
 문항·판·학습 기록은 읽기만 한다. 판이 다르거나 문항 글이 달라졌거나 파일이 깨졌으면 그 문항은 지금처럼(선지로) 보인다.
 붙이는 자리는 `mcq.attach_front`·`attach_answer`다 — 순서형이면 선지 대신 순서 칸을 붙인다.
+
+순서대로 고르기(2026-12-10 ordered-pick): 칸에 자리 이름(`slots`)이 있으면 단계만 섞지 않고 그 판 선지(`root_mcq`)의 오답을 섞어
+자리마다 하나씩 고르게 한다. 그 문항의 선지 칸이 없으면 순서 칸도 붙이지 않는다(지금처럼 보인다).
 """
 import json
 
@@ -49,7 +52,20 @@ def row(db, doc, question):
         if original is None or question.get('answer') != original.get('answer'):
             return None
     found = contract.attachable(stored(db, doc), getattr(doc, 'revision', None), original)
-    return (found, original) if found is not None else None
+    if found is None or contract.slot_names(found) and _pool(db, doc, original) is None:
+        return None
+    return found, original
+
+
+def _pool(db, doc, original):
+    """순서대로 고르기에 섞을 그 판의 선지 칸(`root-mcq/2`, 한 묶음), 없으면 None."""
+    from studyez_contracts.roots import mcq as choices
+
+    from app.root_learning import mcq
+    found = mcq._resolve(db, doc, original)
+    if not found or found[0] != 2 or choices.groups(original):
+        return None
+    return found[1]
 
 
 def attach_front(db, doc, question, front, seed: str) -> bool:
@@ -57,6 +73,12 @@ def attach_front(db, doc, question, front, seed: str) -> bool:
     found = row(db, doc, question)
     if not found:
         return False
+    slots = contract.slot_names(found[0])
+    if slots:
+        from studyez_contracts.roots import mcq as choices
+        front['order_items'] = choices.select(found[1], _pool(db, doc, found[1]), seed)['choices']
+        front['order_slots'] = slots
+        return True
     front['order_items'] = contract.shuffled(found[1], found[0], seed)
     return True
 
@@ -65,5 +87,12 @@ def attach_answer(db, doc, question, answer) -> bool:
     found = row(db, doc, question)
     if not found:
         return False
+    if contract.slot_names(found[0]):
+        from studyez_contracts.roots import mcq as choices
+        qid = found[1]['question_id']
+        answer['orderCorrectIds'] = [choices.choice_id(qid, text) for _, text in choices.answer_choices(found[1])]
+        pool = _pool(db, doc, found[1])
+        answer['mcqWrongNotes'] = {w['id']: {'why': w['why_wrong'], 'source': choices.source_label(w)} for w in pool['wrong']}
+        return True
     answer['orderCorrectIds'] = [c['id'] for c in contract.correct(found[1], found[0])]
     return True

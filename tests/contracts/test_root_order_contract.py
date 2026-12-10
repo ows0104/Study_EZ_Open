@@ -82,3 +82,35 @@ def test_three_unit_shuffle_still_differs_from_answer():
     right = [c['id'] for c in o.correct(q, row)]
     for day in range(50):
         assert [c['id'] for c in o.shuffled(q, row, str(day))] != right
+
+
+# 순서대로 고르기(2026-12-10 ordered-pick)
+def trial():
+    units = ['신약에 대한 risk-benefit 증거 확보', '기존 약제에 대한 추가 증거 확보']
+    return {'question_id': 'Q030', 'format': 'list', 'question': '시판 전 임상시험과 시판후 연구의 연구 목적은 각각 무엇인가?',
+            'answer': '; '.join(units), 'answer_units': units, 'options': [], 'correct_option_ids': [], 'source_refs': []}
+
+
+def test_slots_row_accepts_two_units_and_keeps_unit_order():
+    q, names = trial(), ['시판 전 임상시험', '시판후 연구']
+    assert not o.eligible(q) and o.eligible(q, slots=True)          # 순서 맞추기로는 2개를 받지 않는다
+    row = o.entry(q, [0, 1], '대상마다 답한다', names)
+    assert o.slot_names(row) == names
+    asset = {'schema': o.SCHEMA, 'revision': 'rev-1', 'questions': {'Q030': row}, 'not_ordered': {}}
+    o.validate(asset, document(q))
+    assert o.attachable(asset, 'rev-1', q) == row
+    assert o.row_errors(q, {**row, 'order': [1, 0]})                # 자리는 정답 단위 순서 그대로다
+    with pytest.raises(ValueError):
+        o.entry(q, [0, 1], '근거')                                  # 자리 이름 없이는 2개짜리 순서 칸이 없다
+
+
+@pytest.mark.parametrize('names', [['시판 전'], ['시판 전', '시판 전'], ['시판 전', ' '], ['시판 전', 3], 'ab', ['가' * 25, '나'], []])
+def test_slot_names_must_match_the_units(names):
+    assert o.slot_errors(trial(), names)
+    assert o.row_errors(trial(), {'question_hash': o.authored_hash(trial()), 'order': [0, 1], 'basis': 'b', 'slots': names})
+
+
+def test_plain_order_rows_have_no_slot_names():
+    q = pox()
+    assert o.slot_names(o.entry(q, list(range(7)), '차례')) is None
+    assert o.slot_errors({**q, 'answer_units': ['1단계: 진입', '2단계: 전사']}, ['가', '나'])   # 묶음 문항은 대상이 아니다

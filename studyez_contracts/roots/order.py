@@ -9,6 +9,10 @@ asset 모양:
     {"schema": "root-order/1", "revision": "...", "questions": {qid: {"question_hash", "order", "basis"}},
      "not_ordered": {qid: "이유"}}
 `order`는 정답 단위(`answer_units`) 번호의 순열이다 — 올바른 순서로 늘어놓은 단위 번호.
+
+순서대로 고르기(2026-12-10, docs/changes/2026-12-10-ordered-pick): 문항 칸에 `slots`(자리 이름, 정답 단위마다 하나)가 있으면
+발문이 여러 대상을 각각 묻는 문항이다(「시판 전 임상시험과 시판후 연구의 목적은 각각?」). 순서가 내용인 것은 아니지만 답은 순서쌍이다.
+자리는 정답 단위 순서 그대로이고(`order`는 0..n-1), 서버가 선지 asset의 오답을 섞어 자리마다 하나씩 고르게 한다. 그래서 2개부터 받는다.
 """
 from __future__ import annotations
 
@@ -22,18 +26,21 @@ SCHEMA = 'root-order/1'
 # 2개는 순서를 맞춰도 반반이라 뺀다(spec R1). 많아도 선지 상한과 같게 둔다.
 MIN_UNITS = 3
 MAX_UNITS = mcq.MAX_LIST_UNITS
+# 순서대로 고르기는 오답이 섞여 2개도 반반이 아니다.
+MIN_SLOTS = 2
+SLOT_MAX = 24
 
 
 def units(question: dict) -> list[str]:
     return [u.strip() for u in question.get('answer_units') or [] if isinstance(u, str) and u.strip()]
 
 
-def eligible(question: dict) -> bool:
-    """판정 대상: 자체 선지가 없는 list, 단위 3~12개, 단위 글이 서로 다르고, 「항목: 값」 묶음 문항이 아니다."""
+def eligible(question: dict, *, slots: bool = False) -> bool:
+    """판정 대상: 자체 선지가 없는 list, 단위 3~12개(순서대로 고르기는 2개부터), 단위 글이 서로 다르고, 「항목: 값」 묶음 문항이 아니다."""
     if question.get('format') != 'list' or question.get('options'):
         return False
     found = units(question)
-    if not MIN_UNITS <= len(found) <= MAX_UNITS:
+    if not (MIN_SLOTS if slots else MIN_UNITS) <= len(found) <= MAX_UNITS:
         return False
     keys = [normalized(u) for u in found]
     return all(keys) and len(set(keys)) == len(keys) and not mcq.groups(question)
@@ -44,12 +51,38 @@ def item_id(question_id: str, text: str) -> str:
     return 'o' + hashlib.sha256(f'order\n{question_id}\n{normalized(text)}'.encode()).hexdigest()[:8]
 
 
+def slot_errors(question: dict, slots) -> list[str]:
+    """자리 이름 목록의 결함. 정답 단위마다 하나, 짧고 서로 다른 글이어야 한다."""
+    if not eligible(question, slots=True):
+        return ['순서대로 고르기 대상이 아닌 문항']
+    n = len(units(question))
+    if not isinstance(slots, list) or len(slots) != n or any(not isinstance(s, str) for s in slots):
+        return [f'slots는 자리 이름 {n}개']
+    keys = [normalized(s) for s in slots]
+    if not all(keys) or len(set(keys)) != n or any(len(s.strip()) > SLOT_MAX for s in slots):
+        return [f'자리 이름은 비지 않고 서로 다르며 {SLOT_MAX}자 이하']
+    return []
+
+
+def slot_names(row) -> list[str] | None:
+    """순서대로 고르기 칸이면 자리 이름, 순서 맞추기 칸이면 None."""
+    slots = row.get('slots') if isinstance(row, dict) else None
+    return [s.strip() for s in slots] if isinstance(slots, list) and slots and all(isinstance(s, str) for s in slots) else None
+
+
 def row_errors(question: dict, row) -> list[str]:
     """한 문항 칸을 문항과 대조한다(만들 때·서버가 붙이기 전)."""
-    if not eligible(question):
-        return ['순서 맞추기 대상이 아닌 문항']
     if not isinstance(row, dict):
         return ['순서 칸 형식 오류']
+    picking = 'slots' in row
+    if picking:
+        errors = slot_errors(question, row['slots'])
+        if errors:
+            return errors
+        if row.get('order') != list(range(len(units(question)))):
+            return ['순서대로 고르기의 order는 단위 순서 그대로']
+    elif not eligible(question):
+        return ['순서 맞추기 대상이 아닌 문항']
     if row.get('question_hash') != authored_hash(question):
         return ['문항 지문 불일치']
     order = row.get('order')
@@ -62,8 +95,10 @@ def row_errors(question: dict, row) -> list[str]:
     return []
 
 
-def entry(question: dict, order: list[int], basis: str) -> dict:
+def entry(question: dict, order: list[int], basis: str, slots: list[str] | None = None) -> dict:
     row = {'question_hash': authored_hash(question), 'order': list(order), 'basis': str(basis).strip()}
+    if slots is not None:
+        row['slots'] = [s.strip() if isinstance(s, str) else s for s in slots]
     errors = row_errors(question, row)
     if errors:
         raise ValueError(f"{question.get('question_id')}: {'; '.join(errors)}")
