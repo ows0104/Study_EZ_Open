@@ -21,6 +21,7 @@ import { resetSolveOrder, SOLVE_CARDS, SOLVE_CARD_LABEL } from "../bank/solveOrd
 import { SolveBlocks } from "./SolveBlocks";
 import { settingsState, type SettingsSection } from "./layer";
 import { ShortcutKeyboard } from "./ShortcutKeyboard";
+import { usePageTitle } from "../pageTitle";
 import "./settings.css";
 
 type Tab = "general" | "order" | "shortcuts" | "account";
@@ -98,15 +99,14 @@ export function SettingsPage({ email, onSignOut, hasFrom }: { email: string; onS
     }
   }
 
+  usePageTitle("설정");
   useEffect(() => {
-    const previous = document.title;
-    document.title = "설정 · Study_EZ";
     // 창이 떠 있는 동안 아래 화면은 굴러가지 않는다.
     const root = document.documentElement;
     const overflow = root.style.overflow;
     root.style.overflow = "hidden";
     dialog.current?.focus();
-    return () => { document.title = previous; root.style.overflow = overflow; };
+    return () => { root.style.overflow = overflow; };
   }, []);
   // 풀이 화면의 「단축키」로 다시 열었으면 단축키로.
   useEffect(() => {

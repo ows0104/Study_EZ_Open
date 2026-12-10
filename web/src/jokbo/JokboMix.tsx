@@ -21,6 +21,7 @@ import { canSame, laneItems, mixKey, shuffle, splitKey, spread, tagItems, type M
 import "../bank/main-quiz.css";
 import "../bank/root-batch.css";
 import "../lecture/prequiz.css";
+import { usePageTitle } from "../pageTitle";
 import "./jokbo.css";
 
 /**
@@ -125,7 +126,7 @@ function Mix({ eventIds, only, wrong = false }: {
     .then(docs => docs.flatMap(d => d?.items ?? [])), [eventIds]));
 
   const name = wrong ? "족보 오답 풀기" : only ? "별표 모아풀기" : "족보 모아풀기";
-  useEffect(() => { document.title = `${name} · Study_EZ`; }, [name]);
+  usePageTitle(name);
   const [solving, setSolving] = useState<string | null>(null);
   // 플로팅 노트의 「＋강의명」: 지금 푸는 문항의 강의(강의 하나 족보·복습 퀴즈와 같게).
   useNoteLecture(solving);

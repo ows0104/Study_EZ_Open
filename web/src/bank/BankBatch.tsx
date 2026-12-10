@@ -73,8 +73,6 @@ export function BankBatchPage() {
   const { undo, undoBusy } = useBankUndo("/api/bank/batch", queue?.undoToken, restore, setError, !done && !paused, requestUndo);
 
   useEffect(() => {
-    const previousTitle = document.title;
-    document.title = "강의 목록 · Study_EZ";
     let live = true;
     function load() {
       const current = ++requestVersion.current;
@@ -85,7 +83,7 @@ export function BankBatchPage() {
     const refresh = () => load();
     load();
     window.addEventListener("focus", refresh);
-    return () => { live = false; window.removeEventListener("focus", refresh); document.title = previousTitle; };
+    return () => { live = false; window.removeEventListener("focus", refresh); };
   }, [queue !== null, refreshKey]);
   useEffect(() => {
     try {

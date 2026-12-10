@@ -228,7 +228,6 @@ function Learning({subject,runId,account}:{subject:string;runId:string;account:s
   const mapLabel=mapKind==='question'?'문항 지도':'개념 지도';
   const toConcept=(data:RootMapData)=>data.conceptMap===false?undefined:()=>setMapKind('concept');
   const mapBack=()=>{if(mapEntry.current)leave();else setTab('learn');};
-  useEffect(()=>{document.title='복습 퀴즈 · Study_EZ';},[]);
   useNoteLecture(info?.title);
   async function reload() {
     if(view)await loadSession(view.sessionId);

@@ -74,7 +74,6 @@ function LegacyBankStudyPage() {
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
   }, [load, solving]);
-  useEffect(() => { document.title = "복습 퀴즈 · Study_EZ"; }, []);
   const onFinished = useCallback((summary: BankSession | null) => {
     setFinished(summary);
     setSolving(false);

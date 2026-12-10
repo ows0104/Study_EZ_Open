@@ -57,6 +57,7 @@ Spotter 검색은 `rg --no-ignore <검색어> spotter/scripts spotter/web`로 �
 | 로그인·API 요청 | [web/src/auth.tsx](../web/src/auth.tsx), [web/src/api.ts](../web/src/api.ts), [server/app/auth.py](../server/app/auth.py) |
 | 학번(다른 학년) 격리·운영자·학번 고르기·학번 탭 | [cohorts.py](../server/app/cohorts.py), [학번 경로](../server/app/routes/cohorts.py), [CohortPicker.tsx](../web/src/settings/CohortPicker.tsx), [CohortsTab.tsx](../web/src/admin/CohortsTab.tsx), [여는 순서](cohorts.md), [설계](changes/2026-12-07-cohort-spaces/spec.md) |
 | 스위치(공용 토글)·계정별 값 저장 | [Toggle.tsx](../web/src/Toggle.tsx), [preferences.ts](../web/src/preferences.ts), [서버 `/api/me/preferences`](../server/app/routes/me.py), [설계](changes/2026-12-08-account-switches/spec.md) |
+| 브라우저 탭 제목 | [web/src/pageTitle.ts](../web/src/pageTitle.ts) (화면에서 `document.title`을 직접 쓰지 않는다) |
 | 화면 색·여백 | [web/src/styles](../web/src/styles) |
 | 덱 모아받기 | [web/src/bundle](../web/src/bundle), [bundles.py](../server/app/routes/bundles.py) |
 

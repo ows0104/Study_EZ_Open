@@ -12,6 +12,7 @@ import { Missed } from "./Missed";
 import { MainQuizMastery } from "./LectureMastery";
 import { useMe } from "../useMe";
 import { ProfessorInfo, previewNotesLabel } from "../calendar/ProfessorInfo";
+import { usePageTitle } from "../pageTitle";
 
 /**
  * 강의 상세. 순서가 공부 순서다.
@@ -44,9 +45,7 @@ export function LecturePage() {
 
   // 확장이 준 링크는 앱 셸이 저장한다(bridge/LinkReceiver.tsx). 저장되면 위의 `version`이 바뀌어 다시 읽는다.
 
-  useEffect(() => {
-    if (detail) document.title = `${detail.title} · Study_EZ`;
-  }, [detail]);
+  usePageTitle(detail?.title);
 
   if (error) return <p className="notice is-error">{error}</p>;
   if (!detail) return <p className="notice">불러오는 중…</p>;
