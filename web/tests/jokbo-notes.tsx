@@ -86,7 +86,8 @@ async function open(path: string) {
 const startButton = () => [...document.querySelectorAll<HTMLButtonElement>(".mq-start-button")].find(b => b.textContent?.includes("시작"))!;
 
 try {
-  try { localStorage.clear(); } catch { /* storage may be blocked */ }
+  // `#look`은 설정 고정물에서 바꿔 둔 족보 카드 차례를 그대로 보려는 것이라 저장값을 지우지 않는다.
+  if (location.hash !== "#look") try { localStorage.clear(); } catch { /* storage may be blocked */ }
 
   // ── 강의 하나 족보
   await open("/jokbo/E1");
@@ -141,7 +142,7 @@ try {
   check($(".mq-memo-text")?.textContent === "선지 3이 헷갈림 1" && notes.get("A1")?.memo === "선지 3이 헷갈림 `1`", "Ctrl+Enter saves the memo");
 
   // ── 카드 묶음의 차례·보임(설정 「순서」의 족보 퀴즈, 2026-12-09-quiz-memo). 기본은 문제 > 정답·해설 > 메모.
-  {
+  if (location.hash !== "#look") {
     const { saveSolveOrder, showSolveBlock, resetSolveOrder } = await import("../src/bank/solveOrder");
     const blocks = () => [...document.querySelectorAll(".jokbo-card > .jokbo-block")].map(b => b.className.replace("jokbo-block is-", "")).join(">");
     const stem = $(".jokbo-stem")!;
