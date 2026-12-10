@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ClipboardEvent as ReactClipboardEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ClipboardEvent as ReactClipboardEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode } from 'react';
 import { Icon } from '../shell/icons';
 import type { NoteBlock, NoteBlockType } from '../types/notes';
+import { BLOCKS_MIME, blocksToMarkdown, decodeBlocks, encodeBlocks, pickedRange } from './blockSelect';
 import { depth, escapeHtml, hasChildren, hiddenIndexes, listMarkers, moveSibling, moveTo, parsePaste, shiftIndent, subtreeEnd, MAX_INDENT } from './blockTree';
 import { imageFiles, readImage, saveImage } from './localImages';
 import { NoteTable, emptyTable } from './NoteTable';
 import { sanitizeNoteHtml } from './sanitize';
+import './notes-select.css';
 import { toCssPx } from "../uiScale";
 
 /**
@@ -16,6 +18,8 @@ import { toCssPx } from "../uiScale";
  *
  * 2026-11-13: 사진 블록(`image`)은 이 브라우저에만 둔 사진을 id로 가리킨다(`localImages`).
  * `handle.insertText`는 마지막 커서 위치에 글을 넣는다(플로팅 노트의 「강의명」 버튼).
+ *
+ * 2026-12-10: 글 칸 밖으로 끌면(또는 Esc) 블록 단위로 고른다(`picked`). 고른 블록은 함께 복사·잘라내기·삭제·복제·전환·끌어 옮기기.
  */
 
 type BlockType = NoteBlockType;
@@ -264,7 +268,12 @@ export function NoteEditor({ note, update, userId, handle }: {
   const [colorOpen, setColorOpen] = useState(false);
   const [turnOpen, setTurnOpen] = useState(false);
   const [blockMenu, setBlockMenu] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [drag, setDrag] = useState<{ id: string; over?: string; after?: boolean } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; over?: string; after?: boolean; group?: boolean } | null>(null);
+  /** 블록 단위 선택: anchor(시작)~focus(끝) 블록. 화면 순서로 그 사이와 하위가 골라진다. */
+  const [picked, setPicked] = useState<{ anchor: string; focus: string } | null>(null);
+  /** 마우스를 누른 채 블록을 고르는 중(그동안 글 선택을 막는다). */
+  const [picking, setPicking] = useState(false);
+  const press = useRef<{ id: string; x: number; y: number; fromText: boolean; picking: boolean } | null>(null);
   const [imageError, setImageError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const pickAfter = useRef<string | null>(null);
@@ -402,6 +411,215 @@ export function NoteEditor({ note, update, userId, handle }: {
     });
   };
 
+  /* ───────── 여러 블록 선택 ───────── */
+
+  const range = picked ? pickedRange(blocks, picked.anchor, picked.focus) : null;
+  const inRange = (index: number) => !!range && index >= range[0] && index < range[1];
+  const visibleIds = () => {
+    const hid = hiddenIndexes(blocks);
+    return blocks.filter((_, k) => !hid.has(k)).map((b) => b.id);
+  };
+  /** 화면에서 y 높이에 있는 블록 줄(위·아래로 벗어나면 첫·끝 줄). */
+  const rowAt = (y: number): string | null => {
+    const rowEls = editorRef.current?.querySelectorAll<HTMLElement>('.nb-blocks > [data-block]');
+    if (!rowEls?.length) return null;
+    for (const row of Array.from(rowEls)) if (y < row.getBoundingClientRect().bottom) return row.dataset.block ?? null;
+    return rowEls[rowEls.length - 1].dataset.block ?? null;
+  };
+  /** 블록 선택으로 들어간다: 글 커서·서식 막대를 걷고 키보드는 편집기가 받는다. */
+  const startPick = () => {
+    getSelection()?.removeAllRanges();
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== editorRef.current && editorRef.current?.contains(active)) active.blur();
+    editorRef.current?.focus({ preventScroll: true });
+    setBar(null);
+    setSlash(null);
+  };
+  const enterPick = (anchor: string, focus = anchor) => {
+    startPick();
+    setPicked({ anchor, focus });
+  };
+  const caretable = (b: Block | undefined) => !!b && b.type !== 'divider' && b.type !== 'image';
+  const removePicked = () => {
+    if (!range) return;
+    const [s, e] = range;
+    const keep = [...blocks.slice(0, s), ...blocks.slice(e)];
+    const filler = keep.length ? null : mk('text');
+    const hid = hiddenIndexes(keep);
+    let to: FocusReq | null = filler ? { id: filler.id, at: 0 } : null;
+    for (let j = s - 1; j >= 0 && !to; j--) if (!hid.has(j) && caretable(keep[j])) to = { id: keep[j].id, at: 'end' };
+    for (let j = s; j < keep.length && !to; j++) if (!hid.has(j) && caretable(keep[j])) to = { id: keep[j].id, at: 0 };
+    setBlocks(() => (filler ? [filler] : keep));
+    setPicked(null);
+    focusReq.current = to;
+  };
+  const duplicatePicked = () => {
+    if (!range) return;
+    const [s, e] = range;
+    const copies = blocks.slice(s, e).map((b) => mk(b.type, b.html,
+      { checked: b.checked, image: b.image, indent: b.indent, open: b.open, rows: b.rows?.map((r) => [...r]), header: b.header }));
+    setBlocks((bs) => [...bs.slice(0, e), ...copies, ...bs.slice(e)]);
+    // 고른 범위는 복사본으로: 끝은 가장 얕은 마지막 블록(그 하위가 복사본 끝까지 이어진다).
+    const top = Math.min(...copies.map(depth));
+    const last = [...copies].reverse().find((b) => depth(b) === top) ?? copies[copies.length - 1];
+    setPicked({ anchor: copies[0].id, focus: last.id });
+  };
+  const turnPicked = (type: BlockType) => {
+    if (!range) return;
+    const [s, e] = range;
+    setBlocks((bs) => bs.map((b, k) => (k >= s && k < e && b.type !== 'image' && b.type !== 'table' && b.type !== 'divider'
+      ? { ...b, type, checked: type === 'todo' ? !!b.checked : false, open: true, rev: b.rev + 1 }
+      : b)));
+  };
+  const onPickedKey = (ev: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!picked || !range) return;
+    const mod = ev.ctrlKey || ev.metaKey;
+    const key = ev.key.toLowerCase();
+    const stop = () => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    if (ev.key === 'Escape') {
+      stop();
+      setPicked(null);
+    } else if (ev.key === 'Backspace' || ev.key === 'Delete') {
+      stop();
+      removePicked();
+    } else if (ev.key === 'Enter' && !mod) {
+      stop();
+      const el = els.current.get(picked.focus);
+      setPicked(null);
+      if (el) placeCaret(el, 'end');
+    } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      stop();
+      const ids = visibleIds();
+      const k = ids.indexOf(picked.focus);
+      const next = ids[Math.max(0, Math.min(ids.length - 1, k + (ev.key === 'ArrowUp' ? -1 : 1)))];
+      if (next) setPicked(ev.shiftKey ? { ...picked, focus: next } : { anchor: next, focus: next });
+    } else if (mod && !ev.altKey && key === 'a') {
+      stop();
+      const ids = visibleIds();
+      setPicked({ anchor: ids[0], focus: ids[ids.length - 1] });
+    } else if (mod && !ev.altKey && key === 'd') {
+      stop();
+      duplicatePicked();
+    } else if (mod && !ev.altKey && (key === 'z' || key === 'y')) {
+      stop();
+      setPicked(null);
+      if (key === 'y' || ev.shiftKey) restore(future, past);
+      else restore(past, future);
+    } else if (mod && !ev.altKey && (key === 'c' || key === 'x')) {
+      // 글 선택이 없으면 브라우저가 복사를 건너뛸 수 있어 직접 부른다. 내용은 아래 copy 이벤트가 채운다.
+      stop();
+      if (!document.execCommand('copy')) {
+        void navigator.clipboard?.writeText(blocksToMarkdown(blocks.slice(range[0], range[1]))).catch(() => undefined);
+      }
+      if (key === 'x') removePicked();
+    }
+  };
+
+  /* 고른 블록 복사·잘라내기: 다른 곳에는 md 글, 이 편집기에는 블록 그대로. */
+  useEffect(() => {
+    if (!range) return;
+    const onClip = (ev: ClipboardEvent) => {
+      if (document.activeElement !== editorRef.current || !ev.clipboardData) return;
+      ev.preventDefault();
+      const slice = blocksRef.current.slice(range[0], range[1]);
+      ev.clipboardData.setData('text/plain', blocksToMarkdown(slice));
+      ev.clipboardData.setData(BLOCKS_MIME, encodeBlocks(note.id, slice));
+      // 메뉴의 잘라내기 등 브라우저가 직접 보낸 cut(Ctrl+X는 위에서 copy로 바꿔 부른다).
+      if (ev.type === 'cut') removePicked();
+    };
+    document.addEventListener('copy', onClip);
+    document.addEventListener('cut', onClip);
+    return () => {
+      document.removeEventListener('copy', onClip);
+      document.removeEventListener('cut', onClip);
+    };
+  });
+
+  /* 마우스: 글 칸에서 누른 채 다른 블록으로 넘어가거나, 칸 밖에서 누르고 끌면 블록 선택. */
+  const onBlocksMouseDown = (ev: ReactMouseEvent<HTMLDivElement>) => {
+    if (ev.button !== 0) return;
+    const t = ev.target as HTMLElement;
+    if (t.closest('.nb-pop, .nb-scrim, .nb-bar')) return;
+    const blocksEl = editorRef.current?.querySelector('.nb-blocks');
+    if (!blocksEl?.contains(t)) {
+      // 편집기 양옆 여백: 블록 줄 높이 안에서 누른 것만.
+      const box = blocksEl?.getBoundingClientRect();
+      if (t !== editorRef.current || !box || ev.clientY < box.top || ev.clientY > box.bottom) {
+        setPicked(null);
+        return;
+      }
+    }
+    const id = t.closest<HTMLElement>('[data-block]')?.dataset.block ?? rowAt(ev.clientY);
+    if (!id) return;
+    if (t.closest('button, input, .nb-table-bar')) {
+      // 고른 블록의 손잡이는 선택을 둔 채 끌거나 메뉴를 연다.
+      if (!inRange(blocks.findIndex((b) => b.id === id))) setPicked(null);
+      return;
+    }
+    if (ev.shiftKey) {
+      // Shift+클릭: 고른 범위를 늘리거나, 커서가 있던 블록부터 여기까지 고른다.
+      const host = lastRange.current?.startContainer;
+      const from = picked?.anchor ?? (host && (host.nodeType === Node.TEXT_NODE ? host.parentElement : (host as HTMLElement))
+        ?.closest<HTMLElement>('[data-block]')?.dataset.block);
+      if (from && (picked || from !== id)) {
+        ev.preventDefault();
+        enterPick(from, id);
+        return;
+      }
+    }
+    const fromText = !!t.closest('.nb-text');
+    if (!fromText) ev.preventDefault();
+    if (picked) setPicked(null);
+    press.current = { id, x: ev.clientX, y: ev.clientY, fromText, picking: false };
+  };
+  useEffect(() => {
+    const move = (ev: MouseEvent) => {
+      const p = press.current;
+      if (!p) return;
+      if (!(ev.buttons & 1)) {
+        press.current = null;
+        setPicking(false);
+        return;
+      }
+      const id = rowAt(ev.clientY);
+      if (!id) return;
+      if (!p.picking) {
+        const moved = Math.abs(ev.clientX - p.x) + Math.abs(ev.clientY - p.y) > 4;
+        if (p.fromText ? id === p.id : !moved) return;
+        p.picking = true;
+        setPicking(true);
+        startPick();
+      }
+      getSelection()?.removeAllRanges();
+      setPicked((cur) => (cur && cur.anchor === p.id && cur.focus === id ? cur : { anchor: p.id, focus: id }));
+    };
+    const up = () => {
+      if (!press.current) return;
+      press.current = null;
+      setPicking(false);
+    };
+    const down = (ev: MouseEvent) => {
+      const t = ev.target as HTMLElement | null;
+      if (!t || t.closest('.nb-pop, .nb-scrim')) return;
+      // 편집기 안은 onBlocksMouseDown이 정한다(블록 밖 제목·태그를 누르면 거기서 지운다).
+      if (editorRef.current?.querySelector('.nb-blocks')?.contains(t) || t === editorRef.current) return;
+      setPicked(null);
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+    document.addEventListener('mousedown', down, true);
+    return () => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      document.removeEventListener('mousedown', down, true);
+    };
+    // rowAt·startPick은 ref와 setState만 쓴다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /* 사진: 고른 블록 다음에 넣는다. 고른 블록이 빈 글 칸이면 그 앞에 넣어 이어 쓸 칸을 남긴다. */
   const addImages = async (afterId: string | null, files: File[]) => {
     setImageError('');
@@ -435,12 +653,35 @@ export function NoteEditor({ note, update, userId, handle }: {
     }
     ev.preventDefault();
     const text = ev.clipboardData.getData('text/plain');
+    const packed = block.type === 'code' ? '' : ev.clipboardData.getData(BLOCKS_MIME);
+    if (packed) {
+      const list = decodeBlocks(packed, note.id, depth(block));
+      // 행마다 따로 든 옛 표 줄을 골라 다시 붙이면 표로 묶는다: 글로 읽어야 표가 생기면 글을 따른다.
+      const parsed = text ? parsePaste(text) : null;
+      const textTable = parsed?.kind === 'table' || !!parsed?.lines.some((l) => l.type === 'table');
+      if (list && !(textTable && !list.some((b) => b.type === 'table'))) {
+        pasteBlocks(block, ev.currentTarget, list);
+        return;
+      }
+    }
     if (!text) return;
     if (block.type === 'code' || !/\n/.test(text.replace(/\r?\n$/, ''))) {
       document.execCommand('insertText', false, block.type === 'code' ? text : text.replace(/\r?\n$/, ''));
       return;
     }
     pasteLines(block, ev.currentTarget, text);
+  };
+
+  /** 이 편집기에서 복사한 블록 붙여넣기: 빈 글 칸이면 그 자리에, 아니면 이 블록(하위 포함) 다음에. */
+  const pasteBlocks = (block: Block, el: HTMLDivElement, list: Omit<NoteBlock, 'id'>[]) => {
+    const i = blocks.findIndex((b) => b.id === block.id);
+    if (i < 0) return;
+    const made = list.map((b) => mk(b.type, b.html, b));
+    const replace = block.type === 'text' && plain(el) === '' && !el.querySelector('img') && !hasChildren(blocks, i);
+    const at = replace ? i : subtreeEnd(blocks, i);
+    setBlocks((bs) => [...bs.slice(0, at), ...made, ...bs.slice(replace ? at + 1 : at)]);
+    const last = [...made].reverse().find(caretable);
+    if (last) focusReq.current = { id: last.id, at: 'end' };
   };
 
   /** 여러 줄 붙여넣기: 첫 줄은 커서 자리, 나머지는 줄마다 블록. 커서 뒤 글은 마지막 블록 끝으로. */
@@ -465,6 +706,7 @@ export function NoteEditor({ note, update, userId, handle }: {
     const made: Block[] = parsed.kind === 'table'
       ? [mk('table', '', { rows: parsed.rows, header: true, indent: block.indent })]
       : parsed.lines.map((l) => {
+        if (l.type === 'table') return mk('table', '', { rows: l.rows, header: true, indent: lift(l.indent) || undefined });
         const type = listType && l.type === 'text' && l.html !== '' ? listType : l.type;
         return mk(type, l.html, { checked: type === 'todo' ? !!l.checked : undefined, indent: lift(l.indent) || undefined });
       });
@@ -841,8 +1083,10 @@ export function NoteEditor({ note, update, userId, handle }: {
       setDrag(null);
       return;
     }
-    const i = blocks.findIndex((b) => b.id === drag.id);
-    const next = i < 0 ? null : moveTo(blocks, i, drag.over, !!drag.after);
+    // 고른 블록을 끌면 고른 것 전부를 함께 옮긴다.
+    const group = drag.group && range ? range : null;
+    const i = group ? group[0] : blocks.findIndex((b) => b.id === drag.id);
+    const next = i < 0 ? null : moveTo(blocks, i, drag.over, !!drag.after, group?.[1]);
     if (next) setBlocks(() => next);
     setDrag(null);
   };
@@ -934,14 +1178,15 @@ export function NoteEditor({ note, update, userId, handle }: {
       default:
         body = editable('', "'/'를 입력해 블록 고르기");
     }
-    const dropCls = drag?.over === block.id && drag.id !== block.id ? (drag.after ? ' is-drop-after' : ' is-drop-before') : '';
+    const pickedRow = inRange(index);
+    const dropCls = drag?.over === block.id && drag.id !== block.id && !(drag.group && pickedRow) ? (drag.after ? ' is-drop-after' : ' is-drop-before') : '';
     const indent = depth(block);
     return (
       <div
         key={block.id}
         data-block={block.id}
         style={indent ? ({ '--nb-indent': indent } as CSSProperties) : undefined}
-        className={`nb-row is-${block.type}${dropCls}${drag?.id === block.id ? ' is-dragging' : ''}`}
+        className={`nb-row is-${block.type}${dropCls}${drag?.id === block.id || (drag?.group && pickedRow) ? ' is-dragging' : ''}${pickedRow ? ' is-picked' : ''}`}
         onDragOver={(ev) => {
           if (dropsFiles(ev)) {
             ev.preventDefault();
@@ -983,7 +1228,7 @@ export function NoteEditor({ note, update, userId, handle }: {
             onDragStart={(ev) => {
               ev.dataTransfer.effectAllowed = 'move';
               ev.dataTransfer.setData('text/plain', block.id);
-              setDrag({ id: block.id });
+              setDrag({ id: block.id, group: pickedRow && !!range && range[1] - range[0] > 1 });
             }}
             onDragEnd={() => setDrag(null)}
             onClick={(ev) => {
@@ -1001,22 +1246,50 @@ export function NoteEditor({ note, update, userId, handle }: {
 
   const slashList = slash ? filterTypes(slash.query) : [];
   const menuBlock = blockMenu ? blocks.find((b) => b.id === blockMenu.id) : null;
+  /** 고른 블록 여럿 중 하나의 손잡이로 연 메뉴는 고른 것 전부에 적용한다. */
+  const menuMany = !!menuBlock && !!range && range[1] - range[0] > 1 && inRange(blocks.indexOf(menuBlock));
   const barBlock = bar ? blocks.find((b) => b.id === bar.blockId) : null;
 
   return (
     <div
-      className="nb-editor"
+      className={`nb-editor${picking ? ' is-picking' : ''}`}
       ref={editorRef}
+      tabIndex={-1}
+      onMouseDown={onBlocksMouseDown}
       onKeyDownCapture={(ev) => {
         // 블록 단축키: 본문(블록) 안에서만. 제목·태그 입력은 브라우저 기본.
         const native = ev.nativeEvent;
         if (native.isComposing || native.keyCode === 229) return;
+        if (ev.target === editorRef.current) {
+          onPickedKey(ev);
+          return;
+        }
         const row = (ev.target as HTMLElement).closest?.<HTMLElement>('[data-block]');
         if (!row || !editorRef.current?.contains(row)) return;
         const mod = ev.ctrlKey || ev.metaKey;
+        if (ev.key === 'Escape' && !mod && !slash && row.dataset.block) {
+          // Esc: 이 블록을 고른다(Shift+↑↓로 늘리기).
+          ev.preventDefault();
+          ev.stopPropagation();
+          enterPick(row.dataset.block);
+          return;
+        }
         if (!mod || ev.altKey) return;
         const key = ev.key.toLowerCase();
         const block = blocks.find((b) => b.id === row.dataset.block);
+        if (key === 'a' && block && block.type !== 'table') {
+          // 이미 이 칸 글을 다 골랐으면(빈 칸 포함) 한 번 더 Ctrl+A는 모든 블록.
+          const el = els.current.get(block.id);
+          const sel = getSelection();
+          const whole = el ? plain(el) : '';
+          if (el && sel && (whole === '' || sel.toString().replace(/​/g, '').length >= whole.length)) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const ids = visibleIds();
+            enterPick(ids[0], ids[ids.length - 1]);
+          }
+          return;
+        }
         if (key === 'z' || key === 'y') {
           ev.preventDefault();
           ev.stopPropagation();
@@ -1179,16 +1452,22 @@ export function NoteEditor({ note, update, userId, handle }: {
           <div className="nb-scrim" onClick={() => setBlockMenu(null)} />
           <div className="nb-pop nb-block-menu" style={{ left: blockMenu.x, top: blockMenu.y }}>
             <button className="nb-pop-item" onClick={() => {
-              removeBlock(menuBlock);
+              if (menuMany) removePicked();
+              else removeBlock(menuBlock);
               setBlockMenu(null);
-            }}><span className="nb-glyph"><Icon.x /></span><span className="nb-pop-text"><b>삭제</b></span></button>
+            }}><span className="nb-glyph"><Icon.x /></span><span className="nb-pop-text"><b>삭제</b></span>{menuMany ? <kbd>Del</kbd> : null}</button>
             <button className="nb-pop-item" onClick={() => {
-              duplicate(menuBlock);
+              if (menuMany) duplicatePicked();
+              else duplicate(menuBlock);
               setBlockMenu(null);
             }}><span className="nb-glyph"><Icon.layers /></span><span className="nb-pop-text"><b>복제</b></span><kbd>Ctrl D</kbd></button>
-            {menuBlock.type === 'image' || menuBlock.type === 'table' ? null : <div className="nb-pop-title">전환</div>}
-            {(menuBlock.type === 'image' || menuBlock.type === 'table' ? [] : TURN_TYPES).map((t) => (
-              <button key={t.type} className="nb-pop-item" aria-selected={t.type === menuBlock.type} onClick={() => { convert(menuBlock, t.type); setBlockMenu(null); }}>
+            {!menuMany && (menuBlock.type === 'image' || menuBlock.type === 'table') ? null : <div className="nb-pop-title">전환</div>}
+            {(menuMany ? TURN_TYPES.filter((t) => t.type !== 'divider') : menuBlock.type === 'image' || menuBlock.type === 'table' ? [] : TURN_TYPES).map((t) => (
+              <button key={t.type} className="nb-pop-item" aria-selected={t.type === menuBlock.type} onClick={() => {
+                if (menuMany) turnPicked(t.type);
+                else convert(menuBlock, t.type);
+                setBlockMenu(null);
+              }}>
                 <span className="nb-glyph">{t.glyph}</span>
                 <span className="nb-pop-text"><b>{t.label}</b></span>
               </button>

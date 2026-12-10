@@ -100,9 +100,12 @@ export function moveSibling<T extends Tree>(blocks: T[], i: number, dir: -1 | 1)
   return [...blocks.slice(0, i), ...blocks.slice(end, end2), ...blocks.slice(i, end), ...blocks.slice(end2)];
 }
 
-/** 끌어 놓기: i번 블록(하위 포함)을 target 앞/뒤로, 놓는 자리 블록과 같은 단계로 옮긴다. */
-export function moveTo<T extends Tree & { id: string }>(blocks: T[], i: number, targetId: string, after: boolean): T[] | null {
-  const end = subtreeEnd(blocks, i);
+/**
+ * 끌어 놓기: i번 블록(하위 포함)을 target 앞/뒤로, 놓는 자리 블록과 같은 단계로 옮긴다.
+ * `until`을 주면 i부터 until(배타)까지 여러 블록을 함께 옮긴다(2026-12-10 여러 블록 선택).
+ */
+export function moveTo<T extends Tree & { id: string }>(blocks: T[], i: number, targetId: string, after: boolean, until?: number): T[] | null {
+  const end = Math.max(until ?? 0, subtreeEnd(blocks, i));
   const moving = blocks.slice(i, end);
   if (moving.some((b) => b.id === targetId)) return null;
   const rest = [...blocks.slice(0, i), ...blocks.slice(end)];
@@ -116,7 +119,7 @@ export function moveTo<T extends Tree & { id: string }>(blocks: T[], i: number, 
 
 /* ───────── 붙여넣기 해석 ───────── */
 
-export type PastedLine = { type: NoteBlockType; html: string; indent: number; checked?: boolean };
+export type PastedLine = { type: NoteBlockType; html: string; indent: number; checked?: boolean; rows?: string[][] };
 export type Pasted = { kind: 'lines'; lines: PastedLine[] } | { kind: 'table'; rows: string[][] };
 
 export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -155,16 +158,38 @@ const clampTable = (rows: string[][]) => {
   return cut.map((r) => [...r, ...Array(cols - r.length).fill('')]);
 };
 
+/* md 표: 머리 줄 다음에 |---|---| 줄. 줄 앞뒤 |는 없어도 된다(GFM). 칸 안의 \|는 글자 |다. */
+const MD_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const hasPipe = (l: string) => /(^|[^\\])\|/.test(l);
+const isMdSep = (l: string) => MD_SEP.test(l) && hasPipe(l);
+const mdCells = (l: string) => l.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1')
+  .split(/(?<!\\)\|/).map((c) => inlineMd(c.trim().replace(/\\\|/g, '|')));
+
+/**
+ * lines[at]에서 md 표가 시작하면 표 칸과 끝(배타) 줄 번호. |가 없는 줄에서 표가 끝난다.
+ * 행 사이 빈 줄은 건너뛴다(다음 줄이 새 표의 머리 줄이면 거기서 끝).
+ */
+function mdTableAt(lines: string[], at: number): { rows: string[][]; end: number } | null {
+  const sepAt = (i: number) => isMdSep(lines[i] ?? '');
+  if (!hasPipe(lines[at] ?? '') || sepAt(at) || !sepAt(at + 1)) return null;
+  const body: string[] = [];
+  let end = at + 2;
+  for (let i = end; i < lines.length; i++) {
+    if (lines[i].trim() === '') continue;
+    if (!hasPipe(lines[i]) || sepAt(i) || sepAt(i + 1)) break;
+    body.push(lines[i]);
+    end = i + 1;
+  }
+  return { rows: clampTable([lines[at], ...body].map(mdCells)), end };
+}
+
 /** 표처럼 보이는 글(엑셀·시트 TSV, md 표)이면 칸을 돌려준다. */
 export function parseTable(text: string): string[][] | null {
   const lines = text.replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim() !== '');
   if (lines.length < 2) return null;
-  // md 표: | a | b | 다음 줄 |---|---|
-  const isRow = (l: string) => /^\s*\|.*\|\s*$/.test(l);
-  if (lines.every(isRow) && /^\s*\|?\s*:?-{2,}/.test(lines[1])) {
-    const cells = (l: string) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => inlineMd(c.trim()));
-    return clampTable([lines[0], ...lines.slice(2)].map(cells));
-  }
+  // md 표 하나뿐인 글(행 사이 빈 줄은 무시).
+  const md = mdTableAt(lines, 0);
+  if (md && md.end === lines.length) return md.rows;
   // TSV: 줄마다 칸 수가 같고, 줄머리 들여쓰기 탭만 있는 글은 아니다.
   const split = lines.map((l) => l.split('\t'));
   const cols = split[0].length;
@@ -183,7 +208,8 @@ export function parsePaste(text: string): Pasted {
   let code: string[] | null = null;
   let codeIndent = 0;
   let blank = false;
-  for (const line of raw) {
+  for (let k = 0; k < raw.length; k++) {
+    const line = raw[k];
     if (code) {
       if (/^\s*```/.test(line)) {
         lines.push({ type: 'code', html: escapeHtml(code.join('\n')), indent: codeIndent });
@@ -206,6 +232,13 @@ export function parsePaste(text: string): Pasted {
     }
     blank = false;
     const level = leadingLevel(line);
+    // 글 사이에 낀 md 표도 표 블록 하나로(2026-12-10 사용자: 표의 각 행이 서로 다른 블럭으로 들어감).
+    const md = mdTableAt(raw, k);
+    if (md) {
+      lines.push({ type: 'table', html: '', indent: level, rows: md.rows });
+      k = md.end - 1;
+      continue;
+    }
     let body = line.trimStart();
     let type: NoteBlockType = 'text';
     let checked: boolean | undefined;

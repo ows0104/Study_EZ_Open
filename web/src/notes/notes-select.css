@@ -1,0 +1,5 @@
+/* 자유 노트 여러 블록 선택(2026-12-10). 편집기 모양은 notes.css(.notes-layout)에 있다. */
+.notes-layout .nb-editor:focus, .notes-layout .nb-editor:focus-visible { outline: none; box-shadow: none; }
+.notes-layout .nb-row.is-picked > .nb-body { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 3px; }
+.notes-layout .nb-editor.is-picking { cursor: default; }
+.notes-layout .nb-editor.is-picking .nb-text { user-select: none; -webkit-user-select: none; }
