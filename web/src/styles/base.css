@@ -3822,7 +3822,7 @@ button.notice-title:hover:not(:disabled) {
 
 /* 교수 변경 표시: 연도는 흐린 회색, 새 교수는 연한 빨간 글씨 「New」(2026-12-08: 박스는 너무 세서 글씨만) */
 .prof-tag { display: inline-block; margin-left: 3px; font-size: 10.5px; font-weight: 500; line-height: 15px; color: #ababab; font-variant-numeric: tabular-nums; vertical-align: 1px; }
-.prof-tag.is-new { margin-left: 4px; font-size: 9.5px; font-weight: 600; color: color-mix(in srgb, var(--exam) 72%, var(--surface)); }
+.prof-tag.is-new { margin-left: 4px; font-size: 8.5px; font-weight: 600; color: color-mix(in srgb, var(--exam) 72%, var(--surface)); }
 
 /* 이용방법(2026-12-06-panel-names-guide): 처음이라면 다섯 단계 · 화면 안내 · 접어 둔 자세한 설명. */
 .guide-steps { display: grid; gap: 8px; margin: 14px 0 20px; padding: 0; list-style: none; counter-reset: guide-step; }
