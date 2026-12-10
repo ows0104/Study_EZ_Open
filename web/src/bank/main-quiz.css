@@ -395,6 +395,11 @@
 .mq-order-placed ol li::before{content:counter(mq-order) ". ";color:var(--ink-3)}
 .mq-order-placed ol li:not(:last-child)::after{content:" →";color:var(--ink-3)}
 .mq-order-placed kbd{margin-left:auto}
+.mq-order-slots{display:grid;gap:4px;flex:1 1 100%;margin:0;padding:0;list-style:none}
+.mq-order-slots li{overflow-wrap:anywhere}
+.mq-order-slots li.is-empty{color:var(--ink-3)}
+.mq-order-slots b{margin-right:6px;color:var(--ink-3);font-weight:650}
+.mq-order-why{color:var(--ink-2)}
 .mq-order-compare{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
 .mq-order-compare li{display:grid;text-align:left;grid-template-columns:1.5em 1fr;gap:2px 8px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface)}
 .mq-order-compare li.is-correct{border-color:var(--ok);background:var(--ok-soft)}

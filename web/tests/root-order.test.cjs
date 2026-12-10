@@ -48,3 +48,32 @@ test('score counts only exact positions', () => {
   assert.deepEqual({ ...orderScore(['a', 'b', 'c'], ['a', 'b', 'c']) }, { right: 3, total: 3 });
   assert.deepEqual({ ...orderScore(['b', 'a'], ['a', 'b', 'c']) }, { right: 0, total: 3 });
 });
+
+// 순서대로 고르기(2026-12-10 ordered-pick): 자리 이름이 있으면 오답이 섞인 선지에서 자리마다 하나씩 고른다.
+const pickItems = [{ id: 'a', text: '동물에서 독성자료 확보' }, { id: 'b', text: '신약에 대한 risk-benefit 증거 확보' },
+  { id: 'c', text: '기존 약제에 대한 추가 증거 확보' }, { id: 'd', text: '후보물질 최적화' }];
+const slots = ['시판 전 임상시험', '시판후 연구'];
+const pick = props => renderToStaticMarkup(React.createElement(RootOrder, { items: pickItems, placed: [], disabled: false, onToggle() {}, slots, ...props }));
+
+test('slots: the front names the slot being filled and shows each slot', () => {
+  const empty = pick({});
+  assert.match(empty, /「시판 전 임상시험」의 답을 고르세요/);
+  assert.doesNotMatch(empty, /일어나는 순서대로/);
+  const one = pick({ placed: ['b'] });
+  assert.match(one, /「시판후 연구」의 답을 고르세요/);
+  assert.match(one, /<span class="mq-order-at">시판 전 임상시험<\/span>/);
+  assert.match(one, /<b>시판 전 임상시험<\/b> 신약에 대한 risk-benefit 증거 확보/);
+  assert.match(pick({ placed: ['b', 'c'] }), /자리를 모두 채웠습니다/);
+});
+
+test('slots: the right choices in swapped slots are wrong, and a picked distractor shows why', () => {
+  const swapped = pick({ placed: ['c', 'b'], correct: ['b', 'c'] });
+  assert.match(swapped, /자리가 다른 답이 있어요/);
+  assert.match(swapped, /맞은 자리 0 \/ 전체 2/);
+  const right = pick({ placed: ['b', 'c'], correct: ['b', 'c'] });
+  assert.match(right, /모두 맞혔어요!/);
+  assert.match(right, /<b>시판후 연구<\/b> 기존 약제에 대한 추가 증거 확보/);
+  const wrong = pick({ placed: ['a', 'c'], correct: ['b', 'c'], notes: { a: { why: '비임상 단계의 목적이다', source: '' } } });
+  assert.match(wrong, /내 답: 동물에서 독성자료 확보/);
+  assert.match(wrong, /비임상 단계의 목적이다/);
+});

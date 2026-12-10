@@ -443,3 +443,28 @@ def test_questions_that_ask_several_things_get_options_per_group(tmp_path):
     assert 'group' not in asset['questions']['Q003']['wrong'][0]
     review = next(s for s in result['manifest']['stages'] if s['name'] == 'review')
     assert review['removedChoices'][0][:2] == ['Q001', '세포 덩이'] and review['lostChoices'] == []          # 검토가 뺀 것은 그 묶음의 그 오답뿐
+
+
+def test_list_questions_that_ask_each_target_get_slot_names(tmp_path):
+    """순서대로 고르기(2026-12-10 ordered-pick): 선지 단계가 쓴 자리 이름이 정답과 맞으면 순서 자산에 실린다. 안 맞으면 모두 고르기로 남는다."""
+    authored = [q(1, 'list', ('신약에 대한 risk-benefit 증거 확보', '기존 약제에 대한 추가 증거 확보'),
+                  question='시판 전 임상시험과 시판후 연구의 연구 목적은 각각 무엇인가?'),
+                q(2, 'list', ('오디배', '주머니배'), question='수정 뒤 첫 주에 차례로 생기는 두 구조는?'), q(3)]
+    wrong = lambda t: {'group': -1, 'text': t, 'parts': [], 'from': 'made', 'exam': '', 'why_wrong': f'{t}은 답이 아니다.'}   # noqa: E731
+    answers = {'author': ({'questions': authored}, 'questions.json'),
+               'fill': ({'exam': [], 'remarks': [], 'roots': [], 'questions': []}, 'cover.json'),
+               'choices': ({'choices': [
+                   {'id': 'Q001', 'skip': '', 'slots': ['시판 전 임상시험', '시판후 연구'], 'wrong': [wrong('동물에서 독성자료 확보'), wrong('후보물질 최적화'), wrong('기초 약리작용 규명')]},
+                   {'id': 'Q002', 'skip': '', 'slots': ['첫 구조'], 'wrong': [wrong('접합자'), wrong('배아덩이')]},          # 이름이 정답 수와 다르다
+                   {'id': 'Q003', 'skip': '', 'slots': [], 'wrong': [wrong('다른 것'), wrong('또 다른 것')]}]}, 'choices.json'),
+               'review': ({'reviews': [], 'choices': []}, 'reviews.json')}
+    result, p, out = run(tmp_path, Model(answers=answers))
+    stage = next(s for s in result['manifest']['stages'] if s['name'] == 'choices')
+    assert stage['slotted'] == 1 and ['Q002', '첫 구조', '자리 이름이 정답과 맞지 않는다'] in stage['dropped']
+    chosen = result['manifest']['v6']['choices']
+    assert chosen['Q001']['slots'] == ['시판 전 임상시험', '시판후 연구'] and 'slots' not in chosen['Q002'] and 'slots' not in chosen['Q003']
+    from studyez_contracts.roots import order
+    asset = json.loads((out / 'v6' / 'order.json').read_text(encoding='utf-8'))
+    order.validate(asset, result['document'])
+    assert list(asset['questions']) == ['Q001'] and order.slot_names(asset['questions']['Q001']) == ['시판 전 임상시험', '시판후 연구']
+    assert 'Q001' in json.loads((out / 'v6' / 'mcq.json').read_text(encoding='utf-8'))['questions']        # 섞을 오답은 선지 자산에 있다

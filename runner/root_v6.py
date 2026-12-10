@@ -90,6 +90,20 @@ def _in_stem(text: str, stem: str) -> bool:
     return any(len(t) >= 2 and t in stem for t in {_norm(text), _norm(_PAREN.sub('', text))})
 
 
+def _slots(q: dict, value) -> list[str] | None:
+    """선지 단계가 쓴 자리 이름(발문이 각각 묻는 대상, 정답마다 하나)이 쓸 만하면 그 목록, 아니면 None.
+
+    순서대로 고르기(2026-12-10 ordered-pick). 정답 수와 같고, 비지 않고 서로 다른 짧은 글이어야 한다."""
+    from studyez_contracts.roots import order
+    answers = q.get('answers') or []
+    if q.get('format') != 'list' or not isinstance(value, list) or not order.MIN_SLOTS <= len(answers) <= order.MAX_UNITS:
+        return None
+    if len(value) != len(answers) or any(not isinstance(s, str) or not _norm(s) or len(s.strip()) > order.SLOT_MAX for s in value):
+        return None
+    names = [s.strip() for s in value]
+    return names if len({_norm(s) for s in names}) == len(names) else None
+
+
 def _listed(q: dict, right: list[str]) -> str:
     """발문이 후보를 들어 놓고 고르게 하는 문항(「A, B, C 중 …은?」)이면 후보가 놓인 앞부분, 아니면 ''.
 
@@ -499,8 +513,14 @@ class Run:
                          'correct_ids': [IDS[n] for n, (_, w) in enumerate(ordered) if w is None],
                          'wrong': {IDS[n]: {k: w[k] for k in ('from', 'exam', 'why_wrong')} for n, (_, w) in enumerate(ordered) if w is not None},
                          **({'listed': True} if head else {})}
+            slots = _slots(q, row.get('slots'))
+            if slots:
+                result[i]['slots'] = slots      # 순서대로 고르기(2026-12-10 ordered-pick): 대상마다 답하는 list 문항의 자리 이름
+            elif row.get('slots'):
+                dropped.append([i, ' / '.join(str(s) for s in row['slots']) if isinstance(row['slots'], list) else str(row['slots']), '자리 이름이 정답과 맞지 않는다'])
         self.stages['choices'].update(targets=len(targets), attached=len(result), skipped=skipped, dropped=dropped, blockLectures=len(block['lectures']),
-                                      grouped=len(grouped), groupedAttached=sum(1 for i in result if i in grouped))
+                                      grouped=len(grouped), groupedAttached=sum(1 for i in result if i in grouped),
+                                      slotted=sum(1 for c in result.values() if c.get('slots')))
         return result
 
     def _grouped(self, i: str, found: list[dict], row: dict, dropped: list):
@@ -646,8 +666,9 @@ class Run:
                   'medical': v6.medical(reviews or [], ids),
                   'validation': {'pass': True, 'errors': v6.bank_errors(document), 'warnings': []}, 'manifest': manifest}
         v6.validate_result(result, self.packet)
-        write(self.work / 'mcq.json', v6.mcq_asset(document, chosen))
-        write(self.work / 'order.json', v6.order_asset(document, questions))
+        mcq_asset = v6.mcq_asset(document, chosen)
+        write(self.work / 'mcq.json', mcq_asset)
+        write(self.work / 'order.json', v6.order_asset(document, questions, chosen, mcq_asset))
         write(result_path, result)
         print(json.dumps({'stage': 'v6-assemble', 'status': 'completed', 'questions': len(questions), 'tiers': manifest['tiers']}, ensure_ascii=False), flush=True)
         return result

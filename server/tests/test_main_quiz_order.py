@@ -110,4 +110,29 @@ with SessionLocal() as db:
     assert mcq.entry(db, stored_doc, questions[qid])[0] == 'order'
     assert mcq.entry(db, stored_doc, questions['Q3'])[0] == 2        # 순서형 아님: 선지 칸 그대로
 
+# 순서대로 고르기(2026-12-10 ordered-pick): 자리 이름이 있는 칸은 그 판 선지의 오답을 섞고, 정답은 자리 순서의 선지 ID다.
+names = ['사람 사이', '기침할 때', '먼 거리']
+slotted = order_asset()
+del slotted['not_ordered']['Q3']
+slotted['questions']['Q3'] = ordering.entry(questions['Q3'], [0, 1, 2], '대상마다 답한다', names)
+upload('root_order', slotted)
+with SessionLocal() as db:
+    stored_doc = db.query(RootContent).filter_by(revision=doc['revision']).one()
+    front, answer = {}, {}
+    assert order.attach_front(db, stored_doc, questions['Q3'], front, 'seed') and front['order_slots'] == names
+    texts = {i['id']: i['text'] for i in front['order_items']}
+    assert set(STEPS['Q3']) < set(texts.values()) and any(t.startswith('Q3 오답') for t in texts.values())
+    assert order.attach_answer(db, stored_doc, questions['Q3'], answer)
+    assert [texts[i] for i in answer['orderCorrectIds']] == STEPS['Q3']
+    assert set(texts) - set(answer['orderCorrectIds']) <= set(answer['mcqWrongNotes'])
+    assert mcq.attach_front(db, stored_doc, questions['Q3'], {}).keys() == {'order_items', 'order_slots'}
+    assert 'order_slots' not in mcq.attach_front(db, stored_doc, questions['Q1'], {})      # 순서 맞추기는 그대로
+# 그 문항의 선지 칸이 없으면 섞을 오답이 없다: 순서 칸도 붙지 않는다.
+bare = {**mcq_asset, 'questions': {k: v for k, v in mcq_asset['questions'].items() if k != 'Q3'}}
+upload('root_mcq', bare)
+with SessionLocal() as db:
+    stored_doc = db.query(RootContent).filter_by(revision=doc['revision']).one()
+    assert not order.attach_front(db, stored_doc, questions['Q3'], {}, 'seed')
+    assert mcq.entry(db, stored_doc, questions['Q3']) is None
+
 print('main-quiz order: ok')

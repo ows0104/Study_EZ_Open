@@ -91,6 +91,8 @@ export type BankQuestion = {
   mcq_groups?: { label: string; ids: string[] }[];
   /** 순서형 나열의 섞은 단계(2026-11-18 ordering-screen). 있으면 선지 대신 순서 맞추기로 푼다. 앞면에는 정답 순서가 없다. */
   order_items?: { id: string; text: string }[];
+  /** 순서대로 고르기의 자리 이름(2026-12-10 ordered-pick). 있으면 order_items에 오답이 섞여 있고 자리마다 하나씩 고른다. */
+  order_slots?: string[];
   personalEdited?: boolean;
   question_id: string;
   personalTier?: boolean;
