@@ -64,6 +64,7 @@ def check_bank_schema_identity():
 # 2026-12-08 에 하나가 늘었다 — `POST /api/me/withdraw`. 설정 계정 탭의 회원 탈퇴(app/withdrawal.py, docs/changes/2026-12-08-settings-layout-fold).
 # 2026-12-10 에 하나가 늘었다 — `GET /api/me/memo-collection`. 자유 노트의 「메모 모음」(routes/memo_collection.py,
 # docs/changes/2026-12-10-memo-collection): 퀴즈·족보 「내 메모」를 강의별로 모아 읽기만 한다.
+# 2026-12-17 에 하나가 늘었다 — `PUT /api/me/name`. 가입 때 적는 이름(routes/me.py, docs/changes/2026-12-17-signup-name).
 # 2026-12-07 에 여덟이 늘었다 — 학번(`routes/cohorts.py`, docs/changes/2026-12-07-cohort-spaces).
 # 본인이 학번을 고르고(`GET /api/cohorts`, `PUT /api/me/cohort`), 관리 화면이 학번을 보고 열고
 # 이름·러너 토큰·자동 Main-Quiz를 다루며, 플랫폼 관리자가 운영자를 세운다(`PUT …/users/{user_id}/operator`).
@@ -156,6 +157,7 @@ POST /api/admin/cohorts/{cohort_id}/runner-token
 PUT /api/admin/cohorts/{cohort_id}/auto-main-quiz
 GET /api/cohorts
 PUT /api/me/cohort
+PUT /api/me/name
 GET /api/bundles/decks
 GET /api/bundles/decks/{subject}/{run_id}/{kind}
 GET /api/health

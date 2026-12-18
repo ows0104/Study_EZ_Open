@@ -906,6 +906,8 @@ def list_users(
         {
             "id": row.id,
             "email": row.email,
+            # 본인이 적은 이름. 빈 문자열이면 안 적은 사람이다(2026-12-17-signup-name).
+            "name": row.name,
             "isAdmin": row.is_admin,
             # 이 학번의 운영자. 운영자 지정은 플랫폼 관리자만 한다(`set_operator`).
             "isOperator": row.id in operators,

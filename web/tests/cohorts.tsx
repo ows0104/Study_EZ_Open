@@ -40,13 +40,13 @@ window.fetch = async (input, init) => {
   const path = url.pathname;
   const label = (id: string) => cohorts.find((row) => row.id === id)!;
   if (path === "/api/me")
-    return json({ id: operator ? "op" : "boss", email: operator ? "operator@example.com" : "boss@example.com",
+    return json({ id: operator ? "op" : "boss", email: operator ? "operator@example.com" : "boss@example.com", name: "가짜 이름",
       isAdmin: !operator, canManage: true, isApproved: true, cohort: { id: mine, label: label(mine).label }, multiCohort: cohorts.length > 1 });
   if (path === "/api/cohorts") return json(cohorts.map(({ id, label }) => ({ id, label })));
   if (path === "/api/me/cohort") { mine = body.cohort; return json({ cohort: { id: mine, label: label(mine).label } }); }
   if (path === "/api/admin/users")
     return json(people.filter((p) => p.cohort === mine || (!operator && p.cohort === null)).map((p) => ({
-      id: p.id, email: p.email, isAdmin: p.isAdmin, isOperator: p.role === "admin" && p.cohort === mine,
+      id: p.id, email: p.email, name: p.isApproved ? "" : "가짜 신청자", isAdmin: p.isAdmin, isOperator: p.role === "admin" && p.cohort === mine,
       cohort: p.cohort, isApproved: p.isApproved, createdAt: new Date(Date.now() - 86_400_000).toISOString() })));
   const operatorOf = path.match(/^\/api\/admin\/users\/([^/]+)\/operator$/);
   if (operatorOf) { people.find((p) => p.id === operatorOf[1])!.role = body.isOperator ? "admin" : "member"; return json({ ok: true }); }

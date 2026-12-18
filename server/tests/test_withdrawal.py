@@ -33,7 +33,7 @@ def member(name: str) -> CurrentUser:
 
 def seed(db, name: str) -> None:
     email = f"{name}@example.com"
-    db.add(Profile(id=name, email=email, preview_prompt="내 예습 프롬프트", review_prompt="내 복습 프롬프트"))
+    db.add(Profile(id=name, email=email, name="홍길동", preview_prompt="내 예습 프롬프트", review_prompt="내 복습 프롬프트"))
     db.add_all([AppGrant(user_id=name, app=APP_STUDYEZ), AppGrant(user_id=name, app=APP_SPOTTER)])
     db.add(UserShortcuts(user_id=name, bindings={"reveal": ["Space"]}))
     db.add(UserPreferences(user_id=name, prefs={"studyez:quiz-timer": "off"}))
@@ -89,6 +89,7 @@ def main() -> None:
         assert set(db.scalars(select(AppGrant.app).where(AppGrant.user_id == "student-a"))) == {APP_SPOTTER}
         profile = db.get(Profile, "student-a")
         assert profile.email == "student-a@example.com" and profile.preview_prompt == "" and profile.review_prompt == ""
+        assert profile.name == ""  # 이름도 지운다(2026-12-17-signup-name)
         # 기록은 하나의 익명 ID로 남는다 — 원래 ID로는 하나도 안 잡힌다.
         note = db.get(UserNote, "note-student-a")
         anon = note.user_id

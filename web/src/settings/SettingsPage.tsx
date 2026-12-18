@@ -17,6 +17,7 @@ import type { OrderState } from "./orderPrefs";
 import { saveShortcuts } from "../shortcuts/store";
 import { Grip, PinButton, useSortable } from "./Sortable";
 import { CohortPicker } from "./CohortPicker";
+import { NameForm } from "./NameField";
 import { resetSolveOrder, SOLVE_CARDS, SOLVE_CARD_LABEL } from "../bank/solveOrder";
 import { SolveBlocks } from "./SolveBlocks";
 import { settingsState, type SettingsSection } from "./layer";
@@ -175,6 +176,8 @@ export function SettingsPage({ email, onSignOut, hasFrom }: { email: string; onS
             {tab === "shortcuts" ? <ShortcutKeyboard initial={state.settingsShortcut} /> : null}
             {tab === "account" ? <>
               <Row label="이메일"><span className="set-value">{email}</span></Row>
+              {/* 운영자만 보는 이름. 적지 않아도 쓰는 데 지장이 없다(2026-12-17-signup-name). */}
+              {me ? <Row label="이름"><NameForm key={me.id} current={me.name ?? ""} className="is-row" /></Row> : null}
               <Row label="회원 탈퇴">
                 <button type="button" className="set-button is-danger" disabled={leaving} onClick={() => void leave()}>회원 탈퇴</button>
               </Row>
