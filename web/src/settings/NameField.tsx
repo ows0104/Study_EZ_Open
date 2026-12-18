@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { rememberName } from "../firstScreen";
 import { useFlagPreference } from "../preferences";
@@ -6,10 +6,14 @@ import { useFlagPreference } from "../preferences";
 /** 서버(`server/app/models/accounts.py`의 NAME_MAX)와 같은 길이. */
 export const NAME_MAX = 40;
 
+const NAME_SAVED = "studyez:name-saved";
+
 /** 내 이름을 저장한다. 서버가 다듬은 값(앞뒤 공백 제거)을 돌려준다. */
 export async function saveName(name: string): Promise<string> {
   const saved = await api<{ name: string }>("/api/me/name", { method: "PUT", body: JSON.stringify({ name }) });
   rememberName(saved.name);
+  // 설정에서 적어도 아래 화면의 안내 띠가 바로 사라지게 알린다.
+  window.dispatchEvent(new CustomEvent(NAME_SAVED, { detail: saved.name }));
   return saved.name;
 }
 
@@ -68,11 +72,17 @@ const LATER_KEY = "studyez:name-ask-later";
  */
 export function NameAsk({ onSaved }: { onSaved: (name: string) => void }) {
   const [later, setLater] = useFlagPreference(LATER_KEY, false);
+  // 이 띠의 칸이 아니라 설정 → 계정에서 적은 경우에도 닫힌다.
+  useEffect(() => {
+    const heard = (event: Event) => onSaved((event as CustomEvent<string>).detail);
+    window.addEventListener(NAME_SAVED, heard);
+    return () => window.removeEventListener(NAME_SAVED, heard);
+  }, [onSaved]);
   if (later) return null;
   return (
     <aside className="name-ask" aria-label="이름 적기">
       <p>이름을 적어 주세요. 운영자만 보며, 계정이 누구 것인지 알아보는 데 씁니다.</p>
-      <NameForm current="" onSaved={onSaved} />
+      <NameForm current="" />
       <button type="button" className="is-quiet" onClick={() => setLater(true)}>나중에</button>
     </aside>
   );
