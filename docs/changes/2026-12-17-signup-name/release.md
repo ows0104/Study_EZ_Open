@@ -3,7 +3,8 @@
 ## 코드 리뷰·검증 결과
 - 서버 `-m tests cohort_people`·`withdrawal`·`startup_auth` 통과(2026-12-17). 새 `naming`: 승인 전 이름 적기, 422 세 가지(빈 이름·41자·줄바꿈),
   관리 목록에 이름, 안 적은 사람도 그대로 이용, 일반 회원은 계정 목록 403. 탈퇴 때 이름 비움.
-- 서버 전체 `-m tests`: PR 본문에 결과를 적는다(로컬 실행이 길어 Ready 전 확인).
+- 서버 전체 `-m tests`(2026-12-18): 188개 중 185 통과. `test_route_contract`는 새 경로 `PUT /api/me/name`을 목록에 올려 통과시켰다.
+  남은 2개(`test_root_map_tree`·`test_root_map_tree_v3`)는 로컬 서버 venv에 `pymupdf`가 없어 import에서 멈춘 것으로 이 변경과 무관하다(CI에서 확인).
 - 웹 `typecheck`·`build` 통과, `tests/toggles.test.cjs` 2/2, `pytest tests/bridge` 9/9.
 - 화면(고정물 `web/tests/signup-name.html`, 가짜 API): 승인 대기에서 「  홍  길동 」 → 「홍 길동」 저장 뒤 문구가 승인 대기로 바뀜,
   `?page=users`에 이름 열과 「안 적음」, `?page=ask` 띠에서 저장하면 띠가 닫히고 「나중에」는 계정 설정값으로 남음.
