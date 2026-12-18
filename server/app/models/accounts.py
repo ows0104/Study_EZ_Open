@@ -51,6 +51,9 @@ event.listen(Cohort.__table__, "after_create",
              DDL("ALTER TABLE cohort ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"))
 
 
+NAME_MAX = 40
+
+
 class Profile(Base):
     """계정과 플랫폼 관리자 여부. 앱 사용 권한은 AppGrant가 관리한다.
 
@@ -65,6 +68,10 @@ class Profile(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     # 이 사람의 학번. NULL은 「아직 안 골랐다」이고 어느 학번의 것도 안 보인다 — 「전부 보인다」가 아니다.
     cohort: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # 본인이 적은 이름(2026-12-17-signup-name). 가입 승인 때 운영자가 「누구인가」를 알아보는 데만 쓴다.
+    # **관리 화면의 계정 목록과 본인에게만 나간다** — 다른 학생에게 보이는 응답에 싣지 않는다.
+    # 비어 있으면 「아직 안 적었다」다. 학번 전에 가입한 사람은 비어 있고, 비어 있어도 아무것도 막지 않는다.
+    name: Mapped[str] = mapped_column(String(NAME_MAX), nullable=False, default="", server_default="")
     # 예습을 시작할 때 AI에 보내는 프롬프트. 사람마다 예습하는 방식이 달라서
     # 각자 고쳐 쓴다. **비어 있으면 화면의 기본값을 쓴다** — 여기에 기본 문구를
     # 복사해 두면 기본이 바뀌어도 옛 문구를 든 사람만 남는다.

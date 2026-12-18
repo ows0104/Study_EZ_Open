@@ -58,6 +58,13 @@ export function getMe(): Promise<Me> {
   return mePending!;
 }
 
+/** 이름을 저장한 뒤 받아 둔 값도 맞춘다 — 설정을 다시 열었을 때 옛 이름이 보이지 않게. */
+export function rememberName(name: string): void {
+  if (!meValue) return;
+  meValue = { ...meValue, name };
+  mePending = Promise.resolve(meValue);
+}
+
 /** 이미 와 있으면 그 값. 첫 렌더에서 요청 없이 쓰려고 쓴다. */
 export function peekMe(): Me | null {
   return meValue;

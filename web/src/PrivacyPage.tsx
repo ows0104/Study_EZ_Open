@@ -1,4 +1,4 @@
-const UPDATED_AT = "2026년 10월 13일";
+const UPDATED_AT = "2026년 12월 17일";
 
 export function PrivacyPage() {
   return (
@@ -49,6 +49,10 @@ export function PrivacyPage() {
           액세스 토큰은 사용자가 이미 로그인한 <code>chatgpt.com</code>에서 대화 확인과 공유 링크 생성 요청에만
           사용합니다. 토큰은 브라우저 메모리 밖에 저장하지 않고 Study EZ 서버나 다른 제3자에게 전송하지 않습니다.
           Study EZ 계정의 이메일과 인증 정보는 Supabase가 처리하며 확장 프로그램이 읽지 않습니다.
+        </p>
+        <p>
+          가입할 때 적는 이름은 Study EZ 서버에 저장되며, 가입을 승인하는 관리자·학번 운영자만 봅니다. 다른 이용자에게
+          표시하지 않고, 설정에서 고칠 수 있으며 회원 탈퇴 시 삭제합니다.
         </p>
 
         <h2>저장과 보관</h2>

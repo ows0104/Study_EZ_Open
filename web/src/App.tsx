@@ -13,6 +13,7 @@ import { useScreenTitle } from "./pageTitle";
 import { FloatingNotes } from "./notes/FloatingNotes";
 import { LinkReceiver } from "./bridge/LinkReceiver";
 import { NoteLecture } from "./notes/noteLecture";
+import { NameAsk } from "./settings/NameField";
 import { SETTINGS_PATH, setSettingsOpen, settingsState } from "./settings/layer";
 import type { Me } from "./types/account";
 import type { Notice } from "./types/notices";
@@ -131,7 +132,8 @@ function Shell() {
   if (meError) return <p className="notice is-error">{meError}</p>;
   if (!me) return Loading;
   // 가입은 됐지만 아직 승인 전. 자료를 부르는 화면으로 보내지 않는다.
-  if (!me.isApproved) return <PendingApproval email={me.email || email} cohort={me.cohort} onSignOut={signOut} />;
+  if (!me.isApproved) return <PendingApproval email={me.email || email} name={me.name || ""} cohort={me.cohort}
+    onNamed={(name) => setMe({ ...me, name })} onSignOut={signOut} />;
 
   // 학습 화면은 넓은 본문과 간단한 이동 메뉴를 사용한다.
   // 틀은 보이는 화면(설정이 떠 있으면 그 아래 화면)을 따른다 — 설정 창이 열리고 닫혀도 아래 화면 모양이 바뀌지 않는다.
@@ -159,6 +161,8 @@ function Shell() {
       )}
       <div className="app-column">
       {bare ? <StudyNav /> : null}
+      {/* 이름 칸이 생기기 전에 가입한 사람에게 한 번 묻는다. 막지 않는다(2026-12-17-signup-name). 풀이 화면에서는 안 띄운다. */}
+      {!bare && me.name === "" ? <NameAsk onSaved={(name) => setMe({ ...me, name })} /> : null}
         <main
         className={`app-main${bare ? " is-bare" : ""}${wide ? " is-wide" : ""}${
           solving ? " is-solving" : ""
