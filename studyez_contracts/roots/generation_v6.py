@@ -92,6 +92,67 @@ NO_OWN_OLDER_EXAM = 1.0
 NO_OWN_EMPHASIS = 'no-own-emphasis/1'
 NO_OWN_WEIGHTS = {'professor_remark': 1.5, 'slide_emphasis': 1.5}
 IMPORTANT_STAMP_WORD = '중요'
+# 짚은 쪽에도 있는 연결(marked-links/1, 사용자 2026-12-22 「나 안으로 만들되, 짚은 쪽은 학생에게도 보여주면 좋겠어」;
+# docs/changes/2026-12-22-marked-page-links): 문항은 쪽을 하나만 적는다. 같은 연결이 짚은 쪽과 그 옆 쪽에 다 있는데 옆 쪽으로 적힌
+# 문항은 짚지 않은 쪽 문항이라 Optional이 됐다 — 생성발 1 시험 6번(epiblast → 외배엽)을 묻던 발생 1~2주 Q031·Q074(14쪽)와
+# 발생 3주 Q017(14쪽)이 그랬다. 그 연결은 짚은 쪽(15쪽·42쪽)에도 있었다.
+# 러너가 코드로 판단한다(모델을 부르지 않는다): 짚은 쪽 한 장의 글에 문항의 답 열쇠말 60% 이상과 발문 열쇠말 하나 이상이 함께 있으면
+# 그 쪽에도 있는 연결이다. 강의록은 한글과 영어가 섞여 있어(외배엽 ↔ ectoderm) 같은 편 문항이 적은 「한글(영어)」 짝을 사전으로 쓴다.
+# 결과는 manifest.v6.markedLinks({문항 id: [쪽]})로 남고, 등급은 그 문항을 짚은 쪽 문항으로 친다(Core 바닥). 그 쪽은 문항의 인용 쪽에도 싣는다.
+# 문항의 learning_page는 바꾸지 않는다(학생 화면의 근거 슬라이드가 요약 쪽으로 바뀌지 않게). markedLinks가 없는 결과는 앞선 계산과 같다.
+LINK_ANSWER_SHARE = 0.6
+_TERM = re.compile(r'[A-Za-z][A-Za-z\-]{3,}|[가-힣]{2,}')
+_PAIR = re.compile(r'([가-힣]{2,})\s*\(([A-Za-z][A-Za-z \-]{2,})\)')
+LINK_STOP = frozenset('무엇 어느 어떤 무엇인가 것은 이루는 되는 하는 있는 위해 때의 그림 표시 각각 쓰시오 이름 무엇이라 하는가 구조 세포 발생 형성 배아 '
+                      'the and with from that this what which'.split())
+
+
+def _squash(text: str) -> str:
+    return re.sub(r'\s+', '', text.lower())
+
+
+_PARTICLE = tuple('은는이가을를의에도와과로')
+
+
+def _terms(text: str) -> list[str]:
+    """열쇠말. 한글 말 끝의 조사 한 글자는 뗀다(「두겹배아원반의」 → 「두겹배아원반」)."""
+    out = []
+    for t in _TERM.findall(text):
+        t = t[:-1] if len(t) >= 3 and '가' <= t[-1] <= '힣' and t.endswith(_PARTICLE) else t
+        if t.lower() not in LINK_STOP:
+            out.append(_squash(t))
+    return out
+
+
+def marked_links(questions: list[dict], marked, page_texts: dict[int, str]) -> dict[str, list[int]]:
+    """짚지 않은 쪽 문항 중 그 연결이 짚은 쪽 글에도 있는 것 → {문항 id: [짚은 쪽]} (marked-links/1).
+
+    `page_texts`: {쪽 번호: 그 쪽의 글(슬라이드 글 + 필기)}. 짚은 쪽만 있으면 된다. 같은 입력이면 늘 같은 결과다."""
+    on = marked_pages(marked)
+    if not on:
+        return {}
+    pages = {n: _squash(page_texts.get(n) or '') for n in on}
+    pair: dict[str, set] = {}
+    for q in questions:
+        blob = ' '.join([q.get('question') or '', *map(str, q.get('answers') or []), q.get('explanation') or ''])
+        for ko, en in _PAIR.findall(blob):
+            ko, en = _squash(ko), _squash(en)
+            pair.setdefault(ko, set()).add(en)
+            pair.setdefault(en, set()).add(ko)
+    found = lambda t, text: t in text or any(x in text for x in sorted(pair.get(t, ())))   # noqa: E731
+    out = {}
+    for q in questions:
+        if q.get('learning_page') in on:
+            continue
+        answer = _terms(' '.join(map(str, q.get('answers') or [])))
+        cue = [t for t in _terms(q.get('question') or '') if t not in answer]
+        if not answer or not cue:
+            continue
+        hit = [n for n in on if sum(found(t, pages[n]) for t in answer) / len(answer) >= LINK_ANSWER_SHARE
+               and any(found(t, pages[n]) for t in cue)]
+        if hit:
+            out[q['id']] = hit
+    return out
 
 
 def blanks(question: dict) -> list[str]:
@@ -355,11 +416,13 @@ def _score(rows: list[dict], weights: dict, years_cap=None) -> dict:
 
 
 def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, cover=None, marks=None, lines=None,
-          no_own: bool = False) -> dict[str, dict]:
+          no_own: bool = False, links=None) -> dict[str, dict]:
     """{문항 id: {tier, importance, score, rule, basis}}. `carry=False`는 물려받기 전 값(비교용).
 
     `cover`(cover-basis/1): 채우기가 적은 이음. 주면 꺾은 선지·도장·교수의 말을 근거로 더한다. None이면 앞선 계산 그대로다.
-    `no_own`(no-own-emphasis/1): 올해 교수 족보 문항이 없는 편이면 강조 점수를 올린다. cover와 함께일 때만 본다."""
+    `no_own`(no-own-emphasis/1): 올해 교수 족보 문항이 없는 편이면 강조 점수를 올린다. cover와 함께일 때만 본다.
+    `links`(marked-links/1): {문항 id: [짚은 쪽]}. 그 문항은 짚은 쪽 문항으로 친다."""
+    links = links or {}
     own = any(i['own'] for i in items.values()) or bool(marked)
     plain = no_own and cover is not None and not own      # 족집게형(marked)은 own으로 세어 빠진다
     # few-own/1: 올해 교수가 낸 해가 한 해뿐인 편. cover-basis/1로 조립할 때만 본다(앞선 결과의 대조가 달라지지 않게).
@@ -394,7 +457,7 @@ def tiers(questions: list[dict], items: dict, marked=None, carry: bool = True, c
             continue
         if not marked:
             continue
-        if q['learning_page'] in on:
+        if q['learning_page'] in on or on & set(links.get(q['id'], ())):
             if imp.ORDER[row['tier']] < imp.ORDER[MARKED_FLOOR]:
                 row.update(tier=MARKED_FLOOR, importance=imp.BANK_IMPORTANCE[MARKED_FLOOR], rule='marked_page')
         elif row['rule'] != 'forecast' and not any(b['kind'] == 'current_exam' for b in row['basis']):
@@ -467,7 +530,7 @@ def _number(question_id: str) -> str:
     return question_id[1:]
 
 
-def bank_question(q: dict, row: dict, items: dict, known: set, skipped: set, stimuli: list) -> dict:
+def bank_question(q: dict, row: dict, items: dict, known: set, skipped: set, stimuli: list, linked=()) -> dict:
     """v6 문항 → 공개 문서의 문항. sequence는 list로 싣고 순서는 순서 맞추기 자산이 가진다."""
     form, answers, options, correct = q['format'], q['answers'], [], []
     if form == 'cloze':
@@ -487,6 +550,9 @@ def bank_question(q: dict, row: dict, items: dict, known: set, skipped: set, sti
         units, answer = [answers[0]], answers[0]
     page = q['learning_page']
     refs = [{'source_id': 'S1', 'locator': f'p.{page}'}] if page else []
+    for p in linked:                                 # marked-links/1: 같은 연결이 있는 짚은 쪽
+        if {'source_id': 'S1', 'locator': f'p.{p}'} not in refs:
+            refs.append({'source_id': 'S1', 'locator': f'p.{p}'})
     for item_id in q['exam']:
         item = items.get(item_id)
         for p in (item or {}).get('pages', []):
@@ -510,24 +576,27 @@ def bank_question(q: dict, row: dict, items: dict, known: set, skipped: set, sti
 
 def assemble(*, subject: str, run_id: str, title: str, revision: str, sources: list[dict], scope: str, questions: list[dict],
              items: dict, stimuli: dict | None = None, marked=None, exam_date=None, cover=None, marks=None, lines=None,
-             no_own: bool = False) -> dict:
+             no_own: bool = False, links=None) -> dict:
     """v6 문항 묶음 → `{document, table, order, skipped}`. 같은 입력이면 늘 같은 문서다(서버가 다시 조립해 대조한다).
 
     `sources`: `[{source_id, label, sha256, kind: 'notes'|'exam', page_count}]`.
     `stimuli`: `{문항 id: [그림]}` — 러너가 쪽 그림에서 잘라 만든 것.
     `cover`·`marks`(cover-basis/1): 채우기의 cover.json과 도장 자리. `cover`가 None이면 등급에 쓰지 않는다(앞선 판과 같은 문서).
     `lines`(writer-lines/1): 필기자의 밑줄·형광펜이 있는 쪽(코드가 PDF에서 읽은 것).
-    `no_own`(no-own-emphasis/1): 올해 교수 족보 문항이 없는 편의 강조 점수. 결과에는 `emphasisBasis`로 남긴다."""
+    `no_own`(no-own-emphasis/1): 올해 교수 족보 문항이 없는 편의 강조 점수. 결과에는 `emphasisBasis`로 남긴다.
+    `links`(marked-links/1): 러너가 marked_links로 찾은 {문항 id: [짚은 쪽]}. 결과에는 `markedLinks`로 남긴다."""
     from studyez_contracts.learning_links.validate import question_hash
     from studyez_contracts.roots.validate import document_hash
     stimuli = stimuli or {}
     page_counts = {s['source_id']: s['page_count'] for s in sources}
     found = question_errors(questions, set(items), page_counts)
     require(not found, 'v6: 형식 오류가 남은 문항이 있다: ' + ', '.join(sorted(str(k) for k in found)))
-    rows = tiers(questions, items, marked, cover=cover, marks=marks, lines=lines, no_own=no_own)
+    links = {k: v for k, v in (links or {}).items() if set(v) & set(marked_pages(marked))}
+    rows = tiers(questions, items, marked, cover=cover, marks=marks, lines=lines, no_own=no_own, links=links)
     ids, skipped = order(questions)
     by, skip = {q['id']: q for q in questions}, set(skipped)
-    bank_questions = [bank_question(q, rows[q['id']], items, set(by), skip, stimuli.get(q['id']) or []) for q in questions]
+    bank_questions = [bank_question(q, rows[q['id']], items, set(by), skip, stimuli.get(q['id']) or [],
+                                    sorted(set(links.get(q['id'], ())) & set(marked_pages(marked)))) for q in questions]
     concepts = [{'concept_id': q['concept_id'], 'title': q['question'][:80], 'graph_title': '', 'core_facts': [q['answer'][:200]],
                  'source_refs': q['source_refs'], 'importance': q['importance'], 'importance_rationale': POLICY,
                  'concept_difficulty': 2, 'tier': q['tier'], 'exam_signal_strength': 'medium', 'related_concepts': []} for q in bank_questions]
@@ -683,6 +752,10 @@ def validate_result(result, packet) -> dict:
     stimuli = {q['question_id']: q['stimuli'] for q in document['bank_snapshot']['questions'] if q.get('stimuli')}
     # cover-basis/1로 조립한 결과만 채우기의 이음을 넣어 다시 조립한다. 표시가 없는 결과는 앞선 계산 그대로 대조한다.
     require(v6.get('coverBasis') in (None, COVER_BASIS), 'result: unknown cover basis')
+    links = v6.get('markedLinks')
+    require(links is None or (type(links) is dict and all(type(k) is str and type(v) is list and v and all(type(p) is int and p >= 1 for p in v)
+                                                         for k, v in links.items())), 'result: markedLinks is {question id: [page]}')
+    require(not links or bool(v6.get('marked')), 'result: markedLinks needs marked pages')
     cover = {'cover': v6.get('cover') or {}, 'marks': v6.get('writerMarks') or [], 'lines': v6.get('writerLines') or []} if v6.get('coverBasis') else {}
     # no-own-emphasis/1은 표시가 있는 결과만 그렇게 센다. 표시 없는 결과(앞선 러너)는 앞선 계산 그대로 대조한다.
     require(v6.get('emphasisBasis') in (None, NO_OWN_EMPHASIS), 'result: unknown emphasis basis')
@@ -692,7 +765,7 @@ def validate_result(result, packet) -> dict:
     again = assemble(subject=packet['subject'], run_id=packet['runId'], title=document['title'], revision=document['revision'],
                      sources=[{k: s[k] for k in ('source_id', 'label', 'sha256', 'kind', 'page_count')} for s in document['review']['sources']],
                      scope=document['review']['scope']['included'][0], questions=v6['questions'], items=v6['examItems'], stimuli=stimuli,
-                     marked=v6.get('marked'), exam_date=document.get('exam_date'), **cover)
+                     marked=v6.get('marked'), exam_date=document.get('exam_date'), links=v6.get('markedLinks'), **cover)
     require(again['document'] == document, 'result: document is not the assembly of the submitted questions')
     errors = bank_errors(document)
     require(not errors, 'result: bank errors: ' + '; '.join(errors[:3]))

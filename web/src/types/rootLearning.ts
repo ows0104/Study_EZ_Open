@@ -5,7 +5,9 @@ export type RootPdfSlide = {sourceId:string;sourceSha256:string;sourceFilename:s
   /** Quiz Bank와 같은 내용 대조로 고른 핵심 지면(판의 근거 보강이 있을 때만). */
   primary?:boolean;
   /** 족보 지면의 연도·문항 번호(「2023 79번」). */
-  references?:string[]};
+  references?:string[];
+  /** 족집게형 강의에서 교수가 짚은 쪽(marked-links/1). 옛 서버는 보내지 않는다. */
+  marked?:boolean};
 export type RootPolicy = {id: string; day_hour: number; deadline_offset: number} & (
   {intervals: number[]} | {mode:'adaptive'; initial_days:number; success_growth:number; partial_factor:number; max_days:number; exam_fraction:number});
 export type RootSummary = {total: number; learned: number; recalled: number; unseen: number; unready: number;
