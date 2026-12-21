@@ -124,7 +124,7 @@ function PdfSlide({slide}:{slide:RootPdfSlide}){
   // 그림이 먼저, 출처 줄은 그 아래(2026-11-08 사용자 지시).
   return <figure className="bank-evidence-slide main-quiz-pdf-slide">
     {image?<SlideImage src={image} alt={label}/>:failed?<p role="alert">참고 슬라이드를 불러오지 못했습니다. 원본 열기로 확인하거나 새로고침해 주세요.</p>:<p role="status">슬라이드 불러오는 중…</p>}
-    <figcaption>{label}{' · '}<a href={`${slide.url}#page=${slide.page}`} target="_blank" rel="noreferrer">원본 열기</a></figcaption>
+    <figcaption>{slide.marked&&<strong className="main-quiz-marked-page">★ 교수가 짚은 쪽 · </strong>}{label}{' · '}<a href={`${slide.url}#page=${slide.page}`} target="_blank" rel="noreferrer">원본 열기</a></figcaption>
   </figure>;
 }
 
@@ -147,7 +147,9 @@ function Extra({slides,label}:{slides:RootPdfSlide[];label:string}){
  */
 export function RootPdfSlides({slides,focusKnown=false,statusKnown=false}:{slides:RootPdfSlide[];focusKnown?:boolean;statusKnown?:boolean}){
   if(!slides.length)return null;
-  const open=focusKnown?slides.filter(s=>s.primary):slides.slice(0,1);
+  // 교수가 짚은 쪽(marked-links/1)은 핵심 여부와 상관없이 펼친다.
+  const first=focusKnown?slides.filter(s=>s.primary):slides.slice(0,1);
+  const open=[...first,...slides.filter(s=>s.marked&&!first.includes(s))];
   const rest=slides.filter(s=>!open.includes(s));
   return <section className="bank-slides main-quiz-pdf-slides" aria-label="참고 슬라이드">
     {open.map(s=><PdfSlide key={`${s.sourceId}:${s.page}`} slide={s}/>)}

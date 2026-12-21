@@ -30,3 +30,15 @@ with patch('app.root_learning.evidence.ObjectStorage')as storage:
     assert unrelated=={}
 assert row.document==before
 print('PASS: exact source hash and bounded cited pages, inline PDF, no invented page, no mutation')
+
+# 족집게형 강의(marked-links/1, docs/changes/2026-12-22-marked-page-links): 교수가 짚은 쪽 슬라이드에만 표시가 붙는다.
+recorded=SimpleNamespace(id='g1',result_digest='d1',web_dispatch=None,packet={'sources':[source]})
+with patch('app.root_learning.evidence.ObjectStorage')as storage,\
+     patch('app.root_learning.review_notes.for_generation',return_value={'notes':[],'issues':[],'markedPages':[3]}):
+    storage.return_value.presign_download.return_value='https://example.invalid/signed.pdf?token=synthetic'
+    out={};attach_evidence(None,row,question,recorded,out)
+    assert [(s['page'],s.get('marked'))for s in out['pdfSlides']]==[(2,None),(3,True)]
+from app.root_learning.review_notes import marked_pages
+assert marked_pages({'manifest':{'v6':{'marked':{'pages':[{'source_id':'S1','pages':[15,8]},{'source_id':'S2','pages':[1]}]}}}})==[8,15]
+assert marked_pages({'manifest':{'v6':{'marked':None}}})==[] and marked_pages({'manifest':{}})==[]
+print('PASS: only the professor-marked notes pages carry the marked flag')
