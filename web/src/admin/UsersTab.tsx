@@ -77,6 +77,7 @@ export function UsersTab({ users, onChanged }: { users: AppUser[] | null; onChan
       <table className="admin-table">
         <thead>
           <tr>
+            <th>이름</th>
             <th>이메일</th>
             <th>상태</th>
             <th />
@@ -85,6 +86,8 @@ export function UsersTab({ users, onChanged }: { users: AppUser[] | null; onChan
         <tbody>
           {sorted.map((row) => (
             <tr key={row.id} className={row.isApproved ? "" : "is-unmatched"}>
+              {/* 본인이 적은 이름. 이름 칸이 생기기 전에 가입한 사람은 비어 있다. */}
+              <td>{row.name || <span className="admin-user-noname">안 적음</span>}</td>
               <td>
                 {row.email || row.id}
                 {row.isAdmin ? <span className="tag is-ok">관리자</span> : null}

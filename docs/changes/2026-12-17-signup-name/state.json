@@ -1,0 +1,46 @@
+{
+  "id": "2026-12-17-signup-name",
+  "title": "가입 때 이름 받기",
+  "area": "site",
+  "created_at": "2026-12-17T05:51:33.977671+00:00",
+  "required_checks": [
+    "server",
+    "web"
+  ],
+  "approvals": {
+    "build": {
+      "at": "2026-12-17T05:56:51.200377+00:00",
+      "evidence": "사용자 2026-12-17 채팅: 「이름은 운영자만 보게, 기존 이용자는 강제하지 말고 진행해」",
+      "scope": "profile.name 칸과 /api/me·PUT /api/me/name·관리 계정 목록, 승인 대기·설정·관리 계정 탭·이름 안내 띠, 방침 한 문단. 로컬 구현·검사·Draft PR까지. 운영 DB 열 추가와 병합은 따로 승인",
+      "evidence_version": 2,
+      "source_hash": "229801f0f744272a0e43ac859419f9445652379553d5cbc40a80006bd50ebb02",
+      "plan_hash": "a09b8bb4dd9006a1b51a9c4191cc404a679595f6f592267e7f507a25dc212ebf",
+      "inputs": [
+        ".github",
+        "bridge",
+        "content",
+        "data/timetable",
+        "platform",
+        "pyproject.toml",
+        "requirements.txt",
+        "scripts",
+        "server",
+        "studyez_contracts",
+        "tests/bridge",
+        "tests/contracts",
+        "tests/development",
+        "uv.lock",
+        "web"
+      ],
+      "release_hash": "c8516502b062d09bc4baaaa5c9356d77b1013bb1ab1cb49a09ce0257cb22b447"
+    }
+  },
+  "checks": [],
+  "review": null,
+  "lifecycle": {
+    "status": "planning",
+    "events": [],
+    "links": []
+  },
+  "updated_at": "2026-12-17T06:04:19.310682+00:00"
+}

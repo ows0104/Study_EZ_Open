@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentUser, get_current_user, require_approved_user
 from app.database import get_db
 from app.models import Cohort, Profile, UserPreferences, UserShortcuts
+from app.models.accounts import NAME_MAX
 from app.models.base import _now
 from app.withdrawal import WithdrawalBlocked, withdraw
 
@@ -29,6 +30,8 @@ def read_me(user: CurrentUser = Depends(get_current_user), db: Session = Depends
     return {
         "id": user.id,
         "email": user.email,
+        # 본인이 적은 이름. 빈 문자열이면 아직 안 적었다. 본인과 관리 화면의 계정 목록에만 나간다.
+        "name": db.scalar(select(Profile.name).where(Profile.id == user.id)) or "",
         # isAdmin은 플랫폼 관리자다(학번을 가로지르는 것). Spotter 화면도 이 값을 읽으므로 뜻을 넓히지 않는다.
         # 화면의 「관리」는 canManage를 본다 — 플랫폼 관리자와 내 학번의 운영자가 참이다.
         "isAdmin": user.is_admin,
@@ -39,6 +42,38 @@ def read_me(user: CurrentUser = Depends(get_current_user), db: Session = Depends
         # 학번이 둘 이상인가. 하나뿐인 동안 화면은 학번 고르기·학번 이름·학번 관리를 그리지 않는다.
         "multiCohort": (db.scalar(select(func.count()).select_from(Cohort)) or 0) > 1,
     }
+
+
+class NameIn(BaseModel):
+    name: str
+
+
+@router.put("/me/name")
+def write_name(
+    payload: NameIn,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """내 이름을 적거나 고친다(2026-12-17-signup-name). 운영자가 가입 승인 때 누구인지 알아보는 데 쓴다.
+
+    승인 문을 지나지 **않는다** — 이름은 승인을 기다리는 화면에서 적는다.
+    앞뒤 공백을 떼고 사이 공백은 한 칸으로 줄인다. 비우는 것은 받지 않는다(지우는 길은 탈퇴다)."""
+    raw = payload.name.strip()
+    if any(not char.isprintable() for char in raw):
+        raise HTTPException(status_code=422, detail="이름에 쓸 수 없는 글자가 있습니다.")
+    name = " ".join(raw.split())
+    if not name:
+        raise HTTPException(status_code=422, detail="이름을 적어 주세요.")
+    if len(name) > NAME_MAX:
+        raise HTTPException(status_code=422, detail=f"이름은 {NAME_MAX}자까지 적을 수 있습니다.")
+    profile = db.get(Profile, user.id)
+    if profile is None:
+        # 로컬 시험 모드의 고정 계정에는 계정 줄이 없다(`PUT /me/cohort`와 같다). 그 밖에는 로그인이 줄을 세운다.
+        profile = Profile(id=user.id, email=user.email, is_admin=user.is_admin, cohort=user.cohort)
+        db.add(profile)
+    profile.name = name
+    db.commit()
+    return {"name": name}
 
 
 class PreviewPromptIn(BaseModel):

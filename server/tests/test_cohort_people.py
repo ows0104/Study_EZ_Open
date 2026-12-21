@@ -315,10 +315,37 @@ def cohort_management(site: Site) -> None:
     print("PASS: 학번 등록·이름·러너 토큰은 플랫폼 관리자가 하고, 학번 러너는 학번을 가로지르는 경로에 못 들어간다")
 
 
+def naming(site: Site) -> None:
+    """가입한 사람이 승인 전에 이름을 적는다. 이름은 본인과 관리 화면의 계정 목록에만 나간다(2026-12-17-signup-name)."""
+    assert site.get("newbie", "/api/me")["name"] == ""
+    # 비운 이름·너무 긴 이름·줄바꿈은 받지 않는다. 공백은 다듬는다.
+    site.put("newbie", "/api/me/name", expect=422, name="   ")
+    site.put("newbie", "/api/me/name", expect=422, name="가" * 41)
+    site.put("newbie", "/api/me/name", expect=422, name="홍\n길동")
+    assert site.put("newbie", "/api/me/name", name="  홍   길동 ") == {"name": "홍 길동"}
+    me = site.get("newbie", "/api/me")
+    assert me["name"] == "홍 길동" and not me["isApproved"], me
+    # 이름을 적어도 승인은 따로다.
+    site.get("newbie", "/api/timetable", expect=403)
+    # 그 학번을 보는 관리자의 계정 목록에 이름이 같이 온다. 안 적은 사람은 빈 문자열이고 승인·이용에 지장이 없다.
+    site.move("boss", SECOND)
+    names = {row["email"]: row["name"] for row in site.get("boss", "/api/admin/users")}
+    site.move("boss", FIRST_COHORT)
+    assert names["newbie@example.com"] == "홍 길동" and names["op@example.com"] == "", names
+    assert site.get("m1", "/api/me")["name"] == "" and site.get("m1", "/api/timetable") is not None
+    # 승인된 사람도 나중에 적고 고친다.
+    assert site.put("m1", "/api/me/name", name="김하나") == {"name": "김하나"}
+    assert site.put("m1", "/api/me/name", name="김둘") == {"name": "김둘"}
+    # 일반 회원은 계정 목록을 못 읽는다 — 남의 이름이 나가는 곳은 관리 화면뿐이다.
+    site.get("m1", "/api/admin/users", expect=403)
+    print("PASS: 승인 전에 이름을 적고, 이름은 본인과 관리 화면에만 나가며, 안 적어도 아무것도 안 막는다")
+
+
 def main() -> None:
     seed()
     site = Site()
     choosing(site)
+    naming(site)
     platform_admin(site)
     operator(site)
     notices(site)

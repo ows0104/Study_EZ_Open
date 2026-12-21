@@ -2,6 +2,8 @@
 export type Me = {
   id: string;
   email: string;
+  /** 본인이 적은 이름. 빈 문자열이면 아직 안 적었다. 운영자만 보는 값이다(2026-12-17-signup-name). */
+  name: string;
   /**
    * **플랫폼 관리자인가.** 학번을 가로지르는 일(학번 등록·러너 토큰·운영자 지정·전체 공지·기본 프롬프트·피드백함)을 한다.
    * Spotter도 `/api/me`의 이 값을 읽으므로 뜻을 넓히지 않는다.
@@ -36,6 +38,8 @@ export type AdminCohort = Cohort & {
 export type AppUser = {
   id: string;
   email: string;
+  /** 본인이 적은 이름. 안 적은 사람은 빈 문자열이다. */
+  name: string;
   /** 플랫폼 관리자. */
   isAdmin: boolean;
   /** 이 학번의 운영자. */

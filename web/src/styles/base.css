@@ -517,6 +517,24 @@ input:focus-visible {
   font-size: 12px;
 }
 
+.gate-fineprint.is-tight { margin: 6px 0 14px; }
+
+/* 이름 칸(settings/NameField.tsx). 승인 대기 화면·설정 계정 줄·이름 안내 띠가 같이 쓴다. */
+.name-form-row { display: flex; gap: 8px; }
+.name-form-row input { flex: 1; min-width: 0; }
+.gate .name-form button[type="submit"] { margin-top: 0; }
+.name-form-error { margin: 6px 0 0; color: var(--warn); font-size: 12px; text-align: left; }
+.name-form.is-row { width: min(320px, 60%); }
+.name-ask {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: 12px 24px 0; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  font-size: 13px; color: var(--ink-2);
+}
+.name-ask p { margin: 0; flex: 1 1 260px; }
+.name-ask .name-form { flex: 0 1 260px; }
+.admin-user-noname { color: var(--ink-3); }
+
 .gate-fineprint {
   margin-top: 32px;
   color: var(--ink-3);

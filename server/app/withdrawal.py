@@ -95,5 +95,6 @@ def withdraw(db: Session, user_id: str, email: str) -> str:
     if profile is not None:
         profile.preview_prompt = ""
         profile.review_prompt = ""
+        profile.name = ""
     db.flush()
     return anon
