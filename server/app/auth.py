@@ -66,6 +66,8 @@ class CurrentUser:
     apps: dict[str, str] = field(default_factory=dict)
     cohort: str | None = FIRST_COHORT
     operates: bool = False
+    # 이름이나 학번이 비었나(2026-12-30-require-name-cohort). 로그인 경로만 채운다 — 직접 만든 객체는 채운 것으로 본다.
+    incomplete: bool = False
 
     @property
     def manages(self) -> bool:
@@ -135,7 +137,7 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="로그인 정보가 유효하지 않습니다.")
 
     profile = db.get(Profile, user_id,
-                     options=[load_only(Profile.id, Profile.email, Profile.is_admin, Profile.cohort)])
+                     options=[load_only(Profile.id, Profile.email, Profile.is_admin, Profile.cohort, Profile.name)])
     if profile is None:
         # 첫 로그인에서만 환경 변수를 본다. 그 뒤로는 DB의 값이 사실이다.
         is_admin = bool(email) and email.lower() in settings.admin_emails
@@ -163,7 +165,7 @@ def get_current_user(
                    for app, role, scope in grants)
     cohorts.enter(db, profile.cohort)
     return CurrentUser(id=user_id, email=email, is_admin=profile.is_admin, apps=apps, cohort=profile.cohort,
-                       operates=operates)
+                       operates=operates, incomplete=not profile.name or not profile.cohort)
 
 
 def require_app(app: str, role: str | None = None) -> Callable[..., CurrentUser]:
@@ -196,6 +198,13 @@ def require_app(app: str, role: str | None = None) -> Callable[..., CurrentUser]
         # 앱마다 자기에게 역할을 주게 하는 것은 절차만 늘린다.
         if role == ROLE_ADMIN and granted != ROLE_ADMIN and not user.is_admin:
             raise HTTPException(status_code=403, detail="권한이 없습니다.")
+        # 이름·학번을 안 적은 계정은 승인돼 있어도 Study_EZ를 못 쓴다(사용자 2026-12-30 「완전히 강제」).
+        # 적는 길(`PUT /api/me/name`·`/api/me/cohort`)과 `/api/me`는 이 문을 지나지 않는다. 형제 앱은 묻지 않는다.
+        if app == APP_STUDYEZ and user.incomplete:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "profile_incomplete", "message": "이름과 학번을 먼저 적어 주세요."},
+            )
         return user
 
     return dependency

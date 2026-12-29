@@ -1,18 +1,19 @@
 // UI-only fixture; production requests never leave this page. 사람·이름은 전부 가짜다(docs/changes/2026-12-17-signup-name).
 //
-//   signup-name.html               승인 대기 화면 — 이름을 아직 안 적은 사람
-//   signup-name.html?named         승인 대기 화면 — 이름을 적은 사람
-//   signup-name.html?page=ask      이름 안내 띠(이름 없이 쓰던 사람) — 저장하거나 「나중에」로 닫는다
+//   signup-name.html               승인 대기 화면 — 이름·학번을 아직 안 적은 사람(칸이 열린다)
+//   signup-name.html?named         승인 대기 화면 — 이름만 적은 사람
+//   signup-name.html?named&picked  승인 대기 화면 — 가입 폼에서 둘 다 적은 사람(적힌 값만 보인다)
+//   signup-name.html?page=ask      승인됐지만 이름·학번이 빈 사람 — 적기 전에는 못 쓴다
+//   …&nocohorts                    학번 목록을 못 받는 경우(가입·학번 고르기가 막힌다)
 //   signup-name.html?page=login    로그인·가입 화면. VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY에 가짜 값을 넣고 띄운다(가입 요청은 window.signups에 남는다)
 //   signup-name.html?page=newpass  재설정 링크로 들어온 사람의 새 비밀번호 화면
-//   …&two                          학번이 둘(승인 대기 화면에 학번 고르기가 선다)
+//   …&two                          학번이 둘
 //   signup-name.html?page=users    관리 → 계정 탭의 이름 칸
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AdminPage } from "../src/admin/AdminPage";
-import { LoginPage, NewPassword, PendingApproval } from "../src/auth";
-import { NameAsk } from "../src/settings/NameField";
+import { LoginPage, NewPassword, PendingApproval, ProfileRequired } from "../src/auth";
 import "../src/styles/base.css";
 
 const options = new URLSearchParams(location.search);
@@ -23,6 +24,7 @@ const people = [
   { id: "a1", email: "student-a@example.com", name: "", isAdmin: false, isApproved: true },
   { id: "w1", email: "qwer1234@example.com", name: "김가짜", isAdmin: false, isApproved: false },
   { id: "w2", email: "zxcv9876@example.com", name: "", isAdmin: false, isApproved: false },
+  { id: "w3", email: "asdf5555@example.com", name: "박가짜", isAdmin: false, isApproved: false, cohort: null },
 ];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -53,26 +55,27 @@ window.fetch = async (input, init) => {
     if (method !== "GET") Object.assign(prefs, body.values ?? {});
     return json({ values: prefs });
   }
+  if (path === "/api/cohorts" && options.has("nocohorts")) return json({ detail: "fixture: 학번 목록 실패" }, 503);
+  if (path === "/api/me/cohort") return json({ cohort: { id: body.cohort, label: "고른 학번" } });
   if (path === "/api/cohorts") return json([{ id: "first", label: "가짜 1학번" }, ...(options.has("two") ? [{ id: "b2", label: "가짜 2학번" }] : [])]);
   if (path === "/api/admin/users")
-    return json(people.map((p) => ({ ...p, isOperator: false, cohort: "first", createdAt: new Date(Date.now() - 86_400_000).toISOString() })));
+    return json(people.map((p) => ({ isOperator: false, cohort: "first", ...p, createdAt: new Date(Date.now() - 86_400_000).toISOString() })));
   if (path === "/api/admin/cohorts") return json([]);
   if (path === "/api/admin/usage") return json({ now: new Date().toISOString(), window: { key: "block", label: "가짜 기간", from: null, to: null },
     windows: [{ key: "block", label: "가짜 기간" }], opensSince: null, users: [], activityCatalog: [], activityGroups: [] });
   return json({ detail: `fixture: ${path} 없음` }, 404);
 };
 
+const picked = options.has("picked") ? { id: "first", label: "가짜 1학번" } : null;
+
 function Pending() {
   const [current, setCurrent] = useState(name);
-  return <PendingApproval email="newbie@example.com" name={current} cohort={null} onNamed={setCurrent} onSignOut={() => {}} />;
+  return <PendingApproval email="newbie@example.com" name={current} cohort={picked} onNamed={setCurrent} onSignOut={() => {}} />;
 }
 
 function Ask() {
-  const [current, setCurrent] = useState("");
-  return <div className="app-column">
-    {current === "" ? <NameAsk onSaved={setCurrent} /> : <p id="saved-name">저장됨: {current}</p>}
-    <main className="app-main"><p>아래 화면은 그대로 쓴다.</p></main>
-  </div>;
+  const [current, setCurrent] = useState(name);
+  return <ProfileRequired email="old@example.com" name={current} cohort={picked} onNamed={setCurrent} onSignOut={() => {}} />;
 }
 
 const page = options.get("page");

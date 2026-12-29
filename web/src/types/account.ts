@@ -44,7 +44,7 @@ export type AppUser = {
   isAdmin: boolean;
   /** 이 학번의 운영자. */
   isOperator: boolean;
-  /** 학번을 아직 안 고른 사람은 null. 승인하면 승인한 사람의 학번으로 들어온다. */
+  /** 학번을 아직 안 고른 사람은 null. 본인이 고르기 전에는 승인하지 못한다. */
   cohort: string | null;
   isApproved: boolean;
   createdAt: string | null;

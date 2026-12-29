@@ -4,9 +4,9 @@ import { LOCAL_TEST_TOKEN } from "./localTest";
 import { auth } from "./supabase";
 import { Link } from "react-router-dom";
 import { api } from "./api";
-import { NAME_MAX, NAME_WHY, NameForm } from "./settings/NameField";
+import { NAME_MAX, NameForm, saveName } from "./settings/NameField";
 import { CohortPicker } from "./settings/CohortPicker";
-import type { Cohort } from "./types/account";
+import type { Cohort, Me } from "./types/account";
 
 type AuthState = {
   session: Session | null;
@@ -80,9 +80,41 @@ export function useAuth() {
  * 가입 폼의 이름·학번이 계정으로 옮겨졌으면 Supabase 쪽 사본을 지운다(2026-12-29-signup-form).
  * 남겨 두면 회원 탈퇴 때 이름이 다 지워지지 않는다. 실패하면 다음에 열 때 다시 한다.
  */
-export function forgetSignupCopy(session: Session, savedName: string): void {
-  if (!savedName || !session.user.user_metadata?.name) return;
+export function forgetSignupCopy(session: Session, complete: boolean): void {
+  const copy = session.user.user_metadata ?? {};
+  if (!complete || (!copy.name && !copy.cohort)) return;
   void auth?.updateUser({ data: { name: null, cohort: null } }).catch(() => {});
+}
+
+/** 가입 폼에서 적었는데 계정에 아직 없는 값. 없으면 null. */
+export function signupCopy(session: Session, me: Me): { name?: string; cohort?: string } | null {
+  const copy = session.user.user_metadata ?? {};
+  const name = !me.name && typeof copy.name === "string" && copy.name.trim() ? copy.name.trim() : undefined;
+  const cohort = !me.cohort && typeof copy.cohort === "string" && copy.cohort ? copy.cohort : undefined;
+  return name || cohort ? { name, cohort } : null;
+}
+
+/**
+ * 가입 폼에서 적은 이름·학번이 계정에 안 옮겨져 있으면 여기서 옮긴다(2026-12-30-require-name-cohort).
+ * 서버가 첫 로그인 때 옮기지만(server/app/signup.py), 그 전에 계정 줄이 서 있었거나 토큰에 값이 안 실린 경우에도
+ * **같은 것을 두 번 적게 하지 않으려고** 둔다. 못 옮긴 값은 화면이 다시 묻는다.
+ */
+export async function adoptSignupCopy(session: Session, me: Me): Promise<Me> {
+  const copy = signupCopy(session, me);
+  if (!copy) return me;
+  let next = me;
+  if (copy.name) {
+    try {
+      next = { ...next, name: await saveName(copy.name) };
+    } catch { /* 못 쓰는 이름이면 화면이 묻는다 */ }
+  }
+  if (copy.cohort) {
+    try {
+      const saved = await api<{ cohort: Cohort }>("/api/me/cohort", { method: "PUT", body: JSON.stringify({ cohort: copy.cohort }) });
+      next = { ...next, cohort: saved.cohort };
+    } catch { /* 없어진 학번이면 화면이 묻는다 */ }
+  }
+  return next;
 }
 
 type Mode = "signin" | "signup" | "reset";
@@ -180,7 +212,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [cohort, setCohort] = useState("");
-  // null은 아직 받는 중. 못 받으면 빈 목록이고, 그때는 학번 없이 가입시킨다(승인하는 사람이 자기 학번으로 들인다).
+  // null은 아직 받는 중. 못 받으면 빈 목록이고, 그때는 가입을 받지 않는다 — 학번 없이는 가입할 수 없다(2026-12-30-require-name-cohort).
   const [cohorts, setCohorts] = useState<Cohort[] | null>(null);
   const [busy, setBusy] = useState(false);
   // 메일을 보냈으면 폼을 내리고 다음에 할 일을 보인다.
@@ -228,7 +260,7 @@ export function LoginPage() {
           email,
           password,
           // 첫 로그인 때 서버가 계정으로 옮긴다(server/app/signup.py). 확인 메일을 다른 기기에서 열어도 따라간다.
-          options: { data: { name: name.trim(), ...(cohort ? { cohort } : {}) } },
+          options: { data: { name: name.trim(), cohort } },
         });
         if (failed) throw failed;
         // 이미 있는 이메일이면 Supabase는 오류 대신 identities가 빈 가짜 계정을 돌려준다. 메일은 안 나간다.
@@ -306,21 +338,25 @@ export function LoginPage() {
                 autoComplete="name" aria-describedby="name-why" onChange={(event) => setName(event.target.value)} />
               <p id="name-why" className="gate-hint">계정이 누구 것인지 확인하는 데에만 씁니다.</p>
             </div>
-            {cohorts?.length === 0 ? null : (
-              <div className="gate-field">
-                <label htmlFor="cohort">학번</label>
-                <select id="cohort" value={cohort} required onChange={(event) => setCohort(event.target.value)}>
-                  <option value="">{cohorts ? "학번을 고르세요" : "불러오는 중…"}</option>
-                  {cohorts?.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
-                </select>
-              </div>
-            )}
+            <div className="gate-field">
+              <label htmlFor="cohort">학번</label>
+              <select id="cohort" value={cohort} required disabled={!cohorts?.length} onChange={(event) => setCohort(event.target.value)}>
+                <option value="">{cohorts ? "학번을 고르세요" : "불러오는 중…"}</option>
+                {cohorts?.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+              </select>
+              {cohorts?.length === 0 ? (
+                <p className="gate-hint" role="alert">
+                  학번 목록을 불러오지 못했습니다. 학번을 골라야 가입할 수 있습니다.{" "}
+                  <button type="button" className="gate-link" onClick={() => setCohorts(null)}>다시 불러오기</button>
+                </p>
+              ) : null}
+            </div>
           </>
         ) : null}
 
         {error ? <p className="gate-error" role="alert">{error}</p> : null}
 
-        <button type="submit" className="gate-primary" disabled={busy}>
+        <button type="submit" className="gate-primary" disabled={busy || (mode === "signup" && !cohorts?.length)}>
           {busy ? "잠시만요…" : mode === "signin" ? "로그인" : mode === "signup" ? "가입하기" : "재설정 메일 보내기"}
         </button>
       </form>
@@ -373,31 +409,83 @@ export function NewPassword({ onDone }: { onDone: () => void }) {
   );
 }
 
+/**
+ * 이름과 학번. 둘 다 적혀 있으면 적힌 값을 보이기만 하고(가입 폼에서 이미 적었다 — 두 번 묻지 않는다),
+ * 빈 것이 있거나 「고치기」를 누르면 칸을 연다.
+ */
+function ProfileFields({ name, cohort, onNamed, approved }: {
+  name: string; cohort: Cohort | null; onNamed: (name: string) => void; approved?: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  if (name && cohort && !editing) {
+    return (
+      <>
+        <dl className="gate-facts">
+          <div><dt>이름</dt><dd>{name}</dd></div>
+          <div><dt>학번</dt><dd>{cohort.label}</dd></div>
+        </dl>
+        <p className="gate-switch">
+          <button type="button" className="gate-link" onClick={() => setEditing(true)}>이름·학번 고치기</button>
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="gate-field">
+        <span className="gate-label">이름</span>
+        <NameForm current={name} onSaved={onNamed} autoFocus={!name} />
+      </div>
+      <CohortPicker current={cohort} heading="학번" must approved={approved} />
+    </>
+  );
+}
+
 /** 가입은 됐지만 아직 승인 전. 서버가 403 `pending_approval`을 줄 때 나온다. */
 export function PendingApproval({ email, name, cohort, onNamed, onSignOut }: {
   email: string; name: string; cohort: Cohort | null; onNamed: (name: string) => void; onSignOut: () => void;
 }) {
+  const complete = Boolean(name && cohort);
   return (
     <Gate>
       <Steps now={2} />
       <div className="gate-done">
-        <h2 className="gate-title">승인을 기다리고 있습니다</h2>
+        <h2 className="gate-title">{complete ? "승인을 기다리고 있습니다" : "이름과 학번을 적어 주세요"}</h2>
         <p>
           <strong>{email}</strong> 으로 가입되었습니다.
           <br />
-          운영자가 승인하면 자료가 열립니다.
+          {complete ? "운영자가 승인하면 자료가 열립니다." : "둘 다 적어야 운영자가 승인할 수 있습니다. 계정이 누구 것인지 확인하는 데에만 씁니다."}
         </p>
       </div>
-      {/* 새로 가입한 사람은 가입 폼에서 이미 적었다. 그 전에 가입했거나 값이 안 넘어온 사람이 여기서 적는다.
-          이름은 운영자만 본다. 이메일만으로는 누구인지 알 수 없어서 받는다(2026-12-17-signup-name). */}
-      <div className="gate-field">
-        <span className="gate-label">이름</span>
-        <NameForm current={name} onSaved={onNamed} autoFocus={!name} />
-        {name ? null : <p className="gate-hint">{NAME_WHY}</p>}
+      <ProfileFields name={name} cohort={cohort} onNamed={onNamed} />
+      {complete
+        ? <button type="button" className="gate-secondary" onClick={() => window.location.reload()}>승인됐는지 다시 확인</button>
+        : null}
+      <p className="gate-switch">
+        <button type="button" className="gate-link" onClick={onSignOut}>로그아웃</button>
+      </p>
+    </Gate>
+  );
+}
+
+/**
+ * 승인은 됐는데 이름이나 학번이 빈 계정(이름 칸이 생기기 전에 가입한 사람). 적기 전에는 자료 화면으로 안 보낸다 —
+ * 서버도 403 `profile_incomplete`로 막는다(사용자 2026-12-30 「완전히 강제」).
+ */
+export function ProfileRequired({ email, name, cohort, onNamed, onSignOut }: {
+  email: string; name: string; cohort: Cohort | null; onNamed: (name: string) => void; onSignOut: () => void;
+}) {
+  return (
+    <Gate>
+      <div className="gate-done">
+        <h2 className="gate-title">이름과 학번을 적어 주세요</h2>
+        <p>
+          <strong>{email}</strong>
+          <br />
+          적으면 바로 이어서 쓸 수 있습니다. 계정이 누구 것인지 확인하는 데에만 씁니다.
+        </p>
       </div>
-      {/* 학번이 둘 이상이면 여기서 고른다. 고른 학번의 운영자 목록에 이 계정이 뜬다. */}
-      <CohortPicker current={cohort} heading="학번" />
-      <button type="button" className="gate-secondary" onClick={() => window.location.reload()}>승인됐는지 다시 확인</button>
+      <ProfileFields name={name} cohort={cohort} onNamed={onNamed} approved />
       <p className="gate-switch">
         <button type="button" className="gate-link" onClick={onSignOut}>로그아웃</button>
       </p>

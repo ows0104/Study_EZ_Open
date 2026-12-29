@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router-dom";
 import { api } from "./api";
-import { AuthProvider, LoginPage, NewPassword, PendingApproval, forgetSignupCopy, useAuth } from "./auth";
+import { AuthProvider, LoginPage, NewPassword, PendingApproval, ProfileRequired, adoptSignupCopy, forgetSignupCopy, signupCopy, useAuth } from "./auth";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { getMe, resetFirstScreen, startFirstScreen } from "./firstScreen";
 import { seenNotice } from "./notices/seen";
@@ -13,7 +13,6 @@ import { useScreenTitle } from "./pageTitle";
 import { FloatingNotes } from "./notes/FloatingNotes";
 import { LinkReceiver } from "./bridge/LinkReceiver";
 import { NoteLecture } from "./notes/noteLecture";
-import { NameAsk } from "./settings/NameField";
 import { SETTINGS_PATH, setSettingsOpen, settingsState } from "./settings/layer";
 import type { Me } from "./types/account";
 import type { Notice } from "./types/notices";
@@ -104,8 +103,21 @@ function Shell() {
       .catch((cause: Error) => setMeError(cause.message));
   }, [session]);
 
-  const savedName = me?.name ?? "";
-  useEffect(() => { if (session) forgetSignupCopy(session, savedName); }, [session, savedName]);
+  // 가입 폼에서 적은 이름·학번이 계정에 아직 없으면 옮긴다. 옮기는 동안은 빈 칸을 보이지 않는다(두 번 적게 하지 않는다).
+  const [adoptedFor, setAdoptedFor] = useState("");
+  const adopting = Boolean(session && me && adoptedFor !== me.id && signupCopy(session, me));
+  useEffect(() => {
+    if (!session || !me || !adopting) return;
+    let live = true;
+    void adoptSignupCopy(session, me).then((next) => {
+      if (!live) return;
+      setAdoptedFor(me.id);
+      setMe(next);
+    });
+    return () => { live = false; };
+  }, [session, me, adopting]);
+  const complete = Boolean(me?.name && me?.cohort);
+  useEffect(() => { if (session) forgetSignupCopy(session, complete); }, [session, complete]);
 
   // **첫 화면을 기다리게 하지 않는다.** 캘린더가 `me` 와 시간표를 받고 선 뒤에
   // 따로 묻는다. 실패해도 점이 안 찍힐 뿐이다.
@@ -135,10 +147,13 @@ function Shell() {
   // 재설정 메일의 링크로 들어왔으면 새 비밀번호부터 정한다.
   if (recovering) return <NewPassword onDone={endRecovery} />;
   if (meError) return <p className="notice is-error">{meError}</p>;
-  if (!me) return Loading;
+  if (!me || adopting) return Loading;
   // 가입은 됐지만 아직 승인 전. 자료를 부르는 화면으로 보내지 않는다.
-  if (!me.isApproved) return <PendingApproval email={me.email || email} name={me.name || ""} cohort={me.cohort}
-    onNamed={(name) => setMe({ ...me, name })} onSignOut={signOut} />;
+  const profile = { email: me.email || email, name: me.name || "", cohort: me.cohort,
+    onNamed: (name: string) => setMe({ ...me, name }), onSignOut: signOut };
+  if (!me.isApproved) return <PendingApproval {...profile} />;
+  // 승인된 사람도 이름·학번이 비어 있으면 적은 뒤에 쓴다. 서버도 같은 것을 막는다(403 profile_incomplete).
+  if (!complete) return <ProfileRequired {...profile} />;
 
   // 학습 화면은 넓은 본문과 간단한 이동 메뉴를 사용한다.
   // 틀은 보이는 화면(설정이 떠 있으면 그 아래 화면)을 따른다 — 설정 창이 열리고 닫혀도 아래 화면 모양이 바뀌지 않는다.
@@ -167,7 +182,6 @@ function Shell() {
       <div className="app-column">
       {bare ? <StudyNav /> : null}
       {/* 이름 칸이 생기기 전에 가입한 사람에게 한 번 묻는다. 막지 않는다(2026-12-17-signup-name). 풀이 화면에서는 안 띄운다. */}
-      {!bare && me.name === "" ? <NameAsk onSaved={(name) => setMe({ ...me, name })} /> : null}
         <main
         className={`app-main${bare ? " is-bare" : ""}${wide ? " is-wide" : ""}${
           solving ? " is-solving" : ""

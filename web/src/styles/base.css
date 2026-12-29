@@ -513,6 +513,11 @@ input:focus-visible {
 .gate-link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }
 .gate-error { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); font-size: 13px; line-height: 1.5; }
 .gate-switch { margin: 0; color: var(--ink-3); font-size: 13px; text-align: center; }
+.gate-facts { display: grid; gap: 0; margin: 0; border: 1px solid var(--line); border-radius: 12px; }
+.gate-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; font-size: 14px; }
+.gate-facts > div + div { border-top: 1px solid var(--line); }
+.gate-facts dt { color: var(--ink-3); }
+.gate-facts dd { margin: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; text-align: right; }
 .gate-done { display: grid; gap: 10px; text-align: center; }
 .gate-done p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
 .gate-done p.gate-hint { font-size: 12px; color: var(--ink-3); }
@@ -533,19 +538,11 @@ input:focus-visible {
   .gate-steps li + li::before { width: 8px; }
 }
 
-/* 이름 칸(settings/NameField.tsx). 승인 대기 화면·설정 계정 줄·이름 안내 띠가 같이 쓴다. */
+/* 이름 칸(settings/NameField.tsx). 승인 대기 화면·이름과 학번 적기 화면·설정 계정 줄이 같이 쓴다. */
 .name-form-row { display: flex; gap: 8px; }
 .name-form-row input { flex: 1; min-width: 0; }
 .name-form-error { margin: 6px 0 0; color: var(--warn); font-size: 12px; text-align: left; }
 .name-form.is-row { width: min(320px, 60%); }
-.name-ask {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
-  margin: 12px 24px 0; padding: 10px 14px;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
-  font-size: 13px; color: var(--ink-2);
-}
-.name-ask p { margin: 0; flex: 1 1 260px; }
-.name-ask .name-form { flex: 0 1 260px; }
 .admin-user-noname { color: var(--ink-3); }
 
 /* 계정은 이제 자기 탭 안에 혼자 선다 — 제목도 위 여백도 탭 이름이 대신한다. */

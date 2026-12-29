@@ -92,12 +92,14 @@ export function UsersTab({ users, onChanged }: { users: AppUser[] | null; onChan
                 {row.email || row.id}
                 {row.isAdmin ? <span className="tag is-ok">관리자</span> : null}
                 {row.isOperator ? <span className="tag is-ok">운영자</span> : null}
-                {me?.multiCohort && !row.cohort ? <span className="tag is-warn">학번 안 고름</span> : null}
+                {!row.cohort ? <span className="tag is-warn">학번 안 고름</span> : null}
               </td>
               <td>{row.isApproved ? "승인됨" : "대기"}</td>
               <td>
+                {/* 이름·학번을 본인이 적기 전에는 승인하지 못한다. 서버도 409로 막는다(2026-12-30-require-name-cohort). */}
                 <button
-                  disabled={busy === row.id}
+                  disabled={busy === row.id || (!row.isApproved && (!row.name || !row.cohort))}
+                  title={!row.isApproved && (!row.name || !row.cohort) ? "본인이 이름과 학번을 적은 뒤에 승인할 수 있습니다." : undefined}
                   onClick={() => setApproval(row, !row.isApproved)}
                 >
                   {row.isApproved ? "승인 취소" : "승인"}
