@@ -201,6 +201,29 @@ def test_a_marked_lecture_gets_the_paragraph_in_author_and_fill(tmp_path, monkey
     assert result['manifest']['v6']['marked'] == record and validate_result(result, p) is result['document']
 
 
+def test_a_marked_lecture_lifts_other_page_questions_whose_link_is_on_a_marked_page(tmp_path, monkeypatch):
+    # marked-links/1: 코드가 짚은 쪽의 글을 읽어 판단한다. 모델을 더 부르지 않는다.
+    record = {'instruction': {'quote': '별표 쪽에서만 냅니다', 'refs': [], 'year': 2026, 'source': 'admin'}, 'marker': '별표',
+              'pages': [{'source_id': 'S1', 'pages': [2]}], 'tier': 'Essential', 'exclusive': True}
+    monkeypatch.setattr(root_v6.Front, 'admin_marked', lambda self: record)
+    asked = []
+    monkeypatch.setattr(root_v6, 'page_texts', lambda pdf, pages: asked.append(list(pages)) or {2: '문항 3의 발문: 하나 → 둘 → 셋'})
+    model = Model()
+    result, p, out = run(tmp_path, model)
+    assert asked == [[2]] and result['manifest']['v6']['markedLinks'] == {'Q003': [2]}
+    assert result['manifest']['questionImportance']['Q003']['rule'] == 'marked_page'
+    by = {x['question_id']: x for x in result['document']['bank_snapshot']['questions']}
+    assert by['Q003']['tier'] == 'Core' and {'source_id': 'S1', 'locator': 'p.2'} in by['Q003']['source_refs'] and by['Q003']['learning_page'] == 1
+    assert validate_result(result, p) is result['document']
+    assert model.calls.count('author') == 1 and model.calls.count('fill') == 1
+
+
+def test_an_ordinary_lecture_reads_no_page_text_and_writes_no_links(tmp_path, monkeypatch):
+    monkeypatch.setattr(root_v6, 'page_texts', lambda pdf, pages: (_ for _ in ()).throw(AssertionError('read')))
+    result, p, out = run(tmp_path, Model())
+    assert 'markedLinks' not in result['manifest']['v6']
+
+
 def test_the_model_changing_an_input_file_fails_the_stage(tmp_path):
     class Tamper(Model):
         def answer(self, name, work):
@@ -209,6 +232,17 @@ def test_the_model_changing_an_input_file_fails_the_stage(tmp_path):
             return super().answer(name, work)
     with pytest.raises(root_v6.StageError, match='입력 파일'):
         run(tmp_path, Tamper())
+
+
+def test_page_texts_reads_only_the_asked_pages(tmp_path):
+    import pymupdf
+
+    doc = pymupdf.open()
+    for n in range(3):
+        doc.new_page().insert_text((72, 72), f'page {n + 1} epiblast')
+    doc.save(tmp_path / 'S1.pdf')
+    got = root_v6.page_texts(tmp_path / 'S1.pdf', [2, 9])
+    assert list(got) == [2] and 'page 2 epiblast' in got[2]
 
 
 def test_writer_marks_finds_repeated_stamps_only(tmp_path):

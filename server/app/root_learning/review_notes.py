@@ -47,6 +47,16 @@ def extract(result: dict) -> dict:
     return {'notes': notes, 'issues': issues}
 
 
+def marked_pages(result: dict) -> list[int]:
+    """족집게형 강의에서 교수가 짚은 S1 쪽(v6 결과의 manifest.v6.marked). 답 화면이 그 쪽 슬라이드에 「교수가 짚은 쪽」을 붙인다
+    (marked-links/1, docs/changes/2026-12-22-marked-page-links). 없으면 []."""
+    v6 = ((result.get('manifest') or {}).get('v6') or {}) if type(result) is dict else {}
+    if not v6.get('marked'):
+        return []
+    from studyez_contracts.roots.generation_v6 import marked_pages as pages
+    return pages(v6['marked'])
+
+
 def for_generation(db, generation) -> dict:
     """이 출제 기록의 메모 묶음. 처음 한 번만 result를 읽는다(인스턴스 전체에서 한 번에 하나)."""
     key = (generation.id, generation.result_digest or '')
@@ -60,6 +70,7 @@ def for_generation(db, generation) -> dict:
             return hit
         result = db.scalar(select(RootGeneration.result).where(RootGeneration.id == generation.id))
         value = extract(result) if result else {'notes': [], 'issues': []}
+        value['markedPages'] = marked_pages(result) if result else []
         del result
         _put(key, value)
         return value

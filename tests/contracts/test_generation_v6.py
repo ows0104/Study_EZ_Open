@@ -348,3 +348,46 @@ def test_writer_lines_named_by_the_fill_count_as_writer_marks():
     del dropped['manifest']['v6']['writerLines']
     with pytest.raises(ValueError):
         v6.validate_result(dropped, PACKET)
+
+
+# ── 짚은 쪽에도 있는 연결(marked-links/1, docs/changes/2026-12-22-marked-page-links) ─────────────────
+MARKED15 = {'exclusive': True, 'pages': [{'source_id': 'S1', 'pages': [15]}], 'instruction': {'quote': '별표만'}}
+EPIBLAST = [q(1, question='두겹배아원반의 두 층 중 배아 본체의 기원이 되는 층은?', answers=('위판(epiblast)',), page=14),
+            q(2, 'list', question='창자배형성 때 위판(epiblast)은 배아 본체의 어떤 배엽을 만드는가?', answers=('외배엽', '중배엽', '내배엽'), page=14,
+              explanation='외배엽(ectoderm)·중배엽(mesoderm)·내배엽(endoderm)이 모두 위판에서 나온다.'),
+            q(3, question='초기 양막공간의 지붕 쪽을 이루는 세포는?', answers=('양막모세포(amnioblast)',), page=16),
+            q(4, 'list', question='두겹배아원반을 이루는 두 층은?', answers=('위판', '아래판'), page=15)]
+PAGE15 = '1. 발생 2주 배아: 두겹배아원반(bilaminar germ disc) Two germ layers (inner mass, embryoblast): epiblast (위판): 외배엽이 됨 hypoblast (아래판): 내배엽이 됨'
+
+
+def test_marked_links_find_other_page_questions_whose_link_is_on_a_marked_page():
+    # 생성발 1 시험 6번: 발생 1~2주 Q031·Q074는 14쪽 문항이라 Optional이었는데, 같은 연결이 짚은 15쪽에 있었다.
+    assert v6.marked_links(EPIBLAST, MARKED15, {15: PAGE15}) == {'Q001': [15], 'Q002': [15]}
+    assert v6.marked_links(EPIBLAST, None, {15: PAGE15}) == {}                       # 족집게형 강의가 아니면 없다
+    english = {15: 'Gastrulation: the epiblast forms the ectoderm, mesoderm and endoderm'}
+    assert v6.marked_links(EPIBLAST, MARKED15, english)['Q002'] == [15]              # 한글 답 ↔ 영어 쪽: 같은 편 문항의 「한글(영어)」 짝
+    # 답만 있고 발문의 열쇠말이 없는 쪽은 그 연결이 아니다. 여러 쪽에 흩어진 말을 합쳐 맞추지도 않는다.
+    two = {**MARKED15, 'pages': [{'source_id': 'S1', 'pages': [15, 18]}]}
+    assert v6.marked_links([EPIBLAST[2]], two, {15: '양막모세포', 18: '양막공간 지붕'}) == {}
+
+
+def test_marked_links_lift_the_question_to_core_and_add_the_marked_page_to_its_citations():
+    links = v6.marked_links(EPIBLAST, MARKED15, {15: PAGE15})
+    assert v6.tiers(EPIBLAST, ITEMS, MARKED15)['Q002']['rule'] == 'off_marked'
+    rows = v6.tiers(EPIBLAST, ITEMS, MARKED15, links=links)
+    assert (rows['Q002']['tier'], rows['Q002']['rule']) == ('Core', 'marked_page') and rows['Q003']['rule'] == 'off_marked'
+    built = v6.assemble(subject='과목', run_id='260101_01', title='합성 강의', revision='auto-' + '0' * 32, sources=SOURCES, scope='S1은 필기다.',
+                        questions=EPIBLAST, items=ITEMS, marked=MARKED15, links=links)
+    by = {x['question_id']: x for x in built['document']['bank_snapshot']['questions']}
+    assert by['Q002']['source_refs'][:2] == [{'source_id': 'S1', 'locator': 'p.14'}, {'source_id': 'S1', 'locator': 'p.15'}]
+    assert by['Q002']['learning_page'] == 14                                           # 문항의 쪽은 그대로다
+    result = result_of(built, EPIBLAST)
+    result['manifest']['v6'].update(marked=MARKED15, markedLinks=links)
+    assert v6.validate_result(result, PACKET) is result['document']
+    dropped = copy.deepcopy(result)                        # 표시 없이 올린 등급은 받지 않는다
+    del dropped['manifest']['v6']['markedLinks']
+    with pytest.raises(ValueError):
+        v6.validate_result(dropped, PACKET)
+    for bad in ({'Q002': []}, {'Q002': ['15']}, ['Q002']):
+        with pytest.raises(ValueError):
+            v6.validate_result({**result, 'manifest': {**result['manifest'], 'v6': {**result['manifest']['v6'], 'markedLinks': bad}}}, PACKET)

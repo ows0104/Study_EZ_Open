@@ -42,3 +42,10 @@ test('exam pages carry year and number; a core exam page is titled as core evide
   const ref=html(RootJokboSlides,{slides:[exam(7,['2023 79번'])]});
   assert.match(ref,/참고 족보 문제/);assert.match(ref,/2023년 · 79번 · PDF 7쪽/);assert.doesNotMatch(ref,/핵심 근거/);
 });
+test('a professor-marked page is labeled and opened even when it is not the first or core slide',()=>{
+  // marked-links/1(2026-12-22): 족집게형 강의에서 교수가 짚은 쪽은 학생에게도 보인다.
+  const plain=html(RootPdfSlides,{slides:[slide(14),slide(15,{marked:true}),slide(20)]});
+  assert.deepEqual(open(plain),[14,15]);assert.match(plain,/★ 교수가 짚은 쪽 · <\/strong>notes\.pdf · PDF 15쪽/);assert.match(plain,/추가 참고 슬라이드 1장/);
+  const focus=html(RootPdfSlides,{slides:[slide(14,{primary:true}),slide(15,{marked:true})],focusKnown:true});
+  assert.deepEqual(open(focus),[14,15]);assert.doesNotMatch(html(RootPdfSlides,{slides:[slide(14)]}),/교수가 짚은 쪽/);
+});

@@ -198,6 +198,13 @@ def writer_lines(pdf) -> list[dict]:
     return [{'id': 'L%02d' % (i + 1), **row} for i, row in enumerate(found)]
 
 
+def page_texts(pdf: Path, pages) -> dict[int, str]:
+    """S1의 쪽마다 글(슬라이드 글 + 필기). 짚은 쪽 연결(marked-links/1)을 찾는 데 쓴다."""
+    import pymupdf
+    with pymupdf.open(str(pdf)) as doc:
+        return {n: doc[n - 1].get_text() for n in pages if 1 <= n <= doc.page_count}
+
+
 def marked_paragraph(record) -> str:
     """족집게형 교수의 강의에만 붙는 문단(marked.md). 기록이 없으면 ''."""
     if not record:
@@ -638,12 +645,14 @@ class Run:
         chosen = self.optional('choices', lambda: self.choices(questions)) or {}
         reviews = self.optional('review', lambda: self.review(questions, chosen))
         print(json.dumps({'stage': 'v6-assemble', 'status': 'started'}, ensure_ascii=False), flush=True)
+        # marked-links/1: 짚은 쪽에도 있는 연결을 묻는 다른 쪽 문항(코드가 쪽 글로 판단한다. 모델을 부르지 않는다).
+        links = v6.marked_links(questions, self.marked, page_texts(self.front / 'material' / 'S1.pdf', v6.marked_pages(self.marked))) if self.marked else {}
         sources = [{'source_id': s['source_id'], 'label': s['label'], 'sha256': s['sha256'],
                     'kind': 'exam' if s['kind'] == 'jokbo' else 'notes', 'page_count': s['page_count']} for s in self.info['sources']]
         built = v6.assemble(subject=self.packet['subject'], run_id=self.packet['runId'], title=self.packet['title'], revision=self.packet['revision'],
                             sources=sources, scope=self.info['scope'], questions=questions, items=self.items, stimuli=self.stimuli(questions),
                             marked=self.marked, exam_date=self.packet.get('examDate'), cover=self.cover, marks=self.marks, lines=self.lines,
-                            no_own=True)
+                            no_own=True, links=links)
         document = built['document']
         table = built['table']['questions']
         from collections import Counter
@@ -655,7 +664,8 @@ class Run:
                    'authored': len(base), 'filled': len(new), 'cover': self.cover, 'coverBasis': v6.COVER_BASIS,
                    'emphasisBasis': v6.NO_OWN_EMPHASIS, 'choices': chosen,
                    'reviews': reviews if reviews is not None else [], 'medicalReviewed': reviews is not None,
-                   'markedParagraph': bool(self.paragraph), 'writerMarks': self.marks, 'writerLines': self.lines},
+                   'markedParagraph': bool(self.paragraph), 'writerMarks': self.marks, 'writerLines': self.lines,
+                   **({'markedLinks': links} if links else {})},
             'questionImportance': {k: {'tier': r['tier'], 'score': r['score'], 'rule': r['rule'], 'basis': r['basis']} for k, r in table.items()},
             'tiers': dict(Counter(r['tier'] for r in table.values())),
         }

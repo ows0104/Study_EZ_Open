@@ -144,6 +144,11 @@ def attach_evidence(db, doc, question, generation, answer):
         if pdf:
             signed[source['id']] = (source, url)
     exams = {sid for sid, s in known.items() if s.get('kind') == 'exam'}
+    # 족집게형 강의에서 교수가 짚은 쪽(marked-links/1): 그 쪽 슬라이드에 표시를 붙인다. 판마다 한 번 뽑은 값을 쓴다.
+    marked = set()
+    if getattr(generation, 'id', None) is not None:      # 출제 기록이 있는 판만(사진 반입 판·가짜 기록은 없다)
+        from app.root_learning import review_notes
+        marked = set(review_notes.for_generation(db, generation).get('markedPages') or ())
     # 족보 지면은 족보 원본 또는 강의록에 첨부된 기출(`embedded`)일 수 있다 — 지문으로 원본을 찾는다.
     by_sha = {pair[0]['sha256']: sid for sid, pair in signed.items()}
 
@@ -161,7 +166,8 @@ def attach_evidence(db, doc, question, generation, answer):
         target = exam_slides if exam else slides
         return target.setdefault((source_id, page), {'sourceId': source_id, 'sourceSha256': source['sha256'],
             'sourceFilename': source['filename'], 'page': page, 'url': url, 'proxyPath': proxy_path(doc, source),
-            'primary': False, **({'references': []} if exam else {})})
+            'primary': False, **({'references': []} if exam else {}),
+            **({'marked': True} if not exam and source_id == 'S1' and page in marked else {})})
 
     references = list(question.get('source_refs', [])) + [
         {'source_id': s['source_id'], 'pages': [s['page']]} for s in question.get('stimuli', [])]
