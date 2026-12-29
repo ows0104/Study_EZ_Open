@@ -55,7 +55,8 @@ def main(argv: list[str] | None = None) -> int:
     # runs 폴더에 학번 프로필이 있으면 자료 폴더·시간표·토큰이 거기서 온다(`runner/profile.py`).
     # 러너가 띄우는 자식 명령도 `--runs`를 받으므로 같은 자리를 지난다.
     try:
-        profile.apply(args, default_root=str(DEFAULT_ROOT))
+        profile.apply(args, default_root=str(DEFAULT_ROOT),
+                      default_years=(parser.get_default("this"), parser.get_default("prev")))
     except profile.ProfileError as cause:
         print(f"러너 프로필 오류 — 첫 학번으로 물러나지 않고 멈춘다: {cause}")
         return 2

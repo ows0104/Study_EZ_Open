@@ -1,0 +1,178 @@
+[
+  {
+    "id": "tennis-ot-270105-01",
+    "date": "2027-01-05",
+    "startTime": "09:00",
+    "endTime": "09:50",
+    "title": "테니스부 해부학 OT 1",
+    "details": "총론",
+    "professor": "",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270105-02",
+    "date": "2027-01-05",
+    "startTime": "10:00",
+    "endTime": "10:50",
+    "title": "테니스부 해부학 OT 2",
+    "details": "생화학 총론\n이소현",
+    "professor": "이소현",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270105-03",
+    "date": "2027-01-05",
+    "startTime": "11:00",
+    "endTime": "11:50",
+    "title": "테니스부 해부학 OT 3",
+    "details": "생리학 총론\n오정빈",
+    "professor": "오정빈",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270105-05",
+    "date": "2027-01-05",
+    "startTime": "13:00",
+    "endTime": "13:50",
+    "title": "테니스부 해부학 OT 실습 1",
+    "details": "Anki 사용법 및 실습",
+    "professor": "",
+    "category": "practice",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270106-01",
+    "date": "2027-01-06",
+    "startTime": "09:00",
+    "endTime": "09:50",
+    "title": "테니스부 해부학 OT 4",
+    "details": "하지 근육1 (허벅지)\n김지우",
+    "professor": "김지우",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270106-02",
+    "date": "2027-01-06",
+    "startTime": "10:00",
+    "endTime": "10:50",
+    "title": "테니스부 해부학 OT 5",
+    "details": "하지 근육2 (종아리)\n김수연",
+    "professor": "김수연",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270106-03",
+    "date": "2027-01-06",
+    "startTime": "11:00",
+    "endTime": "11:50",
+    "title": "테니스부 해부학 OT 6",
+    "details": "상지 근육1 (상완)\n김수민",
+    "professor": "김수민",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270106-05",
+    "date": "2027-01-06",
+    "startTime": "13:00",
+    "endTime": "13:50",
+    "title": "테니스부 해부학 OT 7",
+    "details": "상지 근육2 (하완)\n강상우",
+    "professor": "강상우",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270107-01",
+    "date": "2027-01-07",
+    "startTime": "09:00",
+    "endTime": "09:50",
+    "title": "테니스부 해부학 OT 8",
+    "details": "하지 혈관\n서동운",
+    "professor": "서동운",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270107-02",
+    "date": "2027-01-07",
+    "startTime": "10:00",
+    "endTime": "10:50",
+    "title": "테니스부 해부학 OT 9",
+    "details": "하지 신경\n윤정원",
+    "professor": "윤정원",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270107-03",
+    "date": "2027-01-07",
+    "startTime": "11:00",
+    "endTime": "11:50",
+    "title": "테니스부 해부학 OT 10",
+    "details": "상지 혈관\n송용규",
+    "professor": "송용규",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270107-05",
+    "date": "2027-01-07",
+    "startTime": "13:00",
+    "endTime": "13:50",
+    "title": "테니스부 해부학 OT 11",
+    "details": "상지 신경\n허윤서",
+    "professor": "허윤서",
+    "category": "lecture",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270108-01",
+    "date": "2027-01-08",
+    "startTime": "09:00",
+    "endTime": "09:50",
+    "title": "테니스부 해부학 OT 실습 2",
+    "details": "하지 사진 실습\n장민재",
+    "professor": "장민재",
+    "category": "practice",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270108-02",
+    "date": "2027-01-08",
+    "startTime": "10:00",
+    "endTime": "10:50",
+    "title": "테니스부 해부학 OT 실습 3",
+    "details": "상지 사진 실습\n김진영",
+    "professor": "김진영",
+    "category": "practice",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270109-02",
+    "date": "2027-01-09",
+    "startTime": "10:00",
+    "endTime": "11:50",
+    "title": "테니스부 해부학 OT 필기시험",
+    "details": "이론 시험",
+    "professor": "",
+    "category": "exam",
+    "sourcePage": "1"
+  },
+  {
+    "id": "tennis-ot-270109-05",
+    "date": "2027-01-09",
+    "startTime": "13:00",
+    "endTime": "13:50",
+    "title": "테니스부 해부학 OT 실습시험",
+    "details": "실습 시험",
+    "professor": "",
+    "category": "exam",
+    "sourcePage": "1"
+  }
+]
