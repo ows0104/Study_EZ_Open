@@ -392,10 +392,12 @@ def account_settings(client: TestClient) -> None:
 
 
 def unauthenticated() -> None:
-    """로그인 없이 열리는 경로는 학번을 못 가린다. 늘어나면 여기서 멈춘다."""
+    """로그인 없이 열리는 경로는 학번을 못 가린다. 늘어나면 여기서 멈춘다.
+
+    `/api/cohorts`는 가입 폼이 읽는다(2026-12-29-signup-form). 학번 id와 이름뿐이고 학번 안의 것은 없다."""
     open_paths = sorted(route.path for _, route in routes() if not any(
         gate in _dependency_names(route) for gate in ("get_current_user", "require_runner", "require_admin", "require_app")))
-    assert open_paths == ["/api/health", "/api/local-storage/{object_key:path}", "/api/local-storage/{object_key:path}",
+    assert open_paths == ["/api/cohorts", "/api/health", "/api/local-storage/{object_key:path}", "/api/local-storage/{object_key:path}",
                           "/robots.txt"], open_paths
     spotter = [route.path for route in app.routes if isinstance(route, APIRoute) and route.path.startswith("/api/spotter")]
     assert all("run_id" not in path and "event_id" not in path for path in spotter), "땡시가 강의·칸 경로를 갖게 됐다"

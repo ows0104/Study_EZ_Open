@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentUser, get_current_user, require_approved_user
 from app.database import get_db
 from app.models import Cohort, Profile, UserPreferences, UserShortcuts
-from app.models.accounts import NAME_MAX
 from app.models.base import _now
+from app.signup import clean_name
 from app.withdrawal import WithdrawalBlocked, withdraw
 
 router = APIRouter()
@@ -58,14 +58,10 @@ def write_name(
 
     승인 문을 지나지 **않는다** — 이름은 승인을 기다리는 화면에서 적는다.
     앞뒤 공백을 떼고 사이 공백은 한 칸으로 줄인다. 비우는 것은 받지 않는다(지우는 길은 탈퇴다)."""
-    raw = payload.name.strip()
-    if any(not char.isprintable() for char in raw):
-        raise HTTPException(status_code=422, detail="이름에 쓸 수 없는 글자가 있습니다.")
-    name = " ".join(raw.split())
-    if not name:
-        raise HTTPException(status_code=422, detail="이름을 적어 주세요.")
-    if len(name) > NAME_MAX:
-        raise HTTPException(status_code=422, detail=f"이름은 {NAME_MAX}자까지 적을 수 있습니다.")
+    try:
+        name = clean_name(payload.name)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     profile = db.get(Profile, user.id)
     if profile is None:
         # 로컬 시험 모드의 고정 계정에는 계정 줄이 없다(`PUT /me/cohort`와 같다). 그 밖에는 로그인이 줄을 세운다.

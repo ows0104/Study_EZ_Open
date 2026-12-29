@@ -8,6 +8,9 @@ export const NAME_MAX = 40;
 
 const NAME_SAVED = "studyez:name-saved";
 
+/** 이름을 왜 받는지. 안내 띠와 승인 대기 화면이 같은 문장을 쓴다(사용자 2026-12-29 「부담을 덜도록」). */
+export const NAME_WHY = "이름을 적어 주세요. 계정이 누구 것인지 확인하는 데에만 씁니다.";
+
 /** 내 이름을 저장한다. 서버가 다듬은 값(앞뒤 공백 제거)을 돌려준다. */
 export async function saveName(name: string): Promise<string> {
   const saved = await api<{ name: string }>("/api/me/name", { method: "PUT", body: JSON.stringify({ name }) });
@@ -81,7 +84,7 @@ export function NameAsk({ onSaved }: { onSaved: (name: string) => void }) {
   if (later) return null;
   return (
     <aside className="name-ask" aria-label="이름 적기">
-      <p>이름을 적어 주세요. 운영자만 보며, 계정이 누구 것인지 알아보는 데 씁니다.</p>
+      <p>{NAME_WHY}</p>
       <NameForm current="" />
       <button type="button" className="is-quiet" onClick={() => setLater(true)}>나중에</button>
     </aside>

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router-dom";
 import { api } from "./api";
-import { AuthProvider, LoginPage, PendingApproval, useAuth } from "./auth";
+import { AuthProvider, LoginPage, NewPassword, PendingApproval, forgetSignupCopy, useAuth } from "./auth";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { getMe, resetFirstScreen, startFirstScreen } from "./firstScreen";
 import { seenNotice } from "./notices/seen";
@@ -63,7 +63,7 @@ function StartRedirect() {
 const Loading = <p className="notice">불러오는 중…</p>;
 
 function Shell() {
-  const { loading, session, email, signOut } = useAuth();
+  const { loading, session, email, signOut, recovering, endRecovery } = useAuth();
   const location = useLocation();
   const [me, setMe] = useState<Me | null>(null);
   const [meError, setMeError] = useState("");
@@ -104,6 +104,9 @@ function Shell() {
       .catch((cause: Error) => setMeError(cause.message));
   }, [session]);
 
+  const savedName = me?.name ?? "";
+  useEffect(() => { if (session) forgetSignupCopy(session, savedName); }, [session, savedName]);
+
   // **첫 화면을 기다리게 하지 않는다.** 캘린더가 `me` 와 시간표를 받고 선 뒤에
   // 따로 묻는다. 실패해도 점이 안 찍힐 뿐이다.
   const approved = Boolean(me?.isApproved);
@@ -129,6 +132,8 @@ function Shell() {
   if (loading) return Loading;
   // 개인정보처리방침을 제외한 자료 화면은 로그인 뒤에만 열린다.
   if (!session) return <LoginPage />;
+  // 재설정 메일의 링크로 들어왔으면 새 비밀번호부터 정한다.
+  if (recovering) return <NewPassword onDone={endRecovery} />;
   if (meError) return <p className="notice is-error">{meError}</p>;
   if (!me) return Loading;
   // 가입은 됐지만 아직 승인 전. 자료를 부르는 화면으로 보내지 않는다.

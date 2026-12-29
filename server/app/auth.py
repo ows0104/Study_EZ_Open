@@ -21,7 +21,7 @@ from jwt import PyJWKClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, load_only
 
-from app import cohorts
+from app import cohorts, signup
 from app.config import get_settings
 from app.database import get_db
 from app.models import (
@@ -139,8 +139,11 @@ def get_current_user(
     if profile is None:
         # 첫 로그인에서만 환경 변수를 본다. 그 뒤로는 DB의 값이 사실이다.
         is_admin = bool(email) and email.lower() in settings.admin_emails
-        # 학번은 비워 둔다 — 승인하는 사람이 자기 학번으로 들인다. 관리자는 승인해 줄 사람이 없어 첫 학번이다.
-        profile = Profile(id=user_id, email=email, is_admin=is_admin, cohort=FIRST_COHORT if is_admin else None)
+        # 이름과 학번은 가입 폼에서 적은 것(`app/signup.py`). 학번이 없으면 비워 둔다 — 승인하는 사람이 자기 학번으로 들인다.
+        # 관리자는 승인해 줄 사람이 없어 첫 학번이다.
+        name, chosen = signup.from_token(db, payload)
+        profile = Profile(id=user_id, email=email, is_admin=is_admin, name=name,
+                          cohort=FIRST_COHORT if is_admin else chosen)
         db.add(profile)
         db.flush()
         if is_admin:

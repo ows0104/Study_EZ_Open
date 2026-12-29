@@ -1,7 +1,7 @@
 """학번을 고르고(본인) 관리하는(관리자) 경로. 설계: docs/changes/2026-12-07-cohort-spaces.
 
-- `GET /api/cohorts`·`PUT /api/me/cohort`는 승인 문을 지나지 않는다. 가입 직후 승인을 기다리는 사람이
-  자기 학번을 골라야 그 학번 운영자의 목록에 뜬다.
+- `GET /api/cohorts`는 로그인 없이도 읽는다. 가입 폼이 학번을 고르게 한다(2026-12-29-signup-form). 나가는 것은 학번 id와 이름뿐이다.
+- `PUT /api/me/cohort`는 승인 문을 지나지 않는다. 승인을 기다리는 사람이 자기 학번을 골라야 그 학번 운영자의 목록에 뜬다.
 - 학번은 본인이 바꾼다(2026-12-07 결정). 승인은 그대로 따라간다 — 옮겨 간 학번에서 다시 승인받지 않는다.
   이전 학번의 기록은 지우지 않는다. 세션의 학번 조건에 걸려 안 보일 뿐이고 돌아오면 다시 보인다.
 - 학번 등록·이름·러너 토큰은 플랫폼 관리자만 한다. 자동 Main-Quiz 스위치는 그 학번의 운영자도 켠다.
@@ -33,7 +33,7 @@ def _refuse(error: cohorts.CohortError) -> HTTPException:
 
 
 @router.get("/cohorts")
-def list_cohorts(_: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict[str, str]]:
+def list_cohorts(db: Session = Depends(get_db)) -> list[dict[str, str]]:
     """고를 수 있는 학번. 이름뿐이다 — 학번 안의 것은 그 학번에 들어가야 보인다."""
     return [{"id": row.id, "label": row.label or row.id} for row in cohorts.listed(db)]
 
