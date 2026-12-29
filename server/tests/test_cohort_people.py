@@ -58,13 +58,17 @@ class RealLogin:
 
 _settings = RealLogin(auth.get_settings())
 auth.get_settings = lambda: _settings
-PEOPLE = {"boss", "newbie", "m1", "op", "p2", "nocohort", "old"}
+PEOPLE = {"boss", "newbie", "m1", "op", "p2", "nocohort", "old", "form", "badform"}
+# 가입 폼에서 적은 값. Supabase가 토큰의 user_metadata로 싣는다(2026-12-29-signup-form).
+FORM = {"form": {"name": "  김  가입 ", "cohort": "b2"},
+        "badform": {"name": "홍\n길동", "cohort": "nope", "is_admin": True}}
 
 
 def _decode(token: str) -> dict:
     if token not in PEOPLE:
         raise ValueError("모르는 토큰")  # 진짜 검증이 서명 틀린 토큰에 하는 일
-    return {"sub": token, "email": f"{token}@example.com"}
+    return {"sub": token, "email": f"{token}@example.com",
+            **({"user_metadata": FORM[token]} if token in FORM else {})}
 
 
 auth._decode = _decode
@@ -341,9 +345,35 @@ def naming(site: Site) -> None:
     print("PASS: 승인 전에 이름을 적고, 이름은 본인과 관리 화면에만 나가며, 안 적어도 아무것도 안 막는다")
 
 
+def signup_form(site: Site) -> None:
+    """가입 폼에서 적은 이름·학번이 첫 로그인 때 계정에 옮겨진다(2026-12-29-signup-form)."""
+    # 가입 폼은 로그인 전이다. 학번 목록만 열려 있고 고르기는 닫혀 있다.
+    listed = site.client.get("/api/cohorts")
+    assert listed.status_code == 200 and listed.json()[1] == {"id": SECOND, "label": "둘째 학번"}, listed.text
+    assert all(set(row) == {"id", "label"} for row in listed.json()), listed.text
+    assert site.client.put("/api/me/cohort", json={"cohort": SECOND}).status_code == 401
+    me = site.get("form", "/api/me")
+    assert me["name"] == "김 가입" and me["cohort"]["id"] == SECOND and not me["isApproved"], me
+    site.get("form", "/api/timetable", expect=403)
+    # 나중에 고친 값은 토큰의 옛 값으로 되돌아가지 않는다.
+    site.put("form", "/api/me/name", name="김고침")
+    site.move("form", FIRST_COHORT)
+    me = site.get("form", "/api/me")
+    assert me["name"] == "김고침" and me["cohort"]["id"] == FIRST_COHORT, me
+    # 못 쓰는 값은 비워 두고 로그인은 막지 않는다. 권한은 여기서 오지 않는다.
+    me = site.get("badform", "/api/me")
+    assert me["name"] == "" and me["cohort"] is None and not me["isAdmin"] and not me["isApproved"], me
+    with SessionLocal() as db:  # 뒤 검사의 사람 수에 섞이지 않게
+        for user in FORM:
+            db.delete(db.get(Profile, user))
+        db.commit()
+    print("PASS: 가입 폼의 이름·학번이 첫 로그인 때 계정에 옮겨지고, 승인·권한은 그대로 따로다")
+
+
 def main() -> None:
     seed()
     site = Site()
+    signup_form(site)
     choosing(site)
     naming(site)
     platform_admin(site)

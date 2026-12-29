@@ -3,7 +3,8 @@ import type { Session } from "@supabase/auth-js";
 import { LOCAL_TEST_TOKEN } from "./localTest";
 import { auth } from "./supabase";
 import { Link } from "react-router-dom";
-import { NameForm } from "./settings/NameField";
+import { api } from "./api";
+import { NAME_MAX, NAME_WHY, NameForm } from "./settings/NameField";
 import { CohortPicker } from "./settings/CohortPicker";
 import type { Cohort } from "./types/account";
 
@@ -63,6 +64,15 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
+/**
+ * 가입 폼의 이름·학번이 계정으로 옮겨졌으면 Supabase 쪽 사본을 지운다(2026-12-29-signup-form).
+ * 남겨 두면 회원 탈퇴 때 이름이 다 지워지지 않는다. 실패하면 다음에 열 때 다시 한다.
+ */
+export function forgetSignupCopy(session: Session, savedName: string): void {
+  if (!savedName || !session.user.user_metadata?.name) return;
+  void auth?.updateUser({ data: { name: null, cohort: null } }).catch(() => {});
+}
+
 type Mode = "signin" | "signup" | "reset";
 
 const LABELS: Record<Mode, string> = {
@@ -85,9 +95,18 @@ export function LoginPage() {
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [cohort, setCohort] = useState("");
+  // null은 아직 받는 중. 못 받으면 빈 목록이고, 그때는 학번 없이 가입시킨다(승인하는 사람이 자기 학번으로 들인다).
+  const [cohorts, setCohorts] = useState<Cohort[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (mode !== "signup" || cohorts) return;
+    api<Cohort[]>("/api/cohorts").then(setCohorts).catch(() => setCohorts([]));
+  }, [mode, cohorts]);
 
   if (!auth) {
     return (
@@ -117,7 +136,12 @@ export function LoginPage() {
         const { error: failed } = await auth!.signInWithPassword({ email, password });
         if (failed) throw failed;
       } else {
-        const { data, error: failed } = await auth!.signUp({ email, password });
+        const { data, error: failed } = await auth!.signUp({
+          email,
+          password,
+          // 첫 로그인 때 서버가 계정으로 옮긴다(server/app/signup.py). 확인 메일을 다른 기기에서 열어도 따라간다.
+          options: { data: { name: name.trim(), ...(cohort ? { cohort } : {}) } },
+        });
         if (failed) throw failed;
         // 확인 메일이 켜져 있으면 세션이 바로 나오지 않는다.
         setMessage(
@@ -162,6 +186,33 @@ export function LoginPage() {
           </>
         )}
 
+        {mode === "signup" ? (
+          <>
+            <label htmlFor="name">이름</label>
+            <input
+              id="name"
+              value={name}
+              required
+              pattern=".*\S.*"
+              title="이름을 적어 주세요."
+              maxLength={NAME_MAX}
+              autoComplete="name"
+              aria-describedby="name-why"
+              onChange={(event) => setName(event.target.value)}
+            />
+            <p id="name-why" className="gate-hint">계정이 누구 것인지 확인하는 데에만 씁니다.</p>
+            {cohorts?.length === 0 ? null : (
+              <>
+                <label htmlFor="cohort">학번</label>
+                <select id="cohort" value={cohort} required onChange={(event) => setCohort(event.target.value)}>
+                  <option value="">{cohorts ? "학번을 고르세요" : "불러오는 중…"}</option>
+                  {cohorts?.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+                </select>
+              </>
+            )}
+          </>
+        ) : null}
+
         <button type="submit" disabled={busy}>
           {busy ? "잠시만요…" : LABELS[mode]}
         </button>
@@ -205,11 +256,11 @@ export function PendingApproval({ email, name, cohort, onNamed, onSignOut }: {
       <p className="gate-note">
         <strong>{email}</strong> 으로 가입되었습니다.
         <br />
-        {name ? "관리자 승인 뒤에 자료가 보입니다." : "이름을 적어 주세요. 운영자가 이름을 보고 승인합니다."}
+        {name ? "관리자 승인 뒤에 자료가 보입니다." : NAME_WHY}
       </p>
-      {/* 이름은 운영자만 본다. 이메일만으로는 누구인지 알 수 없어서 받는다(2026-12-17-signup-name). */}
+      {/* 새로 가입한 사람은 가입 폼에서 이미 적었다. 그 전에 가입했거나 값이 안 넘어온 사람이 여기서 적는다.
+          이름은 운영자만 본다. 이메일만으로는 누구인지 알 수 없어서 받는다(2026-12-17-signup-name). */}
       <NameForm current={name} onSaved={onNamed} autoFocus={!name} />
-      <p className="gate-fineprint is-tight">이름은 운영자에게만 보입니다.</p>
       {/* 학번이 둘 이상이면 여기서 고른다. 고른 학번의 운영자 목록에 이 계정이 뜬다. */}
       <CohortPicker current={cohort} />
       <button className="is-quiet" onClick={onSignOut}>

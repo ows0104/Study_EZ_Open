@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router-dom";
 import { api } from "./api";
-import { AuthProvider, LoginPage, PendingApproval, useAuth } from "./auth";
+import { AuthProvider, LoginPage, PendingApproval, forgetSignupCopy, useAuth } from "./auth";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { getMe, resetFirstScreen, startFirstScreen } from "./firstScreen";
 import { seenNotice } from "./notices/seen";
@@ -103,6 +103,9 @@ function Shell() {
       .then(setMe)
       .catch((cause: Error) => setMeError(cause.message));
   }, [session]);
+
+  const savedName = me?.name ?? "";
+  useEffect(() => { if (session) forgetSignupCopy(session, savedName); }, [session, savedName]);
 
   // **첫 화면을 기다리게 하지 않는다.** 캘린더가 `me` 와 시간표를 받고 선 뒤에
   // 따로 묻는다. 실패해도 점이 안 찍힐 뿐이다.

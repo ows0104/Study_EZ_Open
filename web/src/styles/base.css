@@ -517,7 +517,8 @@ input:focus-visible {
   font-size: 12px;
 }
 
-.gate-fineprint.is-tight { margin: 6px 0 14px; }
+.gate form select { width: 100%; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.gate-hint { margin: -2px 0 2px; color: var(--ink-3); font-size: 12px; line-height: 1.5; }
 
 /* 이름 칸(settings/NameField.tsx). 승인 대기 화면·설정 계정 줄·이름 안내 띠가 같이 쓴다. */
 .name-form-row { display: flex; gap: 8px; }
