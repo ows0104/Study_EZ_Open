@@ -75,6 +75,25 @@ def test_command_line_values_win_but_environment_token_does_not(tmp_path, monkey
     assert explicit.token == "given"
 
 
+def test_profile_year_sets_this_and_previous_folders(tmp_path):
+    """올해 폴더의 기본값은 첫 학번의 해다. 프로필의 year가 없으면 새 학번의 올해 필기를 못 본다."""
+    runs = tmp_path / "runs"
+    write_profile(runs, year=2027)
+    args = arguments(runs, this="2026", prev="2025")
+    found = profile.apply(args, default_root=str(DEFAULT_ROOT), default_years=("2026", "2025"))
+    assert found.year == 2027 and (args.this, args.prev) == ("2027", "2026")
+    explicit = arguments(runs, this="2030", prev="2025")  # 명령줄에 직접 준 해가 먼저다
+    profile.apply(explicit, default_root=str(DEFAULT_ROOT), default_years=("2026", "2025"))
+    assert (explicit.this, explicit.prev) == ("2030", "2026")
+    write_profile(runs)  # year 없는 프로필은 예전 그대로
+    plain = arguments(runs, this="2026", prev="2025")
+    assert profile.apply(plain, default_root=str(DEFAULT_ROOT), default_years=("2026", "2025")).year == 0
+    assert (plain.this, plain.prev) == ("2026", "2025")
+    write_profile(runs, year="내년")
+    with pytest.raises(profile.ProfileError):
+        profile.read(runs)
+
+
 @pytest.mark.parametrize("damage", [
     lambda runs: (runs / profile.NAME).write_text("{not json", encoding="utf-8"),
     lambda runs: (runs / profile.NAME).write_text("[]", encoding="utf-8"),

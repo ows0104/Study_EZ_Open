@@ -10,6 +10,7 @@
       "timetable": "D:/b2/timetable.json",     시간표(--timetable). 서버에 `seed-timetable --cohort`로 넣은 그 파일
       "tokenFile": "D:/b2/runner-token.txt",   러너 토큰 한 줄(`server` cli의 `cohort-token`이 낸 값)
       "api": "https://…",                      생략하면 기본 API
+      "year": 2027,                            생략 가능. 올해 필기 폴더의 해(`필기/2027`). 작년은 그 앞 해다. 없으면 명령줄 기본값
       "codexUsageDir": "D:/studyez/_llm/usage" 생략 가능. 러너들이 다른 설치본에서 돌면 같은 폴더를 가리켜야 한다
     }
 
@@ -46,6 +47,7 @@ class Profile:
     token_file: Path
     api: str = ""
     codex_usage_dir: str = ""
+    year: int = 0
 
     def token(self) -> str:
         try:
@@ -72,11 +74,14 @@ def read(runs: Path | str) -> Profile | None:
     if missing:
         raise ProfileError(f"러너 프로필에 빠진 것: {', '.join(missing)} ({path})")
     cohort = str(raw["cohort"]).strip()
+    year = raw.get("year") or 0
+    if isinstance(year, bool) or not isinstance(year, int) or (year and not 2000 <= year <= 2099):
+        raise ProfileError(f"러너 프로필의 year는 2027 같은 해여야 한다: {year!r} ({path})")
     return Profile(
         cohort=cohort, label=str(raw.get("label") or cohort).strip(),
         root=Path(str(raw["root"])).expanduser(), timetable=Path(str(raw["timetable"])).expanduser(),
         token_file=Path(str(raw["tokenFile"])).expanduser(),
-        api=str(raw.get("api") or "").strip(), codex_usage_dir=str(raw.get("codexUsageDir") or "").strip())
+        api=str(raw.get("api") or "").strip(), codex_usage_dir=str(raw.get("codexUsageDir") or "").strip(), year=year)
 
 
 def cohort() -> str:
@@ -97,7 +102,7 @@ def enter(profile: Profile | None, environ=os.environ) -> None:
         environ["STUDYEZ_CODEX_USAGE_DIR"] = profile.codex_usage_dir
 
 
-def apply(args, *, default_root: str) -> Profile | None:
+def apply(args, *, default_root: str, default_years: tuple[str, str] | None = None) -> Profile | None:
     """`python -m runner …`의 인자에 프로필을 입힌다. 명령줄에 직접 준 값이 먼저다.
 
     토큰은 환경 변수보다도 먼저다: 환경 변수는 다른 학번 러너에게서 물려받은 것일 수 있다."""
@@ -113,4 +118,10 @@ def apply(args, *, default_root: str) -> Profile | None:
         args.token = profile.token()
     if not args.api and profile.api:
         args.api = profile.api
+    if profile.year and default_years:
+        # 올해·작년 폴더. 명령줄 기본값은 첫 학번의 해라, 그대로 두면 이 학번의 올해 필기를 못 본다.
+        if getattr(args, "this", None) == default_years[0]:
+            args.this = str(profile.year)
+        if getattr(args, "prev", None) == default_years[1]:
+            args.prev = str(profile.year - 1)
     return profile
