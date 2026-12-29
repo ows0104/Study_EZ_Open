@@ -911,7 +911,7 @@ def list_users(
             "isAdmin": row.is_admin,
             # 이 학번의 운영자. 운영자 지정은 플랫폼 관리자만 한다(`set_operator`).
             "isOperator": row.id in operators,
-            # 학번을 아직 안 고른 사람은 null이다. 승인하면 승인한 사람의 학번으로 들어온다.
+            # 학번을 아직 안 고른 사람은 null이다. 본인이 고르기 전에는 승인하지 못한다.
             "cohort": row.cohort,
             "isApproved": APP_STUDYEZ in grants.get(row.id, {}),
             "apps": grants.get(row.id, {}),
@@ -953,10 +953,11 @@ def set_approval(
 
     grant = db.get(AppGrant, (user_id, payload.app))
     if payload.is_approved and grant is None:
+        # 이름·학번은 본인이 적는다. 안 적은 계정은 승인하지 못한다(2026-12-30-require-name-cohort) —
+        # 전에는 학번을 안 고른 사람을 승인하는 사람의 학번으로 들였다.
+        if payload.app == APP_STUDYEZ and (not profile.name or profile.cohort is None):
+            raise HTTPException(status_code=409, detail="이름과 학번을 아직 적지 않은 계정입니다. 본인이 적은 뒤에 승인할 수 있습니다.")
         db.add(AppGrant(user_id=user_id, app=payload.app, role=ROLE_MEMBER))
-        # 학번을 안 고른 사람은 승인하는 사람의 학번으로 들어온다. 이미 고른 학번은 건드리지 않는다.
-        if payload.app == APP_STUDYEZ and profile.cohort is None:
-            profile.cohort = user.cohort
     elif not payload.is_approved and grant is not None:
         # 자동 정책 앱은 다음 요청에서 스스로 다시 발급된다. 거두려면 정책을
         # 바꿔야 한다 — 그 사실을 여기서 알린다.

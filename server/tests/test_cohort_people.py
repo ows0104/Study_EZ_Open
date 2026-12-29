@@ -81,11 +81,11 @@ def seed() -> None:
             Cohort(id=FIRST_COHORT, label="첫 학번", auto_main_quiz=True),
             Cohort(id=SECOND, label="둘째 학번"),
             # 첫 학번의 회원, 둘째 학번의 회원(운영자가 될 사람)·대기자, 학번을 안 고른 사람.
-            Profile(id="m1", email="m1@example.com", cohort=FIRST_COHORT),
-            Profile(id="op", email="op@example.com", cohort=SECOND),
-            Profile(id="p2", email="p2@example.com", cohort=SECOND),
+            Profile(id="m1", email="m1@example.com", cohort=FIRST_COHORT, name="m1 이름"),
+            Profile(id="op", email="op@example.com", cohort=SECOND, name="op 이름"),
+            Profile(id="p2", email="p2@example.com", cohort=SECOND, name="p2 이름"),
             Profile(id="nocohort", email="nocohort@example.com"),
-            # 학번이 안 적힌 admin 역할(옛 줄). 이것만으로는 운영자가 아니다.
+            # 학번이 안 적힌 admin 역할(옛 줄). 이것만으로는 운영자가 아니다. 이름 칸이 생기기 전에 가입해 이름도 없다.
             Profile(id="old", email="old@example.com", cohort=FIRST_COHORT),
             AppGrant(user_id="m1", app=APP_STUDYEZ, role=ROLE_MEMBER),
             AppGrant(user_id="op", app=APP_STUDYEZ, role=ROLE_MEMBER),
@@ -335,14 +335,24 @@ def naming(site: Site) -> None:
     site.move("boss", SECOND)
     names = {row["email"]: row["name"] for row in site.get("boss", "/api/admin/users")}
     site.move("boss", FIRST_COHORT)
-    assert names["newbie@example.com"] == "홍 길동" and names["op@example.com"] == "", names
-    assert site.get("m1", "/api/me")["name"] == "" and site.get("m1", "/api/timetable") is not None
-    # 승인된 사람도 나중에 적고 고친다.
+    assert names["newbie@example.com"] == "홍 길동" and names["nocohort@example.com"] == "", names
+    # 이름·학번을 안 적은 계정은 승인하지 못한다(2026-12-30-require-name-cohort). 학번을 대신 정해 주지도 않는다.
+    refused = site.put("boss", "/api/admin/users/nocohort/approval", expect=409, isApproved=True)
+    assert "이름과 학번" in refused["detail"], refused
+    with SessionLocal() as db:
+        assert db.get(Profile, "nocohort").cohort is None and db.get(AppGrant, ("nocohort", APP_STUDYEZ)) is None
+    # 이름 칸이 생기기 전에 승인된 사람도 이름을 적어야 쓴다. 자기 상태 읽기와 적는 길은 열려 있다.
+    assert site.get("old", "/api/me")["name"] == "" and site.get("old", "/api/me")["isApproved"]
+    blocked = site.get("old", "/api/timetable", expect=403)
+    assert blocked["detail"]["code"] == "profile_incomplete", blocked
+    assert site.put("old", "/api/me/name", name="옛 사람") == {"name": "옛 사람"}
+    assert site.get("old", "/api/timetable") is not None
+    # 승인된 사람도 나중에 고친다.
     assert site.put("m1", "/api/me/name", name="김하나") == {"name": "김하나"}
     assert site.put("m1", "/api/me/name", name="김둘") == {"name": "김둘"}
     # 일반 회원은 계정 목록을 못 읽는다 — 남의 이름이 나가는 곳은 관리 화면뿐이다.
     site.get("m1", "/api/admin/users", expect=403)
-    print("PASS: 승인 전에 이름을 적고, 이름은 본인과 관리 화면에만 나가며, 안 적어도 아무것도 안 막는다")
+    print("PASS: 승인 전에 이름을 적고, 이름은 본인과 관리 화면에만 나가며, 이름·학번이 비면 승인도 이용도 막힌다")
 
 
 def signup_form(site: Site) -> None:
