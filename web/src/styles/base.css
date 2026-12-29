@@ -458,72 +458,84 @@ input:focus-visible {
 
 /* ------------------------------------------------------------------ 로그인 */
 
+/* ───────── 로그인 전 화면(auth.tsx): 로그인·가입·재설정·새 비밀번호·승인 대기 ─────────
+   로고 아래 카드 하나. 입력 칸은 본문보다 크게(42px) — 처음 오는 사람이 휴대폰으로도 연다. */
 .gate {
-  max-width: 340px;
-  margin: 16vh auto;
-  padding: 0 20px;
-  text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  min-height: var(--full-dh); padding: 32px 20px; background: var(--side); word-break: keep-all;
 }
-
-.gate h1 {
-  margin-bottom: 24px;
-  font-size: 22px;
+.gate-brand { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.gate-brand img { width: 56px; height: 56px; border-radius: 14px; box-shadow: var(--shadow-2); }
+.gate-brand h1 { font-size: 22px; }
+.gate-card {
+  display: grid; gap: 18px; width: 100%; max-width: 400px; padding: 28px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-2);
 }
-
-.gate form {
-  display: grid;
-  gap: 8px;
-  text-align: left;
+.gate-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+.gate-tabs button,
+.gate-tabs button:hover:not(:disabled) { min-height: 36px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-3); font-size: 14px; }
+.gate-tabs button:hover:not(:disabled) { color: var(--ink); }
+.gate-tabs button[aria-selected="true"],
+.gate-tabs button[aria-selected="true"]:hover:not(:disabled) { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: var(--shadow-1); }
+.gate-title { font-size: 18px; }
+.gate-lead { margin: -10px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+.gate-steps { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--ink-3); font-size: 12px; }
+.gate-steps li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.gate-steps li + li::before { content: ""; width: 14px; height: 1px; margin-right: 2px; background: var(--line-strong); }
+.gate-steps i {
+  display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line-strong); border-radius: 50%;
+  font-size: 11px; font-style: normal; font-weight: 650;
 }
-
-.gate label {
-  color: var(--ink-3);
-  font-size: 12px;
-  font-weight: 600;
+.gate-steps .is-now { color: var(--ink); font-weight: 650; }
+.gate-steps .is-now i { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.gate-steps .is-done i { border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); }
+.gate form { display: grid; gap: 14px; }
+.gate-field { display: grid; gap: 6px; }
+.gate-field label, .gate-label, .gate-card .cohort-picker h2 { margin: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.gate-label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.gate-card input, .gate-card select {
+  width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 15px;
 }
-
-.gate button[type="submit"] {
-  margin-top: 4px;
-  border-color: transparent;
-  color: var(--on-accent);
-  background: var(--accent);
+.gate-card select:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
+.gate-password { position: relative; }
+.gate-password input { padding-right: 68px; }
+.gate-password button,
+.gate-password button:hover:not(:disabled) { position: absolute; top: 5px; right: 5px; min-height: 32px; border: 0; background: transparent; color: var(--ink-3); font-size: 12px; }
+.gate-password button:hover:not(:disabled) { color: var(--ink); }
+.gate-hint { margin: 0; color: var(--ink-3); font-size: 12px; line-height: 1.5; }
+.gate-primary,
+.gate-primary:hover:not(:disabled) { width: 100%; min-height: 44px; margin-top: 2px; border-color: transparent; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 650; }
+.gate-primary:hover:not(:disabled) { background: var(--accent-ink); }
+.gate-secondary { width: 100%; min-height: 42px; border-radius: 10px; font-size: 14px; }
+.gate-link,
+.gate-link:hover:not(:disabled) { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent-ink); font-size: 13px; font-weight: 600; }
+.gate-link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }
+.gate-error { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); font-size: 13px; line-height: 1.5; }
+.gate-switch { margin: 0; color: var(--ink-3); font-size: 13px; text-align: center; }
+.gate-done { display: grid; gap: 10px; text-align: center; }
+.gate-done p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+.gate-done p.gate-hint { font-size: 12px; color: var(--ink-3); }
+.gate-done strong { color: var(--ink); overflow-wrap: anywhere; }
+.gate-fineprint { margin: 0; color: var(--ink-3); font-size: 12px; line-height: 1.8; text-align: center; }
+.gate-fineprint a { text-decoration: underline; text-underline-offset: 2px; }
+.gate-fineprint a:hover { color: var(--ink); }
+/* 승인 대기 화면에 서는 이름 칸·학번 고르기. */
+.gate-card .name-form button, .gate-card .cohort-picker-row button { min-height: 42px; border-radius: 10px; }
+.gate-card .cohort-picker { display: grid; gap: 6px; padding: 0; border-top: 0; }
+.gate-card .cohort-picker-row { flex-wrap: nowrap; }
+.gate-card .cohort-picker-row select { flex: 1; min-width: 0; }
+.gate-card .page-sub { margin: 0; font-size: 12px; line-height: 1.5; }
+@media (max-width: 440px) {
+  .gate { justify-content: flex-start; padding: 28px 14px; }
+  .gate-card { padding: 22px 18px; }
+  .gate-steps { gap: 5px; font-size: 11px; }
+  .gate-steps li + li::before { width: 8px; }
 }
-
-.gate button[type="submit"]:hover:not(:disabled) {
-  border-color: transparent;
-  color: var(--on-accent);
-  background: var(--accent-ink);
-}
-
-.gate-note {
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.gate-error {
-  color: var(--warn);
-  font-size: 12px;
-}
-
-.gate-switch {
-  display: flex;
-  margin-top: 14px;
-  gap: 4px;
-  justify-content: center;
-}
-
-.gate-switch button {
-  font-size: 12px;
-}
-
-.gate form select { width: 100%; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
-.gate-hint { margin: -2px 0 2px; color: var(--ink-3); font-size: 12px; line-height: 1.5; }
 
 /* 이름 칸(settings/NameField.tsx). 승인 대기 화면·설정 계정 줄·이름 안내 띠가 같이 쓴다. */
 .name-form-row { display: flex; gap: 8px; }
 .name-form-row input { flex: 1; min-width: 0; }
-.gate .name-form button[type="submit"] { margin-top: 0; }
 .name-form-error { margin: 6px 0 0; color: var(--warn); font-size: 12px; text-align: left; }
 .name-form.is-row { width: min(320px, 60%); }
 .name-ask {
@@ -535,13 +547,6 @@ input:focus-visible {
 .name-ask p { margin: 0; flex: 1 1 260px; }
 .name-ask .name-form { flex: 0 1 260px; }
 .admin-user-noname { color: var(--ink-3); }
-
-.gate-fineprint {
-  margin-top: 32px;
-  color: var(--ink-3);
-  font-size: 11px;
-  line-height: 1.6;
-}
 
 /* 계정은 이제 자기 탭 안에 혼자 선다 — 제목도 위 여백도 탭 이름이 대신한다. */
 .admin-users table {
@@ -3803,7 +3808,6 @@ button.notice-title:hover:not(:disabled) {
 /* 학번 고르기(설정·승인 대기 화면). 학번이 둘 이상일 때만 선다. */
 .cohort-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cohort-picker-row select { min-width: 160px; }
-.gate .cohort-picker { border-top: 0; padding: 4px 0 12px; }
 .admin-cohort { font-size: 14px; font-weight: 400; color: var(--ink-3); }
 /* 학번 표. 칸이 여섯이라 좁히면 「켜짐 — 끄기」가 세 줄로 꺾인다 — 칸은 안 꺾고, 좁은 화면에서는 표를 옆으로 민다. */
 .admin-cohorts { overflow-x: auto; }

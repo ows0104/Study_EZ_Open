@@ -4,12 +4,14 @@
 //   signup-name.html?named         승인 대기 화면 — 이름을 적은 사람
 //   signup-name.html?page=ask      이름 안내 띠(이름 없이 쓰던 사람) — 저장하거나 「나중에」로 닫는다
 //   signup-name.html?page=login    로그인·가입 화면. VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY에 가짜 값을 넣고 띄운다(가입 요청은 window.signups에 남는다)
+//   signup-name.html?page=newpass  재설정 링크로 들어온 사람의 새 비밀번호 화면
+//   …&two                          학번이 둘(승인 대기 화면에 학번 고르기가 선다)
 //   signup-name.html?page=users    관리 → 계정 탭의 이름 칸
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AdminPage } from "../src/admin/AdminPage";
-import { LoginPage, PendingApproval } from "../src/auth";
+import { LoginPage, NewPassword, PendingApproval } from "../src/auth";
 import { NameAsk } from "../src/settings/NameField";
 import "../src/styles/base.css";
 
@@ -36,7 +38,7 @@ window.fetch = async (input, init) => {
   asked.push(`${method} ${path}`);
   if (path.endsWith("/auth/v1/signup")) {
     signups.push(body);
-    return json({ id: "new", email: body.email, user_metadata: body.data, identities: [] });
+    return json({ id: "new", email: body.email, user_metadata: body.data, identities: body.email === "taken@example.com" ? [] : [{ id: "new" }] });
   }
   if (path === "/api/me")
     return json({ id: "boss", email: "boss@example.com", name, isAdmin: true, canManage: true, isApproved: true,
@@ -51,7 +53,7 @@ window.fetch = async (input, init) => {
     if (method !== "GET") Object.assign(prefs, body.values ?? {});
     return json({ values: prefs });
   }
-  if (path === "/api/cohorts") return json([{ id: "first", label: "가짜 1학번" }]);
+  if (path === "/api/cohorts") return json([{ id: "first", label: "가짜 1학번" }, ...(options.has("two") ? [{ id: "b2", label: "가짜 2학번" }] : [])]);
   if (path === "/api/admin/users")
     return json(people.map((p) => ({ ...p, isOperator: false, cohort: "first", createdAt: new Date(Date.now() - 86_400_000).toISOString() })));
   if (path === "/api/admin/cohorts") return json([]);
@@ -76,7 +78,7 @@ function Ask() {
 const page = options.get("page");
 createRoot(document.getElementById("root")!).render(
   <MemoryRouter initialEntries={["/admin/users"]}>
-    {page === "login" ? <LoginPage /> : page === "ask" ? <Ask /> : page === "users"
+    {page === "login" ? <LoginPage /> : page === "newpass" ? <NewPassword onDone={() => {}} /> : page === "ask" ? <Ask /> : page === "users"
       ? <main className="app-main"><Routes><Route path="/admin/*" element={<AdminPage />} /></Routes></main>
       : <Pending />}
   </MemoryRouter>,
