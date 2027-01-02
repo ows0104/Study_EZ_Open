@@ -194,6 +194,7 @@ def test_server_deploy_script_with_only_fake_cloud_calls(root,fail_publish):
     deploy=root/'server/deploy.ps1'
     shutil.copyfile(SCRIPTS.parent/'server/deploy.ps1',deploy)
     shutil.copyfile(SCRIPTS.parent/'server/deploy-revision.ps1',deploy.with_name('deploy-revision.ps1'))
+    shutil.copyfile(SCRIPTS.parent/'server/deploy-secrets.ps1',deploy.with_name('deploy-secrets.ps1'))
     # deploy.ps1 is governed source; reverify after adding the actual wrapper.
     for check in ('server','contracts'):
         assert dev.main(['verify','test-change','--check',check,'--',sys.executable,'-c','pass'])==0
