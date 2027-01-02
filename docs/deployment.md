@@ -265,6 +265,14 @@ cd server
 비밀값은 Secret Manager로 가고 배포 명령에는 들어가지 않는다. 끝나면 서비스
 주소가 나온다.
 
+Secret Manager는 살아 있는 버전 수로 과금한다. `deploy.ps1`은 값이 지금 최신 버전과 같으면 새 버전을 더하지 않는다
+(`deploy-secrets.ps1`, 비밀마다 「(그대로)」·「(새 버전)」을 찍는다). 값을 바꿔 새 버전이 생기면 옛 버전은 남으므로,
+새 값으로 도는 것을 확인한 뒤 `gcloud secrets versions destroy <번호> --secret <이름>`으로 지운다. 서비스는 `latest`만 읽는다.
+
+배포마다 생기는 컨테이너 이미지는 Artifact Registry `cloud-run-source-deploy`에 쌓인다. 정리 규칙은
+[cleanup-policy.json](changes/2027-01-02-gcp-cost-cleanup/cleanup-policy.json)이다(`studyez-api` 최근 10개만 남김).
+지워진 이미지의 옛 배포본으로는 되돌릴 수 없다.
+
 ### 6. Cloudflare Pages (GitHub 연동)
 
 실제 화면을 따라 하는 상세 실행서는

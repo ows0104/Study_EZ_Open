@@ -12,6 +12,13 @@ def test_exact_revision_and_traffic_failures():
     assert result.returncode==0, result.stdout+result.stderr
     assert '12 isolated' in result.stdout
 
+def test_secret_sync_adds_a_version_only_when_the_value_changed():
+    result=subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',
+        str(Path(__file__).with_name('check_deploy_secrets.ps1')),'-Helper',
+        str(ROOT/'server/deploy-secrets.ps1')],capture_output=True,text=True)
+    assert result.returncode==0, result.stdout+result.stderr
+    assert '10 isolated' in result.stdout
+
 def test_default_python_resolves_in_script_body(tmp_path):
     # No Python is installed in this fixture. The script must reach its explicit
     # environment guard, rather than fail while binding its default parameter.

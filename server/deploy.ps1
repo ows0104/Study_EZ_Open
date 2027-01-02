@@ -28,6 +28,7 @@ function Assert-Ok([string]$what) {
   if ($LASTEXITCODE -ne 0) { throw "$what 실패 (종료 코드 $LASTEXITCODE)" }
 }
 . (Join-Path $PSScriptRoot 'deploy-revision.ps1')
+. (Join-Path $PSScriptRoot 'deploy-secrets.ps1')
 
 $releaseTool = Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts/release_evidence.py'
 $startedJson = & $gatePython $releaseTool begin $ChangeId --target server
@@ -87,27 +88,11 @@ if ($blank) {
 }
 
 # ── 비밀값을 Secret Manager로 ────────────────────────────────────────
-# 값은 임시 파일로만 건넨다. 파이프로 넘기면 PowerShell이 끝에 줄바꿈을 붙여
-# 토큰이 한 글자 길어지고, 그러면 인증이 조용히 실패한다.
+# 값이 지금 최신 버전과 같으면 새 버전을 더하지 않는다(deploy-secrets.ps1). 버전 수로 과금된다.
 # 있는 비밀을 한 번에 가져온다. `--filter`를 걸면 결과가 비었을 때 gcloud가
 # "filter keys were not present" 경고를 stderr로 뱉는다. 거르는 일은 여기서 한다.
 $existing = @(gcloud secrets list --project $PROJECT --format "value(name)")
 Assert-Ok "비밀 목록 조회"
-
-function Sync-Secret([string]$name, [string]$value) {
-  if (-not ($existing -contains $name)) {
-    gcloud secrets create $name --project $PROJECT --replication-policy=automatic | Out-Null
-    Assert-Ok "비밀 $name 생성"
-  }
-  $tmp = [IO.Path]::GetTempFileName()
-  try {
-    [IO.File]::WriteAllText($tmp, $value, (New-Object Text.UTF8Encoding $false))
-    gcloud secrets versions add $name --project $PROJECT --data-file=$tmp | Out-Null
-    Assert-Ok "비밀 $name 저장"
-  } finally {
-    Remove-Item $tmp -Force -ErrorAction SilentlyContinue
-  }
-}
 
 # 비어 있는 것은 아예 올리지 않는다. Secret Manager가 빈 payload를 거부하기도
 # 하지만, 그보다 참조하지 않는 편이 맞다 — JWT Secret을 안 주면 JWKS로,
@@ -116,8 +101,8 @@ $active = @($SECRET_KEYS | Where-Object { $env_values[$_] })
 
 Write-Host "비밀값을 Secret Manager에 올립니다..."
 foreach ($key in $active) {
-  Sync-Secret "studyez-$($key.ToLower().Replace('_','-'))" $env_values[$key]
-  Write-Host "  $key"
+  $synced = Sync-StudyEZSecret -Name "studyez-$($key.ToLower().Replace('_','-'))" -Value $env_values[$key] -Project $PROJECT -Existing $existing
+  Write-Host "  $key $(if ($synced -eq 'unchanged') { '(그대로)' } else { '(새 버전)' })"
 }
 $skipped = @($SECRET_KEYS | Where-Object { -not $env_values[$_] })
 if ($skipped) { Write-Host "  건너뜀(비어 있음): $($skipped -join ', ')" -ForegroundColor DarkGray }
